@@ -1,5 +1,5 @@
 import { isPlainObject } from '../../lib/basics.js'
-import { changedRows, readTable, saveChangedTable, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
+import { changedRows, savedBoolean, settingsOf } from '../../lib/settings-table.js'
 import { savedSliderValue } from '../../lib/panel.js'
 
 // SudokuPad draws free lines, the cell circle and the cross 5 wide (in cell units, a cell being 64) and the edge X 2.5 wide. The slider's value is the first width
@@ -102,10 +102,9 @@ export function draftWithBox (draft, path, checked) {
   return { ...draft, [name]: flagName === undefined ? checked : { ...draft[name], [flagName]: checked } }
 }
 
-export const settingDefaults = () => tableDefaults(SETTING_ROWS)
-
-/** @param {Store} store */
-export const readSettings = (store) => readTable(SETTING_ROWS, store)
+const table = settingsOf(SETTING_ROWS)
+export const settingDefaults = () => ({ ...table.defaults })
+export const readSettings = table.read
 
 /**
  * @param {Record<string, unknown>} draft
@@ -121,7 +120,7 @@ export const changedSettings = (draft, current) => changedRows(SETTING_ROWS, dra
  * @param {Set<string>} [forced] settings written whether changed or not
  */
 export function saveChangedSettings (store, draft, current, forced) {
-  const changed = saveChangedTable(store, SETTING_ROWS, draft, current, forced).map((row) => row.name)
+  const changed = table.saveChanged(store, draft, current, forced).map((row) => row.name)
   changed.forEach((name) => { current[name] = draft[name] })
   return changed
 }

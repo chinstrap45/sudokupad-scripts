@@ -72,6 +72,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
       box.value = String(px ?? '')
       clearRefusal(box)
     }
+    // Its draft is read off typed boxes that can refuse, so it keeps its own and does not use lib/settings-draft.js.
     // The limits Restore defaults set: a Save writes them even where this tab's copy already shows the default.
     const restored = new Set()
     const body = showSettingsDialog(dialogs, {

@@ -764,6 +764,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1212,17 +1221,53 @@ ${stack}`;
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
   var tableKeys = (rows) => rows.map((row) => row.key);
+  var tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]));
   var readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback;
   var readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]));
   var readTable = (rows, store) => readByField(rows, store, "name");
   var copiedTable = (rows, store) => readByField(rows, store, "key");
   var pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]));
+  var changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]));
+  var withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) });
   function saveRow(store, row, value) {
     if (sameValue(value, row.fallback)) store.removeData(row.key);
     else if (row.envelope) row.envelope.save(store, row.key, value);
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
+    const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
+    saveTable(store, changed, draft);
+    return changed;
+  }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
 
   // src/dark-page/page-color.js
   var DATA_KEY = "DarkPage_color";
@@ -1237,11 +1282,11 @@ ${stack}`;
   ];
   var swatchIndexOf = (color) => PAGE_SWATCHES.findIndex((swatch) => swatch.color === color.toLowerCase());
   var SETTING_ROWS = [{ name: "color", key: DATA_KEY, fallback: DEFAULT_COLOR, read: (data) => savedHex(data) }];
-  var readPageColor = (store) => readTable(SETTING_ROWS, store).color;
+  var table = settingsOf(SETTING_ROWS);
+  var readPageColor = (store) => table.read(store).color;
   var LOCAL_DATA_KEY = `svencodes_${DATA_KEY}`;
   var earlyColor = (storage) => savedHex(storage.getItem(LOCAL_DATA_KEY)) ?? null;
-  var READERS = pasteReaders(SETTING_ROWS);
-  var copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store));
+  var { readers: READERS, copied: copiedSettings } = table;
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -1472,17 +1517,7 @@ ${stack}`;
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {
     savedPageColor: { label: "saved color", needs: { "Framework.getData": "function" } },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   launch(SCRIPT_ID, () => inBrowser(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION })));

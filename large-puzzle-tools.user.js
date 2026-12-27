@@ -777,6 +777,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1216,6 +1225,69 @@ ${stack}`;
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
+
+  // lib/settings-draft.js
+  function settingsDraft({ table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table;
+    const draft = { ...current() };
+    const restored = /* @__PURE__ */ new Set();
+    function paste(values) {
+      const next = table.pasted(current(), values);
+      table.saveChanged(store, next, current(), pastedNames(rows, values));
+      apply(next);
+      rows.filter((row) => row.key in values).forEach((row) => {
+        draft[row.name] = next[row.name];
+        show(row.name);
+      });
+    }
+    return {
+      draft,
+      changed: () => changedRows(rows, draft, current()).length > 0 || restored.size > 0,
+      snapshot: () => snapshotStore(store, tableKeys(rows), () => {
+        const was = current();
+        return () => apply(was);
+      }),
+      save: () => {
+        table.saveChanged(store, draft, current(), restored);
+        apply({ ...draft });
+      },
+      restore: () => rows.filter((row) => canRestore(row.name)).forEach((row) => {
+        draft[row.name] = table.defaults[row.name];
+        restored.add(row.name);
+        show(row.name);
+      }),
+      paste,
+      copyPaste: { copied: () => runInDialog(() => table.copied(store)), readers: table.readers, apply: paste }
+    };
+  }
 
   // lib/dialog-rows.js
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
@@ -1372,13 +1444,9 @@ ${stack}`;
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
-  var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
-  var readOptions = (store) => readTable(OPTION_ROWS, store);
-  var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
-  var saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored);
-  var READERS = pasteReaders(OPTION_ROWS);
-  var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
-  var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
+  var optionsTable = settingsOf(OPTION_ROWS);
+  var DEFAULT_OPTIONS = optionsTable.defaults;
+  var { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
@@ -1389,13 +1457,8 @@ ${stack}`;
   var SWITCHES = [SPEED_FIXES, MINIMAP];
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
-    const snapshot = () => snapshotStore(store, tableKeys(OPTION_ROWS), () => {
-      const was = options();
-      return () => applyOptions(was);
-    });
     return function openDialog() {
-      const draft = { ...options() };
-      const restored = /* @__PURE__ */ new Set();
+      const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: script.name,
@@ -1405,31 +1468,12 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
+        changed,
         snapshot,
         feature: entry,
-        save: () => {
-          saveChangedOptions(store, draft, options(), restored);
-          applyOptions({ ...draft });
-        },
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings(store)),
-          readers: READERS,
-          apply: (values) => {
-            const next = pastedOptions(options(), values);
-            saveChangedOptions(store, next, options(), pastedNames(OPTION_ROWS, values));
-            applyOptions(next);
-            OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = next[row.name];
-              showDraft(row.name);
-            });
-          }
-        },
-        restore: () => OPTION_ROWS.forEach((row) => {
-          draft[row.name] = DEFAULT_OPTIONS[row.name];
-          restored.add(row.name);
-          showDraft(row.name);
-        })
+        save,
+        copyPaste,
+        restore
       });
       if (!body) return;
       const field = (name) => (
@@ -2435,13 +2479,7 @@ ${stack}`;
         "SvgRenderer.CellSize": "number"
       }
     },
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature()
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION, skips: pageSkips })));

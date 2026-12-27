@@ -1,5 +1,5 @@
 import { launch, onSudokuPad } from '../../lib/boot.js'
-import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
+import { settingsFeature } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { runPage } from './page.js'
 import { SCRIPT_ID, SCRIPT_NAME } from './names.js'
@@ -90,13 +90,7 @@ const FEATURES = {
       'SvgRenderer.CellSize': 'number'
     }
   },
-  settings: {
-    label: 'settings',
-    needs: SETTINGS_DIALOG_NEEDS,
-    onSkip () {
-      Framework.closeDialog()
-    }
-  }
+  settings: settingsFeature()
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 

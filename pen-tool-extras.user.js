@@ -450,6 +450,34 @@ var __exports = (() => {
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
 
   // lib/color-set.js
   var CUSTOM = "custom";
@@ -1099,6 +1127,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1882,11 +1919,12 @@ ${stack}`;
     if (!known) throw new Error(`pen-tool-extras: the dialog box path "${path}" names no box of the settings table`);
     return { ...draft, [name]: flagName === void 0 ? checked : { ...draft[name], [flagName]: checked } };
   }
-  var settingDefaults = () => tableDefaults(SETTING_ROWS);
-  var readSettings = (store) => readTable(SETTING_ROWS, store);
+  var table = settingsOf(SETTING_ROWS);
+  var settingDefaults = () => ({ ...table.defaults });
+  var readSettings = table.read;
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS, draft, current).map((row) => row.name);
   function saveChangedSettings(store, draft, current, forced) {
-    const changed = saveChangedTable(store, SETTING_ROWS, draft, current, forced).map((row) => row.name);
+    const changed = table.saveChanged(store, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -3537,14 +3575,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var FEATURES = {
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
-    settings: {
-      label: "settings",
-      needs: SETTINGS_DIALOG_NEEDS,
-      onSkip() {
-        syncPenPanel(pageRuntime);
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ onSkip: () => syncPenPanel(pageRuntime) }),
     colors: { label: "colors", needs: { ...APP, "Framework.app.tools.colour": "object" } },
     // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
     colorSave: { label: "color save", needs: { ...APP, "Framework.setData": "function" } },

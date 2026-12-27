@@ -805,6 +805,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1586,6 +1595,69 @@ ${stack}`;
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
+
+  // lib/settings-draft.js
+  function settingsDraft({ table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table;
+    const draft = { ...current() };
+    const restored = /* @__PURE__ */ new Set();
+    function paste(values) {
+      const next = table.pasted(current(), values);
+      table.saveChanged(store, next, current(), pastedNames(rows, values));
+      apply(next);
+      rows.filter((row) => row.key in values).forEach((row) => {
+        draft[row.name] = next[row.name];
+        show(row.name);
+      });
+    }
+    return {
+      draft,
+      changed: () => changedRows(rows, draft, current()).length > 0 || restored.size > 0,
+      snapshot: () => snapshotStore(store, tableKeys(rows), () => {
+        const was = current();
+        return () => apply(was);
+      }),
+      save: () => {
+        table.saveChanged(store, draft, current(), restored);
+        apply({ ...draft });
+      },
+      restore: () => rows.filter((row) => canRestore(row.name)).forEach((row) => {
+        draft[row.name] = table.defaults[row.name];
+        restored.add(row.name);
+        show(row.name);
+      }),
+      paste,
+      copyPaste: { copied: () => runInDialog(() => table.copied(store)), readers: table.readers, apply: paste }
+    };
+  }
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -2089,11 +2161,9 @@ ${stack}`;
     { name: "highlightColor", key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: "" }
   ].map((row) => ({ ...row, envelope: ENVELOPE }));
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
-  var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
-  var readSettings = (store) => readTable(SETTING_ROWS, store);
-  var saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings);
-  var saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced);
-  var READERS = pasteReaders(SETTING_ROWS);
+  var settingsTable = settingsOf(SETTING_ROWS);
+  var DEFAULT_SETTINGS = settingsTable.defaults;
+  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable;
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
   function moveSides(store) {
@@ -2136,7 +2206,6 @@ ${stack}`;
     const malformed = OLD_SIDE_KEYS.find((key) => key in data && typeof data[key] !== "boolean");
     return { ...rest, [SIDES_KEY]: malformed ? data[malformed] ?? null : sidesFromOld((side) => data[KEY_PREFIX + side] !== false) };
   }
-  var copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store));
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;
@@ -2596,10 +2665,6 @@ ${stack}`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedStore = guard.storeFor(saved);
     const pickStore = guard.storeFor(pick);
-    const snapshotSave = () => snapshotStore(savedStore, tableKeys(SETTING_ROWS), () => {
-      const was = savedSettings;
-      return () => applySettings(was);
-    });
     const checkbox = (name, text, hint = "") => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`;
     const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, "Size") + colorRow(COLOR_ID, "color", "Number color", "Default color") + checkbox("bold", OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : "") + colorRow(BAND_COLOR_ID, "band", "Band color", "Default color") + checkbox("highlight", OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, "highlightColor", "Highlight color", "Default color", "Band tint shades the strip behind the numbers.") + checkbox("nameSelected", OPTION_NAMES.nameSelected) + checkbox("letters", OPTION_NAMES.letters, "Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.");
     function saveAndApply(next, forced) {
@@ -2607,8 +2672,7 @@ ${stack}`;
       applySettings(next);
     }
     function openDialog() {
-      const draft = { ...savedSettings };
-      const restored = /* @__PURE__ */ new Set();
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: settingsTable, store: savedStore, current: () => savedSettings, apply: applySettings, show: (name) => drawDraft[name]?.(), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2618,31 +2682,17 @@ ${stack}`;
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0 || restored.size > 0,
+        changed,
         onClosed: restoreSaved,
-        snapshot: snapshotSave,
+        snapshot,
         feature: settingsEntry,
-        save: () => saveAndApply({ ...draft }, restored),
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
-          readers: READERS,
-          upgrade: upgradedSides,
-          apply: (values) => {
-            const pasted = withPasted(SETTING_ROWS, savedSettings, values);
-            saveAndApply(pasted, pastedNames(SETTING_ROWS, values));
-            SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = pasted[row.name];
-              drawDraft[row.name]?.();
-            });
-            previewDraft();
-          }
-        },
+        save,
+        copyPaste: { ...copyPaste, upgrade: upgradedSides, apply: (values) => {
+          paste(values);
+          previewDraft();
+        } },
         restore: () => {
-          SETTING_ROWS.forEach((row) => {
-            draft[row.name] = DEFAULT_SETTINGS[row.name];
-            restored.add(row.name);
-            drawDraft[row.name]?.();
-          });
+          restore();
           previewDraft();
         }
       });
@@ -2929,17 +2979,7 @@ ${stack}`;
         pageSkips.stopSelection?.();
       }
     },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    },
+    settings: settingsFeature({ saves: true }),
     // The menu's numbering rows and their resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
     pick: {
       label: "pick",

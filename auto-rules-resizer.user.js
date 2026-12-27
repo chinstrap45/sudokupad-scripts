@@ -793,6 +793,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1374,6 +1383,34 @@ ${stack}`;
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
 
   // src/auto-rules-resizer/fit-math.js
   var EDGE_PX = 8;
@@ -1479,12 +1516,9 @@ ${stack}`;
     /** @type {number | null} */
     null
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
-  var noLimits = () => tableDefaults(LIMITS);
-  var readLimits = (store) => readTable(LIMITS, store);
-  var saveLimits = (store, limits) => saveTable(store, LIMITS, limits);
-  var saveChangedLimits = (store, limits, current, forced) => saveChangedTable(store, LIMITS, limits, current, forced);
-  var READERS = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
-  var copiedSettings = (store) => JSON.stringify(copiedTable(LIMITS, store));
+  var table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
+  var noLimits = () => ({ ...table.defaults });
+  var { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS, copied: copiedSettings } = table;
 
   // src/auto-rules-resizer/fit-pane.js
   function rulesContainer(rules, getStyle) {
@@ -2315,17 +2349,7 @@ ${stack}`;
     },
     savedMaxSize: { label: "saved max size", needs: { "Framework.getData": "function" } },
     welcomeBar: welcomeBarFeature(SCRIPT_ID),
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION })));

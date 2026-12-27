@@ -2,11 +2,11 @@
 import { hasChord, writeStyle } from '../../lib/basics.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
-import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
+import { writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
-import { tableKeys, changedRows, pastedNames } from '../../lib/settings-table.js'
+import { settingsDraft } from '../../lib/settings-draft.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
-import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveChangedOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, optionsTable, DEFAULT_OPTIONS, readOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
@@ -170,21 +170,15 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
   const savedOptionsStore = guard.storeFor(saved)
-  const snapshotSave = () => snapshotStore(savedOptionsStore, tableKeys(OPTION_ROWS), () => {
-    const was = options
-    return () => applyOptions(was)
-  })
 
   function openDialog () {
-    const draft = { ...options }
+    const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled })
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
     /** @type {Palette | null} */
     let pages = null
     // The changes that lead to the draft's pages, to be made again on the palette as saved when Save is pressed.
     /** @type {((palette: Palette) => Palette | null)[]} */
     let pageSteps = []
-    // The options Restore defaults set: a Save writes them even where this tab's copy already shows the default.
-    const restored = new Set()
     const draftPalette = () => pages ?? currentPalette()
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
@@ -195,30 +189,16 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
+      changed: () => changed() || pageSteps.length > 0,
       centerOverBoard: false,
-      snapshot: snapshotSave,
+      snapshot,
       feature: settingsEntry,
       save: () => {
-        saveChangedOptions(savedOptionsStore, draft, options, restored)
-        applyOptions({ ...draft })
+        save()
         // Last, so a failure here still has the options' snapshot to go back to.
         if (pageSteps.length > 0) savePalette(pageSteps)
       },
-      copyPaste: {
-        copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
-        readers: READERS,
-        apply: (values) => {
-          const next = pastedOptions(options, values)
-          saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS, values))
-          applyOptions(next)
-          OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
-            draft[row.name] = next[row.name]
-            showDraft(row.name)
-          })
-          drawSample()
-        }
-      },
+      copyPaste: { ...copyPaste, apply: (values) => { paste(values); drawSample() } },
       restore: () => restoreDefaults(),
       // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
       onClosed: () => previewSizes(options)
@@ -242,11 +222,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     }
     const restoreDefaults = () => {
       // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
-      OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
-        draft[row.name] = DEFAULT_OPTIONS[row.name]
-        restored.add(row.name)
-        showDraft(row.name)
-      })
+      restore()
       drawSample()
       colorPages.run(() => {
         const palette = draftPalette()

@@ -1,10 +1,10 @@
-import { showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
-import { tableKeys, changedRows, pastedNames } from '../../lib/settings-table.js'
+import { showSettingsDialog } from '../../lib/settings-dialog.js'
+import { settingsDraft } from '../../lib/settings-draft.js'
 import { switchRow, rangeRow, choiceRow, rowRules } from '../../lib/dialog-rows.js'
 import { CLASS_PREFIX } from './names.js'
 import { largePuzzleNote } from './first-run.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
-import { SPEED_FIXES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, DEFAULT_OPTIONS, READERS, saveChangedOptions, copiedSettings, pastedOptions, sizeText } from './options.js'
+import { SPEED_FIXES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, optionsTable, sizeText } from './options.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -27,14 +27,8 @@ const BODY = `<p ${NOTE_ATTRIBUTE}></p>` +
  * @param {{ guard: any, script: { name: string, version: string }, dialogs: any, entry: any, saved: any, store: any, setting: any, largePuzzleOn: () => boolean, options: () => Record<string, any>, applyOptions: (next: Record<string, any>) => void }} context
  */
 export function createDialog ({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
-  const snapshot = () => snapshotStore(store, tableKeys(OPTION_ROWS), () => {
-    const was = options()
-    return () => applyOptions(was)
-  })
   return function openDialog () {
-    const draft = { ...options() }
-    // The options Restore defaults set, which a Save writes whether changed or not.
-    const restored = new Set()
+    const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) })
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: script.name,
@@ -44,31 +38,12 @@ export function createDialog ({ guard, script, dialogs, entry, saved, store, set
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(OPTION_ROWS, draft, options()).length > 0 || restored.size > 0,
+      changed,
       snapshot,
       feature: entry,
-      save: () => {
-        saveChangedOptions(store, draft, options(), restored)
-        applyOptions({ ...draft })
-      },
-      copyPaste: {
-        copied: () => saved.runInDialog(() => copiedSettings(store)),
-        readers: READERS,
-        apply: (values) => {
-          const next = pastedOptions(options(), values)
-          saveChangedOptions(store, next, options(), pastedNames(OPTION_ROWS, values))
-          applyOptions(next)
-          OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
-            draft[row.name] = next[row.name]
-            showDraft(row.name)
-          })
-        }
-      },
-      restore: () => OPTION_ROWS.forEach((row) => {
-        draft[row.name] = DEFAULT_OPTIONS[row.name]
-        restored.add(row.name)
-        showDraft(row.name)
-      })
+      save,
+      copyPaste,
+      restore
     })
     if (!body) return
     /** @param {string} name */

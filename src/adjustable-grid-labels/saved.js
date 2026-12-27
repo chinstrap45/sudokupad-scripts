@@ -1,7 +1,7 @@
 import { savedHex } from '../../lib/color-math.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
-import { savedBoolean, oneOf, tableKeys, tableDefaults, readTable, copiedTable, pasteReaders, saveRow, saveTable, saveChangedTable } from '../../lib/settings-table.js'
+import { savedBoolean, oneOf, tableKeys, saveRow, settingsOf } from '../../lib/settings-table.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { SIDES } from './labels.js'
 /** @typedef {import('./labels.js').Cell} Cell */
@@ -105,23 +105,9 @@ export const SETTING_ROWS = [
   { name: 'highlightColor', key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: '' }
 ].map((row) => ({ ...row, envelope: ENVELOPE }))
 export const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
-export const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
-/** @param {Store} store */
-export const readSettings = (store) => readTable(SETTING_ROWS, store)
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} settings
- */
-export const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
-// Only the settings changed in this tab, and `forced` (a paste's, Restore defaults'), so one another tab saved since is left as it is.
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} settings
- * @param {Record<string, unknown>} current
- * @param {Set<string>} [forced]
- */
-export const saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced)
-export const READERS = pasteReaders(SETTING_ROWS)
+export const settingsTable = settingsOf(SETTING_ROWS)
+export const DEFAULT_SETTINGS = settingsTable.defaults
+export const { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable
 
 // Older versions saved a key per side, read once: all four on (a missing side is on) is 4 sides, anything else 2. A choice already saved stands.
 const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
@@ -189,5 +175,3 @@ export function upgradedSides (data) {
   const malformed = OLD_SIDE_KEYS.find((key) => key in data && typeof data[key] !== 'boolean')
   return { ...rest, [SIDES_KEY]: malformed ? data[malformed] ?? null : sidesFromOld((side) => data[KEY_PREFIX + side] !== false) }
 }
-/** @param {Store} store */
-export const copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store))

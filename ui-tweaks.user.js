@@ -790,6 +790,15 @@ ${stack}`;
     });
   }
   var SETTINGS_DIALOG_NEEDS = { "Framework.addSetting": "function", "Framework.showDialog": "function", "Framework.closeDialog": "function" };
+  var settingsFeature = ({ saves = false, onSkip = () => {
+  } } = {}) => ({
+    label: "settings",
+    needs: saves ? { ...SETTINGS_DIALOG_NEEDS, "Framework.setData": "function", "Framework.removeData": "function" } : SETTINGS_DIALOG_NEEDS,
+    onSkip() {
+      onSkip();
+      Framework.closeDialog();
+    }
+  });
   function settingsGroup(framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name;
     try {
@@ -1333,6 +1342,69 @@ ${stack}`;
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      rows,
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
+
+  // lib/settings-draft.js
+  function settingsDraft({ table, store, current, apply, show, runInDialog, canRestore = () => true }) {
+    const { rows } = table;
+    const draft = { ...current() };
+    const restored = /* @__PURE__ */ new Set();
+    function paste(values) {
+      const next = table.pasted(current(), values);
+      table.saveChanged(store, next, current(), pastedNames(rows, values));
+      apply(next);
+      rows.filter((row) => row.key in values).forEach((row) => {
+        draft[row.name] = next[row.name];
+        show(row.name);
+      });
+    }
+    return {
+      draft,
+      changed: () => changedRows(rows, draft, current()).length > 0 || restored.size > 0,
+      snapshot: () => snapshotStore(store, tableKeys(rows), () => {
+        const was = current();
+        return () => apply(was);
+      }),
+      save: () => {
+        table.saveChanged(store, draft, current(), restored);
+        apply({ ...draft });
+      },
+      restore: () => rows.filter((row) => canRestore(row.name)).forEach((row) => {
+        draft[row.name] = table.defaults[row.name];
+        restored.add(row.name);
+        show(row.name);
+      }),
+      paste,
+      copyPaste: { copied: () => runInDialog(() => table.copied(store)), readers: table.readers, apply: paste }
+    };
+  }
 
   // lib/ui-tweaks-halo.js
   var UI_TWEAKS_STYLE_ID = "ui-tweaks-style";
@@ -1414,13 +1486,9 @@ ${stack}`;
     { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
     { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
   ];
-  var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
-  var readOptions = (store) => readTable(OPTION_ROWS, store);
-  var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
-  var saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored);
-  var READERS = pasteReaders(OPTION_ROWS);
-  var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
-  var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
+  var optionsTable = settingsOf(OPTION_ROWS);
+  var DEFAULT_OPTIONS = optionsTable.defaults;
+  var { read: readOptions, save: saveOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = optionsTable;
 
   // src/ui-tweaks/letter-keys.js
   var TOGGLE_KEY = "/";
@@ -2304,15 +2372,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
-    const snapshotSave = () => snapshotStore(savedOptionsStore, tableKeys(OPTION_ROWS), () => {
-      const was = options;
-      return () => applyOptions(was);
-    });
     function openDialog() {
-      const draft = { ...options };
+      const { draft, changed, snapshot, save, restore, paste, copyPaste } = settingsDraft({ table: optionsTable, store: savedOptionsStore, current: () => options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read), canRestore: (name) => !field(name).disabled });
       let pages = null;
       let pageSteps = [];
-      const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
@@ -2323,29 +2386,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
+        changed: () => changed() || pageSteps.length > 0,
         centerOverBoard: false,
-        snapshot: snapshotSave,
+        snapshot,
         feature: settingsEntry,
         save: () => {
-          saveChangedOptions(savedOptionsStore, draft, options, restored);
-          applyOptions({ ...draft });
+          save();
           if (pageSteps.length > 0) savePalette(pageSteps);
         },
-        copyPaste: {
-          copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
-          readers: READERS,
-          apply: (values) => {
-            const next = pastedOptions(options, values);
-            saveChangedOptions(savedOptionsStore, next, options, pastedNames(OPTION_ROWS, values));
-            applyOptions(next);
-            OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
-              draft[row.name] = next[row.name];
-              showDraft(row.name);
-            });
-            drawSample();
-          }
-        },
+        copyPaste: { ...copyPaste, apply: (values) => {
+          paste(values);
+          drawSample();
+        } },
         restore: () => restoreDefaults(),
         // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
         onClosed: () => previewSizes(options)
@@ -2369,11 +2421,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         } else field(name).checked = draft[name];
       };
       const restoreDefaults = () => {
-        OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
-          draft[row.name] = DEFAULT_OPTIONS[row.name];
-          restored.add(row.name);
-          showDraft(row.name);
-        });
+        restore();
         drawSample();
         colorPages.run(() => {
           const palette = draftPalette();
@@ -2529,17 +2577,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       needs: {},
       onSkip: () => pageSkips.digitHalo?.()
     },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
+    settings: settingsFeature({ saves: true })
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips })));

@@ -1,5 +1,5 @@
 import { launch, onSudokuPad } from '../../lib/boot.js'
-import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
+import { settingsFeature } from '../../lib/settings-dialog.js'
 import { runPage } from './page.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { welcomeBarFeature } from '../../lib/welcome-bar.js'
@@ -39,17 +39,7 @@ const FEATURES = {
     needs: {},
     onSkip: () => pageSkips.digitHalo?.()
   },
-  settings: {
-    label: 'settings',
-    needs: {
-      ...SETTINGS_DIALOG_NEEDS,
-      'Framework.setData': 'function',
-      'Framework.removeData': 'function'
-    },
-    onSkip () {
-      Framework.closeDialog()
-    }
-  }
+  settings: settingsFeature({ saves: true })
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
