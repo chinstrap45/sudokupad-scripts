@@ -57,7 +57,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   on (Chris, 2026-12-03). A pair where neither side is drawn past keeps its place, and so does a puzzle with nothing drawn outside
   the grid. There is no limit on how far a side moves.
   A puzzle's **background picture** counts too: SudokuPad adds it once it has fetched it, after the labels are drawn, so the script watches its layer and draws again when it arrives, and when SudokuPad's Hide
-  Background Image takes it off. SudokuPad makes the picture as big as the board is without labels, 16 units past the grid, so the board is about 2% smaller with it (#2230).
+  Background Image takes it off. SudokuPad makes the picture as big as the board is without labels, 16 units past the grid, so the labels stand 16 units further out, and the board is about 2% smaller once SudokuPad next fits it (#2230).
 - **Look**: the Size setting is a percent of Penpa's coordinate size (`.ui-grid-coordinate`): 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`; the numerals are tabular. A new install is quiet (#1519, Chris,
   2026-12-05): the top and the left only, 60%, not bold, the numbers `#8a8a8a`, and bands in the page's own white, so there is no band to see. An
