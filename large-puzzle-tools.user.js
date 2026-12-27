@@ -1850,8 +1850,7 @@ ${stack}`;
   var SVG_REQUEST_PX = 96;
   var SCAN_CELL_PX = 8;
   var MAP_Z_INDEX = 20;
-  var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "click", "dblclick", "contextmenu", "wheel"];
-  var KEPT_RELEASES = ["mouseup", "touchend"];
+  var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
   var CSS = `
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
 #${MINIMAP_ID}[hidden] { display: none; }
@@ -2001,13 +2000,6 @@ ${stack}`;
         event.stopPropagation();
       });
       for (const type of KEPT_EVENTS) root.addEventListener(type, keep, { passive: false });
-      let pressedHere = false;
-      window.addEventListener("pointerdown", feature.bind((event) => {
-        pressedHere = event.composedPath().includes(root);
-      }), CAPTURE);
-      for (const type of KEPT_RELEASES) root.addEventListener(type, feature.bind((event) => {
-        if (pressedHere) keep(event);
-      }), { passive: false });
       root.addEventListener("pointerdown", feature.bind((event) => {
         keep(event);
         press(event);

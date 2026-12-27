@@ -1046,6 +1046,24 @@ describe('a drawing far outside the grid', { concurrency: false }, () => {
     })
   }
 
+  it('can make SudokuPad\'s page scroll, and the box and the next press follow the scroll', async () => {
+    const { context, p } = await openPuzzle(puzzleData({ id: 'minimap-far-scroll', givens: CLASSIC_GIVENS, overlays: [square(4, 24, '#ff0000'), square(-16, 4, '#0000ff')] }))
+    try {
+      await pictureDrawn(p)
+      const scrolled = () => p.evaluate(() => window.scrollY)
+      assert.ok(await settle(async () => (await scrolled()) > 40, true), `the zoom's wheel scrolled the page: ${await scrolled()}`)
+      const before = await boxOnMap(p)
+      await p.evaluate(() => window.scrollTo(0, 0))
+      assert.equal(await settle(async () => (await boxOnMap(p)).top !== before.top, true), true, 'the box moves')
+      await pressCorner(p, [1, 0])
+      const top = () => p.evaluate(() => Math.min(...[...document.querySelectorAll('#svgrenderer #overlay > *')].map((element) => element.getBoundingClientRect().top)))
+      const room = await roomArea(p)
+      assert.ok(await settle(async () => Math.abs(await top() - room.top) <= TOLERANCE_PX, true), `the top drawing is at ${room.top}, got ${await top()}`)
+    } finally {
+      await context.close()
+    }
+  })
+
   it('that shows nothing leaves the map as it was, and beside one that shows, the map ends at that one', async () => {
     const shapes = { none: [], unseen: [square(4, 24, '#00000000')], seen: [square(4, 13, '#ff0000')], both: [square(4, 13, '#ff0000'), square(4, 24, '#00000000')] }
     /** @type {Record<string, number[]>} */

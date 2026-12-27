@@ -23,10 +23,9 @@ const SVG_REQUEST_PX = 96
 // The pixels of one cell while the picture's frame is found, and the layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
 const SCAN_CELL_PX = 8
 const MAP_Z_INDEX = 20
-// Events a press or wheel on the map keeps from the board and the tools.
-const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'touchstart', 'click', 'dblclick', 'contextmenu', 'wheel']
-// Kept only when the press began on the map: SudokuPad ends a drag over its board at these, wherever the drag is let go.
-const KEPT_RELEASES = ['mouseup', 'touchend']
+// Events a press or wheel on the map keeps from the board and the tools. Not `mouseup`: SudokuPad ends a drag over its board at it, wherever the drag is let go, and a press that
+// began on the map sends none, since its `pointerdown` is prevented.
+const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel']
 
 const CSS = `
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
@@ -211,9 +210,6 @@ export function createMinimap (guard, { options }) {
     root.append(canvas, box)
     const keep = feature.bind((event) => { event.preventDefault(); event.stopPropagation() })
     for (const type of KEPT_EVENTS) root.addEventListener(type, keep, { passive: false })
-    let pressedHere = false
-    window.addEventListener('pointerdown', feature.bind((event) => { pressedHere = event.composedPath().includes(root) }), CAPTURE)
-    for (const type of KEPT_RELEASES) root.addEventListener(type, feature.bind((event) => { if (pressedHere) keep(event) }), { passive: false })
     root.addEventListener('pointerdown', feature.bind((event) => { keep(event); press(event) }), { passive: false })
     document.body.append(root)
   }
