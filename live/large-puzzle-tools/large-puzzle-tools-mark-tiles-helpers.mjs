@@ -6,7 +6,7 @@ import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
 import { decode, pixelsDiffering } from '../pixels.mjs'
-import { settle, stable } from '../settle.mjs'
+import { SETTLE_MS, settle, stable } from '../settle.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 
@@ -14,7 +14,8 @@ const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const SPEED_FIXES_KEY = 'LargePuzzleTools_speedFixes'
 export const TILES = '#large-puzzle-tools-tiles'
 export const TILE_MARK = `${TILES} .large-puzzle-tools-mark`
-export const MINIMAP = '#large-puzzle-tools-minimap canvas'
+const MAP = '#large-puzzle-tools-minimap'
+export const MINIMAP = `${MAP} canvas`
 const browser = useBrowser()
 
 // Made-up puzzles only: a 24x24 grid (two tiles each way) in 4x6 boxes, plain and with fog.
@@ -80,8 +81,12 @@ async function board (p) {
   // A wheel or a resize moves the board a little later (SudokuPad throttles them).
   await stable(async () => [await p.locator('#board').getAttribute('style'), await p.locator('#board').boundingBox()])
   await readyForPicture(p)
+  // The minimap lies over the board, and its first picture comes only once the board has been still for a while.
+  if (await p.locator(MAP).isVisible()) assert.equal(await settle(() => p.locator(MINIMAP).isVisible(), true, SETTLE_MS, Infinity), true, 'the minimap has its picture')
   await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  return decode(await p.locator('#board').screenshot({ animations: 'disabled', caret: 'hide' }))
+  // SudokuPad's controls lie over the zoomed board and are no part of it. On a busy machine Chromium now and then leaves the icons of their five small buttons out of a screenshot,
+  // with Speed fixes on or off (#2222: 2080 pixels).
+  return decode(await p.locator('#board').screenshot({ animations: 'disabled', caret: 'hide', style: '#controls, #controls * { visibility: hidden !important; }' }))
 }
 
 export const tilesUp = async (p) => assert.equal(await settle(() => p.evaluate((selector) => document.querySelectorAll(selector).length > 0, TILES), true), true, 'the tiles come up')
@@ -145,6 +150,15 @@ export async function pictures (name, steps, { scripts = [], saved = {}, viewpor
   return out.on.map(([label, picture], i) => ({ label, count: pixelsDiffering(picture, out.off[i][1], step, byLight) }))
 }
 
+const paintAgain = (p) => p.evaluate(async () => {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  const game = /** @type {HTMLElement} */ (document.querySelector('.game'))
+  game.style.display = 'none'
+  await frame()
+  await frame()
+  game.style.display = ''
+})
+
 const DUMP = process.env.MARK_TILES_DUMP
 export const STEPS = [
   ['marks', (p) => play(p, { seed: 7, steps: 700 })],
@@ -153,8 +167,9 @@ export const STEPS = [
   ['saved progress reopened', (p) => p.evaluate(async () => { const { puzzle } = Framework.app; const progress = puzzle.getProgress(); puzzle.resetPuzzle(); await puzzle.loadProgress(progress) })],
   ['undo', (p) => p.evaluate(() => { for (let i = 0; i < 40; i++) Framework.app.act({ type: 'undo' }) })],
   ['redo', (p) => p.evaluate(() => { for (let i = 0; i < 25; i++) Framework.app.act({ type: 'redo' }) })],
-  // The batches leave the board a thousandth of a pixel off in one of the two pages, and that picture a pixel larger: it goes to a whole pixel (#2083).
-  ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map(Math.round); lp.updateTransform() }) }],
+  // The batches leave the board a thousandth of a pixel off in one of the two pages, and that picture a pixel larger: it goes to a whole pixel (#2083). Chromium can keep a part of the
+  // board it painted before that, with its marks a pixel to the side, until the next paint, so the page is painted again (#2222).
+  ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map(Math.round); lp.updateTransform() }); await paintAgain(p) }],
   ['pan', (p) => p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 120, lp.panPos[1] - 80]; lp.updateTransform() })],
   ['zoom out', (p) => wheel(p, 100, 12)],
   ['window resize', (p) => p.setViewportSize({ width: 1000, height: 760 })]

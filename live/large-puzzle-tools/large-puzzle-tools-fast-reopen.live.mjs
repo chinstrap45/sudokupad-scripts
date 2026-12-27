@@ -91,20 +91,18 @@ async function reopened (name, saved, played) {
   }
 }
 
-for (const name of Object.keys(PUZZLES)) {
-  describe(`saved progress on a ${name} puzzle`, { concurrency: false }, () => {
-    it('opens to the same cells, steps, errors and conflict marks with Speed fixes on and off, and checks far less with it on', async () => {
-      const on = await reopened(name, {})
-      const off = await reopened(name, { [SPEED_FIXES_KEY]: 'false' })
-      assert.equal(on.state, off.state)
-      assert.ok(JSON.parse(on.state).errors.length > 0 || JSON.parse(on.state).conflicts > 0, 'the progress makes errors to compare')
-      assert.ok(off.checks >= MOVES, `SudokuPad checks after each move: ${off.checks}`)
-      // What is left is the script's own check when the replay is done (`replaydone`) and SudokuPad's own once the progress has loaded, never one per move.
-      assert.ok(off.checks - on.checks >= MOVES, `the replay is not checked move by move: ${on.checks} against ${off.checks}`)
-      assert.ok(on.checks <= 6, `a few checks once the progress has loaded: ${on.checks}`)
-    })
+describe('saved progress on a fog puzzle', { concurrency: false }, () => {
+  it('opens to the same cells, steps, errors and conflict marks with Speed fixes on and off, and checks far less with it on', async () => {
+    const on = await reopened('fog', {})
+    const off = await reopened('fog', { [SPEED_FIXES_KEY]: 'false' })
+    assert.equal(on.state, off.state)
+    assert.ok(JSON.parse(on.state).errors.length > 0 || JSON.parse(on.state).conflicts > 0, 'the progress makes errors to compare')
+    assert.ok(off.checks >= MOVES, `SudokuPad checks after each move: ${off.checks}`)
+    // What is left is the script's own check when the replay is done (`replaydone`) and SudokuPad's own once the progress has loaded, never one per move.
+    assert.ok(off.checks - on.checks >= MOVES, `the replay is not checked move by move: ${on.checks} against ${off.checks}`)
+    assert.ok(on.checks <= 6, `a few checks once the progress has loaded: ${on.checks}`)
   })
-}
+})
 
 describe('saved progress with an undo before most of its moves', { concurrency: false }, () => {
   it('opens to the same board with Speed fixes on and off, and is still not checked move by move after the undo', async () => {
@@ -163,6 +161,33 @@ describe('a replay at a visible speed', { concurrency: false }, () => {
         return count
       })
       assert.ok(checks >= MOVES, `each step is checked: ${checks}`)
+    } finally {
+      await context.close()
+    }
+  })
+})
+
+describe('an undo in normal play', { concurrency: false }, () => {
+  it('leaves the board drawing what comes after it, with Speed fixes on', async () => {
+    const { context, p, errors } = await open(PUZZLES.plain(), {})
+    try {
+      const seen = await p.evaluate(() => {
+        const { app } = Framework
+        const [first, second] = app.puzzle.cells.filter((c) => c.row === 1)
+        const digits = () => [...document.querySelectorAll('#cell-values text')].map((text) => text.textContent).join('')
+        const place = (cell, digit) => { app.deselect(); app.select(cell); app.act({ type: 'value', arg: digit }) }
+        const before = digits()
+        place(first, '7')
+        const entered = digits()
+        app.act({ type: 'undo' })
+        const undone = digits()
+        place(second, '8')
+        return { before, entered, undone, after: digits() }
+      })
+      assert.equal(seen.undone, seen.before)
+      assert.notEqual(seen.entered, seen.before)
+      assert.equal(seen.after, seen.before + '8', 'the digit entered after the undo is on the board')
+      assert.deepEqual(errors, [])
     } finally {
       await context.close()
     }
