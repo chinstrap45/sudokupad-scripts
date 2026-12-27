@@ -9,7 +9,7 @@ import { puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { plant, openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
-import { readUntil, settle, SETTLE_MS } from '../settle.mjs'
+import { readUntil, settle, stable, SETTLE_MS } from '../settle.mjs'
 
 const { REDRAW_WAIT_MS } = createRequire(import.meta.url)('../../src/large-puzzle-tools/large-puzzle-tools.js')
 /** @typedef {import('../session.mjs').Script} Script */
@@ -947,6 +947,34 @@ it('a press before the map\'s first picture keeps the clues outside the grid in 
       const [grid, area] = [await gridRect(p), await windowArea(p)]
       return grid.left - area.left <= cellPx + TOLERANCE_PX && grid.top - area.top <= cellPx + TOLERANCE_PX && grid.left > area.left
     }, true), 'one cell of clues at most, after the picture')
+  } finally {
+    await context.close()
+  }
+})
+
+it('a press before the board shows the last zoom puts it where a press after it does', async () => {
+  const { context, p } = await openWith(browser(), [SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant(DEFAULTS) })
+  try {
+    await openLarge(p, 'minimap-late-zoom')
+    await zoomToMap(p, 1)
+    await pictureDrawn(p)
+    // SudokuPad draws a zoom up to a frame or two after the wheel: here once the press is over, so the test does not have to hit that moment.
+    await p.evaluate(() => {
+      const lp = Framework.features.largepuzzle
+      const stock = lp.updateTransform
+      lp.updateTransform = () => {}
+      Object.assign(window, { __drawZoom: () => { lp.updateTransform = stock; lp.updateTransform() } })
+    })
+    const zoom = await zoomLevel(p)
+    await p.mouse.wheel(0, -100)
+    assert.equal(await settle(async () => (await zoomLevel(p)) > zoom, true), true, 'the wheel zooms in')
+    await pressCorner(p, [0, 0])
+    await p.evaluate(() => /** @type {any} */ (window).__drawZoom())
+    const corner = async () => { const { left, top } = await gridRect(p); return [left, top] }
+    const early = await stable(corner)
+    await pressCorner(p, [0, 0])
+    const late = await stable(corner)
+    assert.ok(early.every((px, i) => Math.abs(px - late[i]) <= TOLERANCE_PX), `the board's corner at ${early}, and at ${late} after a second press`)
   } finally {
     await context.close()
   }

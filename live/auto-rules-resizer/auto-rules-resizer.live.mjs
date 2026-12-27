@@ -1499,22 +1499,16 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     const box = await p.locator(FONT_BUTTON(step)).boundingBox()
     await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await p.mouse.down()
-    const sizes = []
-    const state = { reading: true }
-    const sampling = (async () => {
-      while (state.reading) {
-        sizes.push(await fontPx(p))
-        await p.waitForTimeout(50)
-      }
-    })()
-    try {
-      await release(p, box)
-    } finally {
-      state.reading = false
-      await sampling
-    }
-    return sizes
+    await release(p, box)
   }
+  // Every size the pane takes from here on, each read in the page as its step ends: reads from outside can miss a step.
+  const logSizes = (p) => p.evaluate(() => {
+    const rules = document.querySelector('.puzzle-rules')
+    const size = () => parseFloat(window.getComputedStyle(rules).fontSize)
+    window.__sizes = [size()]
+    new window.MutationObserver(() => window.__sizes.push(size())).observe(rules, { attributes: true, attributeFilter: ['style'] })
+  })
+  const loggedSizes = async (p) => (await p.evaluate(() => window.__sizes)).map(asExpected)
 
   const barTop = (p) => p.evaluate((bar) => Math.round(document.querySelector(bar).getBoundingClientRect().top), FONT_BAR)
   const paneTop = async (p) => Math.round((await pane(p)).top)
@@ -1597,13 +1591,16 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
           return set.call(this, key, ...rest)
         }
       })
-      const sizes = await holdFont(plain.p, 1, async (p) => {
+      await logSizes(plain.p)
+      await holdFont(plain.p, 1, async (p) => {
         await p.waitForTimeout(1000)
         await p.mouse.up()
       })
       const held = await stable(() => fontPx(plain.p))
+      const sizes = await loggedSizes(plain.p)
+      assert.equal(sizes.at(-1), held, 'the log ends at the size held')
       assert.ok(held > plain.font + 1, `the font grew by more than 1 px: ${plain.font} to ${held}: ${sizes}`)
-      for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] - sizes[i - 1] <= 1 + 1e-6, `a step of more than 1 px at sample ${i}: ${sizes}`)
+      for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] - sizes[i - 1] <= 1 + 1e-6, `a step of more than 1 px at size ${i}: ${sizes}`)
       await plain.p.waitForTimeout(500)
       assert.equal(await fontPx(plain.p), held, 'no growth after the release')
       assert.equal(await plain.p.evaluate(() => window.__saves), 1, 'one save for the whole hold')
