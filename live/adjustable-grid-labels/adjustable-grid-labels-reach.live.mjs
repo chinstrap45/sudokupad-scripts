@@ -208,10 +208,16 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     await p.evaluate(() => Framework.setSetting('hidebgimage', false))
     await picture.waitFor({ state: 'attached' })
     assert.equal(await settle(topBandFoot, -16), -16, 'shown for the first time')
+    // SudokuPad's own `loadBgImage` fetches a picture, then adds it even when Hide Background Image was switched on during the fetch. So each load's picture is waited for before it is hidden; the last puzzle's
+    // is gone by the time the load returns.
+    const loadWithPicture = async (puzzle) => {
+      await loadInPlace(p, puzzle.id, { source: await puzzleIdFor(p, puzzle) })
+      await picture.waitFor({ state: 'attached' })
+    }
     // Loaded in the tab, the first with art far out: its board without labels is bigger, and the second's is not.
     const far = { ...withPicture('labels-reach-far'), underlays: [{ center: [-1.5, 4.5], width: 1, height: 1, backgroundColor: '#ff8080' }] }
     for (const { puzzle, foot } of [{ puzzle: far, foot: -144 }, { puzzle: withPicture('labels-reach-near'), foot: -16 }]) {
-      await loadInPlace(p, puzzle.id, { source: await puzzleIdFor(p, puzzle) })
+      await loadWithPicture(puzzle)
       await p.evaluate(() => Framework.setSetting('hidebgimage', true))
       await picture.waitFor({ state: 'detached' })
       await p.evaluate(() => Framework.setSetting('hidebgimage', false))
@@ -221,7 +227,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     // With the labels off the picture is SudokuPad's own, sized to the puzzle that is open.
     await p.locator(BUTTON).click()
     await p.locator('#adjustable-grid-labels').waitFor({ state: 'detached' })
-    await loadInPlace(p, 'labels-reach-far-off', { source: await puzzleIdFor(p, { ...far, id: 'labels-reach-far-off' }) })
+    await loadWithPicture({ ...far, id: 'labels-reach-far-off' })
     await p.evaluate(() => Framework.setSetting('hidebgimage', true))
     await picture.waitFor({ state: 'detached' })
     await p.evaluate(() => Framework.setSetting('hidebgimage', false))
