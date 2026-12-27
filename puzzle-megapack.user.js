@@ -8529,7 +8529,7 @@ ${stack}`;
     for (const link of links) {
       if (seen.has(link)) continue;
       seen.add(link);
-      if (!isPuzzleLink(link)) continue;
+      if (!isPuzzleLink(link) || !link.textContent.trim()) continue;
       const preview = insertPreview(link);
       if (!preview) continue;
       showPreview(link, preview, { rank: linksSeen++, clicked: false, near: () => isNearScreen(link) });

@@ -1,5 +1,6 @@
 .claude/worktrees/
 .scratch/
+live-results/
 node_modules/
 *.orig
 *.log
