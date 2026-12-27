@@ -1,4 +1,5 @@
 // What Puzzle History's live files share.
+import assert from 'node:assert/strict'
 import { GM_PREFIX } from '../session.mjs'
 
 /** @typedef {import('playwright').Page} Page */
@@ -7,6 +8,15 @@ import { GM_PREFIX } from '../session.mjs'
 export const EMPTY_PAGE = 'https://sudokupad.app/puzzle-history-empty'
 /** @param {Page} p */
 export const serveEmptyPage = (p) => p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
+
+export const RESTORE_DIALOG = 'dialog.puzzle-history-restore'
+// Longer than the script waits before it opens an offer: a "nothing happened" window.
+const OFFER_WOULD_SHOW_MS = 600
+/** @param {Page} p */
+export async function offersNothing (p) {
+  await p.waitForTimeout(OFFER_WOULD_SHOW_MS)
+  assert.equal(await p.locator(RESTORE_DIALOG).count(), 0)
+}
 
 // Leaves first: SudokuPad saves and Puzzle History copies on the way out. Then the browser loses the site's data and keeps Tampermonkey's.
 /** @param {Page} p */

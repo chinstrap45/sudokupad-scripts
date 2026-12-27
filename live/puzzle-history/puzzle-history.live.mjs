@@ -15,11 +15,10 @@ import { settle, SETTLE_MS } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
 import { imagePixels } from '../pixels.mjs'
 import { assertNoBar, WELCOME_BAR } from '../welcome-bar.mjs'
-import { EMPTY_PAGE, leaveAndClear, serveEmptyPage } from './puzzle-history-fixtures.mjs'
+import { EMPTY_PAGE, leaveAndClear, offersNothing, RESTORE_DIALOG as RESTORE, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 
-const RESTORE = 'dialog.puzzle-history-restore'
 const CLASSIC_GIVENS_BUT_ONE = [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]])
 const LMD_PAGE = 'https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SYN'
 // Not a puzzle page, though served the same content.
@@ -689,9 +688,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await open('first')
     assert.equal(await settle(() => copiedReplay(p, 'first'), replay), replay)
     assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
-    // The offer is made as the script starts, so by now it would be up: a "nothing happened" window.
-    await p.waitForTimeout(500)
-    assert.equal(await p.locator(RESTORE).count(), 0)
+    await offersNothing(p)
   }))
 })
 
@@ -1257,9 +1254,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
       await open('first')
       // SudokuPad drops the last action of a replay of selections alone, so three clicks leave two entries, which it saves.
       if (visit < 2) for (const col of [5, 6, 7]) await clickCell(p, 5, col)
-      // The offer is made as the script starts: a "nothing happened" window.
-      await p.waitForTimeout(500)
-      assert.equal(await p.locator(RESTORE).count(), 0)
+      await offersNothing(p)
       await saveAndCopy(p)
     }
     assert.equal((await gmKeysOf(p, 'first')).includes('progress_history-first'), false)
@@ -1282,9 +1277,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await p.locator(RESTORE).getByRole('button', { name: 'Keep current' }).click()
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
-    // The offer opens a while after the page loads: a "nothing happened" window.
-    await p.waitForTimeout(500)
-    assert.equal(await p.locator(RESTORE).count(), 0)
+    await offersNothing(p)
     await openDialog(p)
     await loadFile(p, text)
     await p.locator(ROWS).first().waitFor()
