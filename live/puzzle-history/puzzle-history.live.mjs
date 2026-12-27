@@ -256,7 +256,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const [searchStop, saveAll, loadFile, recent, inProgress, solved, notKnown, older, sort, pick, row, help, close] = stops
     assert.match(pick, /^Select .*live attack/)
     assert.deepEqual([searchStop, saveAll, loadFile, recent, inProgress, solved, notKnown, older, sort, help, close.trim()],
-      ['Search title or setter', 'Save all', 'Load a file', 'Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older0', 'Sort by', 'Help', 'Close'])
+      ['Search title or setter', 'Save all', 'Load a file', 'Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older0', 'Sort by', 'Help: the Puzzle History page', 'Close'])
     assert.match(row, /live attack/)
     await p.locator(`${TAB}`).nth(4).focus()
     await p.keyboard.press('Enter')
