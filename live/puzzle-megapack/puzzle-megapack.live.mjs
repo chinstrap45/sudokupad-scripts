@@ -22,7 +22,7 @@ const MEGAPACK_NAME = "ChinStrap's Puzzle Megapack"
 // Tampermonkey's menu, as the harness records it (`withGmStorage`).
 const pressMenu = (p) => p.evaluate((label) => /** @type {any} */ (window).__gmMenu[label](), MENU_LABEL)
 const DIALOG = '#megapack-dialog'
-// The link back to the homepage, which a click opens in a new tab and a key press does too, and the dialog stays as it was (#2197).
+// The link back to the homepage, which a click opens in a new tab and a key press does too (#2197); each caller checks the switches stay as ticked.
 const checkHomepageLink = async (p, link) => {
   assert.equal(await link.getAttribute('href'), HOMEPAGE_URL)
   assert.equal(await link.getAttribute('target'), '_blank')
