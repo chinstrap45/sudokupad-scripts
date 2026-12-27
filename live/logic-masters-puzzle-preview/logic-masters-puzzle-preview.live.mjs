@@ -44,9 +44,9 @@ assert.ok(SOURCE.includes(BOX_LINE), `${BOX_LINE} is not in the script, so BOX_P
 
 // The portal's menu holds links that match `zeigen.php` and are not puzzles.
 const MENU_LINKS = ['/Raetselportal/Raetsel/zeigen.php', 'Raetsel/zeigen.php?id=', 'Raetsel/kommentarezeigen.php?id=7', 'Raetsel/loeserzeigen.php?id=7']
-const portalHtml = (links, rowHeight) => `<!doctype html><meta charset="utf-8"><body style="margin:0"><nav>${MENU_LINKS.map((href) => `<a href="${href}">menu</a>`).join('')}</nav>${
+const portalHtml = (links, rowHeight, extraRows) => `<!doctype html><meta charset="utf-8"><body style="margin:0"><nav>${MENU_LINKS.map((href) => `<a href="${href}">menu</a>`).join('')}</nav>${
   Array.from({ length: links }, (_, i) => `<div style="${rowHeight ? `height:${rowHeight}px` : ''}"><a href="Raetsel/zeigen.php?id=${i + 1}">Puzzle ${i + 1}</a></div>`).join('')
-}</body>`
+}${extraRows}</body>`
 const puzzleHtml = (id) => `<!doctype html><meta charset="utf-8"><body><img src="bild.php?data=synthetic-${id}"></body>`
 const svg = ({ width, height }) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#888"/></svg>`
 
@@ -58,7 +58,7 @@ const browser = useBrowser()
 
 // `failPages` and `failImages` map an id to how its request fails (`drop` the connection, or an HTTP status), until the test deletes the id; `scrollAfter` is a time in ms after which the page jumps to its end.
 // `profile` is the folder a later session finds again, or null. `rowHeight` 0 is a row as tall as what is in it; `picture` replaces the 1x1 PNG; `holdWrite` is a cache key the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
-async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS, failPages = {}, failImages = {}, scrollAfter = 0 } = {}) {
+async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS, failPages = {}, failImages = {}, scrollAfter = 0, extraRows = '' } = {}) {
   const context = profile
     ? await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
     : await browser().newContext({ ...PICTURE_CONTEXT, viewport: VIEWPORT })
@@ -67,7 +67,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.hostname !== HOST) { hits.aborted.push(url.href); return route.abort() }
-    if (url.pathname === '/Raetselportal/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: portalHtml(links, rowHeight) })
+    if (url.pathname === '/Raetselportal/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: portalHtml(links, rowHeight, extraRows) })
     hits.requested.push(url.pathname + url.search)
     const isPage = url.pathname.endsWith('/Raetsel/zeigen.php') && url.searchParams.get('id')
     const entry = { kind: isPage ? 'page' : 'image', id: (isPage ? url.searchParams.get('id') : url.searchParams.get('data') || '').replace('synthetic-', ''), start: Date.now(), end: 0 }
@@ -249,6 +249,21 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.equal(await page.$$eval('nav .puzzle-preview', (boxes) => boxes.length), 0)
     assert.equal(await page.$$eval('.puzzle-preview', (boxes) => boxes.length), LINK_COUNT)
     assert.deepEqual(hits.requested.filter((path) => /zeigen\.php/.test(path) && !/^\/Raetselportal\/Raetsel\/zeigen\.php\?id=\d+$/.test(path)), [])
+  })
+
+  it('a puzzle link that holds only a picture gets no box, no request and no style on its parent, and one with text beside its picture keeps its preview', async () => {
+    const picture = '<img src="bilder/portal.png" width="60" height="60">'
+    const { page, hits, errors } = await session(null, {
+      links: 2,
+      rowHeight: 0,
+      extraRows: `<div class="rp_schnell"><a href="Raetsel/zeigen.php?id=3">\n${picture}\n</a></div><div><a href="Raetsel/zeigen.php?id=4">${picture} Puzzle 4</a></div>`
+    })
+    await waitForShown(page, 3, 30000)
+    assert.deepEqual(await page.$$eval('.puzzle-preview', (boxes) => boxes.map((box) => box.parentElement.querySelector('a').textContent.trim())), ['Puzzle 1', 'Puzzle 2', 'Puzzle 4'])
+    assert.equal(await page.$eval('.rp_schnell', (row) => row.getAttribute('style')), null)
+    await quiet(QUIET_MS) // nothing more is fetched in this time
+    assert.deepEqual(hits.pages, ['1', '2', '4'])
+    assert.deepEqual(errors, [])
   })
 
   it("each preview picture's alt text names its link's puzzle", async () => {
