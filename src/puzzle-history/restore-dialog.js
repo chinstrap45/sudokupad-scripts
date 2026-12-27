@@ -129,7 +129,12 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     if (awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved) answers[answer]()
     else loadWhatIsSaved()
   }
-  channel.onmessage = feature.bind(({ data }) => { if (data === puzzleId) loadWhatIsSaved() })
+  // A window behind another loads once the player comes to it: loaded now, it would hold a board that goes old while the other plays on, and save that as it is left.
+  channel.onmessage = feature.bind(({ data }) => {
+    if (data !== puzzleId) return
+    if (document.hasFocus()) loadWhatIsSaved()
+    else window.addEventListener('focus', loadWhatIsSaved, { signal })
+  })
   const stop = feature.bind((/** @type {any} */ event) => {
     if (!dialog.isConnected) return
     event.stopImmediatePropagation()

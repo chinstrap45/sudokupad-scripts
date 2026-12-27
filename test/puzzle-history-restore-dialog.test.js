@@ -49,7 +49,8 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
   const counters = { reloads: 0, saves: 0, stops: 0 }
   /** @type {any} */
   const puzzle = { puzzleId: 'abc', saveProgress () { counters.saves++ }, throttledSaveProgress: { stop () { counters.stops++ } }, on: (_, fn) => { puzzle.load = fn }, load () {} }
-  page.document = { createElement: element, getElementById: () => null, head: element(), body: { append: (el) => open.add(el) } }
+  const focus = { here: true }
+  page.document = { hasFocus: () => focus.here, createElement: element, getElementById: () => null, head: element(), body: { append: (el) => open.add(el) } }
   // Without a grid the moves cannot be played on a board, so there are no counts and no pictures.
   page.Framework = { app: { puzzle } }
   Object.assign(page.window, {
@@ -78,6 +79,7 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
   }
   return {
     backups,
+    focus,
     puzzle,
     counters,
     skipped,
@@ -161,6 +163,18 @@ test('an answer in another window loads the page again, without a save and with 
   // A press made before the page has gone.
   for (const answer of ['restore', 'keep']) press(answer)
   assert.deepEqual([siteHas()[0], backups.dismissedTime(KEY), counters.reloads], [NEW_PLAY, 0, 3])
+})
+
+test('answered in another window while the player is there, the page waits for the player, and saves nothing until then', async (t) => {
+  const { show, puzzle, counters, focus, fire, backups, anotherWindowSays } = await openPage(t)
+  show()
+  focus.here = false
+  backups.answerPending('abc')
+  anotherWindowSays('abc')
+  puzzle.saveProgress(true)
+  assert.deepEqual([counters.reloads, counters.saves], [0, 0])
+  fire('focus')
+  assert.equal(counters.reloads, 1)
 })
 
 for (const [what, change] of /** @type {[string, () => void][]} */ ([

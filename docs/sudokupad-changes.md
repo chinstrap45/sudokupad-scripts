@@ -15,7 +15,8 @@ A change the test cannot see is not listed: a write through another name for the
 `obj['x'] = ...`, and a call to a SudokuPad method that changes its state (`undoStack.pop()`, `replayStack.unshift()`). A `.wrap(` or
 `withOwnProperty(` call whose member is not a quoted name makes the test throw. `types/sudokupad.d.ts` lists the members the scripts
 only read. `color-by-digit.user.js` is frozen and left out.
-Puzzle History writes nothing, but its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
+Puzzle History's restore dialog stops the save SudokuPad still waits to make (`throttledSaveProgress.stop()`), and to read what the fog of a
+board it draws has lifted from it puts that board in `Framework.app` for the length of one call. Its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
 them back before anything is painted. Large Puzzle Tools' minimap calls it too, and watches the board's SVG for changes other than that one's.
 Large Puzzle Tools' mark tiles put the attribute `data-large-puzzle-tools-tiled` on SudokuPad's own center and corner marks (`#cell-pencilmarks`, `#cell-candidates`) once a copy is drawn in a tile over the board, which a rule scoped to `#board #svgrenderer` switches off; the marks are neither replaced nor written to.
 Adjustable Grid Labels sets the size of SudokuPad's own background picture (its `x`, `y`, `width` and `height`) to the board's box without labels, when SudokuPad put it back as big as the board with them (#2230).
@@ -66,6 +67,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `pen-tool-extras.user.js` | pen tool | `selectedColor` | replaces | Lends the tool the pen of the line a drag started on, for the length of the drag's preview and send. |
 | `pen-tool-extras.user.js` | pen tool | `setSelectedColor` | replaces | Shows the pad page of the chosen pen, and saves the pen and, as the color number, `ToolPen_color`. |
 | `pen-tool-extras.user.js` | svg renderer prototype | `renderPen` | replaces | Draws the mark values and the arrow lines, which SudokuPad's `renderPen` has no case for. |
+| `puzzle-history.user.js` | `puzzle` | `saveProgress` | replaces | Saves nothing while the restore dialog waits for its answer, so leaving the page neither overwrites the save nor removes it. |
 | `text-anywhere.user.js` | `app` | `getToolNames` | replaces | Adds the text tool to the tool list for the current event. |
 | `ui-tweaks.user.js` | color tool | `setPalette` | replaces | Renames a key SudokuPad cannot paint with, and writes the stylesheet rules for keys past its thirty after each palette change. |
 | `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |

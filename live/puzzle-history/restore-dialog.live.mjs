@@ -228,10 +228,14 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     }))
   }
 
-  // A window that is not told, as one the browser has put to sleep: what the first has played since is there after it, whatever is done in it and whichever is left last.
+  // A window behind another: what the first has played since is there after it, whatever is done in it and whichever is left last.
   /** @type {Record<string, (other: Page) => Promise<unknown>>} */
-  const untold = {
+  const behind = {
     'is left': async () => {},
+    'is come back to': async (other) => {
+      await Promise.all([other.waitForEvent('load'), other.evaluate(() => { window.dispatchEvent(new window.Event('focus')) })])
+      await startPuzzle(other)
+    },
     'presses Restore': pressRestore,
     // The press answers nothing: the page loads what the other has played.
     'presses Keep': async (other) => {
@@ -239,11 +243,11 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       await startPuzzle(other)
     }
   }
-  for (const [what, act] of Object.entries(untold)) {
+  for (const [what, act] of Object.entries(behind)) {
     for (const lastLeft of [0, 1]) {
-      it(`the first window's play is whole when a second one that is not told of its answer ${what}, the ${lastLeft === 0 ? 'first' : 'second'} left last`, () => withPage(async ({ p, url, window }) => {
+      it(`the first window's play is whole when a second one behind it ${what}, the ${lastLeft === 0 ? 'first' : 'second'} left last`, () => withPage(async ({ p, url, window }) => {
         await playAndLose(p, url)
-        const other = await window({ before: 'window.BroadcastChannel = class { postMessage () {} close () {} }' })
+        const other = await window({ before: 'document.hasFocus = () => false' })
         for (const each of [p, other]) {
           await goto(each, url)
           await each.locator(DIALOG).waitFor()
@@ -252,6 +256,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
         await shows(p, 3, ['kept'])
         await typeRow(p, 0, [3, 4, 5])
         await save(p)
+        assert.deepEqual(await offered(other), ['restore-one'], 'it waits for the player')
         await act(other)
         if (what !== 'is left') await shows(other, 6, ['kept'])
         const windows = [p, other]
@@ -273,6 +278,28 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await pressRestore(p)
     await shows(p, 3, ['kept'])
   }, { expectedSkips: [/pictures in the restore dialog/] }))
+
+  it('with the browser\'s storage full Restore says so and changes nothing, and works once there is room', () => withPage(async ({ p, url }) => {
+    await playAndLose(p, url)
+    await goto(p, url)
+    await p.locator(DIALOG).waitFor()
+    const before = await siteData(p)
+    await p.evaluate(() => {
+      let filler = ''
+      for (let size = 2 ** 22; size >= 1; size /= 2) {
+        try {
+          window.localStorage.setItem('filler', filler + 'x'.repeat(size))
+          filler += 'x'.repeat(size)
+        } catch {}
+      }
+    })
+    await button(p, 'Restore backup').click()
+    await p.locator(`${DIALOG} [role="alert"]`, { hasText: 'Not restored: the browser has no room.' }).waitFor()
+    await p.evaluate(() => window.localStorage.removeItem('filler'))
+    assert.deepEqual(await siteData(p), before)
+    await pressRestore(p)
+    await shows(p, 3, ['kept'])
+  }))
 
   const RED = [221, 34, 34]
   it('a picture shows what the fog of its own board has lifted from, and nothing under it', () => withPage(async ({ p, url }) => {

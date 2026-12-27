@@ -147,7 +147,7 @@ The full reference, with the page attributes that name the r1c1 cell, is [docs/a
 
 ### Puzzle History
 
-It keeps a backup copy of each puzzle's saved progress and Text Anywhere's notes in Tampermonkey's storage, and offers it back when a puzzle opens with its progress gone. A button by the timer opens a list of the puzzles you have played, with a picture of each board, in tabs, with a search and a sort. Remove puzzles from it, or save them to a file and load the file in another browser.
+It keeps a backup copy of each puzzle's saved progress and Text Anywhere's notes in Tampermonkey's storage, and when a puzzle opens with its progress gone shows the board now beside the backup, for you to restore the backup or keep what is there. A button by the timer opens a list of the puzzles you have played, with a picture of each board, in tabs, with a search and a sort. Remove puzzles from it, or save them to a file and load the file in another browser.
 
 **Changing to the Puzzle Megapack:** its Puzzle History keeps a list of its own, and removing the separate script deletes the old list and its backups. Use **Save all** in the separate script first, then **Load a file** in the Megapack. If the Megapack already runs Puzzle History, switch it off there first, since the separate script stands aside for it. [The steps](docs/puzzle-history.md#moving-to-the-puzzle-megapack).
 

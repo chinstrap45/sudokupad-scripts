@@ -11979,7 +11979,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       else loadWhatIsSaved();
     };
     channel.onmessage = feature.bind(({ data }) => {
-      if (data === puzzleId) loadWhatIsSaved();
+      if (data !== puzzleId) return;
+      if (document.hasFocus()) loadWhatIsSaved();
+      else window.addEventListener("focus", loadWhatIsSaved, { signal });
     });
     const stop = feature.bind((event) => {
       if (!dialog.isConnected) return;
