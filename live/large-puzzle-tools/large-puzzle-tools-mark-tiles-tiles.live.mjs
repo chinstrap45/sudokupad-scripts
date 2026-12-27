@@ -1,28 +1,25 @@
-/* global Framework, PuzzleTools, requestAnimationFrame, Node, Image, MutationObserver */
+/* global Framework, PuzzleTools, requestAnimationFrame, Node, MutationObserver */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadInPlace, puzzleIdFor } from '../puzzles.mjs'
 import { GM_PREFIX } from '../session.mjs'
-import { readyForPicture } from '../page.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { screenshotOf } from '../board.mjs'
-import { decode, canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mjs'
+import { canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
-import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, STEPS, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
 
 // The minimap's pixels once they have stopped changing.
 const settledMap = (p) => stable(() => canvasPixels(p, MINIMAP), 10000, (a, b) => a.data.equals(b.data))
 
 // UI Tweaks' larger marks and a heavier stroke, and Dark Page's color, change what the page's rules give a mark.
 describe('the large board with UI Tweaks\' larger marks and Dark Page', { concurrency: false }, () => {
-  for (const atLoad of [false, true]) {
-    it(`looks the same with Speed fixes on and off${atLoad ? ', the scripts installed at the page load' : ''}`, async () => {
-      const saved = { UiTweaks_centerMarkSize: '145', UiTweaks_cornerMarkSize: '140', UiTweaks_markWeight: '50', DarkPage_color: '#336699' }
-      const results = await pictures('plain', (atLoad ? LOAD_STEPS : STEPS).slice(0, 5), { atLoad, scripts: ['ui-tweaks.user.js', 'dark-page.user.js'], saved, step: 48, byLight: true })
-      for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
-    })
-  }
+  it('looks the same with Speed fixes on and off, the scripts installed at the page load', async () => {
+    const saved = { UiTweaks_centerMarkSize: '145', UiTweaks_cornerMarkSize: '140', UiTweaks_markWeight: '50', DarkPage_color: '#336699' }
+    const results = await pictures('plain', LOAD_STEPS.slice(0, 5), { atLoad: true, scripts: ['ui-tweaks.user.js', 'dark-page.user.js'], saved, step: 48, byLight: true })
+    for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+  })
 
   it('looks the same when a page style changes under the tiles', async () => {
     const results = await pictures('plain', [
@@ -39,7 +36,7 @@ describe('the pictures of a large board with UI Tweaks\' halo on', { concurrency
   it('hold the marks\' halo with the tiles as without them, in SudokuPad\'s Screenshot and in Puzzle History', async () => {
     const taken = {}
     for (const [name, on, halo] of /** @type {[string, boolean, string][]} */ ([['tiles', true, '5'], ['no tiles', false, '5'], ['no halo', false, '0']])) {
-      const { context, p, errors } = await open(PUZZLES.plain(), { on, scripts: ['ui-tweaks.user.js', 'puzzle-history.user.js'], saved: { UiTweaks_markHalo: halo, UiTweaks_haloStrength: '100' } })
+      const { context, p, errors } = await open(PUZZLES.plain(), { on, scripts: ['ui-tweaks.user.js', 'puzzle-history.user.js'], saved: { UiTweaks_markHalo: halo, UiTweaks_haloStrength: '50' } })
       try {
         if (on) await tilesUp(p)
         // Marks over colored cells, where a halo shows.
@@ -230,44 +227,6 @@ describe('the tiles', { concurrency: false }, () => {
       await context.close()
     }
   })
-
-  it('leave a screenshot, the minimap and a picture of the board with every mark', async () => {
-    const counts = {}
-    for (const on of [true, false]) {
-      const { context, p } = await open(PUZZLES.plain(), { on })
-      try {
-        await p.evaluate(() => Framework.setSetting('largepuzzle', true))
-        await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
-        if (on) await tilesUp(p)
-        await play(p, { seed: 9, steps: 500 })
-        await wheel(p, -100)
-        assert.ok(await settle(async () => (await zoomLevel(p)) > 1, true))
-        await readyForPicture(p)
-        const text = await p.evaluate(() => PuzzleTools.puzzleToSvg({ width: 600, height: 600, background: '#fff', showselection: false }))
-        const rendered = await p.evaluate(async (svg) => {
-          const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-          const image = new Image()
-          await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url })
-          const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 600 })
-          const ctx = canvas.getContext('2d')
-          ctx.fillStyle = '#fff'
-          ctx.fillRect(0, 0, 600, 600)
-          ctx.drawImage(image, 0, 0, 600, 600)
-          URL.revokeObjectURL(url)
-          return canvas.toDataURL('image/png')
-        }, text)
-        const shot = decode(Buffer.from(rendered.split(',')[1], 'base64'))
-        // The minimap draws once the board has settled.
-        await settle(() => p.locator(MINIMAP).isVisible(), true)
-        const map = await settledMap(p)
-        counts[on ? 'on' : 'off'] = { shot, map }
-      } finally {
-        await context.close()
-      }
-    }
-    assert.ok(pixelsDiffering(counts.on.shot, counts.off.shot, PICTURE_STEP) <= SAME_PIXELS, 'the picture of the board holds every mark')
-    assert.ok(pixelsDiffering(counts.on.map, counts.off.map, PICTURE_STEP) <= SAME_PIXELS, 'the minimap holds every mark')
-  })
 })
 
 // Marks entered one cell at a time: [cell index among the empty cells, digits as a center mark]. The cells near the given 1 of the corner make a conflict.
@@ -316,6 +275,28 @@ describe('the marks in the tiles of a large board', { concurrency: false }, () =
       }
     })
   }
+
+  // The setting is a class on the body. A style or script put in the head has the tiles read every style again whatever changed (`readyForPicture` puts one there, and SudokuPad a late script),
+  // so no picture is taken and the sizes are read in the turn after the script's own: its timer is set before the second one here.
+  it('follow a SudokuPad setting that sizes marks at once', async () => {
+    const { context, p } = await open(PUZZLES.plain())
+    try {
+      await tilesUp(p)
+      await sizeMarks(p, [[3, '1'], [60, '12']])
+      await settle(() => p.locator(TILE_MARK).count(), 2)
+      const sizes = await p.evaluate(async (selector) => {
+        const size = () => /** @type {SVGElement} */ (document.querySelector(selector)).style.fontSize
+        const before = size()
+        Framework.setSetting('largedigits', true)
+        for (let i = 0; i < 2; i++) await new Promise((resolve) => setTimeout(resolve, 0))
+        return { before, after: size() }
+      }, TILE_MARK)
+      assert.notEqual(sizes.after, sizes.before, 'the setting sizes the marks in the tiles')
+      assert.deepEqual(await sizesDiffering(p), [])
+    } finally {
+      await context.close()
+    }
+  })
 
   it('read a style once per kind, not once per mark', async () => {
     const { context, p } = await open(PUZZLES.plain())

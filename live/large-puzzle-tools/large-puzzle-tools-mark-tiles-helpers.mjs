@@ -1,12 +1,13 @@
 /* global Framework, requestAnimationFrame */
 // What the files `large-puzzle-tools-mark-tiles*.live.mjs` share (#2120): the made-up puzzles, `open`, `pictures` and their helpers. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
 import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
-import { decode, pixelsDiffering } from '../pixels.mjs'
-import { settle, stable } from '../settle.mjs'
+import { canvasPixels, decode, pixelsDiffering } from '../pixels.mjs'
+import { SETTLE_MS, settle, stable } from '../settle.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 
@@ -14,7 +15,8 @@ const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const SPEED_FIXES_KEY = 'LargePuzzleTools_speedFixes'
 export const TILES = '#large-puzzle-tools-tiles'
 export const TILE_MARK = `${TILES} .large-puzzle-tools-mark`
-export const MINIMAP = '#large-puzzle-tools-minimap canvas'
+const MAP = '#large-puzzle-tools-minimap'
+export const MINIMAP = `${MAP} canvas`
 const browser = useBrowser()
 
 // Made-up puzzles only: a 24x24 grid (two tiles each way) in 4x6 boxes, plain and with fog.
@@ -75,13 +77,17 @@ export const givenMarks = (p) => p.evaluate(() => {
   }
 })
 
-// Waits for a board to be quiet and takes a picture of it.
-async function board (p) {
+// Waits for a board to be quiet and takes a picture of the window, a PNG. Not of `#board`: zoomed in it is larger than the window, and on a busy machine Chromium now and then draws a
+// picture larger than the window wrong: without the icons of SudokuPad's small buttons, without the minimap's canvas, or with some marks a pixel to the side (#2222).
+async function pictureOfWindow (p) {
   // A wheel or a resize moves the board a little later (SudokuPad throttles them).
   await stable(async () => [await p.locator('#board').getAttribute('style'), await p.locator('#board').boundingBox()])
   await readyForPicture(p)
+  // The minimap lies over the board, and its first picture comes only once the board has been still for a while. A canvas nothing is drawn on is transparent.
+  if (await p.locator(MAP).isVisible()) assert.equal(await settle(async () => (await canvasPixels(p, MINIMAP)).data[3], 255, SETTLE_MS, Infinity), 255, 'the minimap has its picture')
   await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  return decode(await p.locator('#board').screenshot({ animations: 'disabled', caret: 'hide' }))
+  // SudokuPad's controls lie over the zoomed board: without them the marks there are compared too.
+  return p.screenshot({ animations: 'disabled', caret: 'hide', style: '#controls, #controls * { visibility: hidden !important; }' })
 }
 
 export const tilesUp = async (p) => assert.equal(await settle(() => p.evaluate((selector) => document.querySelectorAll(selector).length > 0, TILES), true), true, 'the tiles come up')
@@ -130,9 +136,9 @@ export async function pictures (name, steps, { scripts = [], saved = {}, viewpor
       for (const [label, step] of steps) {
         await step(p)
         if (on && label !== 'start') await tilesDraw(p, label)
-        const picture = await board(p)
-        taken.push([label, picture, await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])])
-        if (DUMP) await p.locator('#board').screenshot({ path: `${DUMP}/${name}-${scripts.length}-${on ? 'on' : 'off'}-${label.replace(/\W+/g, '-')}.png` })
+        const png = await pictureOfWindow(p)
+        taken.push([label, decode(png), await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])])
+        if (DUMP) writeFileSync(`${DUMP}/${name}-${scripts.length}-${on ? 'on' : 'off'}-${label.replace(/\W+/g, '-')}.png`, png)
       }
       assert.deepEqual(errors, [])
       out[on ? 'on' : 'off'] = taken
@@ -153,7 +159,7 @@ export const STEPS = [
   ['saved progress reopened', (p) => p.evaluate(async () => { const { puzzle } = Framework.app; const progress = puzzle.getProgress(); puzzle.resetPuzzle(); await puzzle.loadProgress(progress) })],
   ['undo', (p) => p.evaluate(() => { for (let i = 0; i < 40; i++) Framework.app.act({ type: 'undo' }) })],
   ['redo', (p) => p.evaluate(() => { for (let i = 0; i < 25; i++) Framework.app.act({ type: 'redo' }) })],
-  // The batches leave the board a thousandth of a pixel off in one of the two pages, and that picture a pixel larger: it goes to a whole pixel (#2083).
+  // The batches leave the board a thousandth of a pixel off in one of the two pages, which can paint its marks a pixel to the side: it goes to a whole pixel (#2083).
   ['zoom in', async (p) => { await wheel(p, -100); await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = lp.panPos.map(Math.round); lp.updateTransform() }) }],
   ['pan', (p) => p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 120, lp.panPos[1] - 80]; lp.updateTransform() })],
   ['zoom out', (p) => wheel(p, 100, 12)],
@@ -172,7 +178,7 @@ export const LOAD_STEPS = STEPS.map((step) => step[0] === 'saved progress reopen
 // Pictures at full zoom match; zoomed out only the edges' shading may differ, by a few pixels.
 export const SAME_PIXELS = 40
 
-// UI Tweaks' halo is drawn in the tiles, under the marks (#2003): the page looks as it does with UI Tweaks alone (Speed fixes off), at each halo size and strength limit.
+// UI Tweaks' halo is drawn in the tiles, under the marks (#2003): the page looks as it does with UI Tweaks alone (Speed fixes off).
 export const UI_TWEAKS_HALO = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
 export const HALO_STEPS = [
   ...STEPS.slice(0, 7),

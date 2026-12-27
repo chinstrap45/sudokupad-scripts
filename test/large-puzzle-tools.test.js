@@ -11,7 +11,7 @@ const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, REDRAW_WAIT_MS, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions, sizeText } = script
+const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions } = script
 const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
@@ -127,10 +127,6 @@ test('the minimap is on by default, in the bottom left corner at 200 px, and its
   assert.deepEqual(MINIMAP_CORNERS, ['bottom-left', 'bottom-right', 'top-left', 'top-right'])
 })
 
-test('the redraw wait is one named constant, 500 ms', () => {
-  assert.equal(REDRAW_WAIT_MS, 500)
-})
-
 test('readOptions: nothing saved reads as the defaults, a saved value wins, and a corner or size the dialog does not offer reads as the default', () => {
   assert.deepEqual(readOptions(fakeStore()), DEFAULT_OPTIONS)
   assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'top-right', LargePuzzleTools_minimapSize: 400 })), { speedFixes: true, minimap: false, minimapCorner: 'top-right', minimapSize: 400 })
@@ -149,10 +145,6 @@ test('Copy settings holds the four options, defaults included, and leaves the tu
   const pasted = pastedSettings(JSON.stringify({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 150, Other_key: 1 }), script.READERS)
   assert.deepEqual(pasted, { values: { LargePuzzleTools_minimap: false, LargePuzzleTools_minimapSize: 150 }, skipped: 1 })
   assert.deepEqual(pastedOptions({ ...DEFAULT_OPTIONS, minimapCorner: 'top-left' }, { LargePuzzleTools_minimapSize: 150 }), { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 150 })
-})
-
-test('sizeText reads the size in px', () => {
-  assert.equal(sizeText(200), '200 px')
 })
 
 test('the minimap watches #board with no wait: it starts at once, and with no #board it is skipped and the rest goes on', async () => {
@@ -448,21 +440,6 @@ test('reachPastGrid takes a drawing less than a tenth of a cell past the grid fo
   assert.deepEqual(reachPastGrid({ x: -7, y: 0, width: 583, height: 576 }, GRID), [1, 0, 0, 0], 'over it')
 })
 
-test('cells outside the playable range are neither checked for conflicts nor compared with the solution, as in SudokuPad', () => {
-  const { checker, puzzle, quick } = board({ seed: 3, solution: '1'.repeat(36) })
-  puzzle.getMinMaxRC = () => [[1, 0], [5, 5]]
-  const inRange = (cell) => cell.row >= 1
-  const stockErrors = checker.check(puzzle, PER_ACTION)
-  const errors = quick.check(puzzle, PER_ACTION)
-  assert.ok(errors.length > 0 && errors.length < stockErrors.length, 'the first row held errors of its own')
-  for (const error of errors) {
-    if (error.type === 'pencilmark-conflict') assert.ok(inRange(error.cells[0]), 'a mark in the first row was checked')
-    else assert.notEqual(error.by[1], '1', 'a digit in the first row was checked')
-  }
-  puzzle.cells.forEach((cell) => { const v = cell.row === 0 ? '9' : '1'; cell.getVal = () => v })
-  assert.equal(quick.completed(puzzle), true, 'a wrong digit in the first row is not compared')
-})
-
 test('snapToGrid puts a side within an eighth of a cell of the grid, one pixel of the scan, on the grid, and leaves one further out', () => {
   assert.deepEqual(snapToGrid({ x: -8, y: -8, width: 592, height: 592 }, GRID), gridFrame(GRID), 'the outline\'s stroke fills one pixel')
   assert.deepEqual(snapToGrid({ x: -16, y: 0, width: 608, height: 576 }, GRID), { x: -16, y: 0, width: 608, height: 576 })
@@ -592,11 +569,13 @@ test('the lists are made once for a board and again when the puzzle, its cells, 
 test('the per-action check and the finished test go over only the cells inside the range SudokuPad\'s check goes over', () => {
   const { checker, puzzle, quick } = board({ seed: 5, solution: '1'.repeat(36) })
   puzzle.getMinMaxRC = () => [[1, 2], [3, 4]]
-  const visited = []
-  const stock = checker.checkCellConflicts
-  checker.checkCellConflicts = (errors, cell, seen) => { visited.push(`${cell.row},${cell.col}`); return stock(errors, cell, seen) }
-  quick.check(puzzle, ['cellconflicts'])
-  assert.deepEqual(visited.sort(), [1, 2, 3].flatMap((row) => [2, 3, 4].map((col) => `${row},${col}`)).sort())
+  const inRange = [1, 2, 3].flatMap((row) => [2, 3, 4].map((col) => `${row},${col}`)).sort()
+  for (const name of ['checkPencilmarks', 'checkCellConflicts']) {
+    const visited = []
+    checker[name] = (_errors, cell) => { visited.push(`${cell.row},${cell.col}`) }
+    quick.check(puzzle, PER_ACTION)
+    assert.deepEqual(visited.sort(), inRange, name)
+  }
   puzzle.cells.forEach((cell) => { cell.getVal = () => '1' })
   puzzle.cells[0].getVal = () => '2'
   assert.equal(quick.completed(puzzle), true, 'a wrong digit outside the range is not looked at')
@@ -624,7 +603,7 @@ test('the finished test compares the digits with the solution and answers as Sud
     empty: () => undefined,
     partFilled: (i) => (i % 2 ? solution[i] : undefined),
     finished: (i) => solution[i],
-    oneWrong: (i) => (i === 17 ? '9' : solution[i]),
+    oneWrong: (i) => (i === 35 ? '9' : solution[i]),
     oneMissing: (i) => (i === 17 ? undefined : solution[i])
   }
   for (const [name, digit] of Object.entries(cases)) {

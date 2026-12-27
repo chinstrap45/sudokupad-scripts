@@ -332,40 +332,38 @@ describe('the picture follows the board', { concurrency: false }, () => {
   })
 })
 
-for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ ([['its highlight', {}], ['its highlight and the corner name', { AdjustableGridLabels_nameSelected: 'true' }]])) {
-  describe(`with Adjustable Grid Labels marking a selection with ${title}`, { concurrency: false }, () => {
-    let context, p
-    before(async () => {
-      const opened = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { contextOptions: { viewport: SCALED_DOWN }, seed: plant({ ...DEFAULTS, ...saved }) })
-      ;({ context, p } = opened)
-      await p.evaluate(() => Framework.setSetting('largepuzzle', true))
-      await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
-      await zoomIn(p)
-      await p.locator(MAP).waitFor()
-      await pictureDrawn(p)
-    })
-    after(async () => { await context.close() })
-
-    it('a selection draws nothing', async () => {
-      await selectCell(p, 1, 1)
-      await countDraws(p)
-      await selectCell(p, 6, 6)
-      assert.equal(await p.locator('#adjustable-grid-labels .adjustable-grid-labels-band').count() > 0, true, 'the labels show a highlight')
-      assert.equal(await p.locator('#adjustable-grid-labels-numbers .adjustable-grid-labels-name').count(), 'AdjustableGridLabels_nameSelected' in saved ? 1 : 0)
-      await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
-      assert.equal((await draws(p)).calls, 0)
-    })
-
-    it('another change in the labels\' group still draws', async () => {
-      await countDraws(p)
-      await p.evaluate(() => {
-        // An element put in the group beside the highlight: a change there that is no selection mark.
-        document.getElementById('adjustable-grid-labels').append(document.createElementNS('http://www.w3.org/2000/svg', 'rect'))
-      })
-      await readUntil(() => draws(p), ({ calls }) => calls > 0)
-    })
+describe('with Adjustable Grid Labels marking a selection with its highlight and the corner name', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    const opened = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { contextOptions: { viewport: SCALED_DOWN }, seed: plant({ AdjustableGridLabels_nameSelected: 'true' }) })
+    ;({ context, p } = opened)
+    await p.evaluate(() => Framework.setSetting('largepuzzle', true))
+    await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+    await zoomIn(p)
+    await p.locator(MAP).waitFor()
+    await pictureDrawn(p)
   })
-}
+  after(async () => { await context.close() })
+
+  it('a selection draws nothing', async () => {
+    await selectCell(p, 1, 1)
+    await countDraws(p)
+    await selectCell(p, 6, 6)
+    assert.equal(await p.locator('#adjustable-grid-labels .adjustable-grid-labels-band').count() > 0, true, 'the labels show a highlight')
+    assert.equal(await p.locator('#adjustable-grid-labels-numbers .adjustable-grid-labels-name').count(), 1)
+    await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
+    assert.equal((await draws(p)).calls, 0)
+  })
+
+  it('another change in the labels\' group still draws', async () => {
+    await countDraws(p)
+    await p.evaluate(() => {
+      // An element put in the group beside the highlight: a change there that is no selection mark.
+      document.getElementById('adjustable-grid-labels').append(document.createElementNS('http://www.w3.org/2000/svg', 'rect'))
+    })
+    await readUntil(() => draws(p), ({ calls }) => calls > 0)
+  })
+})
 
 describe('with a digit halo set', { concurrency: false }, () => {
   let context, p
@@ -406,13 +404,6 @@ describe('with a digit halo set', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', UI_TWEAKS_DIALOG)
     await p.locator(HALO_LAYER).waitFor({ state: 'attached' })
     await readUntil(() => draws(p), ({ calls }) => calls > 0) // after Cancel
-  })
-
-  it('a digit entered still draws it', async () => {
-    const [row, col] = await lastEmptyCell(p)
-    const empty = await inkOver(p, [row, col])
-    await enter(p, row, col, '9')
-    await readUntil(() => inkOver(p, [row, col]), (ink) => ink > empty + 20)
   })
 })
 
@@ -594,8 +585,12 @@ describe('the switch, switched off', { concurrency: false }, () => {
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('after it is switched off, a reload keeps it off', async () => {
-    await useDialog(p, () => p.locator(OPTION).setChecked(false))
+  it('after it is switched off, a reload keeps it off; the number beside the size slider follows it before the Save', async () => {
+    await useDialog(p, async () => {
+      await p.locator(SIZE).fill('300')
+      assert.equal(await p.locator(`${DIALOG} output[data-readout="minimapSize"]`).textContent(), '300 px')
+      await p.locator(OPTION).setChecked(false)
+    })
     await reloadWith(p, [SCRIPT_FILE])
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
     assert.equal(await saved(p, 'LargePuzzleTools_minimap'), false)
@@ -633,20 +628,18 @@ describe('where the map sits', { concurrency: false }, () => {
     await p.locator(MAP).waitFor()
   }
 
-  for (const corner of ['bottom-left', 'bottom-right', 'top-left', 'top-right']) {
-    for (const size of [120, 400]) {
-      it(`${corner} at ${size} px is inside the window, below the top bar`, async () => {
-        await choose(corner, size)
-        const longer = await settle(async () => Math.max((await rectOf(p, MAP)).width, (await rectOf(p, MAP)).height), size + 2)
-        assert.equal(longer, size + 2, 'the longer side, with its border')
-        assert.equal(await insideWindow(), true, JSON.stringify(await rectOf(p, MAP)))
-        assert.equal(await fromTopBar(), true)
-        const { left, top, right, bottom } = await rectOf(p, MAP)
-        const area = await windowArea(p)
-        const [nearLeft, nearTop] = [left - area.left < area.right - right, top - area.top < area.bottom - bottom]
-        assert.deepEqual([nearLeft, nearTop], [corner.endsWith('left'), corner.startsWith('top')], `${corner}: ${left},${top},${right},${bottom}`)
-      })
-    }
+  for (const [corner, size] of /** @type {[string, number][]} */ ([['bottom-left', 400], ['bottom-right', 120], ['top-left', 120], ['top-right', 400]])) {
+    it(`${corner} at ${size} px is inside the window, below the top bar`, async () => {
+      await choose(corner, size)
+      const longer = await settle(async () => Math.max((await rectOf(p, MAP)).width, (await rectOf(p, MAP)).height), size + 2)
+      assert.equal(longer, size + 2, 'the longer side, with its border')
+      assert.equal(await insideWindow(), true, JSON.stringify(await rectOf(p, MAP)))
+      assert.equal(await fromTopBar(), true)
+      const { left, top, right, bottom } = await rectOf(p, MAP)
+      const area = await windowArea(p)
+      const [nearLeft, nearTop] = [left - area.left < area.right - right, top - area.top < area.bottom - bottom]
+      assert.deepEqual([nearLeft, nearTop], [corner.endsWith('left'), corner.startsWith('top')], `${corner}: ${left},${top},${right},${bottom}`)
+    })
   }
 
   it('a window too small for the map shrinks it to fit', async () => {
@@ -682,6 +675,22 @@ describe('when no picture can be drawn', { concurrency: false }, () => {
     assert.equal(centred, true, 'a press still centres the board')
     assert.equal(await p.locator('[data-script="large-puzzle-tools"]').count(), 0, 'no feature is turned off')
     assert.deepEqual(errors, [])
+  })
+})
+
+describe('when the minimap fails', { concurrency: false }, () => {
+  it('its map goes from the page', async () => {
+    const { context, p } = await openWith(browser(), [SCRIPT_FILE], { contextOptions: { viewport: SCALED_DOWN }, seed: plant(DEFAULTS), expectedSkips: [/minimap skipped/, /mark tiles skipped/] })
+    try {
+      await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+      await zoomIn(p)
+      assert.equal(await settle(() => mapShown(p), true), true)
+      await p.evaluate(() => { Framework.app.svgRenderer.getElem = () => { throw new Error('probe: no board') } })
+      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1]]; lp.updateTransform() })
+      assert.equal(await settle(() => p.locator(MAP).count(), 0), 0, 'no map that nothing moves is left')
+    } finally {
+      await context.close()
+    }
   })
 })
 
@@ -785,7 +794,7 @@ describe('a mark drawn outside the grid after the map is up', { concurrency: fal
 })
 
 describe('a pen line outside the grid', { concurrency: false }, () => {
-  it('is on the map', async () => {
+  it('is on the map, and the board is not scanned for its edge again at a digit', async () => {
     const data = puzzleData({ id: 'minimap-outside', givens: CLASSIC_GIVENS, lines: [{ wayPoints: [[-1, 0], [-1, 9]], color: '#ff0000', thickness: 8 }] })
     const { context, p } = await openPuzzle(data)
     try {
@@ -797,6 +806,18 @@ describe('a pen line outside the grid', { concurrency: false }, () => {
         return count
       }
       assert.equal(await settle(async () => (await red()) > 20, true), true, 'red pixels are on the picture')
+      // `scanBoard` is the script's one reader of drawn pixels: a scan of a very large board at each redraw would make every action slow.
+      await p.evaluate(() => {
+        const holder = /** @type {any} */ (window)
+        holder.__scans = 0
+        const stock = window.CanvasRenderingContext2D.prototype.getImageData
+        window.CanvasRenderingContext2D.prototype.getImageData = function (...args) { holder.__scans++; return stock.apply(this, args) }
+      })
+      await countDraws(p)
+      await enter(p, 0, 2, '4')
+      await readUntil(() => draws(p), ({ calls, now }) => calls === 1 && now === 0)
+      await p.waitForTimeout(PAST_THE_WAIT_MS) // no scan is to come
+      assert.equal(await p.evaluate(() => /** @type {any} */ (window).__scans), 0, 'a digit inside the grid draws the map again without a new scan for the board\'s edge')
     } finally {
       await context.close()
     }

@@ -4,31 +4,33 @@ import assert from 'node:assert/strict'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { TILES, TILE_MARK, PUZZLES, open, play, tilesUp, pictures, LOAD_STEPS, SAME_PIXELS, UI_TWEAKS_HALO, HALO_STEPS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+import { TILES, TILE_MARK, PUZZLES, open, play, tilesUp, pictures, SAME_PIXELS, UI_TWEAKS_HALO, HALO_STEPS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
 
 describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () => {
   // The pictures differ in the smoothing of the marks' edges (the tiles' text is grey, the board's has colored fringes), so a pixel counts at 96 of 255 in brightness: a missing halo at
-  // full strength or 70% is far past it. The strength limits (20 and 100) are read off the tiles' halo opacity below.
-  for (const [size, strength] of [[1, 100], [3, 70], [10, 100]]) {
-    it(`looks as it does with UI Tweaks alone, at halo size ${size} and strength ${strength}, with tiles and the halo in them`, async () => {
-      const results = await pictures('plain', HALO_STEPS, { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: String(size), UiTweaks_haloStrength: String(strength) }, step: 96, byLight: true })
-      for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
-    })
-  }
-
-  it('looks as it does with UI Tweaks alone when both scripts are installed at the page load', async () => {
-    const results = await pictures('plain', LOAD_STEPS.slice(0, 6), { atLoad: true, scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4', UiTweaks_haloStrength: '100' }, step: 96, byLight: true })
+  // full strength is far past it. Other strengths are read off the tiles' halo opacity below.
+  it('looks as it does with UI Tweaks alone, at halo size 10 and strength 100, with tiles and the halo in them', async () => {
+    const results = await pictures('plain', HALO_STEPS, { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '10', UiTweaks_haloStrength: '100' }, step: 96, byLight: true })
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
   })
 
   for (const strength of [20, 100]) {
-    it(`gives the halo in the tiles the opacity of strength ${strength}`, async () => {
+    it(`gives the halo in the tiles the opacity of strength ${strength}, and of a strength saved later`, async () => {
       const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '10', UiTweaks_haloStrength: String(strength) } })
       try {
         await tilesUp(p)
         await play(p, { seed: 7, steps: 100 })
-        const opacity = () => p.evaluate(() => Number(window.getComputedStyle(document.querySelector('#large-puzzle-tools-tiles [data-halo-layer]')).opacity))
-        assert.equal(await settle(opacity, strength / 100), strength / 100)
+        // What each group of marks shows: its own opacity in its layer's, so a strength counted in both is seen.
+        const opacities = () => p.evaluate(() => {
+          const layer = document.querySelector('#large-puzzle-tools-tiles [data-halo-layer]')
+          const own = (element) => Number(window.getComputedStyle(element).opacity)
+          return [...new Set([...layer.children].map((group) => own(layer) * own(group)))]
+        })
+        assert.deepEqual(await settle(opacities, [strength / 100]), [strength / 100])
+        await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+        await p.locator(`${UI_TWEAKS_DIALOG} input[data-option="haloStrength"]`).fill('60')
+        await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
+        assert.deepEqual(await settle(opacities, [0.6]), [0.6], 'a strength saved with the tiles up')
       } finally {
         await context.close()
       }

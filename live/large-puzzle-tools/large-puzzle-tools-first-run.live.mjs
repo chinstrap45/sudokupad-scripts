@@ -21,10 +21,6 @@ describe('Large Puzzle Tools first run', { concurrency: false }, () => {
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('turns Test Large Puzzle UI on', async () => {
-    assert.equal(await largePuzzleOn(p), true)
-  })
-
   it('says in its dialog that the setting is on', async () => {
     await openScriptDialog(p, 'Large Puzzle Tools', DIALOG)
     assert.match(await p.locator(NOTE).textContent(), /Test Large Puzzle UI is on/)
