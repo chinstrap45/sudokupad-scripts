@@ -7,7 +7,7 @@ import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, DIALOG, LABELS, MENU, openMenu, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, LABELS, MENU, openMenu, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
@@ -218,6 +218,15 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
       await picture.waitFor({ state: 'attached' })
       assert.equal(await settle(topBandFoot, foot), foot, `after a load of ${puzzle.id} in the tab`)
     }
+    // With the labels off the picture is SudokuPad's own, sized to the puzzle that is open.
+    await p.locator(BUTTON).click()
+    await p.locator('#adjustable-grid-labels').waitFor({ state: 'detached' })
+    await loadInPlace(p, 'labels-reach-far-off', { source: await puzzleIdFor(p, { ...far, id: 'labels-reach-far-off' }) })
+    await p.evaluate(() => Framework.setSetting('hidebgimage', true))
+    await picture.waitFor({ state: 'detached' })
+    await p.evaluate(() => Framework.setSetting('hidebgimage', false))
+    await picture.waitFor({ state: 'attached' })
+    assert.equal(Number(await picture.getAttribute('y')), -144, 'the labels off: the picture reaches over the art')
   })
 
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its

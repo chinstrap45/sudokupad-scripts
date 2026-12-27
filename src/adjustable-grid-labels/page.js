@@ -43,6 +43,7 @@ export function runPage (guard, { version: scriptVersion }) {
     document.getElementById(STYLE_ID)?.remove()
     // The next draw measures against a board fitted without labels.
     drawnExtent = undefined
+    bareView = undefined
   }
 
   let settings = DEFAULT_SETTINGS
@@ -144,12 +145,11 @@ export function runPage (guard, { version: scriptVersion }) {
     pick.run(pickMode.paint)
   }
 
-  // SudokuPad adds a background picture once it has fetched it, after the labels are drawn, and its Hide Background Image takes it off or puts it back: either draws the labels again, outside what is there now. A
-  // puzzle load clears the label group too, and its own draw comes later, on the board fitted again: a draw before it would take the old puzzle's box for `bareView`.
+  // SudokuPad adds a background picture once it has fetched it, after the labels are drawn, and its Hide Background Image takes it off or puts it back: either draws the labels again, outside what is there now.
   const isPicture = (/** @type {Node} */ node) => node.nodeName === 'image'
   const pictures = new window.MutationObserver(labels.bind((records) => {
     const changed = records.flatMap((/** @type {MutationRecord} */ { addedNodes, removedNodes }) => [...addedNodes, ...removedNodes]).filter(isPicture)
-    if (changed.length === 0 || !document.getElementById(GROUP_ID)?.childElementCount) return
+    if (changed.length === 0) return
     changed.forEach(framePicture)
     draw()
   }))

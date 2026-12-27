@@ -2697,6 +2697,7 @@ ${stack}`;
       document.querySelector(BOARD_SELECTOR2)?.classList.remove(FRAMED_CLASS);
       document.getElementById(STYLE_ID)?.remove();
       drawnExtent = void 0;
+      bareView = void 0;
     };
     let settings = DEFAULT_SETTINGS;
     let savedSettings = DEFAULT_SETTINGS;
@@ -2792,7 +2793,7 @@ ${stack}`;
     const isPicture = (node) => node.nodeName === "image";
     const pictures = new window.MutationObserver(labels.bind((records) => {
       const changed = records.flatMap(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes]).filter(isPicture);
-      if (changed.length === 0 || !document.getElementById(GROUP_ID)?.childElementCount) return;
+      if (changed.length === 0) return;
       changed.forEach(framePicture);
       draw();
     }));
