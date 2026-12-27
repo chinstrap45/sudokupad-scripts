@@ -1,12 +1,12 @@
 import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, STORE_VERSION } from '../../lib/store.js'
-import { WARN_BYTES } from './budget.js'
-import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
+import { LIMIT_BYTES, WARN_BYTES } from './budget.js'
+import { hasNoMoves, holdsMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { gmStore } from './gm-store.js'
 import { readDifficulty } from './puzzle-list.js'
-/** @import { Copy } from './copies.js' */
+/** @import { Copy, Saved } from './copies.js' */
 /** @import { PuzzleEntry } from './file.js' */
 /** @import { Taken } from './gm-store.js' */
 /** @import { Difficulty, PuzzleRecord, Row } from './puzzle-list.js' */
@@ -179,12 +179,18 @@ export function copier (held) {
   // The text each key had when last looked at: a run every minute then reads and parses only what has changed.
   const seen = new Map()
   // A puzzle's copies, a loaded copy among them, wait for the restore bar's answer: SudokuPad stamps a save with the time the page is left, which no
-  // later visit tells from a newer board.
+  // later visit tells from a newer board. A save played on from the copy is that answer: a window that has restored goes on being backed up.
   /** @param {string} key */
   const awaitsAnswer = (key) => {
     const owner = isProgress(key) ? key : ownerProgressKey(key)
-    const waiting = owner === null ? undefined : pendingTime(puzzleIdOf(owner))
-    return waiting !== undefined && waiting === backupOf(/** @type {string} */ (owner))?.time
+    if (owner === null) return false
+    const waiting = pendingTime(puzzleIdOf(owner))
+    const copy = backupOf(owner)
+    if (waiting === undefined || waiting !== copy?.time) return false
+    const now = savedText(owner)
+    if (now === null || !holdsMoves(now, copy.text)) return true
+    answerPending(puzzleIdOf(owner))
+    return false
   }
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
   const pass = (covered = coveredKeys()) => {
@@ -216,25 +222,49 @@ export function copier (held) {
   }
 }
 
-// Stops at the first write the browser refuses; returns how many were written.
-/** @param {[string, string][]} writes */
+// Makes what another page has played the puzzle's backup, its notes with it, though a newer one may hold what was typed under a bar. A full storage keeps the
+// backup it has, and a puzzle with none was removed from the list.
+/** @param {string} progressName @param {Saved} saved */
+export function backUp (progressName, { progress, notes }) {
+  const time = savedTime(progress)
+  if (time === null || !backupOf(progressName)) return
+  /** @type {[string, unknown][]} */
+  const writes = [[progressName, progress], ...notes].flatMap(([key, text]) => (text === null ? [] : [[key, { v: STORE_VERSION, data: { text, time } }]]))
+  if (!gmStore.fits(writes, LIMIT_BYTES)) {
+    console.warn('puzzle-history: the storage is full: what another window has played is not backed up')
+    return
+  }
+  for (const [key, text] of notes) if (text === null) gmStore.remove(key)
+  writes.forEach(([key, value]) => gmStore.setData(key, value))
+}
+
+// Writes every value, or none when the browser refuses one, so a progress never stands beside the notes of another. A null removes its key.
+/** @param {[string, string | null][]} writes @returns {boolean} */
 export function writeSaved (writes) {
-  let written = 0
+  const before = writes.map(([key]) => /** @type {[string, string | null]} */ ([key, savedText(key)]))
   try {
-    for (const [key, text] of writes) {
-      window.localStorage.setItem(key, text)
-      written++
-    }
+    putAll(writes)
+    return true
   } catch (error) {
     if (!isRefusedWrite(error)) throw error
     console.warn('puzzle-history: the browser has no room left:', error)
+    // The room they had is there again once every key is empty.
+    putAll(writes.map(([key]) => /** @type {[string, null]} */ ([key, null])))
+    putAll(before)
+    return false
   }
-  return written
+}
+/** @param {[string, string | null][]} writes */
+function putAll (writes) {
+  for (const [key, text] of writes) {
+    if (text === null) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, text)
+  }
 }
 
 // Reloads so the page reads what was just written. SudokuPad's `beforeunload` saves the page's own progress, and removes the key of a board
 // with nothing on it, so the values are written again at `pagehide`, which comes after it; until then `held` keeps the copier off them.
-/** @param {[string, string][]} writes @param {Set<string>} held */
+/** @param {[string, string | null][]} writes @param {Set<string>} held */
 export function reloadWith (writes, held) {
   writes.forEach(([key]) => held.add(key))
   window.addEventListener('pagehide', () => writeSaved(writes))
@@ -242,10 +272,11 @@ export function reloadWith (writes, held) {
 }
 
 // The `time` of a copy whose restore bar has not been answered (one loaded from a file, or one the bar was shown for), kept until it is.
+// Where the storage is full the mark waits, and holds in this page all the same.
 /** @param {string} puzzleId */
 const pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`
 /** @param {string} puzzleId @returns {number | undefined} */
-export const pendingTime = (puzzleId) => gmStore.load(pendingKey(puzzleId), (data) => (Number.isFinite(data) ? data : undefined))
+export const pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => (Number.isFinite(data) ? data : undefined))
 /** @param {string} puzzleId @param {number} time */
 export const markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time)
 /** @param {string} puzzleId */

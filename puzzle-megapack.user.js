@@ -5173,18 +5173,24 @@ ${stack}`;
     };
     const stopWatching = hideOnBoardPress ? onBoardPress(feature, takeAway) : () => {
     };
-    const close = (then) => {
+    const close = () => {
       stopWatching();
       takeAway();
-      then();
     };
     if (action) {
       const button = actionButton(action.act);
       button.textContent = action.label;
       bar.insertBefore(button, dismiss);
-      button.addEventListener("click", feature.bind(() => close(onAction)));
+      button.addEventListener("click", feature.bind(() => {
+        close();
+        onAction();
+      }));
     }
-    dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
+    dismiss.addEventListener("click", feature.bind(() => {
+      close();
+      onDismiss();
+    }));
+    return close;
   }
 
   // src/auto-rules-resizer/ids.js
@@ -5520,6 +5526,8 @@ ${stack}`;
       `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
       `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
       `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
+      // Firefox's hit test misses a pixel along the left and top edges the tray is drawn on, and one or two inside its corners, so a press there would land behind it. The tray's own area reaches a pixel further.
+      `.${tray}::before { content: ''; position: absolute; inset: -1px 0 0 -1px; border-radius: inherit; }`,
       // With no sliders the tray ends under the controls, as far past their margin as the other sides: an absolutely placed box needs its end line, or it runs to the panel's edge.
       `${panel}:not(:has(.${sliders})) .${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW}; margin-bottom: -${rem(TRAY_PADDING_REM - PANEL_BUTTON_MARGIN_REM)}rem; }`,
       // SudokuPad's Keypad Flipped swaps the first and third rows of colors with a transform on each `.button-row`, which has no box here, so the rows are swapped by grid row.
@@ -9911,7 +9919,7 @@ ${stack}`;
     const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, onOpenSettings]];
     document.addEventListener("mousedown", steps.penPanel.bind((event) => {
       if (!/** @type {Element} */
-      event.target.closest(controlButtonsSelector)) return;
+      event.target.closest(`${controlButtonsSelector}, .${TRAY_CLASS}`)) return;
       event.stopPropagation();
       event.preventDefault();
     }));
@@ -10631,10 +10639,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const time = readProgress(text)?.time;
     return Number.isFinite(time) ? time : null;
   }
-  function savedAt(text, time) {
-    const progress = readProgress(text);
-    return progress ? JSON.stringify({ ...progress, time }) : text;
-  }
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
@@ -10656,6 +10660,23 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
   var hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false;
+  function placedMoves(replay, { atLoad = false } = {}) {
+    const read = replayActions(replay);
+    if (!read) return null;
+    const actions = atLoad && typeof Replay.fixReplay === "function" ? Replay.fixReplay({ actions: read }).actions : read;
+    const selected = /* @__PURE__ */ new Set();
+    return actions.flatMap((action) => {
+      const cells = action.match(/r\d+c\d+/gi) ?? [];
+      if (action.startsWith("sl")) cells.forEach((cell) => selected.add(cell));
+      if (action.startsWith("ds")) (cells.length > 0 ? cells : [...selected]).forEach((cell) => selected.delete(cell));
+      return isSelectionEntry(action) || isWaitEntry(action) ? [] : [`${action}@${[...selected].sort().join()}`];
+    });
+  }
+  function holdsMoves(text, earlier) {
+    const moves = placedMoves(readProgress(text)?.replay);
+    const first = placedMoves(readProgress(earlier)?.replay, { atLoad: true });
+    return moves && first && first.length > 0 ? first.every((move, i) => moves[i] === move) : null;
+  }
   function hashOf(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
@@ -11083,11 +11104,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const seen2 = /* @__PURE__ */ new Map();
     const awaitsAnswer = (key) => {
       const owner = isProgress(key) ? key : ownerProgressKey(key);
-      const waiting = owner === null ? void 0 : pendingTime(puzzleIdOf(owner));
-      return waiting !== void 0 && waiting === backupOf(
-        /** @type {string} */
-        owner
-      )?.time;
+      if (owner === null) return false;
+      const waiting = pendingTime(puzzleIdOf(owner));
+      const copy = backupOf(owner);
+      if (waiting === void 0 || waiting !== copy?.time) return false;
+      const now = savedText(owner);
+      if (now === null || !holdsMoves(now, copy.text)) return true;
+      answerPending(puzzleIdOf(owner));
+      return false;
     };
     const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
@@ -11115,18 +11139,41 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (pass(covered)) pass();
     };
   }
+  function backUp(progressName, { progress, notes }) {
+    const time = savedTime(progress);
+    if (time === null || !backupOf(progressName)) return;
+    const writes = [[progressName, progress], ...notes].flatMap(([key, text]) => text === null ? [] : [[key, { v: STORE_VERSION, data: { text, time } }]]);
+    if (!gmStore.fits(writes, LIMIT_BYTES)) {
+      console.warn("puzzle-history: the storage is full: what another window has played is not backed up");
+      return;
+    }
+    for (const [key, text] of notes) if (text === null) gmStore.remove(key);
+    writes.forEach(([key, value]) => gmStore.setData(key, value));
+  }
   function writeSaved(writes) {
-    let written2 = 0;
+    const before = writes.map(([key]) => (
+      /** @type {[string, string | null]} */
+      [key, savedText(key)]
+    ));
     try {
-      for (const [key, text] of writes) {
-        window.localStorage.setItem(key, text);
-        written2++;
-      }
+      putAll(writes);
+      return true;
     } catch (error) {
       if (!isRefusedWrite(error)) throw error;
       console.warn("puzzle-history: the browser has no room left:", error);
+      putAll(writes.map(([key]) => (
+        /** @type {[string, null]} */
+        [key, null]
+      )));
+      putAll(before);
+      return false;
     }
-    return written2;
+  }
+  function putAll(writes) {
+    for (const [key, text] of writes) {
+      if (text === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, text);
+    }
   }
   function reloadWith(writes, held) {
     writes.forEach(([key]) => held.add(key));
@@ -11134,7 +11181,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     window.location.reload();
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
-  var pendingTime = (puzzleId) => gmStore.load(pendingKey(puzzleId), (data) => Number.isFinite(data) ? data : void 0);
+  var pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => Number.isFinite(data) ? data : void 0);
   var markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time);
   var answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
@@ -11697,40 +11744,118 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
   }
 
-  // src/puzzle-history/restore-bar.js
-  var RESTORE_BAR_CLASS = "puzzle-history-restore-bar";
-  var PUZZLE_WAIT_MS = 1e4;
-  var PUZZLE_POLL_MS = 100;
-  function offerRestore(guard, { held }) {
-    const feature = guard.features.restore;
-    let waited = 0;
-    const look = feature.bind(() => {
-      const puzzleId = Framework.app.puzzle.puzzleId;
-      if (!puzzleId) {
-        waited += PUZZLE_POLL_MS;
-        if (waited < PUZZLE_WAIT_MS) window.setTimeout(look, PUZZLE_POLL_MS);
+  // src/puzzle-history/played-elsewhere.js
+  var ONE_SAVE_MS = 300;
+  function watchOtherPages(feature, { progressName, noteNames, copy, answer, signal }) {
+    let played = null;
+    let last = null;
+    let lastIsPlayed = false;
+    let playedAt = 0;
+    let playedEmptiedAt = null;
+    const lineOf = (progress, time) => {
+      if (holdsMoves(progress, copy) ?? answer() === "restored") return { restored: true };
+      if (!played) return answer() === "dismissed" ? { restored: false } : null;
+      const restarted = playedEmptiedAt !== null && time - playedEmptiedAt >= ONE_SAVE_MS;
+      return restarted || holdsMoves(progress, played.progress) ? played : null;
+    };
+    window.addEventListener("storage", feature.bind(({ key, newValue, timeStamp }) => {
+      if (key !== null && noteNames.includes(key)) {
+        last?.notes.set(key, newValue);
+        if (lastIsPlayed && timeStamp - playedAt < ONE_SAVE_MS) played?.notes.set(key, newValue);
         return;
       }
-      const key = progressKey(puzzleId);
-      const progress = backupOf(key);
-      const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
-      const over = savedText(key) !== null;
-      if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return;
-      if (!loaded) markPending(puzzleId, progress.time);
-      const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
-      copies.forEach(([copied]) => held.add(copied));
-      const release = () => copies.forEach(([copied]) => held.delete(copied));
-      let savedElsewhere = null;
-      const dismissedBefore = dismissedTime(key);
-      window.addEventListener("storage", feature.bind((event) => {
-        if (event.key === key) savedElsewhere = event.newValue;
-      }));
-      window.addEventListener("pagehide", feature.bind(() => {
-        const left = savedText(key);
-        if (savedElsewhere !== null && held.has(key) && (left === null || hasNoMoves(left))) writeSaved([[key, savedElsewhere]]);
-      }));
-      writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
-      const bar = (text, label) => showActionBar({
+      if (key !== progressName) return;
+      if (newValue === null || hasNoMoves(newValue)) {
+        if (lastIsPlayed) playedEmptiedAt = timeStamp;
+        last = null;
+        lastIsPlayed = false;
+        return;
+      }
+      const notes = noteNames.map((each) => (
+        /** @type {[string, string | null]} */
+        [each, savedText(each)]
+      ));
+      last = { progress: newValue, notes: new Map(notes) };
+      const line = lineOf(newValue, timeStamp);
+      playedEmptiedAt = null;
+      lastIsPlayed = line !== null;
+      if (!line) return;
+      playedAt = timeStamp;
+      played = { progress: newValue, notes: new Map(notes), restored: line.restored };
+    }), { signal });
+    return { played: () => played, last: () => last };
+  }
+
+  // src/puzzle-history/restore-bar.js
+  var RESTORE_BAR_CLASS = "puzzle-history-restore-bar";
+  var nothing = () => {
+  };
+  function offerRestore(guard, { held }) {
+    const feature = guard.features.restore;
+    const { puzzle } = Framework.app;
+    const offers = /* @__PURE__ */ new Map();
+    let withdraw = nothing;
+    const look = feature.bind(() => {
+      const { puzzleId } = puzzle;
+      withdraw();
+      withdraw = puzzleId ? offerCopy(feature, { held, offers }, puzzleId) : nothing;
+    });
+    look();
+    puzzle.on("loaded", look);
+  }
+  function offerCopy(feature, { held, offers }, puzzleId) {
+    const key = progressKey(puzzleId);
+    const progress = backupOf(key);
+    const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
+    const saved = savedText(key);
+    const over = saved !== null;
+    if (loaded && over && holdsMoves(saved, progress.text)) {
+      answerPending(puzzleId);
+      return nothing;
+    }
+    if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return nothing;
+    if (!loaded) markPending(puzzleId, progress.time);
+    const before = offers.get(puzzleId);
+    const replaceNotes = before?.time === progress.time ? before.over : over;
+    offers.set(puzzleId, { time: progress.time, over: replaceNotes });
+    const offered = puzzleCopies(backupOf, puzzleId, window.location.href);
+    const [, ...noteNames] = puzzleSavedKeys(puzzleId, window.location.href);
+    const keys = [key, ...noteNames];
+    keys.forEach((each) => held.add(each));
+    const release = () => keys.forEach((each) => held.delete(each));
+    const listening = new AbortController();
+    const { signal } = listening;
+    const answer = () => pendingTime(puzzleId) !== void 0 ? "none" : dismissedTime(key) >= progress.time ? "dismissed" : "restored";
+    const elsewhere = watchOtherPages(feature, { progressName: key, noteNames, copy: progress.text, answer, signal });
+    const keepBothPlays = feature.bind(() => {
+      const left = savedText(key);
+      const last = elsewhere.last();
+      const isBare = left === null || hasNoMoves(left);
+      if (isBare && last) writeSaved(writesOf(last));
+      const save = isBare ? last?.progress : left;
+      const played = elsewhere.played();
+      const copy = backupOf(key);
+      if (!save || !played || !copy || save === played.progress) return;
+      if (pendingTime(puzzleId) !== void 0 && !holdsMoves(played.progress, copy.text)) return;
+      backUp(key, played);
+      markPending(puzzleId, (backupOf(key) ?? copy).time);
+    });
+    window.addEventListener("pagehide", keepBothPlays, { signal });
+    writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
+    const writesOf = (play) => [[key, play.progress], ...play.notes];
+    const writesOver = ({ notes }) => {
+      const isNewStarts = (each) => notes.get(each) != null && savedText(each) === notes.get(each);
+      return [
+        ...noteNames.filter(isNewStarts).map((each) => (
+          /** @type {[string, null]} */
+          [each, null]
+        )),
+        ...restoreWrites(offered, (each) => isNewStarts(each) ? null : savedText(each), { replaceNotes })
+      ];
+    };
+    let closeBar = nothing;
+    const bar = (text, label) => {
+      closeBar = showActionBar({
         feature,
         className: RESTORE_BAR_CLASS,
         attribute: ["data-restore-bar", puzzleId],
@@ -11738,25 +11863,34 @@ ${editor} .${prefix}divider { margin-left: 0; }
         action: { act: "restore", label },
         onAction: restoreThis,
         onDismiss: () => {
+          if (elsewhere.played()?.restored) return;
+          listening.abort();
           rememberDismissed(key, progress.time);
           answerPending(puzzleId);
           release();
         }
       });
-      const restoreThis = () => {
-        const noRoom = () => bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
-        if (savedElsewhere !== null && dismissedTime(key) === dismissedBefore) {
-          if (writeSaved([[key, savedAt(savedElsewhere, Date.now())]]) === 0) return noRoom();
-          copier(/* @__PURE__ */ new Set())();
-        }
-        const writes = restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
-        if (writeSaved(writes) < writes.length) return noRoom();
-        answerPending(puzzleId);
-        reloadWith(writes, held);
-      };
-      bar(`Restore your progress (saved ${new Date(progress.time).toLocaleString()})`, "Restore");
-    });
-    look();
+    };
+    const restoreThis = () => {
+      const played = elsewhere.played();
+      const newer = played?.restored ? played : null;
+      const newStart = played?.restored ? null : played;
+      const writes = newer ? writesOf(newer) : newStart ? writesOver(newStart) : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes });
+      if (!writeSaved(writes)) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+      if (played) backUp(key, played);
+      if (newStart) markPending(puzzleId, (backupOf(key) ?? progress).time);
+      else answerPending(puzzleId);
+      listening.abort();
+      reloadWith(writes, held);
+    };
+    bar(`Restore your progress (saved ${new Date(progress.time).toLocaleString()})`, "Restore");
+    return () => {
+      if (signal.aborted) return;
+      keepBothPlays();
+      listening.abort();
+      release();
+      closeBar();
+    };
   }
 
   // src/puzzle-history/top-button.js
@@ -11830,7 +11964,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     backup: { label: "backup copies", needs: {} },
     restore: {
       label: "restore",
-      needs: { "Framework.app.puzzle": "object" },
+      needs: { "Framework.app.puzzle.on": "function" },
       onSkip() {
         document.querySelectorAll(`.${RESTORE_BAR_CLASS}`).forEach((bar) => bar.remove());
       }
@@ -14970,7 +15104,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       handleInputdown(event) {
         if (event.type !== "mousedown") return false;
         if (pressOf(state)) return true;
-        if (overControl(event)) return false;
+        if (overControl(event)) return event.target.closest(`.${TRAY_CLASS2}`) !== null;
         if (state.pressFinishedText) return true;
         const map = boardMap();
         if (!map) return false;

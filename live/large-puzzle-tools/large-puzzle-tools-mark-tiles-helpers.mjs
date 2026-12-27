@@ -7,6 +7,7 @@ import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
 import { canvasPixels, decode, pixelsDiffering } from '../pixels.mjs'
+import { wheel } from '../large-puzzle.mjs'
 import { SETTLE_MS, settle, stable } from '../settle.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
@@ -100,22 +101,6 @@ async function tilesDraw (p, label) {
     copies: document.querySelectorAll(selector).length
   }), TILE_MARK)
   assert.deepEqual({ off: counts.off, shown: counts.shown, copies: counts.copies }, { off: counts.own, shown: 0, copies: counts.own }, `${label}: every mark of SudokuPad is off and has its copy`)
-}
-export const wheel = async (p, deltaY, notches = 8) => {
-  const box = await p.locator('#board').boundingBox()
-  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  for (let i = 0; i < notches; i++) await p.mouse.wheel(0, deltaY)
-  await zoomHeld(p)
-}
-// SudokuPad throttles the wheel, and Firefox takes the notches in batches: the zoom is read until it has held for a second.
-const zoomHeld = async (p) => {
-  let last = null
-  let since = Date.now()
-  while (Date.now() - since < 1000) {
-    await p.waitForTimeout(100)
-    const now = await p.evaluate(() => JSON.stringify([Framework.features.largepuzzle.zoomLevel, Framework.features.largepuzzle.panPos]))
-    if (now !== last) { last = now; since = Date.now() }
-  }
 }
 export const zoomLevel = (p) => p.evaluate(() => Framework.features.largepuzzle.zoomLevel)
 

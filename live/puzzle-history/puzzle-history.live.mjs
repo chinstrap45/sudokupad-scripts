@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle, waitedForStart } from '../page.mjs'
-import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
+import { CLASSIC_SOLUTION, loadInPlace, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzleOpened, routePack } from '../puzzle-pack.mjs'
 import { setInputValue } from '../input.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
@@ -35,11 +36,17 @@ async function setUp (p, scripts) {
   await installAtIdle(p, scripts)
 }
 
+/** @param {Page} p */
+async function emptyWindow (p) {
+  const { p: other, errors } = await newPage(p.context())
+  await setUp(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+  return { other, errors }
+}
+
 // The puzzle of `p` open in a second window of the same browser.
 /** @param {Page} p */
 async function secondWindow (p) {
-  const { p: other, errors } = await newPage(p.context())
-  await setUp(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+  const { other, errors } = await emptyWindow(p)
   await other.goto(p.url(), { waitUntil: 'load' })
   await startPuzzle(other)
   return { other, errors }
@@ -923,6 +930,329 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(await settle(() => digitCount(other), 9), 9)
     assert.equal(await other.locator(BAR).count(), 0)
     assert.deepEqual(errors, [])
+  }))
+
+  // Windows with the bar up over a backup of three digits and a note. The first restores it and plays three more, which SudokuPad saves and the backup does not hold yet.
+  const typeRow = async (p, row, cols) => { for (const col of cols) await typeDigit(p, row, col, String(col + 1)) }
+  const save = (p) => p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+  const NOTE_AT = [6.5, 2.5]
+  /** @param {(windows: Page[], open: (name: string) => Promise<void>) => Promise<unknown>} body @param {number} [count] */
+  const sixAndANoteInTheFirst = (body, count = 2) => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeRow(p, 0, [0, 1, 2])
+    await placeNote(p, NOTE_AT, 'kept')
+    await p.click('#control-normal')
+    await save(p)
+    await leaveAndClear(p)
+    await open('first')
+    const others = []
+    while (others.length < count - 1) others.push(await secondWindow(p))
+    const windows = [p, ...others.map(({ other }) => other)]
+    for (const each of windows) await each.locator(BAR).waitFor()
+    await pressRestore(p)
+    assert.equal(await settle(() => digitCount(p), 3), 3)
+    await typeRow(p, 0, [3, 4, 5])
+    await save(p)
+    await body(windows, open)
+    for (const { errors } of others) assert.deepEqual(errors, [])
+  })
+  const shows = async (p, digits, notes) => {
+    assert.equal(await settle(() => digitCount(p), digits), digits)
+    assert.deepEqual(await settle(() => texts(p), notes), notes)
+  }
+  const reopenWithoutBar = async (p, open) => {
+    await open('first')
+    // A "nothing happened" window.
+    await p.waitForTimeout(500)
+    assert.equal(await p.locator(BAR).count(), 0)
+  }
+  const reopenAndRestore = async (p, open, digitsBefore, notesBefore = []) => {
+    await open('first')
+    await p.locator(BAR).filter({ hasText: /^Restore your progress/ }).waitFor()
+    await shows(p, digitsBefore, notesBefore)
+    await pressRestore(p)
+  }
+  const leave = async (...windows) => { for (const each of windows) await each.goto(EMPTY_PAGE) }
+
+  /** @type {Record<string, (other: Page) => Promise<unknown>>} */
+  const seconds = {
+    'Restore in the second window': async (other) => {
+      await pressRestore(other)
+      await shows(other, 6, ['kept'])
+    },
+    'a reload of the second window': async (other) => {
+      await other.reload({ waitUntil: 'load' })
+      await startPuzzle(other)
+      await shows(other, 6, ['kept'])
+    },
+    'neither pressed nor reloaded': async () => {}
+  }
+  for (const [what, act] of Object.entries(seconds)) {
+    it(`the first window's note comes back with its digits once the first and then the second is left: ${what} (#2224)`, () => sixAndANoteInTheFirst(async ([p, other], open) => {
+      await act(other)
+      await leave(p, other)
+      await reopenWithoutBar(p, open)
+      await shows(p, 6, ['kept'])
+    }))
+  }
+
+  it('a note undone in the first window stays undone after Restore in the second, and Redo brings it and the digits back (#2224)', () => sixAndANoteInTheFirst(async ([p, other]) => {
+    while (await p.evaluate(() => Framework.app.puzzle.undoStack.length) > 0) await p.click('#control-undo')
+    await shows(p, 0, [])
+    await save(p)
+    await pressRestore(other)
+    await shows(other, 0, [])
+    while (await other.evaluate(() => Framework.app.puzzle.redoStack.length) > 0) await other.click('#control-redo')
+    await shows(other, 6, ['kept'])
+  }))
+
+  it('× in a third window after the first has restored only closes its bar: Restore in the second gives what the first has played (#2224)', () => sixAndANoteInTheFirst(async ([p, other, third], open) => {
+    await third.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
+    await pressRestore(other)
+    await shows(other, 6, ['kept'])
+    await leave(third, p, other)
+    await reopenWithoutBar(p, open)
+    await shows(p, 6, ['kept'])
+  }, 3))
+
+  it('digits typed in the second window under its bar stay, the first window\'s play is offered at the next visit, and Restore brings it and its note back (#2224)', () => sixAndANoteInTheFirst(async ([p, other], open) => {
+    await typeRow(other, 4, [0, 1])
+    await other.reload({ waitUntil: 'load' })
+    await startPuzzle(other)
+    await other.locator(BAR).waitFor()
+    await leave(p, other)
+    await reopenAndRestore(p, open, 2)
+    await shows(p, 6, ['kept'])
+  }))
+
+  it('a first window played on after the second is left with digits of its own goes on being backed up (#2224)', () => sixAndANoteInTheFirst(async ([p, other]) => {
+    await typeRow(other, 4, [0, 1])
+    await leave(other)
+    await typeRow(p, 0, [6])
+    await saveAndCopy(p)
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
+  }))
+
+  it('the bar comes back over the same digits typed in other cells (#2224)', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeRow(p, 0, [0, 1, 2])
+    await save(p)
+    const replay = await replayOf(p, 'first')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    await typeRow(p, 4, [0, 1, 2])
+    await reloadWithBar(p)
+    assert.equal(await copiedReplay(p, 'first'), replay)
+  }))
+
+  // SudokuPad logs an unpause when Start Puzzle comes a second after the load, and cuts a single move made after it off the replay it loads.
+  it('Restore in the second window gives what the first has played though SudokuPad cut the end of the copy it restored (#2224)', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeRow(p, 0, [0, 1, 2])
+    await save(p)
+    await p.reload({ waitUntil: 'load' })
+    // The second that makes the unpause an entry.
+    await p.waitForTimeout(1500)
+    await startPuzzle(p, { logPauses: true })
+    await typeRow(p, 0, [3])
+    await save(p)
+    await leaveAndClear(p)
+    await open('first')
+    const { other, errors } = await secondWindow(p)
+    await other.locator(BAR).waitFor()
+    await pressRestore(p)
+    assert.equal(await settle(() => digitCount(p), 3), 3, 'SudokuPad cut the fourth digit')
+    await typeRow(p, 0, [4, 5, 6])
+    await save(p)
+    await pressRestore(other)
+    assert.equal(await settle(() => digitCount(other), 6), 6)
+    assert.deepEqual(errors, [])
+  }))
+
+  it('the first window played on and left last after digits typed in the second leaves no bar (#2224)', () => sixAndANoteInTheFirst(async ([p, other], open) => {
+    await typeRow(other, 4, [0, 1])
+    await leave(other)
+    await typeRow(p, 0, [6])
+    await leave(p)
+    await reopenWithoutBar(p, open)
+    await shows(p, 7, ['kept'])
+  }))
+
+  it('a digit and a note of a third window under its bar stay its own, once the first is gone: Restore in the second gives the first window\'s play, and the third keeps its save with that play as the backup (#2224)', () => sixAndANoteInTheFirst(async ([p, other, third], open) => {
+    await placeNote(third, NOTE_AT, 'third')
+    await third.click('#control-normal')
+    await leave(p)
+    await typeRow(third, 4, [0])
+    await save(third)
+    await pressRestore(other)
+    await shows(other, 6, ['kept'])
+    await leave(other, third)
+    await reopenAndRestore(p, open, 1, ['third'])
+    await shows(p, 6, ['kept'])
+  }, 3))
+
+  it('a second window reloaded with nothing on its board, once the first is gone and a third has typed under its bar, asks again and keeps both plays (#2224)', () => sixAndANoteInTheFirst(async ([p, other, third], open) => {
+    await leave(p)
+    await typeRow(third, 4, [0, 1])
+    await save(third)
+    await other.reload({ waitUntil: 'load' })
+    await startPuzzle(other)
+    await other.locator(BAR).waitFor()
+    await shows(other, 2, [])
+    await leave(other, third)
+    await reopenAndRestore(p, open, 2)
+    await shows(p, 6, ['kept'])
+  }, 3))
+
+  // SudokuPad loads another puzzle in the same page (#2245). Three digits in each puzzle of `played`, then SudokuPad's own data is lost.
+  const PACK = ['one', 'two'].map((name, i) => ({ id: `history-pack-${name}`, givens: [[8, 8 - i, 9 - i]], metadata: { title: `Pack ${name}` } }))
+  const PACK_IDS = PACK.map(({ id }) => id)
+  const COLS = [0, 1, 2]
+  const openPack = async (p, link) => {
+    await p.goto(link, { waitUntil: 'load' })
+    await listDrawn(p, PACK_IDS[0])
+    await closeList(p)
+  }
+  const lostPack = (played, body) => withPage(async ({ p }) => {
+    const link = await packLinkFor(p, PACK)
+    await routePack(p, link)
+    await openPack(p, link)
+    for (const index of played) {
+      if (index > 0) await followPackLink(p, index, PACK_IDS[index])
+      await typeRow(p, index, COLS)
+      await save(p)
+    }
+    await leaveAndClear(p)
+    await body(p, link)
+  })
+  const offered = (p) => p.locator(BAR).evaluateAll((bars) => bars.map((bar) => bar.getAttribute('data-restore-bar')))
+  const assertBarFor = async (p, ...ids) => assert.deepEqual(await settle(() => offered(p), ids), ids)
+  const restoreInPack = async (p, index) => {
+    await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
+    await listDrawn(p, PACK_IDS[index])
+    await closeList(p)
+  }
+
+  it('each puzzle of a pack has its own bar: a digit typed under the second one\'s leaves its copy whole, and Restore gives each its progress (#2245)', () => lostPack([0, 1], async (p, link) => {
+    await p.goto(link, { waitUntil: 'load' })
+    await listDrawn(p, PACK_IDS[0])
+    await assertBarFor(p, PACK_IDS[0])
+    await pickFromList(p, 1, PACK_IDS[1])
+    await assertBarFor(p, PACK_IDS[1])
+    const copy = await copiedReplay(p, 'pack-two')
+    await typeRow(p, 4, [0])
+    await saveAndCopy(p)
+    assert.equal(await copiedReplay(p, 'pack-two'), copy)
+    await p.goBack()
+    await puzzleOpened(p, PACK_IDS[0])
+    await assertBarFor(p, PACK_IDS[0])
+    await restoreInPack(p, 0)
+    await assertBarFor(p)
+    assert.equal(await settle(() => digitCount(p), 3), 3)
+    await followPackLink(p, 1, PACK_IDS[1])
+    await assertBarFor(p, PACK_IDS[1])
+    assert.equal(await settle(() => digitCount(p), 1), 1)
+    await restoreInPack(p, 1)
+    await assertBarFor(p)
+    assert.equal(await settle(() => digitCount(p), 3), 3)
+    assert.equal(await digitAt(p, 1, 0), '1')
+  }))
+
+  it('× in a pack answers for the puzzle on screen only (#2245)', () => lostPack([0, 1], async (p, link) => {
+    await openPack(p, link)
+    await followPackLink(p, 1, PACK_IDS[1])
+    await assertBarFor(p, PACK_IDS[1])
+    await p.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
+    await followPackLink(p, 0, PACK_IDS[0])
+    await assertBarFor(p, PACK_IDS[0])
+    await openPack(p, link)
+    await assertBarFor(p, PACK_IDS[0])
+    await followPackLink(p, 1, PACK_IDS[1])
+    await assertBarFor(p)
+  }))
+
+  it('a pack\'s puzzle with no copy gets no bar (#2245)', () => lostPack([0], async (p, link) => {
+    await openPack(p, link)
+    await assertBarFor(p, PACK_IDS[0])
+    await followPackLink(p, 1, PACK_IDS[1])
+    await assertBarFor(p)
+  }))
+
+  it('with a pack open in two windows, digits typed under the bar and the other window\'s play are both kept through the next puzzle (#2245)', () => lostPack([0], async (p, link) => {
+    await openPack(p, link)
+    const { other, errors } = await emptyWindow(p)
+    await routePack(other, link)
+    await openPack(other, link)
+    await restoreInPack(p, 0)
+    await typeRow(p, 0, [3, 4, 5])
+    await save(p)
+    await typeRow(other, 4, [0, 1])
+    await save(other)
+    await followPackLink(other, 1, PACK_IDS[1])
+    await assertBarFor(other)
+    await followPackLink(other, 0, PACK_IDS[0])
+    await assertBarFor(other, PACK_IDS[0])
+    assert.equal(await settle(() => digitCount(other), 2), 2)
+    await restoreInPack(other, 0)
+    assert.equal(await settle(() => digitCount(other), 6), 6)
+    assert.deepEqual(errors, [])
+  }))
+
+  it('× and a new start in the first window, backed up there: Restore in the second gives the offered digits, and the new start is offered next (#2245)', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeRow(p, 0, COLS)
+    await save(p)
+    await leaveAndClear(p)
+    await open('first')
+    const { other, errors } = await secondWindow(p)
+    await other.locator(BAR).waitFor()
+    await p.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
+    await typeRow(p, 4, [0])
+    await saveAndCopy(p)
+    await leave(p)
+    await pressRestore(other)
+    assert.equal(await settle(() => digitCount(other), 3), 3)
+    await assertBarFor(other, 'history-first')
+    await pressRestore(other)
+    assert.equal(await settle(() => digitCount(other), 1), 1)
+    assert.equal(await digitAt(other, 4, 0), '1')
+    assert.deepEqual(errors, [])
+  }))
+
+  it('the pictures of Endless Puzzles\' list, drawn by loading its puzzles in place, leave the bar and the copy of the puzzle in play (#2245)', () => withPage(async ({ p, open, ids }) => {
+    for (const name of ['first', 'second']) {
+      await open(name)
+      await typeRow(p, 0, COLS)
+      await save(p)
+    }
+    await leaveAndClear(p)
+    await open('first')
+    await assertBarFor(p, 'history-first')
+    const copies = await Promise.all(['first', 'second'].map((name) => copiedReplay(p, name)))
+    // The list's own saved puzzles, so it asks SudokuPad's server for none.
+    await p.evaluate((id) => Framework.setData('endlesspuzzles', { version: '1.0.0', puzzles: [id], sets: [{ title: 'Live set', start: id, current: [0], archive: [] }] }), ids.second)
+    await p.evaluate(() => {
+      const shown = []
+      Object.assign(window, { loadedInPlace: shown })
+      Framework.app.puzzle.on('loaded', () => shown.push([Framework.app.puzzle.puzzleId, ...[...document.querySelectorAll('.puzzle-history-restore-bar')].map((bar) => bar.getAttribute('data-restore-bar'))]))
+    })
+    await p.evaluate(() => Framework.features.endless.handleShowDialog())
+    const loads = [['history-second', 'history-second'], ['history-first', 'history-first']]
+    assert.deepEqual(await settle(() => p.evaluate(() => /** @type {any} */ (window).loadedInPlace), loads), loads)
+    await p.locator('.endlessdialog button', { hasText: 'Close' }).click()
+    await p.locator('.endlessdialog').waitFor({ state: 'detached' })
+    await assertBarFor(p, 'history-first')
+    await placeNote(p, NOTE_AT, 'mine')
+    await p.click('#control-normal')
+    await typeRow(p, 4, [0])
+    await saveAndCopy(p)
+    assert.deepEqual(await Promise.all(['first', 'second'].map((name) => copiedReplay(p, name))), copies)
+    // The list again: the puzzle in play is loaded once more, now with a save made under its bar.
+    await loadInPlace(p)
+    await assertBarFor(p, 'history-first')
+    await pressRestore(p)
+    await shows(p, 3, ['mine'])
   }))
 })
 

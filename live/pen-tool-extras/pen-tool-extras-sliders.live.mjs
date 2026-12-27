@@ -6,6 +6,7 @@ import { readUntil } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { redoDepth, undoDepth } from '../board.mjs'
 import { drag, openPenTool, penEntries } from '../pen.mjs'
+import { dragTrack } from '../slider.mjs'
 import { gotoPuzzle, startPuzzle } from '../page.mjs'
 import { puzzleData, puzzleIdFor } from '../puzzles.mjs'
 
@@ -26,23 +27,14 @@ describe('Pen Tool Extras\' sliders drag from the track', { concurrency: false }
 
   const valueOf = (selector) => p.evaluate((s) => Number(document.querySelector(s).value), selector)
 
-  // Leaves the mouse button down, so the caller reads the value mid-drag.
-  async function dragTrack (selector, from, to) {
-    const box = await p.locator(selector).boundingBox()
-    const at = (fraction) => [box.x + box.width * fraction, box.y + box.height / 2]
-    await p.mouse.move(...at(from))
-    await p.mouse.down()
-    await p.mouse.move(...at(to), { steps: 12 })
-  }
-
   for (const [name, selector] of [['Thickness', THICKNESS], ['Opacity', OPACITY]]) {
     it(`a press on the ${name} track away from the thumb and a drag across make the value follow the pointer`, async () => {
       const { min, max } = await p.evaluate((s) => ({ min: Number(document.querySelector(s).min), max: Number(document.querySelector(s).max) }), selector)
       const range = max - min
-      await dragTrack(selector, 0.1, 0.9)
+      await dragTrack(p, selector, 0.1, 0.9)
       await readUntil(() => valueOf(selector), (v) => v >= min + range * 0.8)
       await p.mouse.up()
-      await dragTrack(selector, 0.9, 0.2)
+      await dragTrack(p, selector, 0.9, 0.2)
       await readUntil(() => valueOf(selector), (v) => v <= min + range * 0.3)
       await p.mouse.up()
     })

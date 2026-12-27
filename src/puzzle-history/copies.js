@@ -12,6 +12,8 @@ const NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`
 
 /** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes, when it was copied) */
 
+/** @typedef {{ progress: string, notes: Map<string, string | null> }} Saved a puzzle's progress and, by key, the notes and their history saved with it; null for none */
+
 /** @param {string} key a localStorage key */
 export const isCopied = (key) => key === NOTES_INDEX_KEY ||
   ([PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key))
@@ -36,13 +38,6 @@ export function readProgress (text) {
 export function savedTime (text) {
   const time = readProgress(text)?.time
   return Number.isFinite(time) ? time : null
-}
-
-// A saved progress with another `time`; a text `readProgress` cannot read stays as it is.
-/** @param {string} text @param {number} time */
-export function savedAt (text, time) {
-  const progress = readProgress(text)
-  return progress ? JSON.stringify({ ...progress, time }) : text
 }
 
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
@@ -84,6 +79,33 @@ export function savedMoves (text) {
 // Escape has touched, and it is not a puzzle played.
 /** @param {string} text */
 export const hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false
+
+// Each move of a replay with the cells it was made in: a digit's own entry does not name them. `atLoad` leaves out the end SudokuPad cuts off a replay it
+// loads (`Replay.fixReplay`: one move made after the last unpause). Null for a replay that cannot be read.
+/** @param {unknown} replay @param {{ atLoad?: boolean }} [options] */
+function placedMoves (replay, { atLoad = false } = {}) {
+  const read = replayActions(replay)
+  if (!read) return null
+  /** @type {string[]} */
+  const actions = atLoad && typeof Replay.fixReplay === 'function' ? Replay.fixReplay({ actions: read }).actions : read
+  /** @type {Set<string>} */
+  const selected = new Set()
+  return actions.flatMap((action) => {
+    const cells = action.match(/r\d+c\d+/gi) ?? []
+    if (action.startsWith('sl')) cells.forEach((cell) => selected.add(cell))
+    if (action.startsWith('ds')) (cells.length > 0 ? cells : [...selected]).forEach((cell) => selected.delete(cell))
+    return isSelectionEntry(action) || isWaitEntry(action) ? [] : [`${action}@${[...selected].sort().join()}`]
+  })
+}
+
+// Whether the moves of a saved progress begin with all of another's, as SudokuPad loads it: it was played on from it. An Undo is an action of its own, so it
+// takes none away. Null when that cannot be told: one of them cannot be read, or the other has no move left to compare.
+/** @param {string} text @param {string} earlier @returns {boolean | null} */
+export function holdsMoves (text, earlier) {
+  const moves = placedMoves(readProgress(text)?.replay)
+  const first = placedMoves(readProgress(earlier)?.replay, { atLoad: true })
+  return moves && first && first.length > 0 ? first.every((move, i) => moves[i] === move) : null
+}
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */
