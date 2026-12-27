@@ -1909,7 +1909,11 @@ test('gridTarget: arrows move by one along a row and by a row down a column, ski
 })
 
 const IN_FORCE = { from: { name: 'A' }, to: { name: 'A' } }
-// Real session modes, `{ on }` (OFF above), each its own object: the history hands one back as it was given, so the tests tell them apart by identity.
+// Session modes, `{ on }` (OFF above), each its own object: the history hands one back as it was given, so a test compares one by identity (`assert.equal`), which `deepEqual` does not.
+const assertStep = (target, mode, profile) => {
+  assert.equal(target.mode, mode)
+  assert.deepEqual({ profile: target.profile, pageOnly: target.pageOnly }, { profile, pageOnly: false })
+}
 const CELL = { on: true }
 const DIGIT = { on: true }
 const BOTH = { on: true }
@@ -1946,11 +1950,11 @@ test('createModeHistory: an Undo given the profile in force makes it the one a R
   const b = { name: 'B' }
   history.record(6, CELL, CELL, { from: a, to: a })
   history.record(12, CELL, DIGIT, { from: a, to: a })
-  assert.deepEqual(history.undo(6, b), { mode: CELL, profile: a, pageOnly: false })
-  assert.deepEqual(history.redo(12), { mode: DIGIT, profile: b, pageOnly: false })
-  assert.deepEqual(history.undo(0, b), { mode: CELL, profile: a, pageOnly: false })
-  assert.deepEqual(history.redo(6), { mode: CELL, profile: a, pageOnly: false })
-  assert.deepEqual(history.redo(12), { mode: DIGIT, profile: b, pageOnly: false })
+  assertStep(history.undo(6, b), CELL, a)
+  assertStep(history.redo(12), DIGIT, b)
+  assertStep(history.undo(0, b), CELL, a)
+  assertStep(history.redo(6), CELL, a)
+  assertStep(history.redo(12), DIGIT, b)
 })
 
 test('createModeHistory: an Undo given the profile the step already names keeps the step\'s groups, so a Redo of a Save puts the saved groups back', () => {

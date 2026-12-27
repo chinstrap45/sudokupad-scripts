@@ -39,7 +39,7 @@ export function dropGesture (state, record) {
   if (record && state.gesture === record) state.gesture = null
 }
 
-// The state's type is what this returns, so a field that starts empty is typed on its own line.
+// The state's type is what this returns, so a field that starts empty carries its type in a tag before it.
 export function createState () {
   return {
     // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.

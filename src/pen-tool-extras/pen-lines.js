@@ -301,7 +301,7 @@ export function eraseActs (segments, marks, cellAt) {
   return groups.flatMap((group, i) => i === 0 ? group : [{ type: 'deselect' }, ...group])
 }
 
-/** @param {Record<string, any>[]} cells SudokuPad's cells, which hold their pen strokes as `pen`, a list of value-and-color strings. */
+/** @param {SudokuCell[]} cells SudokuPad's cells, which hold their pen strokes as `pen`, a list of value-and-color strings. */
 export function lineSegmentsOf (cells) {
   return cells.flatMap((cell) => (cell.pen || [])
     .filter((/** @type {string} */ valueColor) => LINE_VALUES.includes(valueColor[0]))
