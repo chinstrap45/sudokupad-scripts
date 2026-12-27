@@ -42,7 +42,10 @@ describe('planOf', () => {
     const files = changed('a', 'b')
     const seconds = { a: 200, b: 40 }
     const plan = planOf(files, seconds)
-    assert.ok(plan.length > 2)
+    const count = (browser) => plan.filter((p) => p.browser === browser).length
+    assert.deepEqual([count('chromium'), count('firefox')], [5, 5], 'no more than leaves each part a run for every place')
+    assert.deepEqual(planOf(changed('a'), { a: 55 }).map((p) => p.browser), ['chromium', 'chromium', 'firefox', 'firefox'])
+    assert.deepEqual(planOf(changed('a'), { a: 40 }).map((p) => p.browser), ['chromium', 'firefox', 'firefox'], 'Firefox is slower')
     const runs = runsOf(files, seconds)
     for (const browser of ['chromium', 'firefox']) {
       const ran = plan.filter((p) => p.browser === browser).flatMap(({ part }) => {
@@ -55,7 +58,7 @@ describe('planOf', () => {
   })
 
   it('throws when GitHub cannot take that many jobs, rather than dropping runs', () => {
-    assert.throws(() => planOf(changed(...Array.from({ length: 200 }, (_, i) => `f${i}`)), { x: 600 }), /split the pull request/)
+    assert.throws(() => planOf(changed(...Array.from({ length: 60 }, (_, i) => `f${i}`)), { x: 600 }), /split the pull request/)
   })
 })
 
@@ -71,8 +74,10 @@ describe('repeat', () => {
       const failures = failed.map((path) => ({ path, name: path, error: 'red', kind: /** @type {'check' | 'unrun'} */ (path === 'HOOK' ? 'unrun' : 'check') }))
       return { failed: new Map(failures.length ? [[file, failures]] : []), seconds: {}, tests, skipped: [] }
     }
-    const bad = await repeat(changed, runs, { runOnce, log: (line) => lines.push(line) })
-    return { calls, bad: bad.map((f) => [f.run, f.path]), log: lines.join('\n') }
+    const busy = { most: 0, now: 0 }
+    const start = () => { busy.now++; busy.most = busy.now; return () => { busy.now-- } }
+    const bad = await repeat(changed, runs, { runOnce, busy: start, log: (line) => lines.push(line) })
+    return { busy, calls, bad: bad.map((f) => [f.run, f.path]), log: lines.join('\n') }
   }
 
   it('runs every run once, and gives each failure of a changed test, though the other runs passed', async () => {
@@ -80,6 +85,11 @@ describe('repeat', () => {
     assert.deepEqual(calls, Array.from({ length: 3 }, () => ['a', ONE.only]))
     assert.deepEqual(bad, [['a #2', 's one']])
     assert.match(log, /^FAILED a #2, 2 test\(s\), \d+ s: s one$/m)
+  })
+
+  it('keeps each of the 4 places busy once no run is left for it, and stops that at the end', async () => {
+    const { busy } = await repeated([ONE], ['a #1'], () => ({}))
+    assert.deepEqual(busy, { most: 4, now: 0 })
   })
 
   it('counts what stopped a changed test from running, and not a failure of a test that did not change, which it names', async () => {

@@ -51,13 +51,13 @@ the 20 makes the `test` check red. There is no second try: a test that fails now
 npm run test:live:repeat -- [--changed <ref>]
 ```
 
-- **Slowed** means every test process and browser, 4 files at once, on one core (`taskset`): the page, the browser and the test wait for each other as on a
-  busy machine, in both browsers alike, and the load on a shared machine stays one core. Chromium's own CPU throttle does not reach Firefox and slows the page only. "is not drawn during a zoom or a pan, but once
-  the board is still", as it was before #2247, failed 9 of 12 runs in Firefox so, and none of 6 alone on that core.
+- **Slowed** means 4 test files at once, with their browsers, on one core (`taskset`), and a busy loop in the place of each file once fewer than 4 are left: every process gets about a quarter of a core,
+  in both browsers alike, and a shared machine gives up one core. Chromium's own CPU throttle does not reach Firefox and slows the page only. On GitHub, "is not drawn during a zoom or a pan, but once
+  the board is still", as it was before #2247, failed 4 of 4 runs so in Firefox and 3 of 10 in Chromium.
 - **Which tests** (`live/changed-tests.mjs`) is read from the code of the file before and after, comments and spacing aside. A test whose code changed runs alone. Where a `let` stands above it, the tests before it run first,
   since it may need what they left on the page; a failure of theirs is in the log and does not count. A changed helper, hook, import or loop runs
   the whole file, as a new file does; a new import or helper whose name no older line uses does not. A changed module beside the live files (`live/page.mjs`, a script) repeats nothing.
-- **The jobs**: `repeat-plan` splits the runs into jobs of about 10 minutes by `live/file-seconds.json`, and never drops one: a pull request that needs more
+- **The jobs**: `repeat-plan` splits the runs into jobs of about 15 minutes by `live/file-seconds.json`, and never drops one: a pull request that needs more
   jobs than GitHub takes is red. A job past its time limit is red too.
 
 No pull request runs the fuzz or its smoke test: the nightly runs the smoke before the fuzz (§ The nightly fuzz).

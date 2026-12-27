@@ -82,7 +82,8 @@ jobs:
     if: ${{ needs.repeat-plan.outputs.parts != '[]' }}
     name: repeat (${{ matrix.browser }}, ${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Far over the 15 minutes a part is planned at: four runs of the longest file, whole, take Firefox about an hour.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:

@@ -2,7 +2,7 @@
 //   node live/repeat-changed.mjs --part <k>/<n>    one of n parts of that, in the browser LIVE_BROWSER names
 //   node live/repeat-changed.mjs --plan            the parts of it as JSON, for the matrix of .github/workflows/ci.yml
 // One failure is a red run, and there is no second try. The rule, and why the machine is slowed so: live/README.md § The repeat run.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -17,9 +17,11 @@ import { annotation, changedLiveFiles, partOf, runFiles } from './run-live.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 export const REPEATS = 10
-const BROWSERS = ['chromium', 'firefox']
-// A part is planned to take this long: far enough under the job's time limit in ci.yml that a plan off by half still fits.
-const PART_SECONDS = 10 * 60
+// How many times the seconds of live/file-seconds.json (Chromium, four files on four cores) a run costs the one core, as measured on GitHub (#2253).
+const COST = { chromium: 2, firefox: 3 }
+const BROWSERS = /** @type {(keyof typeof COST)[]} */ (Object.keys(COST))
+// What a part is planned to take, far under the job's time limit in ci.yml.
+const PART_SECONDS = 15 * 60
 // What a run of a file takes beside its tests: a Node process and a browser.
 const START_SECONDS = 5
 // The most jobs GitHub takes in one matrix.
@@ -46,22 +48,35 @@ export function runsOf (changed, seconds) {
 // The jobs of the matrix: every run of every browser is in exactly one.
 /** @param {Changed[]} changed @param {Record<string, number>} seconds */
 export function planOf (changed, seconds) {
-  const total = Object.values(runsOf(changed, seconds)).reduce((sum, s) => sum + s, 0)
-  const parts = Math.min(Math.ceil(total / PART_SECONDS), changed.length * REPEATS)
-  if (parts * BROWSERS.length > MOST_PARTS) throw new Error(`${changed.length} changed live files need ${parts * BROWSERS.length} jobs, and GitHub takes ${MOST_PARTS}: split the pull request`)
-  return BROWSERS.flatMap((browser) => Array.from({ length: parts }, (_, i) => ({ browser, part: `${i + 1}/${parts}` })))
+  const runs = Object.values(runsOf(changed, seconds))
+  const total = runs.reduce((sum, s) => sum + s, 0)
+  const plan = BROWSERS.flatMap((browser) => {
+    // A part with fewer runs than go at once ends no sooner.
+    const parts = Math.min(Math.ceil(total * COST[browser] / PART_SECONDS), Math.ceil(runs.length / DEFAULT_JOBS))
+    return Array.from({ length: parts }, (_, i) => ({ browser, part: `${i + 1}/${parts}` }))
+  })
+  if (plan.length > MOST_PARTS) throw new Error(`${changed.length} changed live files need ${plan.length} jobs, and GitHub takes ${MOST_PARTS}: split the pull request`)
+  return plan
+}
+
+// Takes the core's share of a test file until it is stopped, or until this process is gone.
+const keepBusy = () => {
+  const child = spawn(process.execPath, ['-e', 'const parent = process.ppid; while (process.ppid === parent);'], { stdio: 'ignore' })
+  return () => { child.kill() }
 }
 
 /**
  * Runs each key of `runs` (`<file> #<n>`), DEFAULT_JOBS at a time, and returns the failures that count: of a changed test, or of what stopped it from running.
+ * With fewer runs left than that, `busy` stands in for each missing one, so the last run is as slow as the first.
  * @param {Changed[]} changed
  * @param {string[]} runs
- * @param {{ runOnce?: typeof runFiles, log?: (line: string) => void }} [options]
+ * @param {{ runOnce?: typeof runFiles, busy?: () => () => void, log?: (line: string) => void }} [options]
  */
-export async function repeat (changed, runs, { runOnce = runFiles, log = console.log } = {}) {
+export async function repeat (changed, runs, { runOnce = runFiles, busy = keepBusy, log = console.log } = {}) {
   const byFile = new Map(changed.map((c) => [c.file, c]))
   const waiting = [...runs]
   const bad = /** @type {(Failure & { run: string })[]} */ ([])
+  const stops = /** @type {(() => void)[]} */ ([])
   const next = async () => {
     for (let run = waiting.shift(); run !== undefined; run = waiting.shift()) {
       const { file, only, judged } = byFile.get(run.slice(0, run.lastIndexOf(' #')))
@@ -83,8 +98,9 @@ export async function repeat (changed, runs, { runOnce = runFiles, log = console
       if (untried().length) log(`  skipped in this browser, or never run: ${untried().map((pattern) => pattern.source).join(', ')}`)
       if (failures.length) log(output)
     }
+    stops.push(busy())
   }
-  await Promise.all(Array.from({ length: DEFAULT_JOBS }, next))
+  try { await Promise.all(Array.from({ length: DEFAULT_JOBS }, next)) } finally { stops.forEach((stop) => stop()) }
   return bad
 }
 
