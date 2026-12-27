@@ -124,7 +124,7 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
       page.Framework.app.puzzle.puzzleId = puzzleId
       loadedHandlers.forEach((fn) => fn())
     },
-    barsFor: () => [...bars.values()],
+    idsOffered: () => [...bars.values()],
     listening: () => Object.values(listeners).flat().length,
     copiesHere: () => backups.copier(held)(),
     copiesElsewhere: () => backups.copier(new Set())(),
@@ -211,13 +211,29 @@ test('a digit another page typed under its own bar, not answered, does not repla
   assert.deepEqual(p.now(), { site: three, backup: three })
 })
 
-test('after × in another page and a new start there, Restore still brings back the backup', async (t) => {
-  const p = await pageWithBar(t)
+for (const copied of [false, true]) {
+  test(`after × in another page and a new start there${copied ? ', which has become the backup' : ''}, Restore brings back the offered copy and its notes, and the bar offers the new start next`, async (t) => {
+    const p = await pageWithBar(t, { before: () => gm.set(NOTES, { v: 0, data: { text: 'N', time: 100 } }) })
+    p.answeredElsewhere()
+    p.backups.rememberDismissed(KEY, 100)
+    p.savesElsewhere(ONE, 'new')
+    if (copied) p.copiesElsewhere()
+    p.restore()
+    assert.deepEqual([p.now(), p.notes()], [{ site: three, backup: one }, { site: 'N', siteChanges: undefined, backup: 'new', backupChanges: 'changes of new' }])
+    p.copiesElsewhere()
+    assert.equal(p.now().backup, one)
+    assert.equal(p.offeredAgain(), true)
+  })
+}
+
+test('Restore over another page\'s new start keeps a note written here since', async (t) => {
+  const p = await pageWithBar(t, { before: () => gm.set(NOTES, { v: 0, data: { text: 'N', time: 100 } }) })
   p.answeredElsewhere()
   p.backups.rememberDismissed(KEY, 100)
-  p.savesElsewhere(ONE)
+  p.savesElsewhere(ONE, 'new')
+  site.set(NOTES, 'mine')
   p.restore()
-  assert.deepEqual(p.now(), { site: three, backup: three })
+  assert.deepEqual([p.now().site, p.notes().site], [three, 'mine'])
 })
 
 test('Restore gives the other page\'s progress when the full storage takes no newer backup', async (t) => {
@@ -551,11 +567,11 @@ const secondBackup = () => gm.set(SECOND_KEY, { v: 0, data: { text: EIGHT, time:
 
 test('the bar belongs to the puzzle on screen: the next puzzle has its own, and the first one\'s is up again back on it', async (t) => {
   const p = await pageWithBar(t, { before: secondBackup })
-  assert.deepEqual(p.barsFor(), ['abc'])
+  assert.deepEqual(p.idsOffered(), ['abc'])
   p.loads('def')
-  assert.deepEqual(p.barsFor(), ['def'])
+  assert.deepEqual(p.idsOffered(), ['def'])
   p.loads('abc')
-  assert.deepEqual(p.barsFor(), ['abc'])
+  assert.deepEqual(p.idsOffered(), ['abc'])
   p.restore()
   assert.deepEqual([p.now(), site.has(SECOND_KEY)], [{ site: three, backup: three }, false])
 })
@@ -570,7 +586,7 @@ test('a digit typed under the next puzzle\'s bar leaves its copy whole, also onc
   p.copiesHere()
   assert.equal(p.backups.backupOf(SECOND_KEY).text, EIGHT)
   p.loads('def')
-  assert.deepEqual(p.barsFor(), ['def'])
+  assert.deepEqual(p.idsOffered(), ['def'])
 })
 
 test('× answers for the puzzle on screen only', async (t) => {
@@ -579,16 +595,17 @@ test('× answers for the puzzle on screen only', async (t) => {
   p.dismiss()
   assert.deepEqual([p.backups.dismissedTime(SECOND_KEY), p.backups.dismissedTime(KEY)], [150, 0])
   p.loads('abc')
-  assert.deepEqual(p.barsFor(), ['abc'])
+  assert.deepEqual(p.idsOffered(), ['abc'])
   p.loads('def')
-  assert.deepEqual(p.barsFor(), [])
+  assert.deepEqual(p.idsOffered(), [])
 })
 
 test('a puzzle without a copy, or without an id, gets no bar and leaves no listener or held key of the one before', async (t) => {
   for (const next of ['xyz', undefined]) {
-    const p = await pageWithBar(t)
+    // Every puzzle without an id is saved under this one key.
+    const p = await pageWithBar(t, { before: () => gm.set('progress_undefined', { v: 0, data: { text: EIGHT, time: 150 } }) })
     p.loads(next)
-    assert.deepEqual([p.barsFor(), p.listening(), p.held.size], [[], 0, 0])
+    assert.deepEqual([p.idsOffered(), p.listening(), p.held.size], [[], 0, 0])
   }
 })
 
@@ -606,10 +623,10 @@ test('a bar answered with × says nothing more when another puzzle is opened, th
 test('the same puzzle loaded again keeps its one bar, and one whose id comes with the load gets it then', async (t) => {
   const p = await pageWithBar(t)
   p.loads('abc')
-  assert.deepEqual(p.barsFor(), ['abc'])
+  assert.deepEqual(p.idsOffered(), ['abc'])
   p.loads(undefined)
   p.loads('abc')
-  assert.deepEqual(p.barsFor(), ['abc'])
+  assert.deepEqual(p.idsOffered(), ['abc'])
 })
 
 test('digits typed here stay the save as another puzzle is opened, and what the other page has played is the copy offered back on the first', async (t) => {
@@ -619,12 +636,29 @@ test('digits typed here stay the save as another puzzle is opened, and what the 
   site.set(KEY, ONE)
   p.loads('def')
   assert.deepEqual([p.now(), p.notes().backup], [{ site: one, backup: nine }, 'N'])
-  // This page's own save of the next puzzle is not taken for one of the first.
-  site.delete(KEY)
+  // Left on the next puzzle, the page puts back nothing of the first.
   p.leave()
   assert.equal(p.now().site, undefined)
   p.loads('abc')
-  assert.deepEqual(p.barsFor(), ['abc'])
+  assert.deepEqual(p.idsOffered(), ['abc'])
   p.restore()
   assert.deepEqual(p.now(), { site: nine, backup: nine })
+})
+
+test('a note written under the bar stays after Restore when the puzzle was loaded again in between there', async (t) => {
+  const p = await pageWithBar(t, { before: () => gm.set(NOTES, { v: 0, data: { text: 'N', time: 100 } }) })
+  site.set(KEY, ONE)
+  site.set(NOTES, 'mine')
+  p.loads('def')
+  p.loads('abc')
+  p.restore()
+  assert.deepEqual([p.now().site, p.notes().site], [three, 'mine'])
+})
+
+test('with the storage full, the copy of a puzzle left under its bar is still not replaced by a digit typed there', async (t) => {
+  const p = await pageWithBar(t, { before: (backups) => fill(backups, 0, LIMIT_BYTES) })
+  site.set(KEY, ONE)
+  p.loads('def')
+  p.copiesHere()
+  assert.equal(p.now().backup, three)
 })

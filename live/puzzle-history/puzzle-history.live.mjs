@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle, waitedForStart } from '../page.mjs'
-import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
+import { CLASSIC_SOLUTION, loadInPlace, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
@@ -36,11 +36,17 @@ async function setUp (p, scripts) {
   await installAtIdle(p, scripts)
 }
 
+/** @param {Page} p */
+async function emptyWindow (p) {
+  const { p: other, errors } = await newPage(p.context())
+  await setUp(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+  return { other, errors }
+}
+
 // The puzzle of `p` open in a second window of the same browser.
 /** @param {Page} p */
 async function secondWindow (p) {
-  const { p: other, errors } = await newPage(p.context())
-  await setUp(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+  const { other, errors } = await emptyWindow(p)
   await other.goto(p.url(), { waitUntil: 'load' })
   await startPuzzle(other)
   return { other, errors }
@@ -1127,7 +1133,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await listDrawn(p, PACK_IDS[index])
     await closeList(p)
   }
-  const copyOf = (p, id) => copiedReplay(p, id.replace('history-', ''))
 
   it('each puzzle of a pack has its own bar: a digit typed under the second one\'s leaves its copy whole, and Restore gives each its progress (#2245)', () => lostPack([0, 1], async (p, link) => {
     await p.goto(link, { waitUntil: 'load' })
@@ -1135,10 +1140,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await assertBarFor(p, PACK_IDS[0])
     await pickFromList(p, 1, PACK_IDS[1])
     await assertBarFor(p, PACK_IDS[1])
-    const copy = await copyOf(p, PACK_IDS[1])
+    const copy = await copiedReplay(p, 'pack-two')
     await typeRow(p, 4, [0])
     await saveAndCopy(p)
-    assert.equal(await copyOf(p, PACK_IDS[1]), copy)
+    assert.equal(await copiedReplay(p, 'pack-two'), copy)
     await p.goBack()
     await puzzleOpened(p, PACK_IDS[0])
     await assertBarFor(p, PACK_IDS[0])
@@ -1167,7 +1172,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await assertBarFor(p)
   }))
 
-  it('a pack\'s puzzle with no copy gets no bar, and neither does one alone (#2245)', () => lostPack([0], async (p, link) => {
+  it('a pack\'s puzzle with no copy gets no bar (#2245)', () => lostPack([0], async (p, link) => {
     await openPack(p, link)
     await assertBarFor(p, PACK_IDS[0])
     await followPackLink(p, 1, PACK_IDS[1])
@@ -1176,8 +1181,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
 
   it('with a pack open in two windows, digits typed under the bar and the other window\'s play are both kept through the next puzzle (#2245)', () => lostPack([0], async (p, link) => {
     await openPack(p, link)
-    const { p: other, errors } = await newPage(p.context())
-    await setUp(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+    const { other, errors } = await emptyWindow(p)
     await routePack(other, link)
     await openPack(other, link)
     await restoreInPack(p, 0)
@@ -1192,6 +1196,27 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.equal(await settle(() => digitCount(other), 2), 2)
     await restoreInPack(other, 0)
     assert.equal(await settle(() => digitCount(other), 6), 6)
+    assert.deepEqual(errors, [])
+  }))
+
+  it('× and a new start in the first window, backed up there: Restore in the second gives the offered digits, and the new start is offered next (#2245)', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeRow(p, 0, COLS)
+    await save(p)
+    await leaveAndClear(p)
+    await open('first')
+    const { other, errors } = await secondWindow(p)
+    await other.locator(BAR).waitFor()
+    await p.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
+    await typeRow(p, 4, [0])
+    await saveAndCopy(p)
+    await leave(p)
+    await pressRestore(other)
+    assert.equal(await settle(() => digitCount(other), 3), 3)
+    await assertBarFor(other, 'history-first')
+    await pressRestore(other)
+    assert.equal(await settle(() => digitCount(other), 1), 1)
+    assert.equal(await digitAt(other, 4, 0), '1')
     assert.deepEqual(errors, [])
   }))
 
@@ -1218,11 +1243,16 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.locator('.endlessdialog button', { hasText: 'Close' }).click()
     await p.locator('.endlessdialog').waitFor({ state: 'detached' })
     await assertBarFor(p, 'history-first')
+    await placeNote(p, NOTE_AT, 'mine')
+    await p.click('#control-normal')
     await typeRow(p, 4, [0])
     await saveAndCopy(p)
     assert.deepEqual(await Promise.all(['first', 'second'].map((name) => copiedReplay(p, name))), copies)
+    // The list again: the puzzle in play is loaded once more, now with a save made under its bar.
+    await loadInPlace(p, ids.first)
+    await assertBarFor(p, 'history-first')
     await pressRestore(p)
-    assert.equal(await settle(() => digitCount(p), 3), 3)
+    await shows(p, 3, ['mine'])
   }))
 })
 

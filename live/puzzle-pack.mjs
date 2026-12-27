@@ -24,7 +24,7 @@ export async function routePack (p, link) {
   await p.route(/\/api\/puzzle\/pack/, (route) => route.fulfill({ contentType: 'text/plain', body: link.split('/').at(-1) }))
 }
 
-export const openPuzzleOf = (/** @type {Page} */ p) => p.evaluate(() => Framework.app.puzzle.puzzleId)
+const openPuzzleOf = (/** @type {Page} */ p) => p.evaluate(() => Framework.app.puzzle.puzzleId)
 export const puzzleOpened = async (/** @type {Page} */ p, /** @type {string} */ id) => {
   const opened = await settle(() => openPuzzleOf(p), id)
   if (opened !== id) throw new Error(`the pack has ${opened} open, not ${id}`)

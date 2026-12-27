@@ -11179,7 +11179,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     window.location.reload();
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
-  var pendingTime = (puzzleId) => gmStore.load(pendingKey(puzzleId), (data) => Number.isFinite(data) ? data : void 0);
+  var pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => Number.isFinite(data) ? data : void 0);
   var markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time);
   var answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
@@ -11791,16 +11791,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function offerRestore(guard, { held }) {
     const feature = guard.features.restore;
     const { puzzle } = Framework.app;
+    const offers = /* @__PURE__ */ new Map();
     let withdraw = nothing;
     const look = feature.bind(() => {
       const { puzzleId } = puzzle;
       withdraw();
-      withdraw = puzzleId ? offerCopy(feature, held, puzzleId) : nothing;
+      withdraw = puzzleId ? offerCopy(feature, { held, offers }, puzzleId) : nothing;
     });
     look();
     puzzle.on("loaded", look);
   }
-  function offerCopy(feature, held, puzzleId) {
+  function offerCopy(feature, { held, offers }, puzzleId) {
     const key = progressKey(puzzleId);
     const progress = backupOf(key);
     const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
@@ -11812,6 +11813,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return nothing;
     if (!loaded) markPending(puzzleId, progress.time);
+    const before = offers.get(puzzleId);
+    const replaceNotes = before?.time === progress.time ? before.over : over;
+    offers.set(puzzleId, { time: progress.time, over: replaceNotes });
+    const offered = puzzleCopies(backupOf, puzzleId, window.location.href);
     const [, ...noteNames] = puzzleSavedKeys(puzzleId, window.location.href);
     const keys = [key, ...noteNames];
     keys.forEach((each) => held.add(each));
@@ -11836,6 +11841,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
     window.addEventListener("pagehide", keepBothPlays, { signal });
     writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
     const writesOf = (play) => [[key, play.progress], ...play.notes];
+    const writesOver = ({ notes }) => {
+      const isNewStarts = (each) => notes.get(each) != null && savedText(each) === notes.get(each);
+      return [
+        ...noteNames.filter(isNewStarts).map((each) => (
+          /** @type {[string, null]} */
+          [each, null]
+        )),
+        ...restoreWrites(offered, (each) => isNewStarts(each) ? null : savedText(each), { replaceNotes })
+      ];
+    };
     let closeBar = nothing;
     const bar = (text, label) => {
       closeBar = showActionBar({
@@ -11857,10 +11872,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const restoreThis = () => {
       const played = elsewhere.played();
       const newer = played?.restored ? played : null;
-      const writes = newer ? writesOf(newer) : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
+      const newStart = played?.restored ? null : played;
+      const writes = newer ? writesOf(newer) : newStart ? writesOver(newStart) : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes });
       if (!writeSaved(writes)) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
-      if (newer) backUp(key, newer);
-      answerPending(puzzleId);
+      if (played) backUp(key, played);
+      if (newStart) markPending(puzzleId, (backupOf(key) ?? progress).time);
+      else answerPending(puzzleId);
       listening.abort();
       reloadWith(writes, held);
     };
