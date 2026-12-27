@@ -1,6 +1,6 @@
 'use strict'
 // src/puzzle-history/restore-bar.js with a second page of the same puzzle: what that page saves reaches this one as `storage` events (#2224). The live
-// tests in live/puzzle-history/ do the same with two real pages.
+// tests in live/puzzle-history/ do the same with two real pages. The last tests load another puzzle in the same page, as a puzzle pack does (#2245).
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { gm, site, fill, reset } = require('./fake-gm-store.js')
@@ -27,16 +27,19 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
   const listeners = {}
   const fire = (type, event) => (listeners[type] ?? []).forEach((fn) => fn(event))
   const element = () => {
-    const el = { style: {}, setAttribute () {}, append () {}, insertBefore () {}, appendChild () {}, remove () {}, addEventListener: (type, fn) => { if (type === 'click') el.click = fn } }
+    const el = { style: {}, setAttribute: (name, value) => { if (name === 'data-restore-bar') bars.set(el, value) }, append () {}, insertBefore () {}, appendChild () {}, remove: () => bars.delete(el), addEventListener: (type, fn) => { if (type === 'click') el.click = fn } }
     made.push(el)
     return el
   }
   /** @type {any[]} */
   const made = []
+  // The bars on screen, each with the id of its puzzle.
+  const bars = new Map()
+  const loadedHandlers = []
   const host = element()
   Object.assign(page, {
     document: { createElement: element, getElementById: () => host, head: host },
-    Framework: { app: { puzzle: { puzzleId: 'abc' } } },
+    Framework: { app: { puzzle: { puzzleId: 'abc', on: (type, fn) => { if (type === 'loaded') loadedHandlers.push(fn) } } } },
     Replay: {
       decode: (text) => ({ actions: text.split(',') }),
       // SudokuPad's own: what follows the last unpause goes when it is one move.
@@ -53,7 +56,7 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
       (listeners[type] ??= []).push(fn)
       signal?.addEventListener('abort', () => { listeners[type] = listeners[type].filter((each) => each !== fn) })
     },
-    removeEventListener () {}
+    removeEventListener: (type, fn) => { listeners[type] = (listeners[type] ?? []).filter((each) => each !== fn) }
   })
   t.after(() => {
     page.window = kept.window
@@ -64,7 +67,7 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
   earlier(backups)
   const held = new Set()
   offerRestore(/** @type {any} */ ({ features: { restore: { bind: (fn) => fn } } }), { held })
-  const press = (label) => made.find((el) => el.textContent === label || el.title === label).click()
+  const press = (label) => made.findLast((el) => el.textContent === label || el.title === label).click()
   let clock = 0
   // One write of another page: into the site's storage, and to this page as an event unless the value was there already.
   const writesElsewhere = (key, text) => {
@@ -116,6 +119,14 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
       offerRestore(/** @type {any} */ ({ features: { restore: { bind: (fn) => fn } } }), { held: new Set() })
       return made.length > before
     },
+    // SudokuPad loads another puzzle, or the same one again, in place.
+    loads: (puzzleId) => {
+      page.Framework.app.puzzle.puzzleId = puzzleId
+      loadedHandlers.forEach((fn) => fn())
+    },
+    barsFor: () => [...bars.values()],
+    listening: () => Object.values(listeners).flat().length,
+    copiesHere: () => backups.copier(held)(),
     copiesElsewhere: () => backups.copier(new Set())(),
     said: () => made.map((el) => el.textContent).filter(Boolean),
     now: () => ({ site: replayIn(site.get(KEY)), backup: replayIn(backups.backupOf(KEY)?.text) }),
@@ -531,4 +542,89 @@ test('a refused Restore puts every value back, also where they only fit once the
   }
   p.restore()
   assert.deepEqual([site.get(KEY), site.get(NOTES), p.said().at(-1)], [own, undefined, 'Retry'])
+})
+
+const SECOND_KEY = 'progress_def'
+const EIGHT = progress(150, 'vl:1,vl:2,vl:3,vl:4,vl:5,vl:6,vl:7,vl:8')
+const ANEW = progress(250, 'vl:8,vl:8')
+const secondBackup = () => gm.set(SECOND_KEY, { v: 0, data: { text: EIGHT, time: 150 } })
+
+test('the bar belongs to the puzzle on screen: the next puzzle has its own, and the first one\'s is up again back on it', async (t) => {
+  const p = await pageWithBar(t, { before: secondBackup })
+  assert.deepEqual(p.barsFor(), ['abc'])
+  p.loads('def')
+  assert.deepEqual(p.barsFor(), ['def'])
+  p.loads('abc')
+  assert.deepEqual(p.barsFor(), ['abc'])
+  p.restore()
+  assert.deepEqual([p.now(), site.has(SECOND_KEY)], [{ site: three, backup: three }, false])
+})
+
+test('a digit typed under the next puzzle\'s bar leaves its copy whole, also once another puzzle is open', async (t) => {
+  const p = await pageWithBar(t, { before: secondBackup })
+  p.loads('def')
+  site.set(SECOND_KEY, ONE)
+  p.copiesHere()
+  assert.equal(p.backups.backupOf(SECOND_KEY).text, EIGHT)
+  p.loads('abc')
+  p.copiesHere()
+  assert.equal(p.backups.backupOf(SECOND_KEY).text, EIGHT)
+  p.loads('def')
+  assert.deepEqual(p.barsFor(), ['def'])
+})
+
+test('× answers for the puzzle on screen only', async (t) => {
+  const p = await pageWithBar(t, { before: secondBackup })
+  p.loads('def')
+  p.dismiss()
+  assert.deepEqual([p.backups.dismissedTime(SECOND_KEY), p.backups.dismissedTime(KEY)], [150, 0])
+  p.loads('abc')
+  assert.deepEqual(p.barsFor(), ['abc'])
+  p.loads('def')
+  assert.deepEqual(p.barsFor(), [])
+})
+
+test('a puzzle without a copy, or without an id, gets no bar and leaves no listener or held key of the one before', async (t) => {
+  for (const next of ['xyz', undefined]) {
+    const p = await pageWithBar(t)
+    p.loads(next)
+    assert.deepEqual([p.barsFor(), p.listening(), p.held.size], [[], 0, 0])
+  }
+})
+
+test('a bar answered with × says nothing more when another puzzle is opened, though another page started anew before', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.backups.rememberDismissed(KEY, 100)
+  p.savesElsewhere(ANEW)
+  p.dismiss()
+  site.set(KEY, ONE)
+  p.loads('def')
+  assert.deepEqual([p.now(), p.backups.pendingTime('abc')], [{ site: one, backup: three }, undefined])
+})
+
+test('the same puzzle loaded again keeps its one bar, and one whose id comes with the load gets it then', async (t) => {
+  const p = await pageWithBar(t)
+  p.loads('abc')
+  assert.deepEqual(p.barsFor(), ['abc'])
+  p.loads(undefined)
+  p.loads('abc')
+  assert.deepEqual(p.barsFor(), ['abc'])
+})
+
+test('digits typed here stay the save as another puzzle is opened, and what the other page has played is the copy offered back on the first', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE, 'N')
+  site.set(KEY, ONE)
+  p.loads('def')
+  assert.deepEqual([p.now(), p.notes().backup], [{ site: one, backup: nine }, 'N'])
+  // This page's own save of the next puzzle is not taken for one of the first.
+  site.delete(KEY)
+  p.leave()
+  assert.equal(p.now().site, undefined)
+  p.loads('abc')
+  assert.deepEqual(p.barsFor(), ['abc'])
+  p.restore()
+  assert.deepEqual(p.now(), { site: nine, backup: nine })
 })

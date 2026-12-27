@@ -33,7 +33,7 @@ const FEATURES = {
   backup: { label: 'backup copies', needs: {} },
   restore: {
     label: 'restore',
-    needs: { 'Framework.app.puzzle': 'object' },
+    needs: { 'Framework.app.puzzle.on': 'function' },
     onSkip () {
       document.querySelectorAll(`.${RESTORE_BAR_CLASS}`).forEach((bar) => bar.remove())
     }
