@@ -25,7 +25,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
   against the recorded SudokuPad; the performance audit runs it, and no workflow does. Before you change a step or its baseline:
   read `live/README.md` § The timing script.
-- **The large puzzle timing** (`live/large-puzzle-timing/run.mjs`): times opening, marks, digits, undo, dragging and zooming on a board of about 5,000 cells
+- **The large puzzle timing** (`live/large-puzzle-timing/run.mjs`): watches for freezes and times opening, marks, digits, undo, dragging and zooming on a board of about 5,000 cells
   in Chrome on Chris's screen, with and without the scripts. Before a promotion that touches a script's drawing or Large Puzzle Tools, and before you say how fast or
   slow a large puzzle is: read `docs/agents/large-puzzle-timing.md`; every such claim comes from it.
 - **Logic Masters Puzzle Preview** and **Logic Masters List Tools** run on logic-masters.de, not SudokuPad, and **Puzzle History**

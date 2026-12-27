@@ -1,33 +1,37 @@
 // `node live/large-puzzle-timing/run.mjs --screen-is-free` times SudokuPad on a very large puzzle with four sets of this checkout's scripts, in a visible Chrome on Windows, and
-// prints a Markdown table. When to run it and how to read it: docs/agents/large-puzzle-timing.md. A measurement tool, not a check: `npm test` runs only its pure parts.
+// prints a Markdown table and what does not pass. When to run it and how to read it: docs/agents/large-puzzle-timing.md. A measurement tool, not a check: `npm test` runs only its pure parts.
 import { execFileSync, spawn } from 'node:child_process'
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { cacheHome, START } from '../cache.mjs'
+import { scriptFiles } from '../../script-registry.js'
 import { WELCOME_BAR_KEYS } from '../page.mjs'
 import { SCRIPT_FILES, scriptSource, withGmStorage } from '../session.mjs'
 import { madeUpBoard } from './board.mjs'
-import { optionsFrom, runsFor, SETS, STAGES, USAGE } from './options.mjs'
-import { leftOut, summaryOf } from './summary.mjs'
+import { labelOf, optionsFrom, runsFor, SETS, STAGES, USAGE } from './options.mjs'
+import { comparedNotes, leftOut, problemsOf, summaryOf } from './summary.mjs'
 
 /** @typedef {import('./options.mjs').Options} Options */
 
 const WINDOWS_CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const FOLDER_PREFIX = 'large-puzzle-timing-'
-const COPIED = ['measure.mjs', 'chrome.mjs', 'steps.mjs', 'progress.mjs', 'awake.ps1']
+const COPIED = ['measure.mjs', 'chrome.mjs', 'limits.mjs', 'steps.mjs', 'progress.mjs', 'awake.ps1']
+// Before a script's name in the plan: the one of the --compare folder.
+const COMPARED = 'compared/'
 const MADE_UP_ADDRESS = 'https://sudokupad.app/large-puzzle-timing'
 const PAGE_SETTINGS = { 'setting-hidesvenpeek': '1', 'setting-largepuzzle': '1' }
 // The UI Tweaks sizes and halo of the profile in docs/research/script-costs/README.md: the halo is off by default, and it is the costliest part on a large board.
 const SCRIPT_SETTINGS = { UiTweaks_markHalo: 8, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 120, UiTweaks_centerMarkSize: 120, UiTweaks_cornerMarkSize: 110 }
 
 // A script's text as a page runs it: at document-start when its header asks for that, else at DOMContentLoaded, as a userscript manager does.
-/** @param {string} file */
-function pageSource (file) {
-  const code = withGmStorage(scriptSource(file))
+/** @param {string} file @param {string} source */
+function pageSource (file, source) {
+  // Named, so the profile says which script a function is of.
+  const code = `${withGmStorage(source)}\n//# sourceURL=${file}`
   const run = /^\/\/ @run-at\s+document-start$/m.test(code)
     ? code
     : `document.addEventListener('DOMContentLoaded', () => {
@@ -38,8 +42,17 @@ function pageSource (file) {
   return `if (window.top === window && window.location.hostname === 'sudokupad.app') {\n${run}\n}`
 }
 
+/** @param {string} folder */
+function comparedFiles (folder) {
+  const files = scriptFiles(folder)
+  if (files.length === 0) throw new Error(`--compare: ${folder} holds no *.user.js of a SudokuPad script`)
+  return files
+}
+
 /** @param {Options} options @returns {import('./measure.mjs').Plan} */
 function planFor (options) {
+  const { compare } = options
+  const compared = compare === undefined ? [] : comparedFiles(compare)
   const url = new URL(options.url ?? MADE_UP_ADDRESS)
   for (const [key, value] of Object.entries(PAGE_SETTINGS)) url.searchParams.set(key, value)
   return {
@@ -53,10 +66,17 @@ function planFor (options) {
       ...Object.entries(SCRIPT_SETTINGS).map(([key, value]) => [`svencodes_${key}`, JSON.stringify(value)]),
       ...WELCOME_BAR_KEYS.map((key) => [key, 'true'])
     ]),
-    scripts: Object.fromEntries(SCRIPT_FILES.map((file) => [file, pageSource(file)])),
+    scripts: Object.fromEntries([
+      ...SCRIPT_FILES.map((file) => [file, pageSource(file, scriptSource(file))]),
+      ...compared.map((file) => [COMPARED + file, pageSource(file, readFileSync(join(compare, file), 'utf8'))])
+    ]),
+    openOnly: options.openOnly,
     // Its speed fixes make the saved progress in seconds, not minutes.
     seedScripts: SCRIPT_FILES.filter(SETS['only-large-puzzle-tools'].holds),
-    runs: runsFor(options).map((run) => ({ ...run, files: SCRIPT_FILES.filter(SETS[run.set].holds) }))
+    runs: runsFor(options).map((run) => {
+      const { holds } = SETS[run.set]
+      return { ...run, files: run.compared ? compared.filter(holds).map((file) => COMPARED + file) : SCRIPT_FILES.filter(holds) }
+    })
   }
 }
 
@@ -110,7 +130,7 @@ async function main (options) {
       const row = JSON.parse(line)
       rows.push(row)
       appendFileSync(kept, line + '\n')
-      console.error(`${row.at} ${rows.length}/${plan.runs.length} ${STAGES[row.stage]}, ${SETS[row.set].label}, round ${row.round + 1}: ${row.failed ?? 'timed'}`)
+      console.error(`${row.at} ${row.extra ? 'extra' : `${rows.length}/${plan.runs.length}`} ${STAGES[row.stage]}, ${labelOf(row)}, round ${row.round + 1}: ${row.failed ?? 'timed'}`)
     })
   } finally {
     // Caught, so a folder that stays behind does not cost the table of a two-hour run.
@@ -123,9 +143,11 @@ async function main (options) {
       process.exitCode = 1
     }
   }
+  const missing = leftOut(plan.runs, rows)
+  const problems = problemsOf(rows)
   if (rows.length === 0) console.error('nothing was timed')
-  else console.log([summaryOf(rows), ...leftOut(plan.runs, rows), `The rows: ${kept}`].join('\n'))
-  if (rows.length < plan.runs.length || rows.some((row) => row.failed)) process.exitCode = 1
+  else console.log([summaryOf(rows), ...missing, ...(options.compare === undefined ? [] : comparedNotes(SCRIPT_FILES, comparedFiles(options.compare))), ...(problems.length > 0 ? ['### Not passed: find the cause', '', ...problems, ''] : []), `The rows: ${kept}`].join('\n'))
+  if (missing.length > 0 || problems.length > 0 || rows.some((row) => row.failed)) process.exitCode = 1
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

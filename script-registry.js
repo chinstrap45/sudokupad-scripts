@@ -32,11 +32,12 @@ const savesSettings = (file) => !NO_SETTINGS_SCRIPTS.includes(file)
 // A script written as ES modules, to the folder its source is in (`npm run build` writes the root file from it; docs/adr/0013-scripts-are-built-from-es-modules.md).
 // Read off src/: a folder there is a script's source, so a new script needs no line here. test/build.test.js asserts that every published script has one.
 const SOURCE_FOLDERS = Object.fromEntries(fs.readdirSync(path.join(__dirname, 'src'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => [`${entry.name}.user.js`, `src/${entry.name}`]))
-const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
+// Read off this checkout, or off another one when given its folder; so is scriptFiles.
+const publishedScriptFiles = (folder = __dirname) => fs.readdirSync(folder).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 // A script's name as the changelog and the site give it, from its source: its @name without the "SudokuPad " lead and any "(dev)" suffix, so "SudokuPad UI Tweaks" is "UI Tweaks".
 const nameOf = (source) => headerField(source, 'name').replace(/^SudokuPad /, '').replace(/\s*\(dev\)$/i, '')
 const scriptName = (file) => nameOf(fs.readFileSync(path.join(__dirname, file), 'utf8'))
-const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f) && !COMBINED_SCRIPTS.includes(f))
+const scriptFiles = (folder = __dirname) => publishedScriptFiles(folder).filter((f) => !OTHER_SITE_SCRIPTS.includes(f) && !COMBINED_SCRIPTS.includes(f))
 // Every published script the Megapack holds.
 const partFiles = () => publishedScriptFiles().filter((f) => !COMBINED_SCRIPTS.includes(f))
 // The SudokuPad scripts whose dialog saves settings, as file names.
