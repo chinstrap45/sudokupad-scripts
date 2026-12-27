@@ -12,38 +12,40 @@ const ONE_SAVE_MS = 300
 /**
  * @param {Feature} feature
  * @param {{ keys: string[], copy: string, wasDismissed: () => boolean, signal: AbortSignal }} options the puzzle's saved keys, its progress first; the progress the bar offers; and whether a × has answered the offer
- * @returns {() => Played | null}
+ * @returns {{ played: () => Played | null, last: () => Map<string, string | null> | null }} `last` is what another page saved last, whichever it was; null once that page emptied it
  */
 export function watchOtherPages (feature, { keys, copy, wasDismissed, signal }) {
   const [progressName] = keys
   /** @type {Played | null} */
   let played = null
-  // Whether the last save heard was of `played`, and not of a page that types under its own bar; when it was; and whether it was then emptied, by a Restart.
+  /** @type {Map<string, string | null> | null} */
+  let last = null
+  // Whether `last` is of `played`, and not of a page that types under its own bar; when it was; and whether it was then emptied, by a Restart.
   let isLast = false
   let at = 0
   let emptied = false
   window.addEventListener('storage', feature.bind((/** @type {StorageEvent} */ { key, newValue, timeStamp }) => {
     if (key === null || !keys.includes(key)) return
     if (key !== progressName) {
+      last?.set(key, newValue)
       if (played && isLast && timeStamp - at < ONE_SAVE_MS) played.saved.set(key, newValue)
       return
     }
     if (newValue === null || hasNoMoves(newValue)) {
+      last = null
       emptied ||= isLast
       isLast = false
       return
     }
+    // Notes that did not change are not written again and fire no event, so they are read here.
+    last = new Map(keys.map((each) => [each, each === progressName ? newValue : savedText(each)]))
     const fromCopy = holdsMoves(newValue, copy)
     const goesOn = played !== null && (emptied || holdsMoves(newValue, /** @type {string} */ (played.saved.get(progressName))))
     emptied = false
     isLast = fromCopy || goesOn || (!played && wasDismissed())
     if (!isLast) return
     at = timeStamp
-    // Notes that did not change are not written again and fire no event, so they are read here.
-    played = {
-      saved: new Map(keys.map((each) => [each, each === progressName ? newValue : savedText(each)])),
-      restored: fromCopy || (goesOn && played !== null && played.restored)
-    }
+    played = { saved: new Map(last), restored: fromCopy || (goesOn && played !== null && played.restored) }
   }), { signal })
-  return () => played
+  return { played: () => played, last: () => last }
 }

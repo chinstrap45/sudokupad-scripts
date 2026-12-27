@@ -43,22 +43,19 @@ export function offerRestore (guard, { held }) {
     const listening = new AbortController()
     const { signal } = listening
     const wasDismissed = () => pendingTime(puzzleId) === undefined && dismissedTime(key) >= progress.time
-    const playedElsewhere = watchOtherPages(feature, { keys, copy: progress.text, wasDismissed, signal })
+    const elsewhere = watchOtherPages(feature, { keys, copy: progress.text, wasDismissed, signal })
     // SudokuPad's `beforeunload` puts this page's board in place of what another page saved, or removes the key for a board with nothing on it, and Text
-    // Anywhere its notes with it. A capturing listener comes before both.
-    /** @type {[string, string | null][]} */
-    let before = []
-    window.addEventListener('beforeunload', feature.bind(() => { before = keys.map((each) => [each, savedText(each)]) }), { capture: true, signal })
+    // Anywhere its notes with it.
     window.addEventListener('pagehide', feature.bind(() => {
       const left = savedText(key)
       if (left === null || hasNoMoves(left)) {
-        const [, stood] = before[0] ?? []
-        if (stood && !hasNoMoves(stood)) writeSaved(before)
+        const last = elsewhere.last()
+        if (last) writeSaved([...last])
         return
       }
       // Moves made here under the bar stay the puzzle's save, and what the other page has played becomes the copy the bar offers at the next visit. A copy
       // that waits for an answer is replaced only by what was played on from it.
-      const played = playedElsewhere()
+      const played = elsewhere.played()
       const copy = backupOf(key)
       if (!played || !copy) return
       const newest = /** @type {string} */ (played.saved.get(key))
@@ -80,7 +77,7 @@ export function offerRestore (guard, { held }) {
       onAction: restoreThis,
       onDismiss: () => {
         // Another page has restored the copy, so this bar asks for nothing any more, and what was played there is still looked after here.
-        if (playedElsewhere()?.restored) return
+        if (elsewhere.played()?.restored) return
         listening.abort()
         rememberDismissed(key, progress.time)
         answerPending(puzzleId)
@@ -91,12 +88,12 @@ export function offerRestore (guard, { held }) {
     const restoreThis = () => {
       // Another page may have restored and played on since the bar was made, and the backup is up to a minute behind its saves. Its notes come with it, and
       // go with it. What was played there after a × is a new start, and Restore asks for what was dismissed.
-      const played = playedElsewhere()
-      const elsewhere = played?.restored ? played.saved : null
+      const played = elsewhere.played()
+      const newer = played?.restored ? played.saved : null
       // Read again, not the copies of when the bar was made. The latest, since full storage may have refused the one just made.
-      const writes = elsewhere ? [...elsewhere] : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over })
+      const writes = newer ? [...newer] : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over })
       if (!writeSaved(writes)) return bar('Not restored: the browser has no room. Free some space and try again.', 'Retry')
-      if (elsewhere) backUp(elsewhere)
+      if (newer) backUp(newer)
       answerPending(puzzleId)
       listening.abort()
       reloadWith(writes, held)

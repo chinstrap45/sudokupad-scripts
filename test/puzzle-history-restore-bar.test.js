@@ -89,7 +89,6 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
     },
     // SudokuPad saves this page's board, and Text Anywhere its notes (none), as the page is left.
     leave: (board = null) => {
-      fire('beforeunload')
       if (board === null) site.delete(KEY)
       else site.set(KEY, board)
       site.delete(NOTES)

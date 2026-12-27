@@ -2491,20 +2491,24 @@ ${stack}`;
   function watchOtherPages(feature, { keys, copy, wasDismissed, signal }) {
     const [progressName] = keys;
     let played = null;
+    let last = null;
     let isLast = false;
     let at = 0;
     let emptied = false;
     window.addEventListener("storage", feature.bind(({ key, newValue, timeStamp }) => {
       if (key === null || !keys.includes(key)) return;
       if (key !== progressName) {
+        last?.set(key, newValue);
         if (played && isLast && timeStamp - at < ONE_SAVE_MS) played.saved.set(key, newValue);
         return;
       }
       if (newValue === null || hasNoMoves(newValue)) {
+        last = null;
         emptied ||= isLast;
         isLast = false;
         return;
       }
+      last = new Map(keys.map((each) => [each, each === progressName ? newValue : savedText(each)]));
       const fromCopy = holdsMoves(newValue, copy);
       const goesOn = played !== null && (emptied || holdsMoves(
         newValue,
@@ -2515,12 +2519,9 @@ ${stack}`;
       isLast = fromCopy || goesOn || !played && wasDismissed();
       if (!isLast) return;
       at = timeStamp;
-      played = {
-        saved: new Map(keys.map((each) => [each, each === progressName ? newValue : savedText(each)])),
-        restored: fromCopy || goesOn && played !== null && played.restored
-      };
+      played = { saved: new Map(last), restored: fromCopy || goesOn && played !== null && played.restored };
     }), { signal });
-    return () => played;
+    return { played: () => played, last: () => last };
   }
 
   // src/puzzle-history/restore-bar.js
@@ -2553,19 +2554,15 @@ ${stack}`;
       const listening = new AbortController();
       const { signal } = listening;
       const wasDismissed = () => pendingTime(puzzleId) === void 0 && dismissedTime(key) >= progress.time;
-      const playedElsewhere = watchOtherPages(feature, { keys, copy: progress.text, wasDismissed, signal });
-      let before = [];
-      window.addEventListener("beforeunload", feature.bind(() => {
-        before = keys.map((each) => [each, savedText(each)]);
-      }), { capture: true, signal });
+      const elsewhere = watchOtherPages(feature, { keys, copy: progress.text, wasDismissed, signal });
       window.addEventListener("pagehide", feature.bind(() => {
         const left = savedText(key);
         if (left === null || hasNoMoves(left)) {
-          const [, stood] = before[0] ?? [];
-          if (stood && !hasNoMoves(stood)) writeSaved(before);
+          const last = elsewhere.last();
+          if (last) writeSaved([...last]);
           return;
         }
-        const played = playedElsewhere();
+        const played = elsewhere.played();
         const copy = backupOf(key);
         if (!played || !copy) return;
         const newest = (
@@ -2589,7 +2586,7 @@ ${stack}`;
         action: { act: "restore", label },
         onAction: restoreThis,
         onDismiss: () => {
-          if (playedElsewhere()?.restored) return;
+          if (elsewhere.played()?.restored) return;
           listening.abort();
           rememberDismissed(key, progress.time);
           answerPending(puzzleId);
@@ -2597,11 +2594,11 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const played = playedElsewhere();
-        const elsewhere = played?.restored ? played.saved : null;
-        const writes = elsewhere ? [...elsewhere] : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
+        const played = elsewhere.played();
+        const newer = played?.restored ? played.saved : null;
+        const writes = newer ? [...newer] : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
         if (!writeSaved(writes)) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
-        if (elsewhere) backUp(elsewhere);
+        if (newer) backUp(newer);
         answerPending(puzzleId);
         listening.abort();
         reloadWith(writes, held);
