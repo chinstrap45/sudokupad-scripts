@@ -1,13 +1,13 @@
 import { arrowBoxHtml, MENU_DIVIDER_HTML } from '../../lib/arrow-menu.js'
 import { buttonSwitchHtml } from '../../lib/button-switch.js'
-import { parseColor, toHex } from '../../lib/color-math.js'
+import { parseColor, savedHex, toHex } from '../../lib/color-math.js'
 import { DARK_PAGE_COLOR_VAR } from '../../lib/page-style-watch.js'
 import { rem } from '../../lib/basics.js'
 import { DIALOG_BUTTON_FACE, dialogShellCss } from '../../lib/settings-dialog.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
 import { SCRIPT_NAME, CLASS_PREFIX, GROUP_ID, SUDOKUPAD_LABELS_ID } from './names.js'
-import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, chosenHex, SIDE_CHOICES, FRAME_CHOICES } from './saved.js'
+import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, SIDE_CHOICES, FRAME_CHOICES } from './saved.js'
 
 // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, as SudokuPad's labels compute to, when that color is chosen.
 // One rule hides SudokuPad's labels while these show; its setting is never changed. On the dark frame the numbers are Penpa's dark-desk `#f3f4f6`
@@ -65,7 +65,7 @@ export const buildCss = (settings, darkPageOn = false) => {
   const { size, color, bold, band } = settings
   const onDarkFrame = darkFrame(settings, darkPageOn)
   return [
-    `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
+    `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${savedHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
     `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
@@ -101,11 +101,10 @@ const menuLookRows = (more) => `<label class="${ROW_CLASS}"><input type="color" 
  * @param {string} id
  * @param {string} name
  * @param {string} label
- * @param {string} button
  * @param {string} [hint]
  */
-export const colorRow = (id, name, label, button, hint = '') => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label>` +
-  `<input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>${hint && `<small>${hint}</small>`}`
+export const colorRow = (id, name, label, hint = '') => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label>` +
+  `<input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">Default color</button></div>${hint && `<small>${hint}</small>`}`
 /** @type {Record<string, string>} */
 const FRAME_NAMES = { dark: 'Dark', light: 'Light' }
 /** @param {string} id */

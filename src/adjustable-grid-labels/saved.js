@@ -77,9 +77,6 @@ export const QUIET_COLOR = 'quiet'
 export const QUIET_GRAY = '#8a8a8a'
 /** @param {unknown} data */
 const savedLabelColor = (data) => (data === QUIET_COLOR ? QUIET_COLOR : savedColor(data))
-// undefined for a setting that names no hex: the default, or the page's text color.
-/** @param {any} color a saved setting, which may be none */
-export const chosenHex = (color) => savedHex(color)
 const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
 export const SIDE_CHOICES = [2, 4]
 const savedSides = oneOf(SIDE_CHOICES)
