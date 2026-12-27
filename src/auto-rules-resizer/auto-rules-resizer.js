@@ -8,7 +8,7 @@ import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneF
 import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
 import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing } from './sizing.js'
 import { watchCornerDrag, watchFontHold } from './pointer-drag.js'
-import { rulesPane, controlsColumn, showControls, takeOffFit, watchHover, STYLE, HOVER_CLASS } from './controls.js'
+import { rulesPane, controlsColumn, showControls, takeOffFit, watchHover, HOVER_CLASS } from './controls.js'
 import { resetSizeIn } from './limits-dialog.js'
 import { runPage, makeTrailing } from './session.js'
 
@@ -80,7 +80,6 @@ export {
   FEATURES,
   FONT_BAR_ID,
   CLASS_PREFIX,
-  STYLE,
   HOVER_CLASS,
   watchHover
 }

@@ -54,7 +54,6 @@ var __exports = (() => {
     READERS: () => READERS,
     SIZING_INDEX_KEY: () => SIZING_INDEX_KEY,
     SIZING_KEY_PREFIX: () => SIZING_KEY_PREFIX,
-    STYLE: () => STYLE,
     VERSION: () => VERSION,
     adoptSizings: () => adoptSizings,
     autoFontPx: () => autoFontPx,

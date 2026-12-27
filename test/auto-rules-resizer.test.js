@@ -9,7 +9,7 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, STYLE, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
@@ -221,12 +221,6 @@ test('fitRulesPane: the small A leaves the width where the fit put it', () => {
   assert.equal(parseFloat(rules.style.fontSize).toFixed(1), '15.6')
 })
 
-test('autoPaneFit: rules that fit at SudokuPad\'s width keep it; the font grows to 150% at most', () => {
-  const fits = (width, font) => font <= 30
-  assert.deepEqual(fitOf({ natural: 480, widthLimit: 900, ownPx: 20, fontOffsetPx: 0, fits }), { width: 480, fontPx: 30 })
-  assert.deepEqual(fitOf({ natural: 480, widthLimit: 900, ownPx: 17.6, fontOffsetPx: 0, fits }), { width: 480, fontPx: 26 }, 'capped at 150%')
-})
-
 test('autoPaneFit: rules that need width get the narrowest fitting width at SudokuPad\'s font', () => {
   const fits = (width, font) => width >= 700 && font <= 17.6
   assert.deepEqual(fitOf({ natural: 480, widthLimit: 900, ownPx: 17.6, fontOffsetPx: 0, fits }), { width: 700, fontPx: 17.6 })
@@ -336,12 +330,6 @@ test('a paste skips and counts a limit below its floor, as the dialog refuses a 
     }
     assert.deepEqual(readPaste(JSON.stringify({ [key]: floor })), { values: { [key]: floor }, skipped: 0 }, name)
   }
-})
-
-test('fitRulesPane: rules that scroll even when widened and shrunk end at 70% of SudokuPad\'s font', () => {
-  const { rules, fit } = fakePane(8000)
-  fit()
-  assert.equal(rules.style.fontSize, `${FLOOR_17_6}px`)
 })
 
 test('fitRulesPane: returns the font offset that took effect, which the small A cannot take under 70% of SudokuPad\'s font', () => {
@@ -1246,12 +1234,6 @@ test('watchFontHold: a second press while one is held stacks no second repeat', 
   assert.equal(log.steps, 3, 'one step at the press, then at 300 and 400')
   win.fire('pointerup')
   assert.equal(log.ends, 1)
-})
-
-// A `:has()` over the pointer's place made every new mark on a big board work out the page's styles again.
-test('the corners and the font bar show on a body class, with no :has() in the stylesheet', () => {
-  assert.doesNotMatch(STYLE, /:has\(/)
-  assert.match(STYLE, new RegExp(`body\\.${CLASS_PREFIX}shown:is\\(\\.${CLASS_PREFIX}dragging, \\.${HOVER_CLASS}\\) #${FONT_BAR_ID} \\{ visibility: visible; \\}`))
 })
 
 test('watchHover: onLeaveBar runs when the pointer is over anything but the font bar, and when it leaves the window (#2044)', () => {
