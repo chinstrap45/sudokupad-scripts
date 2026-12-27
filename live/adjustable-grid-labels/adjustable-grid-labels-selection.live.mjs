@@ -6,7 +6,7 @@ import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, NUMBERS_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const BAND_CLASS = 'adjustable-grid-labels-band'
 const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`
@@ -85,13 +85,13 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       assert.deepEqual(await banded(p), { bottom: [3], left: [2], right: [2], top: [3] })
     })
 
-    it('the bands are drawn above the label band and behind the numbers, in the labels\' own group, and take no pointer', async () => {
+    it('the bands are drawn above the label band and behind the numbers, in the label group, and take no pointer', async () => {
       await clickCell(p, 4, 4)
       await bandsAre(p, 4)
       const order = await p.evaluate(([id, cls]) => [...document.getElementById(id).children].map((child) => (child.classList.contains(cls) ? 'band' : child.tagName.toLowerCase())), [GROUP_ID, BAND_CLASS])
       assert.equal(order[0], 'style', 'the screenshot rule comes first')
       assert.deepEqual(order.slice(1, 9), ['rect', 'rect', 'rect', 'rect', 'band', 'band', 'band', 'band'], 'the four label bands, then the four selection bands')
-      assert.equal(order[9], 'text', 'the numbers come after')
+      assert.equal(await p.evaluate(([id, numbers]) => Boolean(document.getElementById(id).compareDocumentPosition(document.getElementById(numbers)) & window.Node.DOCUMENT_POSITION_FOLLOWING), [GROUP_ID, NUMBERS_ID]), true, 'the numbers come after')
       assert.equal(await p.locator(BANDS).first().evaluate((rect) => rect.style.pointerEvents), 'none')
     })
 

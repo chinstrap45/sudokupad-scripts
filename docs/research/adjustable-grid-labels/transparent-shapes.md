@@ -18,3 +18,13 @@
 | this rule | 73 to 80 ms (first run 108 to 109) |
 
 A layer inside the grid is taken whole and costs nothing more. The large puzzle timing of `docs/agents/large-puzzle-timing.md` (Chris's Chrome) was not run.
+
+**With strokes counted (#2230, 2026-12-27).** A shape's box now takes half its stroke, so a layer inside the grid is also searched for strokes that may pass the edge, and in a layer that reaches past the grid a shape further inside than the widest stroke is no longer judged. One `progressloaded` redraw on a made-up 70 by 72 puzzle, headless Chromium, 80 runs each in turn, on a loaded machine (load 15 to 35), median and lowest:
+
+| 5,040 shapes in `#underlay` | before | with strokes |
+| --- | --- | --- |
+| none | 55 ms, 42 | 55 ms, 40 |
+| a color in every cell | 61 ms, 41 | 61 ms, 42 |
+| the same, one shape with a border | 76 ms, 53 | 76 ms, 60 |
+| a bordered shape in every cell | 74 ms, 59 | 75 ms, 59 |
+| the same, moved one row up past the grid | 148 ms, 126 | 139 ms, 88 |

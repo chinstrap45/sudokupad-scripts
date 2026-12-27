@@ -188,7 +188,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
     await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
     try {
-      assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer text:not(#adjustable-grid-labels text)')).strokeWidth), '2px', 'the setting does stroke SudokuPad\'s own text')
+      assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer text:not(#adjustable-grid-labels-numbers text)')).strokeWidth), '2px', 'the setting does stroke SudokuPad\'s own text')
       assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
     } finally {
       await p.evaluate(() => Framework.setSetting('outlinesondigits', false))

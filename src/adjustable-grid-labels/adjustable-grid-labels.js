@@ -5,7 +5,7 @@ import { tableKeys } from '../../lib/settings-table.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, penSpot, cellMiddle, cellsTouching, pairedReach, numberingOf, r1c1For, cellAtPoint, rangeOfCells, labelledRangeIn } from './labels.js'
 import { FRAMED_CLASS, highlightFill, shownHighlight, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, ROW_BUTTON_RULES, BUTTON } from './look.js'
-import { GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SCRIPT_NAME } from './names.js'
+import { GROUP_ID, NUMBERS_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SCRIPT_NAME } from './names.js'
 import { drawnBoxes } from './board.js'
 import { upgradeSaved, EARLIER_LOOK, LOOK_KEY, OPTION_NAMES, sidesOn, upgradedSides, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, copiedSettings, READERS, savedPick, loadPick, savePick, forgetPick, savedLabelledRange, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_ROWS } from './saved.js'
 
@@ -69,6 +69,6 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 const SETTING_KEYS = tableKeys(SETTING_ROWS)
 
 // The script's exports: the built file's module.exports holds the same names.
-export { FRAMED_CLASS, drawnBoxes, highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, upgradedSides, pairedReach, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, SETTING_ROWS, buildCss, renderMenu, numberingOf, iconHtml, ICON_INK_ON_DARK, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, ROW_BUTTON_RULES, SETTING_KEYS }
+export { FRAMED_CLASS, drawnBoxes, highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, VERSION, GROUP_ID, NUMBERS_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, upgradedSides, pairedReach, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, SETTING_ROWS, buildCss, renderMenu, numberingOf, iconHtml, ICON_INK_ON_DARK, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, ROW_BUTTON_RULES, SETTING_KEYS }
 
 launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION })))

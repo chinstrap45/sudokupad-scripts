@@ -5,9 +5,9 @@ import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
-import { BUTTON, closeClean, DIALOG, GROUP_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, GROUP_ID, NUMBERS_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
-const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
+const NAME = `#${NUMBERS_ID} text.adjustable-grid-labels-name`
 const BAND = `#${GROUP_ID} rect.adjustable-grid-labels-band`
 const browser = useBrowser()
 
@@ -27,14 +27,14 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
   const names = () => p.locator(NAME).evaluateAll((list) => list.map((el) => el.textContent))
   const nameIs = (text) => readUntil(names, (found) => found.join('|') === text)
   const noName = async () => assert.equal(await p.locator(NAME).count(), 0)
-  const look = () => p.evaluate(([name, group]) => {
+  const look = () => p.evaluate(([name, group, numbers]) => {
     const text = document.querySelector(name)
-    const labels = [...document.getElementById(group).querySelectorAll('text')].filter((t) => t !== text)
+    const labels = [...document.getElementById(numbers).querySelectorAll('text')].filter((t) => t !== text)
     const { x, y, width, height } = text.getBBox()
     const style = window.getComputedStyle(text)
     const bands = [...document.getElementById(group).querySelectorAll('rect:not(.adjustable-grid-labels-band)')].map((r) => ['x', 'y', 'width', 'height'].map((k) => Number(r.getAttribute(k))))
     return { box: { x, y, width, height }, bands, weight: style.fontWeight, fill: style.fill, labelFill: window.getComputedStyle(labels[0]).fill, size: Number.parseFloat(style.fontSize), labelSize: Number.parseFloat(window.getComputedStyle(labels[0]).fontSize), pointer: text.style.pointerEvents }
-  }, [NAME, GROUP_ID])
+  }, [NAME, GROUP_ID, NUMBERS_ID])
 
   it('is off by default, and the dialog previews the name and the highlight on the selection before Save; Cancel puts both back', async () => {
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
@@ -77,10 +77,10 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     await closeDialogWith(p, 'Save', DIALOG)
     await clickCell(p, 2, 3)
     await nameIs('r3c4')
-    const found = await p.evaluate(([name, group]) => {
-      const label = [...document.getElementById(group).querySelectorAll('text:not(.adjustable-grid-labels-name)')][0]
+    const found = await p.evaluate(([name, numbers]) => {
+      const label = [...document.getElementById(numbers).querySelectorAll('text:not(.adjustable-grid-labels-name)')][0]
       return [document.querySelector(name), label].map((el) => Number(window.getComputedStyle(el).fontWeight))
-    }, [NAME, GROUP_ID])
+    }, [NAME, NUMBERS_ID])
     assert.ok(found[0] >= 700 && found[1] < 700, `name and number weights: ${found}`)
   })
 
