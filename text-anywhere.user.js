@@ -3027,11 +3027,14 @@ ${stack}`;
     function showColors() {
       writeStyle(COLORS_STYLE_ID, state.colorSet ? colorSetCss(state.colorSet.colors, colorVar) : "");
     }
-    function saveColors(next, picked = PEN_COLOR_NUMBERS) {
+    function adoptColors(next) {
       state.colorSet = next;
-      savedData.setData(COLORS_KEY, storedColorPicks(next, picked, readNoteColorSet(savedData.getData(COLORS_KEY))));
       showColors();
       refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n]);
+    }
+    function saveColors(next, picked = PEN_COLOR_NUMBERS) {
+      savedData.setData(COLORS_KEY, storedColorPicks(next, picked, readNoteColorSet(savedData.getData(COLORS_KEY))));
+      adoptColors(next);
     }
     function showBoxes() {
       boardNotes.run(() => {
@@ -3053,8 +3056,14 @@ ${stack}`;
     }
     const startingColors = (pages = dialogPalette(presets.off).pages) => startColorSet(pages, readCellColor, readPenColor);
     const firstColors = (pages) => state.freshInstall ? startingColors(pages) : penColorSet(readPenColor);
+    function saveFirstColors() {
+      if (state.colorSet) return;
+      const saved = readNoteColorSet(savedData.getData(COLORS_KEY));
+      if (saved) adoptColors(saved);
+      else saveColors(firstColors());
+    }
     const keepStartingColors = () => {
-      if (!state.colorSet && state.freshInstall) saveColors(startingColors());
+      if (state.freshInstall) saveFirstColors();
     };
     function saveChoices(colors, rows, looks, picked) {
       if (colors) saveColors(colors, picked);
@@ -3100,7 +3109,7 @@ ${stack}`;
       applyLook(stepped, () => setNextLook(SLIDER_LOOKS[SIZE_SLIDER], next), true);
       parts.panel.showPanelValues();
     }
-    return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
+    return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors, saveFirstColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
   }
 
   // src/text-anywhere/dialog.js
@@ -5121,7 +5130,7 @@ ${stack}`;
         return true;
       },
       handleToolEnter() {
-        if (!state.colorSet) parts.looks.saveColors(parts.looks.firstColors());
+        parts.looks.saveFirstColors();
         notesLayer().classList.add(ACTIVE_CLASS);
         parts.panel.showPanel();
       },

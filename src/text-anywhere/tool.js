@@ -63,7 +63,7 @@ export function createTool ({ state, parts }) {
       return true
     },
     handleToolEnter () {
-      if (!state.colorSet) parts.looks.saveColors(parts.looks.firstColors())
+      parts.looks.saveFirstColors()
       notesLayer().classList.add(ACTIVE_CLASS)
       parts.panel.showPanel()
     },

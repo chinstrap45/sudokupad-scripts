@@ -296,6 +296,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await p.click(SETTINGS_BUTTON)
       assert.deepEqual([await shown('sizeShown').isChecked(), await shown('opacityShown').isChecked()], [true, true])
       assert.deepEqual([await slider('width').inputValue(), await slider('opacity').inputValue()], ['6', '100'])
+      assert.deepEqual(await p.locator(`${EDITOR} output[data-readout]`).allTextContents(), ['6', '100%'], 'the readouts as the dialog opens')
       await slider('width').fill('9')
       await slider('opacity').fill('45')
       assert.equal(await p.locator(`${EDITOR} output[data-readout="width"]`).textContent(), '9', 'the readout follows the slider')

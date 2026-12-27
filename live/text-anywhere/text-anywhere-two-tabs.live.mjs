@@ -93,11 +93,9 @@ describe('Text Anywhere\'s text colors in two tabs', { concurrency: false }, () 
 
   before(async () => {
     ;({ context, p: older } = await textAnywhere.open(browser()))
-    await textAnywhere.pickTextAnywhere(older)
     ;({ p: newer } = await addPage(context, [SCRIPT_FILE]))
     await newer.bringToFront()
     await newer.locator(textAnywhere.TOOL_BUTTON).waitFor({ state: 'visible' })
-    await textAnywhere.pickTextAnywhere(newer)
   })
   after(async () => { await context.close() })
 
@@ -107,6 +105,17 @@ describe('Text Anywhere\'s text colors in two tabs', { concurrency: false }, () 
     await page.locator(`${textAnywhere.SETTINGS_EDITOR} input[data-role="swatch"][data-key="${n}"]`).fill(value)
     await closeDialogWith(page, 'Save', textAnywhere.SETTINGS_EDITOR)
   }
+
+  it('a tab opened before any color was saved, then used first after another tab saved one, takes that color and puts none back', async () => {
+    assert.equal(await savedValue(older, textAnywhere.COLORS_KEY), null, 'nothing is saved while neither tab has used the tool')
+    await textAnywhere.pickTextAnywhere(newer)
+    await saveColor(newer, 1, '#ab12cd')
+    const saved = await savedValue(newer, textAnywhere.COLORS_KEY)
+    assert.equal(saved[1], '#ab12cd')
+    await older.bringToFront()
+    await textAnywhere.pickTextAnywhere(older)
+    assert.deepEqual(await savedValue(older, textAnywhere.COLORS_KEY), saved)
+  })
 
   it('a color edited in each tab is kept, by Save and by hold to edit', async () => {
     const start = await savedValue(older, textAnywhere.COLORS_KEY)

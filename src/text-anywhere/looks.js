@@ -54,15 +54,19 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   function showColors () {
     writeStyle(COLORS_STYLE_ID, state.colorSet ? colorSetCss(state.colorSet.colors, colorVar) : '')
   }
+  /** @param {ColorSet} next */
+  function adoptColors (next) {
+    state.colorSet = next
+    showColors()
+    refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n])
+  }
   /**
    * @param {ColorSet} next
    * @param {Iterable<string | number>} [picked] the color numbers picked, every one for a preset
    */
   function saveColors (next, picked = PEN_COLOR_NUMBERS) {
-    state.colorSet = next
     savedData.setData(COLORS_KEY, storedColorPicks(next, picked, readNoteColorSet(savedData.getData(COLORS_KEY))))
-    showColors()
-    refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n])
+    adoptColors(next)
   }
   function showBoxes () {
     boardNotes.run(() => { if (Framework.app.puzzle.currentPuzzle) parts.noteList.redraw() })
@@ -95,8 +99,15 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   const startingColors = (pages = dialogPalette(presets.off).pages) => startColorSet(pages, readCellColor, readPenColor)
   /** @param {Parameters<typeof startColorSet>[0]} [pages] */
   const firstColors = (pages) => state.freshInstall ? startingColors(pages) : penColorSet(readPenColor)
+  // The first use's save, for a tab opened before any color was saved. Another tab may have saved some since, which are taken as they are.
+  function saveFirstColors () {
+    if (state.colorSet) return
+    const saved = readNoteColorSet(savedData.getData(COLORS_KEY))
+    if (saved) adoptColors(saved)
+    else saveColors(firstColors())
+  }
   // A look saved on a fresh install would make it read as an older one at the next load, so its colors are saved with it.
-  const keepStartingColors = () => { if (!state.colorSet && state.freshInstall) saveColors(startingColors()) }
+  const keepStartingColors = () => { if (state.freshInstall) saveFirstColors() }
   // A Save and a Paste write through here, so they cannot drift apart: the colors (when changed), each look of `rows` with its value in `looks` by name, then one draw.
   /**
    * @param {ColorSet | null} colors
@@ -164,5 +175,5 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
     parts.panel.showPanelValues()
   }
 
-  return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor }
+  return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors, saveFirstColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor }
 }

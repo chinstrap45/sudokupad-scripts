@@ -296,7 +296,8 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     for (const order of ['before', 'after']) {
       it(`a ${second} press in the middle of ${press}, let go ${order} the ${first} button, selects no cell once every button is up`, async () => {
         await plantAndSelect()
-        const before = await textAnywhere.cellCursor(p)
+        // SudokuPad's selection outlives the reload, so an earlier case's would hide this one's.
+        await p.evaluate(() => Framework.app.deselect())
         await p.mouse.move(...await from())
         await p.mouse.down({ button: first })
         await p.mouse.move(...await gridPoint(p, [6.5, 5.5]), { steps: 6 })
@@ -307,7 +308,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
         await p.mouse.up({ button: releases[1] })
         await p.mouse.move(...await gridPoint(p, [2.5, 1.5]), { steps: 8 })
         await textAnywhere.frames(p)
-        assert.deepEqual(await textAnywhere.cellCursor(p), before)
+        assert.deepEqual(await textAnywhere.cellCursor(p), [])
       })
     }
   }
