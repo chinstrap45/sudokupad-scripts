@@ -5,7 +5,7 @@ import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
 import { plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
-import { decode, pixelsDiffering } from '../pixels.mjs'
+import { canvasPixels, decode, pixelsDiffering } from '../pixels.mjs'
 import { SETTLE_MS, settle, stable } from '../settle.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
@@ -81,8 +81,8 @@ async function board (p) {
   // A wheel or a resize moves the board a little later (SudokuPad throttles them).
   await stable(async () => [await p.locator('#board').getAttribute('style'), await p.locator('#board').boundingBox()])
   await readyForPicture(p)
-  // The minimap lies over the board, and its first picture comes only once the board has been still for a while.
-  if (await p.locator(MAP).isVisible()) assert.equal(await settle(() => p.locator(MINIMAP).isVisible(), true, SETTLE_MS, Infinity), true, 'the minimap has its picture')
+  // The minimap lies over the board, and its first picture comes only once the board has been still for a while. A canvas nothing is drawn on is transparent.
+  if (await p.locator(MAP).isVisible()) assert.equal(await settle(async () => (await canvasPixels(p, MINIMAP)).data[3], 255, SETTLE_MS, Infinity), 255, 'the minimap has its picture')
   await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   // SudokuPad's controls lie over the zoomed board and are no part of it. On a busy machine Chromium now and then leaves the icons of their five small buttons out of a screenshot,
   // with Speed fixes on or off (#2222: 2080 pixels).
