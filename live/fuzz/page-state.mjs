@@ -8,6 +8,7 @@ import { BACKGROUND_BUTTON, BOX_KEY, KEYPAD, saved as savedNotes, SEEN_TEXTS, SE
 import { POLL_MS } from '../settle.mjs'
 import { AUTO_COLOR_CELLS_BUTTON, AUTO_COLOR_CELLS_MODE_KEY } from '../scripts.mjs'
 import { GRID_LABELS_FRAME_ID } from '../../lib/grid-labels-marks.js'
+import { isNoMove } from '../../lib/replay-entries.js'
 import { rulesPaneFits } from './rules.mjs'
 
 const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../src/auto-color-cells/auto-color-cells.js')
@@ -68,6 +69,7 @@ const readDom = ({ pickPrefix, autoColorCellsButton, texts, seenTexts, boxedText
   return {
     numberingPick,
     undoDepth: puzzle.undoStack.length,
+    redoEntries: puzzle.redoStack.map(String),
     cells: JSON.parse(puzzle.serializeState()).cells,
     penState: puzzle.cells.flatMap((cell) => cell.pen.map((entry) => strokeOf(String(entry)))),
     penDrawn: [...document.querySelectorAll('#cell-pen .cell-pen')].map((e) => [...e.classList].filter((c) => /^pen(?:color)?-/.test(c)).join(' ')),
@@ -126,8 +128,8 @@ export async function readPageState (p, { expectRules }) {
   const notesSaved = await savedNotes(p)
   const mode = COLOR_BUTTON_TITLE.exec(dom.buttonTitle ?? '')?.[1]
   if (!mode) throw new Error(`Auto Color Cells' button has no mode in its title: ${JSON.stringify(dom.buttonTitle)}`)
-  const { profiles, modeData, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
+  const { profiles, modeData, digits, buttonTitle, boxedNotes, savedBox, board, redoEntries, ...rest } = dom
   const noteBoxes = await withExpectedFills(p, boxedNotes.filter(({ middle }) => !nearEdge(middle, board)), readBoxColor(savedBox), board)
   const savedMode = COLOR_BUTTON_TITLE.exec(buttonLabel(modeWord(storedMode({ getData: (key) => modeData[key] }))))?.[1]
-  return { ...rest, notesSaved, noteBoxes, autoColorCells: { mode, savedMode, groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits } }
+  return { ...rest, movesToRedo: !redoEntries.every(isNoMove), notesSaved, noteBoxes, autoColorCells: { mode, savedMode, groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits } }
 }

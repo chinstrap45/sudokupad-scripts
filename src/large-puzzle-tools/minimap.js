@@ -3,7 +3,7 @@
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { boxAround } from '../../lib/box-around.js'
-import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
+import { GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackDrag } from '../../lib/pointer-session.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
@@ -180,11 +180,11 @@ export function createMinimap (guard, { options }) {
   }
 
   // A change to the board's marks: not the selection's highlight, and not the work a picture makes of the SVG (its root attributes, its styles).
-  // Adjustable Grid Labels' selection highlight is no change to the board either: what it paints in the labels' group on every selection, the bands and the corner name (lib/grid-labels-marks.js).
+  // Adjustable Grid Labels' selection highlight is no change to the board either: what it paints in the labels' two groups on every selection, the bands and the corner name (lib/grid-labels-marks.js).
   /** @param {Node & { classList?: DOMTokenList }} node */
   const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name))
   /** @param {BoardChange} record */
-  const selectionMarksOnly = (record) => record.type === 'childList' && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
+  const selectionMarksOnly = (record) => record.type === 'childList' && [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].includes(record.target.id) && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark)
   // The halo's layer is a copy of the board's texts, which an older UI Tweaks makes again after every picture, so a change in it asks for no picture (#1975); a change to the halo itself
   // is seen in `styleKey`, which the board's root and the head are checked for, and so is no redraw on an idle page.
   /** @param {BoardChange} record */
@@ -238,8 +238,8 @@ export function createMinimap (guard, { options }) {
   // Where the board ends, for a press: the map's frame, with Adjustable Grid Labels' labels, which hide themselves from every picture. Before the first picture is tried the board's
   // own bounds stand in, which also count what is drawn there and shows nothing.
   function boardEdges () {
-    const drawn = /** @type {SVGGraphicsElement | null} */ (looked ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
-    return drawn?.width ? boxAround([currentFrame(), drawn]) : currentFrame()
+    const parts = looked ? [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].map((id) => /** @type {SVGGraphicsElement | null} */ (/** @type {unknown} */ (document.getElementById(id)))) : [boardSvg()]
+    return boxAround([currentFrame(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)])
   }
 
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).

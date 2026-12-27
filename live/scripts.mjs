@@ -29,7 +29,7 @@ export const UI_TWEAKS_BAR = '#sudokupad-scripts-notices [data-script="ui-tweaks
 const UI_TWEAKS_STYLE = '#ui-tweaks-style'
 export const AUTO_RULES_RESIZER_STYLE = '#auto-rules-resizer-style'
 export const GRID_LABELS_STYLE = '#adjustable-grid-labels-style'
-export const GRID_LABELS = '#adjustable-grid-labels text'
+export const GRID_LABELS = '#adjustable-grid-labels-numbers text'
 export const GRID_LABELS_DIALOG = '#adjustable-grid-labels-dialog'
 export const GRID_LABELS_BUTTON = '#control-adjustablegridlabels'
 export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'

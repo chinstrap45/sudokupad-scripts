@@ -57,7 +57,7 @@ async function nameAndSelect (p) {
   await p.locator(`${DIALOG} [data-setting="nameSelected"]`).check()
   await closeDialogWith(p, 'Save', DIALOG)
   await p.mouse.click(...await gridPoint(p, [2.5, 4.5]))
-  await p.waitForFunction(() => document.querySelector('#adjustable-grid-labels text.adjustable-grid-labels-name')?.textContent === 'r3c5')
+  await p.waitForFunction(() => document.querySelector('#adjustable-grid-labels-numbers text.adjustable-grid-labels-name')?.textContent === 'r3c5')
   await p.mouse.move(0, 0)
 }
 
@@ -72,7 +72,7 @@ try {
   // The 9x9 with the menu open. Sven's peek is off, so he is not in the crop.
   await openPuzzle(p, PLAIN)
   await openMenu(p)
-  await p.waitForFunction(() => document.querySelectorAll('#adjustable-grid-labels text').length === 18)
+  await p.waitForFunction(() => document.querySelectorAll('#adjustable-grid-labels-numbers text').length === 18)
   await p.mouse.move(0, 0)
   await shootMenu(p, '2-menu')
   await p.keyboard.press('Escape')
@@ -99,7 +99,7 @@ try {
   await p.mouse.click(...await gridPoint(p, [0.5, 0.5]))
   await p.mouse.click(...await gridPoint(p, [9.5, 9.5]))
   await p.locator('#adjustable-grid-labels-pick-line').waitFor({ state: 'detached' })
-  await p.waitForFunction(() => document.querySelectorAll('#adjustable-grid-labels text').length === 20)
+  await p.waitForFunction(() => document.querySelectorAll('#adjustable-grid-labels-numbers text').length === 20)
   await p.mouse.move(0, 0)
   await shoot(p, '5-letters')
   // The plain 9x9 with the corner name on and r3c5 selected: the bands behind row 3 and column 5 show the highlight.
@@ -113,7 +113,7 @@ try {
   await installAtIdle(dark.p, ['adjustable-grid-labels.user.js', 'dark-page.user.js'])
   await gotoPuzzle(dark.p)
   await openPuzzle(dark.p, PLAIN)
-  await dark.p.waitForFunction(() => getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill === 'rgb(243, 244, 246)')
+  await dark.p.waitForFunction(() => getComputedStyle(document.querySelector('#adjustable-grid-labels-numbers text')).fill === 'rgb(243, 244, 246)')
   await dark.p.mouse.move(0, 0)
   await shoot(dark.p, '4-dark')
   errors.push(...dark.errors)
