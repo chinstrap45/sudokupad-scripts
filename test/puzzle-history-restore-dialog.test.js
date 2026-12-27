@@ -194,9 +194,11 @@ test('answered in another window while the player is there, the page waits for t
 
 for (const [what, change] of /** @type {[string, () => void][]} */ ([
   ['save', () => site.set(KEY, NEW_PLAY)],
-  ['copy', () => gm.set(KEY, env({ text: NEW_PLAY, time: 900 }))]
+  ['copy', () => gm.set(KEY, env({ text: NEW_PLAY, time: 900 }))],
+  ['copy, loaded from a file in another window,', () => { gm.set(KEY, env({ text: NEW_PLAY, time: 900 })); gm.set('loaded_copy_abc', env(900)) }],
+  ['answer, given in another window,', () => gm.delete('loaded_copy_abc')]
 ])) {
-  test(`a press on boards that are not the ones shown any more, the ${what} being another, answers nothing and shows them again`, async (t) => {
+  test(`a press when the ${what} is not the one shown any more answers nothing and shows them again`, async (t) => {
     const { show, press, counters, backups } = await openPage(t)
     show()
     change()
