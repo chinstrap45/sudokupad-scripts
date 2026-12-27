@@ -1707,6 +1707,13 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)) || "";
   var buildBoardCss = (options) => buildCss({ ...options, [MARK_HALO]: 0 });
 
+  // lib/box-around.js
+  function boxAround(boxes) {
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
+
   // lib/element.js
   var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
@@ -1905,10 +1912,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       /** @type {SVGGraphicsElement[]} */
       [...halo.querySelectorAll(":scope > g")].map((group) => group.getBBox()).filter(({ width }) => width > 0)
     );
-    if (boxes.length === 0) return null;
-    const x = Math.min(...boxes.map((box) => box.x));
-    const y = Math.min(...boxes.map((box) => box.y));
-    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+    return boxes.length === 0 ? null : boxAround(boxes);
   }
   var haloCopies = /* @__PURE__ */ new Map();
   function dropCopies(entries, text) {

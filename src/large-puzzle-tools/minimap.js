@@ -2,13 +2,14 @@
 // The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
+import { boxAround } from '../../lib/box-around.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
-import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameAround, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, snapToGrid } from './minimap-geometry.js'
+import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, snapToGrid } from './minimap-geometry.js'
 /** @import { Frame, Geometry } from './minimap-geometry.js' */
 
 /** @typedef {{ type: string, attributeName?: string | null, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
@@ -72,6 +73,8 @@ export function createMinimap (guard, { options }) {
   // Whether the canvas holds a picture of the board since the map opened. The first picture of a very large board takes 0.3 s of the page, so until it is drawn each zoom or pan
   // puts it off again, and it comes once the board has been still for the wait (#2136).
   let pictured = false
+  // Whether a picture has been tried on this page: until then nothing has looked for what is drawn past the grid.
+  let looked = false
   // The board's place on the screen as last read, with the pan it was read at: a press works out the pan that centres a spot from these two.
   /** @type {{ geometry: Geometry, pan: number[] } | null} */
   let held = null
@@ -148,6 +151,7 @@ export function createMinimap (guard, { options }) {
         if (!warned) console.warn(`${feature.label}: the picture could not be drawn, so the map shows the board's outline:`, error)
         warned = true
       }
+      looked = true
       canvas.style.display = drawn ? 'block' : 'none'
       if (drawn && shown) pictured = true
       moveBox()
@@ -231,11 +235,11 @@ export function createMinimap (guard, { options }) {
 
   // The size and corner are placed by `moveBox`, and a map that has just opened draws itself.
 
-  // Where the board ends, for a press: the map's frame, and Adjustable Grid Labels' labels, which hide themselves from every picture. Until the map has a picture nothing has looked
-  // for what is drawn past the grid, so the board's own bounds stand in: they count what is drawn there, and also what shows nothing.
+  // Where the board ends, for a press: the map's frame, with Adjustable Grid Labels' labels, which hide themselves from every picture. Before the first picture is tried the board's
+  // own bounds stand in, which also count what is drawn there and shows nothing.
   function boardEdges () {
-    const drawn = /** @type {SVGGraphicsElement | null} */ (pictured ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
-    return drawn?.width ? frameAround([currentFrame(), drawn]) : currentFrame()
+    const drawn = /** @type {SVGGraphicsElement | null} */ (looked ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
+    return drawn?.width ? boxAround([currentFrame(), drawn]) : currentFrame()
   }
 
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).

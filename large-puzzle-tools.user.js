@@ -1403,10 +1403,10 @@ ${stack}`;
     const v = viewBox.y + (sy - svgRect.top) / (svgRect.bottom - svgRect.top) * viewBox.height;
     return [(u - frame.x) / frame.width * size.width, (v - frame.y) / frame.height * size.height];
   }
-  function mapToScreen({ svgRect, viewBox, frame, size }, mx, my) {
-    const u = frame.x + mx / size.width * frame.width;
-    const v = frame.y + my / size.height * frame.height;
-    return [svgRect.left + (u - viewBox.x) / viewBox.width * (svgRect.right - svgRect.left), svgRect.top + (v - viewBox.y) / viewBox.height * (svgRect.bottom - svgRect.top)];
+  var boardToScreen = ({ svgRect, viewBox }, u, v) => [svgRect.left + (u - viewBox.x) / viewBox.width * (svgRect.right - svgRect.left), svgRect.top + (v - viewBox.y) / viewBox.height * (svgRect.bottom - svgRect.top)];
+  function mapToScreen(geometry, mx, my) {
+    const { frame, size } = geometry;
+    return boardToScreen(geometry, frame.x + mx / size.width * frame.width, frame.y + my / size.height * frame.height);
   }
   function boxOf(geometry, area) {
     const [left, top] = screenToMap(geometry, area.left, area.top);
@@ -1419,11 +1419,9 @@ ${stack}`;
   }
   function roomOf(area, controls) {
     if (!controls) return area;
-    const beside = { ...area, right: Math.min(area.right, controls.left) };
-    const above = { ...area, bottom: Math.min(area.bottom, controls.top) };
-    const sizeOf = (room2) => Math.max(0, room2.right - room2.left) * Math.max(0, room2.bottom - room2.top);
-    const room = sizeOf(beside) >= sizeOf(above) ? beside : above;
-    return sizeOf(room) ? room : area;
+    const cuts = [{ ...area, right: Math.min(area.right, controls.left) }, { ...area, bottom: Math.min(area.bottom, controls.top) }, { ...area, left: Math.max(area.left, controls.right) }];
+    const sizeOf = (cut) => Math.max(0, cut.right - cut.left) * Math.max(0, cut.bottom - cut.top);
+    return cuts.reduce((best, cut) => sizeOf(cut) > sizeOf(best) ? cut : best);
   }
   function coveredBy(room, rect) {
     if (rect.left >= room.right || rect.right <= room.left || rect.top >= room.bottom || rect.bottom <= room.top) return { left: 0, right: 0, top: 0, bottom: 0 };
@@ -1436,32 +1434,27 @@ ${stack}`;
     };
   }
   function axisOf(spot, [low, high], [start, end], [pastStart, pastEnd], step) {
+    if (pastEnd) {
+      const mirrored = axisOf(-spot, [-high, -low], [-end, -start], [pastEnd, 0], step);
+      return { shift: -mirrored.shift, covered: mirrored.covered, clear: -mirrored.clear };
+    }
     const middle = (start + end) / 2;
     const want = middle - spot;
     const shift = high - low <= end - start ? middle - (low + high) / 2 : Math.min(start - low, Math.max(end - high, want));
-    if (pastStart) {
-      const mapEdge2 = start + pastStart;
-      return { shift, covered: spot + shift < mapEdge2 - step, clear: Math.max(shift, Math.min(mapEdge2 - low, middle < mapEdge2 ? mapEdge2 + CLEAR_PX * step - spot : want)) };
-    }
-    const mapEdge = end - pastEnd;
-    return { shift, covered: pastEnd > 0 && spot + shift > mapEdge + step, clear: Math.min(shift, Math.max(mapEdge - high, middle > mapEdge ? mapEdge - CLEAR_PX * step - spot : want)) };
+    const mapEdge = start + pastStart;
+    const uncovered = middle < mapEdge ? mapEdge + CLEAR_PX * step - spot : want;
+    return { shift, covered: pastStart > 0 && spot + shift < mapEdge - step, clear: Math.max(shift, Math.min(mapEdge - low, uncovered)) };
   }
-  function panToCentre(geometry, room, pan, mx, my, past, edges = geometry.frame) {
-    const { frame, size } = geometry;
-    const onScreen = (x2, y2) => mapToScreen(geometry, (x2 - frame.x) / frame.width * size.width, (y2 - frame.y) / frame.height * size.height);
+  function panToCentre(geometry, room, pan, mx, my, past, edges) {
     const [sx, sy] = mapToScreen(geometry, mx, my);
-    const [left, top] = onScreen(edges.x, edges.y);
-    const [right, bottom] = onScreen(edges.x + edges.width, edges.y + edges.height);
-    const [originX, originY] = mapToScreen(geometry, 0, 0);
+    const [left, top] = boardToScreen(geometry, edges.x, edges.y);
+    const [right, bottom] = boardToScreen(geometry, edges.x + edges.width, edges.y + edges.height);
+    const [mapLeft, mapTop] = mapToScreen(geometry, 0, 0);
     const [nextX, nextY] = mapToScreen(geometry, 1, 1);
-    const x = axisOf(sx, [left, right], [room.left, room.right], [past.left, past.right], nextX - originX);
-    const y = axisOf(sy, [top, bottom], [room.top, room.bottom], [past.top, past.bottom], nextY - originY);
+    const x = axisOf(sx, [left, right], [room.left, room.right], [past.left, past.right], nextX - mapLeft);
+    const y = axisOf(sy, [top, bottom], [room.top, room.bottom], [past.top, past.bottom], nextY - mapTop);
     const move = x.covered && y.covered ? [x.clear, y.clear] : [x.shift, y.shift];
     return [pan[0] - move[0], pan[1] - move[1]];
-  }
-  function frameAround(frames) {
-    const [x, y] = [Math.min(...frames.map((each) => each.x)), Math.min(...frames.map((each) => each.y))];
-    return { x, y, width: Math.max(...frames.map((each) => each.x + each.width)) - x, height: Math.max(...frames.map((each) => each.y + each.height)) - y };
   }
 
   // src/large-puzzle-tools/options.js
@@ -1683,6 +1676,13 @@ ${stack}`;
     });
   }
 
+  // lib/box-around.js
+  function boxAround(boxes) {
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
+
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
   var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
@@ -1753,6 +1753,7 @@ ${stack}`;
     let again = false;
     let atOnce = false;
     let pictured = false;
+    let looked = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -1818,6 +1819,7 @@ ${stack}`;
           if (!warned) console.warn(`${feature.label}: the picture could not be drawn, so the map shows the board's outline:`, error);
           warned = true;
         }
+        looked = true;
         canvas.style.display = drawn ? "block" : "none";
         if (drawn && shown) pictured = true;
         moveBox();
@@ -1905,9 +1907,9 @@ ${stack}`;
     function boardEdges() {
       const drawn = (
         /** @type {SVGGraphicsElement | null} */
-        (pictured ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
+        (looked ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
       );
-      return drawn?.width ? frameAround([currentFrame(), drawn]) : currentFrame();
+      return drawn?.width ? boxAround([currentFrame(), drawn]) : currentFrame();
     }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;

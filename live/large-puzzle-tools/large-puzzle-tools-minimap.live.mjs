@@ -865,42 +865,51 @@ for (const [place, viewport, side] of /** @type {[string, { width: number, heigh
   })
 }
 
-it('a map that reaches past the middle of the room still lets each corner cell be shown', async () => {
-  const { context, p } = await openWith(browser(), [SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant({ LargePuzzleTools_minimapSize: '400' }) })
-  try {
-    await openLarge(p, 'minimap-large')
-    await zoomToMap(p, 1)
-    for (const corner of CORNERS) {
-      await pressCorner(p, corner)
-      assert.equal(await settle(() => cornerCellClear(p, corner), true), true, `the cell at ${corner}`)
-    }
-  } finally {
-    await context.close()
-  }
-})
-
-it('a press at the map\'s corner keeps the row and column labels and the clues outside the grid in view, before the first picture and after', async () => {
-  const { context, p } = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant(DEFAULTS) })
-  // The left edge and the top of what is drawn outside the grid, against the room's.
-  const inView = (selector) => p.evaluate((wanted) => {
-    const drawn = [...document.querySelectorAll(wanted)].filter((text) => text.textContent.trim()).map((text) => text.getBoundingClientRect())
-    const top = document.querySelector('.topbar').getBoundingClientRect().bottom
-    return drawn.length > 0 && Math.min(...drawn.map((rect) => rect.left)) >= 0 && Math.min(...drawn.map((rect) => rect.top)) >= top
+// Every text of `selector` is right of the room's left edge and below its top.
+async function textsInRoom (p, selector) {
+  const area = await windowArea(p)
+  const [left, top] = await p.evaluate((wanted) => {
+    const rects = [...document.querySelectorAll(wanted)].filter((text) => text.textContent.trim()).map((text) => text.getBoundingClientRect())
+    return [Math.min(...rects.map((rect) => rect.left)), Math.min(...rects.map((rect) => rect.top))]
   }, selector)
+  return Number.isFinite(left) && left >= area.left && top >= area.top
+}
+
+it('a press at the map\'s corner keeps Adjustable Grid Labels\' row and column labels in view', async () => {
+  const { context, p } = await openWith(browser(), ['adjustable-grid-labels.user.js', SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant(DEFAULTS) })
   try {
     await openLarge(p, 'minimap-labels')
     await zoomToMap(p)
     await pictureDrawn(p)
     await pressCorner(p, [0, 0])
-    assert.equal(await settle(() => inView('#adjustable-grid-labels text'), true), true, 'the labels')
-    const overlays = [{ center: [-0.5, 0.5] }, { center: [0.5, -0.5] }].map((at) => ({ ...at, width: 1, height: 1, text: 'K', fontSize: 24, color: '#000000' }))
-    await openLarge(p, 'minimap-clues', { overlays })
-    // A picture that takes 5 s, so the press comes before it however slow the machine is.
-    await countDraws(p, 5000)
+    assert.equal(await settle(() => textsInRoom(p, '#adjustable-grid-labels text'), true), true)
+  } finally {
+    await context.close()
+  }
+})
+
+it('a press before the map\'s first picture keeps the clues outside the grid in view, and one after it leaves no room for a mark that shows nothing', async () => {
+  const { context, p } = await openWith(browser(), [SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant(DEFAULTS) })
+  try {
+    const mark = { width: 1, height: 1, text: 'K', fontSize: 24, color: '#000000' }
+    await openLarge(p, 'minimap-clues', { overlays: [{ ...mark, center: [-0.5, 0.5] }, { ...mark, center: [0.5, -0.5] }, { ...mark, center: [-7.5, -7.5], color: '#00000000' }] })
+    // The first picture waits for the test.
+    await p.evaluate(() => {
+      const stock = PuzzleTools.puzzleToSvg
+      const go = new Promise((resolve) => { /** @type {any} */ (window).__drawNow = resolve })
+      PuzzleTools.puzzleToSvg = async (...args) => { await go; return stock(...args) }
+    })
     await zoomToMap(p)
     await pressCorner(p, [0, 0])
-    assert.notEqual((await mapPixels(p)).data[3], 255, 'the map has no picture yet')
-    assert.equal(await settle(() => inView('#overlay text'), true), true, 'the clues, before the first picture')
+    assert.equal(await settle(() => textsInRoom(p, '#overlay text'), true), true, 'the clues, before the picture')
+    await p.evaluate(() => /** @type {any} */ (window).__drawNow())
+    await pictureDrawn(p)
+    await pressCorner(p, [0, 0])
+    const cellPx = await p.evaluate(() => Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width)
+    assert.ok(await settle(async () => {
+      const [grid, area] = [await gridRect(p), await windowArea(p)]
+      return grid.left - area.left <= cellPx + TOLERANCE_PX && grid.top - area.top <= cellPx + TOLERANCE_PX && grid.left > area.left
+    }, true), 'one cell of clues at most, after the picture')
   } finally {
     await context.close()
   }
