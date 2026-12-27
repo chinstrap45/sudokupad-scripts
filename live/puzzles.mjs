@@ -85,6 +85,17 @@ export async function openPuzzleId (p, id) {
   await startWithTools(p)
 }
 
+/**
+ * Opens a made-up puzzle and starts it: the tag manager answered, the page loaded, Start Puzzle pressed.
+ * @param {import('playwright').Page} p
+ * @param {any} data the puzzle's data
+ */
+export async function openPuzzleStarted (p, data) {
+  await answerTagManager(p)
+  await p.goto(SUDOKUPAD + await puzzleIdFor(p, data), { waitUntil: 'load' })
+  await startPuzzle(p)
+}
+
 // Loads puzzle `id` (none: under its own) through the page's own loader, with no reload, and waits for the page's puzzleId to match.
 // `source` is the page's first path, which a load in place changes: a second call on one page passes it.
 /** @param {Page} p @param {string} [id] @param {{ source?: string }} [options] */

@@ -2,8 +2,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
-import { puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
-import { plant, openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
+import { openPuzzleStarted, puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
+import { plant } from './large-puzzle-tools-fixtures.mjs'
 import { settle } from '../settle.mjs'
 
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'

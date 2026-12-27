@@ -8,7 +8,8 @@ import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { screenshotOf } from '../board.mjs'
 import { canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
-import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, wheel, zoomLevel, pictures, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, zoomLevel, pictures, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 
 // The minimap's pixels once they have stopped changing.
 const settledMap = (p) => stable(() => canvasPixels(p, MINIMAP), 10000, (a, b) => a.data.equals(b.data))
@@ -83,8 +84,7 @@ describe('the large board with UI Tweaks\' halo and the minimap', { concurrency:
     for (const on of [true, false]) {
       const { context, p, errors } = await open(PUZZLES.plain(), { on, scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '10', UiTweaks_haloStrength: '100' } })
       try {
-        await p.evaluate(() => Framework.setSetting('largepuzzle', true))
-        await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+        await turnOnLargePuzzle(p)
         if (on) await tilesUp(p)
         await play(p, { seed: 9, steps: 300 })
         await wheel(p, -100)
