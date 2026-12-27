@@ -349,8 +349,9 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
     strokes sit in on the page; and a redo after anything but an undo (`undo back to the start` included).
   - `reload-changes-nothing`: a reload keeps the pen strokes (state and drawn, as a set), the page color, the pen colors and Text Anywhere's note colors (as the page computes them), Auto Color Cells' mode, groups and digits, the selected pen and line mode (while the pen tool is current, which a reload rarely leaves it) and Text Anywhere's note color and Background button (while its tool is current with no note selected or open; #935), and, in Off
     mode, the cells and their colors. Where the button reads Off over a bare given while On is saved, the saved mode is what the reload must show:
-    an Undo that takes the colors off the givens moves the button on that page only (#1496, #1600). Leaves out, in On mode, every cell's colors and the serialized cells, which hold them with the pencil marks:
-    Auto Color Cells colors the entered cells every time the page opens, so a coloring undone before the reload returns by design, and the colors and the marks
+    an Undo that takes the colors off the givens moves the button on that page only (#1496, #1600). With moves to redo Auto Color Cells leaves the board as it was
+    and the button follows it (#2225), so the cells and their colors are read in both modes, and the mode and groups are not. Leaves out, with nothing to redo, in On mode, every cell's colors and the serialized cells, which hold them with the pencil marks:
+    Auto Color Cells colors the entered cells every time the page opens, so a coloring undone before the reload returns by design once nothing is left to redo, and the colors and the marks
     sit in one serialized string that the rule does not parse. Also leaves out the notes' position and look (`notes-survive-reload` counts their text), the cells selected (SudokuPad saves no progress for a selection, #943), the undo
     stack depth and the letter pad, which a reload does not promise to keep, and the rules pane. The fuzz's reload saves SudokuPad's settings first (#1557): SudokuPad saves them late, and a page
     that loads with the pen tool off replays every stroke in color 1 (`docs/research/pen-reload-color.md`).

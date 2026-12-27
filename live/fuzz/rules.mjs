@@ -4,6 +4,7 @@
 // A rule is `{ name, check({ now, before, action, earlier }) }`: `now` is the snapshot after the action, `before` the one before it and `action` the action's
 // kind (`actions.mjs`); `earlier` is the step before that, `{ action, before, earlier }` with its own `earlier` (the step before it, without one of its own), or null for the first. It returns one readable line per violation; none means the rule holds. A snapshot's `page` is:
 //   undoDepth     how many steps SudokuPad's undo stack holds
+//   movesToRedo   whether SudokuPad's redo stack holds a move, not selections alone
 //   cells         SudokuPad's serialized state of every cell, in row order: '' for a cell that holds nothing
 //   penState      one `pen-<value> pencolor-<color>` per pen entry in the cells, as SudokuPad names the stroke it draws
 //   penDrawn      the same for every stroke on the board
@@ -102,12 +103,15 @@ const asReopened = (page) => {
   return bared ? { ...page, autoColorCells: { ...shown, mode: shown.savedMode } } : page
 }
 
-// What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode, as one undo step, so a coloring undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes (notes-survive-reload's), the cells selected, the undo depth and the letter pad, which a reload does not promise to keep. Read too: the settings the scripts save, as the page shows them, since a deleted save shows only after a reload.
-const reloadView = (page) => {
+// What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode with no move to redo, as one undo step: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes (notes-survive-reload's), the cells selected, the undo depth and the letter pad, which a reload does not promise to keep. Read too: the settings the scripts save, as the page shows them, since a deleted save shows only after a reload.
+// `keepsBoard`: with moves to redo the board opens as it was left, not recolored, in either mode, and the button and the groups follow it, so the board is read in their place.
+const reloadView = (page, keepsBoard) => {
   const { mode, groups, cells } = page.autoColorCells
   const shown = withoutCellSelection(page)
-  const base = { penState: sorted(shown.penState), penDrawn: sorted(shown.penDrawn), pageColor: page.pageColor, colorMode: mode, groups, digits: cells.map((cell) => cell.digit), penTool: page.penTool, penColors: page.penColors, noteLooks: page.noteLooks, noteColors: page.noteColors }
-  return colorsCells(mode) ? base : { ...base, cells: shown.cells, colours: cells.map((cell) => cell.colours) }
+  const base = { penState: sorted(shown.penState), penDrawn: sorted(shown.penDrawn), pageColor: page.pageColor, digits: cells.map((cell) => cell.digit), penTool: page.penTool, penColors: page.penColors, noteLooks: page.noteLooks, noteColors: page.noteColors }
+  const board = { cells: shown.cells, colours: cells.map((cell) => cell.colours) }
+  if (keepsBoard) return { ...base, ...board }
+  return { colorMode: mode, groups, ...base, ...(colorsCells(mode) ? {} : board) }
 }
 
 // A positive font offset (the large A) is a font the player asked for, which the script grows past what the widest pane holds (`fitRulesPane`'s test, "then only the font grows"), so it may scroll.
@@ -180,7 +184,8 @@ export const RULES = [
     // All scripts: what the player sees after a reload is what they saw before it, as far as `reloadView` reads.
     check: ({ now, before, action, earlier }) => {
       if (action !== 'reload') return []
-      const [was, is] = [reloadView(asReopened(before.page)), reloadView(now.page)]
+      const keepsBoard = before.page.movesToRedo
+      const [was, is] = [reloadView(asReopened(before.page), keepsBoard), reloadView(now.page, keepsBoard)]
       // A side with no panel to read is no comparison (`page-state.mjs` says when a panel is read).
       for (const part of ['penTool', 'noteLooks']) if (was[part] === null || is[part] === null) { delete was[part]; delete is[part] }
       return viewDifferences(was, is)

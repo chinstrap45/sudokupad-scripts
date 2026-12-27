@@ -4,7 +4,7 @@ import { SETTINGS_DIALOG_NEEDS, addSettingsEntry } from '../../lib/settings-dial
 import { createGuard } from '../../lib/sudokupad.js'
 import { writeStyle } from '../../lib/basics.js'
 import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, followMode, redraw, redrawMenu } from './button.js'
-import { createOpening, installCellColoring, whenProgressLoaded } from './cell-coloring.js'
+import { installCellColoring, whenProgressLoaded } from './cell-coloring.js'
 import { buttonLabel, iconHtml, renderChips } from './chips.js'
 import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, planCellColors, planClear, planSwitch, profileOfBoard, readCentreMarks, replayFromOpening, toPlanCell } from './color-plan.js'
 import { STYLE_CSS } from './editor-css.js'
@@ -26,7 +26,7 @@ const VERSION = '0.30.73'
 // Each feature's needed SudokuPad internals. A path starts at a `guard.probe` root: `Framework`, or `app` (what `Framework.getApp` resolves to). Not declared, since startup cannot tell them from "not there yet": a puzzle's cells (`app.puzzle.cells` is empty until it loads) and each cell's methods, which the cell coloring's own `run` covers.
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
-  // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
+  // Without these nothing is kept: the script starts from its preloads, mode steps last until the next puzzle opens, and the editor is off.
   saved: { label: 'saved settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
   cells: {
     label: 'cell coloring',
@@ -44,9 +44,7 @@ const FEATURES = {
       'app.puzzle.replayStack': 'array',
       'app.puzzle.on': 'function',
       'app.puzzle.saveProgress': 'function',
-      'app.puzzle.isCompleted': 'function',
-      'app.puzzle.addEventListener': 'function',
-      'app.puzzle.removeEventListener': 'function'
+      'app.puzzle.isCompleted': 'function'
     }
   },
   // Without these an unplayed puzzle's coloring is an undo step at once, saved with the progress.
@@ -82,7 +80,7 @@ const FEATURES = {
   },
   // Without the color tool the dialog still opens, says there are no palette colors, and paints no digits.
   palette: { label: 'palette', needs: { 'Framework.app.tools.colour': 'object' } },
-  // Without these the icon and cell colors are drawn at once, before the puzzle's progress load puts its own palette in force.
+  // Without these the icon is drawn at once, before the puzzle's progress load puts its own palette in force.
   loading: {
     label: 'colors after loading',
     needs: { 'Framework.getApp': 'function', 'app.puzzle.cells': 'array', 'app.puzzle.addEventListener': 'function', 'app.puzzle.removeEventListener': 'function' }
@@ -97,7 +95,7 @@ export { VERSION, mergeProfiles, restoredColoring, strippedGivens, replayFromOpe
 
 /** @param {import('./types.js').App} app */
 const startOnApp = (app) => {
-  const { editor, dialogs, savedData, modeButton, coloring, loadGroups } = pageSession
+  const { editor, dialogs, savedData, modeButton, loadGroups } = pageSession
   followMode(pageSession)
   const openEditor = () => editor.run(() => {
     Framework.closeDialog()
@@ -116,16 +114,9 @@ const startOnApp = (app) => {
     labelButton(pageSession)
     scriptGuard.onOff(modeButton, () => { labelButton(pageSession); redrawMenu() })
   })
-  installCellColoring(pageSession, app)
-  const colorOpening = createOpening(pageSession, app)
   modeButton.run(() => listenForButton(pageSession, app, openEditor))
   whenProgressLoaded(pageSession, app, () => redraw(pageSession))
-  // A Restart colors the board itself: a startup pass still waiting would color the board an Undo loads, in a group of its own.
-  // With or without coloring on: an Off page still takes off the colors another profile left.
-  if (!coloring.off) {
-    const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening)
-    coloring.run(() => app.on('restarted', coloring.bind(cancelStartupPass)))
-  }
+  installCellColoring(pageSession, app)
 }
 
 launch(SCRIPT_ID, () => onSudokuPad(() => scriptGuard.start(startOnApp)))

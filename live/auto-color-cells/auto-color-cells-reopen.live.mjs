@@ -1,7 +1,8 @@
+/* global Framework, FeatureReplaySave, getPuzzleId */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, cellColorsOn, cellsStateOn, group, GIVEN_COUNT, givensColoredOn, labelOn, MENU, MODE_KEY, MODE_STORAGE_KEY, ODD_EVEN, openMenuOn, openSession, pressTo, PROFILES_KEY, reloadSession, SAVED_MODE, savedModeOn, savedProfiles, tools as pageTools } from './auto-color-cells-fixtures.mjs'
-import { colorCell, enter } from '../board.mjs'
+import { colorCell, enter, redoAll, redoDepth, undoAll } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { addPage, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
@@ -132,7 +133,8 @@ describe('an Undo or Redo after a reload that brings back the colors of another 
     await pressTo(p, 'Off')
     await undo(p)
     assert.equal(await savedActive(p), 1, 'an Off and its Undo do not save the page\'s profile')
-    // The next puzzle opens with the pick saved.
+    // The next puzzle opens with the pick saved. A digit first: with the Off still to redo, this one would keep its colors.
+    await enter(p, 1, 1, '2')
     await flushSave(p)
     await reloadSession(p, script)
     assert.deepEqual(await settle(() => iconDigits(p), tensIcon), tensIcon)
@@ -162,6 +164,83 @@ describe('an Undo or Redo after a reload that brings back the colors of another 
     await flushSave(p)
     await reloadSession(p, script)
     assert.equal(await labelOn(p), 'Off')
+  })
+})
+
+// SudokuPad empties the redo stack at any new action, and a recoloring is one (#2225).
+describe('a puzzle reopened with moves to redo', { concurrency: false }, () => {
+  const session = useSession((p) => colorBoard(p, []))
+
+  it('after everything was undone, keeps every Redo, reads Off over the bare givens for this page only, and Redo brings every move back', async () => {
+    const { p } = session
+    const played = await sorted(p)
+    await undoAll(p)
+    const moves = await redoDepth(p)
+    assert.notEqual(moves, 0)
+    await flushSave(p)
+    await reloadSession(p, script)
+    assert.equal(await settle(() => redoDepth(p), moves), moves)
+    assert.equal(await givensColoredOn(p), 0)
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
+    await redoAll(p)
+    assert.deepEqual(await settle(() => sorted(p), played), played)
+    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
+  })
+
+  it('after a pick made in another puzzle, keeps the old profile\'s colors with their Redos, and the button and the next digit follow them', async () => {
+    const { p } = session
+    const oddEvenIcon = await iconDigits(p)
+    await enter(p, 0, 5, '6')
+    await undo(p)
+    const moves = await redoDepth(p)
+    assert.notEqual(moves, 0)
+    await flushSave(p)
+    await saveElsewhere(p, { active: 1 })
+    await reloadSession(p, script)
+    assert.equal(await settle(() => redoDepth(p), moves), moves)
+    await board(p, ODD_EVEN, [])
+    assert.deepEqual(await settle(() => iconDigits(p), oddEvenIcon), oddEvenIcon)
+    assert.equal(await savedActive(p), 1, 'the pick saved for other puzzles stays')
+    await redoAll(p)
+    // 6 is even: Odd/Even's key 2, where Tens would give 8.
+    assert.deepEqual(await settle(async () => (await sorted(p))[5], ['2']), ['2'])
+    await enter(p, 0, 3, '6')
+    assert.deepEqual(await settle(async () => (await sorted(p))[3], ['2']), ['2'])
+  })
+
+  it('after Off pressed in another puzzle, keeps the colors with their Redos and reads On', async () => {
+    const { p } = session
+    await enter(p, 0, 5, '6')
+    await undo(p)
+    const moves = await redoDepth(p)
+    await flushSave(p)
+    await saveElsewhere(p, { mode: SAVED_MODE.Off })
+    await reloadSession(p, script)
+    assert.equal(await settle(() => redoDepth(p), moves), moves)
+    await board(p, ODD_EVEN, [])
+    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.Off)
+  })
+})
+
+describe('a replay file loaded with coloring on', { concurrency: false }, () => {
+  const session = useSession(async () => {})
+
+  it('shows the file\'s digits colored by the current choice', async () => {
+    const { p } = session
+    await pressTo(p, 'Off')
+    await enter(p, 0, 2, '4')
+    const file = await p.evaluate(() => FeatureReplaySave.createPayload(getPuzzleId(), Framework.app.getReplay()))
+    await pressTo(p, 'On')
+    // Left with moves to redo, so the load of the puzzle's own progress, which comes before the file's, reads Off.
+    await undoAll(p)
+    await flushSave(p)
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
+    await p.evaluate((payload) => Framework.features.replaysave.loadPayload(payload), file)
+    await board(p, ODD_EVEN, [])
+    assert.equal(await p.evaluate(() => String(Framework.app.grid.getCell(0, 2).value)), '4')
+    assert.equal(await labelOn(p), 'On')
   })
 })
 

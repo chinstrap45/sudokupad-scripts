@@ -21,6 +21,9 @@ interface SudokuPadFramework {
 }
 
 declare const loadFPuzzle: any
+declare const FeaturePuzzlePack: any
+declare const FeatureReplaySave: any
+declare const getPuzzleId: any
 declare const Timer: any
 
 // The DOM turns a number into its string, and the checks' planted art passes one.

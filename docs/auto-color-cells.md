@@ -78,7 +78,7 @@ group's color and keeps it in step as you solve. The button turns coloring on an
 - While on, the cell colors follow the board: a cell that holds one group's digit, or has only center marks of one group, gets that group's color and loses any other group's; any other cell loses every group color. Corner marks are ignored, and colors in no group stay.
 - A digit or center mark change and its color change are one undo step. Undo, redo and replays never trigger cell coloring.
   A press or a Save that colors or clears cells is one undo step, and Undo and Redo move on and off back and forth with it.
-- Turning on, loading a puzzle with coloring on, and a restart with it on color the grid: every cell with a digit or center
+- Turning on, loading a puzzle with coloring on and no moves to redo, and a restart with it on color the grid: every cell with a digit or center
   marks gets its colors, not only the givens, in one undo step (none when you load a puzzle you have not played yet). A cell
   with no digit and no center marks keeps whatever color it has. Saving changed groups while on recolors the whole grid in one
   undo step.
@@ -89,16 +89,22 @@ group's color and keeps it in step as you solve. The button turns coloring on an
 - **A puzzle you open or reload shows the current choice.** Its board is read for the saved profile whose colors its digits hold, and
   that profile's group colors come off while the active profile's go on, or just come off when coloring is Off, in one undo step (none
   for a puzzle you have not played yet). So a puzzle colored with one profile, opened after you picked another or pressed Off in another
-  puzzle, matches the button. Colors you gave by hand stay: a color in no group, and any color on a cell with no digit or center marks.
+  puzzle, matches the button. A puzzle opened in the same tab counts too: each puzzle of a puzzle pack, the first one again once the pack
+  list has drawn its pictures (which show the colors), and a replay file you load. Opening a puzzle saves nothing at once: the
+  coloring of a puzzle you have played is saved with your next move or as you leave the page. Colors you gave by hand stay: a color in no group, and any color on a cell with no digit or center marks.
   Two profiles that color a board alike are told apart by the active one winning, else the first in the list; a profile you have since
   deleted or edited is not found, and a board colored by hand exactly as a profile colors it is read as that profile's coloring; the board then only gets the active profile's colors, with the old ones left.
-- **A tab keeps the profile it opened with** until it is reloaded: picking another in a second tab changes that tab and what the
-  next puzzle opens with, not the first tab's board, icon or next digits.
+- **A puzzle you open with moves left to redo keeps its board as you left it**, so Redo brings every move back: coloring it would be a new
+  move, which empties SudokuPad's Redo. The button and the next digit follow the board instead: On with the profile its colors fit, Off when
+  its digits hold no profile's colors, as after undoing everything. With no digits to color, the button stays as
+  saved. That is for that page only: your saved choice stays, and the next puzzle opens with it.
+- **A tab keeps the profile it opened with** until it is reloaded or opens another puzzle: picking another in a second tab
+  changes that tab and what the next puzzle opens with, not the first tab's board, icon or next digits.
 - After a reload, an Undo or Redo can bring back the colors of another saved profile, or group colors while the button reads Off. The
   button and the next digit then follow the board, for this page only: what is saved for the next puzzle stays.
 - An Undo can bring back the coloring of a profile you have since deleted, or replaced by a Save or a paste: the givens show its colors
   again and the button stays as it was. Turning off, switching the profile or saving changed groups takes those colors off the givens too.
 - Turning off takes every group color of the active profile off every cell, in one undo step; colors in no group stay. A group
   color you remove by hand while on stays off until that cell's digit or center marks change, or until turning on, a restart,
-  or a reload with coloring on recolors the cell.
+  or a reload with coloring on and no moves to redo recolors the cell.
 - With the Multi-color setting off, SudokuPad replaces a cell's color when a group color is added, so a color in no group stays only with Multi-color on.

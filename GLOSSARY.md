@@ -272,8 +272,8 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **highlight on hover** — see **selection highlight**.
 - **label** — a row's or column's number that Adjustable Grid Labels draws outside the grid: row labels on the left and the right,
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
-- **label group** — the group in the board's picture that holds the **labels** and names the **r1c1 cell**, for other programs
-  to read.
+- **label group** — the group in the board's picture that holds the **bands** and names the **r1c1 cell**, for other programs
+  to read; the numbers are in a group of their own, over the solver's marks.
 - **labelled range** — a puzzle's rectangle of labelled cells, picked from the **menu**'s Choose labelled cells… and forgotten
   by its own ↺ reset; rows and columns outside it get no **label** on any side.
 - **letters** — the dialog's Letters for the labels before 1 setting, which draws the labels before 1 as letters.

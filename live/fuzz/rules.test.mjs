@@ -218,6 +218,11 @@ describe('the rules', () => {
     it('holds when a reload goes back to the saved mode after an Undo took the colors off the givens', () => {
       assert.deepEqual(check('reload-changes-nothing', reopened('On'), { before: bareGiven('Off', 'On'), action: 'reload' }), [])
     })
+    it('holds when a board with moves to redo stays bare and Off, and reports one a reload colored (#2225)', () => {
+      const undone = { ...bareGiven('Off', 'On'), movesToRedo: true }
+      assert.deepEqual(check('reload-changes-nothing', undone, { before: undone, action: 'reload' }), [])
+      assert.equal(check('reload-changes-nothing', reopened('On'), { before: undone, action: 'reload' }).length, 2)
+    })
     it('reports a reload that does not go back to the saved mode after that Undo', () => {
       assert.equal(check('reload-changes-nothing', bareGiven('Off', 'On'), { before: bareGiven('Off', 'On'), action: 'reload' })[0], 'colorMode was "On" and is now "Off"')
     })

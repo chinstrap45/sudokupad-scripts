@@ -1899,6 +1899,11 @@ ${stack}`;
       forgetRedo() {
         undone = [];
       },
+      forget() {
+        done.length = 0;
+        undone = [];
+        beforeRestart = null;
+      },
       // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
       /**
        * @param {number} at
@@ -1941,6 +1946,7 @@ ${stack}`;
   // src/auto-color-cells/cell-coloring.js
   var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
   var checksHeld = /* @__PURE__ */ new WeakSet();
+  var savesHeld = /* @__PURE__ */ new WeakSet();
   function inOneUndoStep(app, fn) {
     app.act({ type: "groupstart" });
     checksHeld.add(app);
@@ -1992,24 +1998,16 @@ ${stack}`;
       return planCellColors(plans, groups, enteredIndices(plans), [.../* @__PURE__ */ new Set([...groupKeys(groups), ...boardKeys])], restoredAt);
     });
   }
-  function onProgressLoadedOnce(app, feature, fn) {
-    const cancel = () => app.puzzle.removeEventListener("progressloaded", handler);
-    const handler = feature.bind((...args) => {
-      cancel();
-      return fn(...args);
-    });
-    app.puzzle.addEventListener("progressloaded", handler);
-    return cancel;
-  }
   function whenProgressLoaded(session, app, fn) {
     const { loading } = session;
-    const runNow = () => {
-      fn();
-      return () => {
-      };
-    };
-    if (loading.run(() => allCells(app).length > 0, () => true)) return runNow();
-    return loading.run(() => onProgressLoadedOnce(app, loading, fn), runNow);
+    if (loading.run(() => allCells(app).length > 0, () => true)) return fn();
+    loading.run(() => {
+      const handler = loading.bind(() => {
+        app.puzzle.removeEventListener("progressloaded", handler);
+        fn();
+      });
+      app.puzzle.addEventListener("progressloaded", handler);
+    }, fn);
   }
   function recordingModeStep(session, app, from, to, step, profiles) {
     const { coloring, loadState, modeHistory } = session;
@@ -2058,9 +2056,16 @@ ${stack}`;
     const after = allCells(app).map(toPlanCell);
     const found = profileOfBoard(state.profiles, state.active, after);
     if (found < 0 && before && mode.on && strippedGivens(before, after, activeGroups(state))) showModeOnPage({ on: false });
-    if (found < 0 || found === state.active && mode.on) return;
-    holdProfile(found);
-    showModeOnPage({ on: true });
+    if (found >= 0 && (found !== state.active || !mode.on)) {
+      holdProfile(found);
+      showModeOnPage({ on: true });
+    }
+    return found >= 0;
+  }
+  function followOpenedBoard(session, app) {
+    if (followBoardProfile(session, app, null)) return;
+    const plans = allCells(app).map(toPlanCell);
+    if (planCellColors(plans, session.loadGroups(), enteredIndices(plans)).length > 0) session.showModeOnPage({ on: false });
   }
   function colorAfterRestart(session, app) {
     const { mode } = session;
@@ -2107,12 +2112,19 @@ ${stack}`;
       }));
     });
     return function colorOpening() {
+      session.openPuzzle();
+      if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app);
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
-      colorOpenedBoard(session, app);
+      savesHeld.add(app);
+      try {
+        colorOpenedBoard(session, app);
+      } finally {
+        savesHeld.delete(app);
+      }
       if (!unplayed) return;
       opening.run(() => {
         const { puzzle } = app;
-        held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) };
+        held = { undo: [...held?.undo ?? [], ...puzzle.undoStack.splice(0)], replay: [...held?.replay ?? [], ...puzzle.replayStack.splice(0)] };
         puzzle.stateStack.splice(0, Infinity, puzzle.createState());
       });
     };
@@ -2143,12 +2155,14 @@ ${stack}`;
     return plan.value !== "" || plan.centre.length > 0;
   }
   function installCellColoring(session, app) {
+    const colorOpening = createOpening(session, app);
     const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
       const restartUndo = trackRestartUndo(app, coloring.bind);
       coloring.wrap(app, "check", (stock, opts) => checksHeld.has(app) && opts?.checkConflicts && !app.puzzle.isCompleted() ? void 0 : stock(opts));
       let cutReplayAtSave = null;
       coloring.wrap(app.puzzle, "saveProgress", function(stock, force) {
+        if (savesHeld.has(app)) return void 0;
         if (force && cutReplayAtSave !== null) {
           const putBack = this.replayStack.splice(cutReplayAtSave);
           this.replayStack.push(...outsideGroups(putBack));
@@ -2156,6 +2170,18 @@ ${stack}`;
         }
         return stock(force);
       });
+      let restartBoardDue = false;
+      app.puzzle.on("loaded", coloring.bind(() => {
+        restartBoardDue = false;
+      }));
+      app.puzzle.on("progressloaded", coloring.bind(() => {
+        if (!restartBoardDue) return colorOpening();
+        restartBoardDue = false;
+        cutReplayAtSave = colorLoadedBoard(session, app);
+        setTimeout(() => {
+          cutReplayAtSave = null;
+        });
+      }));
       const coloredEntry = (stock, action) => {
         if (!session.mode.on || !isEntryAction(action)) return stock(action);
         const touched = [...app.puzzle.selectedCells];
@@ -2178,12 +2204,7 @@ ${stack}`;
         if (action?.type === "undo" || action?.type === "redo") {
           const loadsBeforeRestart = action.type === "undo" && restartUndo.loadsBoard();
           if (loadsBeforeRestart) {
-            onProgressLoadedOnce(app, coloring, () => {
-              cutReplayAtSave = colorLoadedBoard(session, app);
-              setTimeout(() => {
-                cutReplayAtSave = null;
-              });
-            });
+            restartBoardDue = true;
             coloring.run(() => {
               app.puzzle.undoStack.length = 0;
             });
@@ -2205,6 +2226,7 @@ ${stack}`;
         modeHistory.restart(restartUndo.sameBoard());
         colorAfterRestart(session, app);
       }));
+      if (allCells(app).length > 0) colorOpening();
     });
   }
 
@@ -3345,11 +3367,18 @@ ${stack}`;
         const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name);
         return index < 0 ? state : setActive(state, index);
       },
-      // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick at load, or the one an Undo brought back.
+      // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick as a puzzle opens, or the one the board is colored with.
       /** @param {number} [index] */
       holdProfile(index) {
         const state = stateFromStored(savedData);
         holdActive(setActive(state, index ?? state.active));
+      },
+      // A puzzle opens with the saved pick and mode, whatever an Undo moved this page to in the puzzle before it, and with none of that one's steps.
+      openPuzzle() {
+        restoredOn.clear();
+        made.modeHistory.forget();
+        made.holdProfile();
+        made.showModeOnPage(storedMode(savedData));
       },
       addPreloadsOnce() {
         for (const { key, names } of ADDED_PRELOADS) {
@@ -3381,7 +3410,7 @@ ${stack}`;
   // src/auto-color-cells/auto-color-cells.js
   var VERSION = "0.30.73";
   var FEATURES = {
-    // Without these nothing is kept: the script starts from its preloads, mode steps last until reload, and the editor is off.
+    // Without these nothing is kept: the script starts from its preloads, mode steps last until the next puzzle opens, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     cells: {
       label: "cell coloring",
@@ -3399,9 +3428,7 @@ ${stack}`;
         "app.puzzle.replayStack": "array",
         "app.puzzle.on": "function",
         "app.puzzle.saveProgress": "function",
-        "app.puzzle.isCompleted": "function",
-        "app.puzzle.addEventListener": "function",
-        "app.puzzle.removeEventListener": "function"
+        "app.puzzle.isCompleted": "function"
       }
     },
     // Without these an unplayed puzzle's coloring is an undo step at once, saved with the progress.
@@ -3437,7 +3464,7 @@ ${stack}`;
     },
     // Without the color tool the dialog still opens, says there are no palette colors, and paints no digits.
     palette: { label: "palette", needs: { "Framework.app.tools.colour": "object" } },
-    // Without these the icon and cell colors are drawn at once, before the puzzle's progress load puts its own palette in force.
+    // Without these the icon is drawn at once, before the puzzle's progress load puts its own palette in force.
     loading: {
       label: "colors after loading",
       needs: { "Framework.getApp": "function", "app.puzzle.cells": "array", "app.puzzle.addEventListener": "function", "app.puzzle.removeEventListener": "function" }
@@ -3446,7 +3473,7 @@ ${stack}`;
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   var pageSession = createSession(scriptGuard, { version: VERSION });
   var startOnApp = (app) => {
-    const { editor, dialogs, savedData, modeButton, coloring, loadGroups } = pageSession;
+    const { editor, dialogs, savedData, modeButton, loadGroups } = pageSession;
     followMode(pageSession);
     const openEditor = () => editor.run(() => {
       Framework.closeDialog();
@@ -3467,14 +3494,9 @@ ${stack}`;
         redrawMenu();
       });
     });
-    installCellColoring(pageSession, app);
-    const colorOpening = createOpening(pageSession, app);
     modeButton.run(() => listenForButton(pageSession, app, openEditor));
     whenProgressLoaded(pageSession, app, () => redraw(pageSession));
-    if (!coloring.off) {
-      const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening);
-      coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
-    }
+    installCellColoring(pageSession, app);
   };
   launch(SCRIPT_ID, () => onSudokuPad(() => scriptGuard.start(startOnApp)));
   return __toCommonJS(auto_color_cells_exports);

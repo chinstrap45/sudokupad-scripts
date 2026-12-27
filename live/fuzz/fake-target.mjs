@@ -3,6 +3,7 @@
 /** @type {(overrides?: Record<string, unknown>) => Record<string, any>} */
 export const quietPage = (overrides = {}) => ({
   undoDepth: 3,
+  movesToRedo: false,
   cells: ['', '', ''],
   penState: [],
   penDrawn: [],
