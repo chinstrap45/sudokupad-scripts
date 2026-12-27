@@ -330,7 +330,9 @@ Behavior: `docs/puzzle-history.md`.
   _Avoid_: Progress Backup.
 - **puzzle list** — Puzzle History's list of the puzzles that have a **backup copy** of their saved progress, each with what is
   known of it: its title and setter, whether it is solved, its **difficulty** and when it was last played.
-- **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
-  of its own, or with one older than the copy, as a copy loaded from a **puzzle file** is.
+- **restore** — putting a **backup copy** back as the puzzle's saved progress, offered in the **restore dialog**.
+- **restore dialog** — Puzzle History's dialog over a puzzle that opens with no saved progress of its own but a **backup copy**, or
+  with one older than a copy loaded from a **puzzle file**: the board now beside the backup, to restore the one or keep the other.
+  _Avoid_: restore bar.
 - **setter's estimate** — the **difficulty** a puzzle's setter guessed, which its Logic Masters page shows until players have
   rated it.

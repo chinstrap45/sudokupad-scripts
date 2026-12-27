@@ -1,6 +1,6 @@
 /* global PuzzleTools, SvgRenderer */
 // Drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster, since the SVG's text can hold clues the fog hides. It makes no request.
-import { backupOf, picturedIds, pictureOf, removePicture, savePicture, storageState } from './backups.js'
+import { awaitsAnswer, backupOf, picturedIds, pictureOf, removePicture, savePicture, storageState } from './backups.js'
 import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
 import { hashOf, progressKey, readProgress } from './copies.js'
 import { isOlder } from './puzzle-list.js'
@@ -49,16 +49,16 @@ function markOf (text) {
   return `2:${replay.length}.${hashOf(replay)}`
 }
 
-/** @param {{ feature: Guard['features'][string], held: Set<string>, clock?: () => number, raster?: (text: string) => Promise<string> }} context `clock` and `raster` are for a test. */
-export function createPictures ({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
+/** @param {{ feature: Guard['features'][string], clock?: () => number, raster?: (text: string) => Promise<string> }} context `clock` and `raster` are for a test. */
+export function createPictures ({ feature, clock = () => performance.now(), raster = rasterOf }) {
   let drawing = Promise.resolve()
   let lastDrawMs = 0
   const draw = async () => {
     const id = openId()
     const key = progressKey(id)
     const copy = backupOf(key)
-    // A held copy is being offered for restore, over an empty board.
-    if (!copy || held.has(key) || storageState().warn || !canDraw()) return
+    // A copy is being offered for restore: the board is not the one the copy holds.
+    if (!copy || awaitsAnswer(id) || storageState().warn || !canDraw()) return
     const of = markOf(copy.text)
     if (pictureOf(id)?.of === of) return
     const started = clock()

@@ -12,8 +12,6 @@ const NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`
 
 /** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes, when it was copied) */
 
-/** @typedef {{ progress: string, notes: Map<string, string | null> }} Saved a puzzle's progress and, by key, the notes and their history saved with it; null for none */
-
 /** @param {string} key a localStorage key */
 export const isCopied = (key) => key === NOTES_INDEX_KEY ||
   ([PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key))
@@ -80,31 +78,16 @@ export function savedMoves (text) {
 /** @param {string} text */
 export const hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false
 
-// Each move of a replay with the cells it was made in: a digit's own entry does not name them. `atLoad` leaves out the end SudokuPad cuts off a replay it
-// loads (`Replay.fixReplay`: one move made after the last unpause). Null for a replay that cannot be read.
-/** @param {unknown} replay @param {{ atLoad?: boolean }} [options] */
-function placedMoves (replay, { atLoad = false } = {}) {
-  const read = replayActions(replay)
-  if (!read) return null
-  /** @type {string[]} */
-  const actions = atLoad && typeof Replay.fixReplay === 'function' ? Replay.fixReplay({ actions: read }).actions : read
-  /** @type {Set<string>} */
-  const selected = new Set()
-  return actions.flatMap((action) => {
-    const cells = action.match(/r\d+c\d+/gi) ?? []
-    if (action.startsWith('sl')) cells.forEach((cell) => selected.add(cell))
-    if (action.startsWith('ds')) (cells.length > 0 ? cells : [...selected]).forEach((cell) => selected.delete(cell))
-    return isSelectionEntry(action) || isWaitEntry(action) ? [] : [`${action}@${[...selected].sort().join()}`]
-  })
-}
-
-// Whether the moves of a saved progress begin with all of another's, as SudokuPad loads it: it was played on from it. An Undo is an action of its own, so it
-// takes none away. Null when that cannot be told: one of them cannot be read, or the other has no move left to compare.
-/** @param {string} text @param {string} earlier @returns {boolean | null} */
-export function holdsMoves (text, earlier) {
-  const moves = placedMoves(readProgress(text)?.replay)
-  const first = placedMoves(readProgress(earlier)?.replay, { atLoad: true })
-  return moves && first && first.length > 0 ? first.every((move, i) => moves[i] === move) : null
+// How many notes a saved value of Text Anywhere's holds: a list in its versioned envelope. Null when it cannot be read.
+/** @param {string | null} text @returns {number | null} */
+export function noteCount (text) {
+  if (text === null) return 0
+  try {
+    const notes = JSON.parse(text)?.data
+    return Array.isArray(notes) ? notes.length : null
+  } catch {
+    return null
+  }
 }
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
@@ -170,25 +153,21 @@ export function nextCopy (key, text, held, now, removal) {
   return next === null || held?.text === next ? null : { text: next, time: now }
 }
 
-// What a restore writes to localStorage: the saved progress, over whatever a move made while the offer was up has saved, notes that are
-// missing, and the index with the copy's puzzles added. Notes written since the copy are never replaced, unless the offer was made over a
-// saved progress SudokuPad holds (`replaceNotes`): the notes of a copy loaded from a file are those of the progress it brings.
+// What a restore writes to localStorage: the puzzle's saved progress and notes as the backup has them, null for a value it has none of, and the notes index
+// with the backup's puzzles added.
 /**
  * @param {[string, Copy][]} copies
  * @param {(key: string) => string | null} read the saved value now
- * @param {{ replaceNotes?: boolean }} [options]
- * @returns {[string, string][]}
+ * @param {string[]} keys the puzzle's own saved keys
+ * @returns {[string, string | null][]}
  */
-export function restoreWrites (copies, read, { replaceNotes = false } = {}) {
-  return copies.flatMap(([key, copy]) => {
-    const current = isProgress(key) ? null : read(key)
-    /** @type {[string, string][]} */
-    const write = [[key, copy.text]]
-    if (current === null) return write
-    if (key !== NOTES_INDEX_KEY) return replaceNotes && current !== copy.text ? write : []
-    const merged = mergedIndex(copy.text, current)
-    return merged === null || merged === current ? [] : [[key, merged]]
-  })
+export function restoreWrites (copies, read, keys) {
+  const held = new Map(copies)
+  const index = held.get(NOTES_INDEX_KEY)
+  const merged = index && mergedIndex(index.text, read(NOTES_INDEX_KEY) ?? '[]')
+  /** @type {[string, string | null][]} */
+  const writes = keys.map((key) => [key, held.get(key)?.text ?? null])
+  return merged ? [...writes, [NOTES_INDEX_KEY, merged]] : writes
 }
 
 /** @param {string} puzzleId @param {string} href */

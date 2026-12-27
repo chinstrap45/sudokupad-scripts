@@ -1024,7 +1024,7 @@ describe('moving Puzzle History\'s list to the Megapack', () => {
     const context = await browser().newContext(PICTURE_CONTEXT)
     try {
       const ids = {}
-      const visit = async (name, scripts, use) => {
+      const visit = async (name, scripts, use, { start = true } = {}) => {
         const { p, errors } = await newPage(context, { firstRun: true })
         await answerTagManager(p)
         await p.route(EMPTY_PAGE, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
@@ -1032,7 +1032,7 @@ describe('moving Puzzle History\'s list to the Megapack', () => {
         // At `document-idle`, as its header asks.
         if (scripts.includes(HISTORY)) await installAtIdle(p, [{ code: HISTORY }])
         await p.goto(`https://sudokupad.app/${ids[name] ?? ''}`, { waitUntil: 'load' })
-        await startPuzzle(p)
+        if (start) await startPuzzle(p)
         await use(p)
         // SudokuPad saves and Puzzle History copies on the way out.
         await p.goto(EMPTY_PAGE)
@@ -1100,7 +1100,8 @@ describe('moving Puzzle History\'s list to the Megapack', () => {
       await openList(p)
       assert.deepEqual(await listed(p), ROWS)
     })
-    await visit('lost', [MEGA], (p) => p.locator('.puzzle-history-restore-bar').waitFor({ state: 'visible' }))
+    // The restore dialog covers Start Puzzle.
+    await visit('lost', [MEGA], (p) => p.locator('dialog.puzzle-history-restore').waitFor({ state: 'visible' }), { start: false })
   }
 
   it('the first bar\'s steps move every row', () => withOldList(async (visit) => {

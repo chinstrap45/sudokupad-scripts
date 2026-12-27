@@ -1347,22 +1347,14 @@ ${stack}`;
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
   var hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false;
-  function placedMoves(replay, { atLoad = false } = {}) {
-    const read = replayActions(replay);
-    if (!read) return null;
-    const actions = atLoad && typeof Replay.fixReplay === "function" ? Replay.fixReplay({ actions: read }).actions : read;
-    const selected = /* @__PURE__ */ new Set();
-    return actions.flatMap((action) => {
-      const cells = action.match(/r\d+c\d+/gi) ?? [];
-      if (action.startsWith("sl")) cells.forEach((cell) => selected.add(cell));
-      if (action.startsWith("ds")) (cells.length > 0 ? cells : [...selected]).forEach((cell) => selected.delete(cell));
-      return isSelectionEntry(action) || isWaitEntry(action) ? [] : [`${action}@${[...selected].sort().join()}`];
-    });
-  }
-  function holdsMoves(text, earlier) {
-    const moves = placedMoves(readProgress(text)?.replay);
-    const first = placedMoves(readProgress(earlier)?.replay, { atLoad: true });
-    return moves && first && first.length > 0 ? first.every((move, i) => moves[i] === move) : null;
+  function noteCount(text) {
+    if (text === null) return 0;
+    try {
+      const notes = JSON.parse(text)?.data;
+      return Array.isArray(notes) ? notes.length : null;
+    } catch {
+      return null;
+    }
   }
   function hashOf(text) {
     let hash = 0;
@@ -1399,15 +1391,12 @@ ${stack}`;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
     return next === null || held?.text === next ? null : { text: next, time: now };
   }
-  function restoreWrites(copies, read, { replaceNotes = false } = {}) {
-    return copies.flatMap(([key, copy]) => {
-      const current = isProgress(key) ? null : read(key);
-      const write = [[key, copy.text]];
-      if (current === null) return write;
-      if (key !== NOTES_INDEX_KEY) return replaceNotes && current !== copy.text ? write : [];
-      const merged = mergedIndex(copy.text, current);
-      return merged === null || merged === current ? [] : [[key, merged]];
-    });
+  function restoreWrites(copies, read, keys) {
+    const held = new Map(copies);
+    const index = held.get(NOTES_INDEX_KEY);
+    const merged = index && mergedIndex(index.text, read(NOTES_INDEX_KEY) ?? "[]");
+    const writes = keys.map((key) => [key, held.get(key)?.text ?? null]);
+    return merged ? [...writes, [NOTES_INDEX_KEY, merged]] : writes;
   }
   function puzzleSavedKeys(puzzleId, href) {
     const notesKey = puzzleKey(puzzleId, href);
@@ -1582,8 +1571,9 @@ ${stack}`;
     const setter = firstText(a.setter, b.setter);
     const link = firstText(a.link, b.link);
     const lookup = a.lookup ?? b.lookup;
-    const notes = winner.notes ?? held.notes;
-    const changes = winner.changes ?? held.changes;
+    const same = incoming.progress.time === held.progress.time ? incoming : void 0;
+    const notes = winner.notes ?? held.notes ?? same?.notes;
+    const changes = winner.changes ?? held.changes ?? same?.changes;
     const difficulty = winner.difficulty ?? other.difficulty;
     return {
       id: held.id,
@@ -1762,7 +1752,7 @@ ${stack}`;
       gmStore.remove(removedKey(puzzle.id));
       loaded++;
     }
-    copier(/* @__PURE__ */ new Set())();
+    copier()();
     return { loaded, total: puzzles.length };
   }
   function writesFor(id, held, merged) {
@@ -1787,29 +1777,26 @@ ${stack}`;
     const text = savedText(key);
     return text === null ? null : savedTime(text);
   };
-  function copier(held) {
+  function awaitsAnswer(puzzleId) {
+    const waiting = pendingTime(puzzleId);
+    return waiting !== void 0 && waiting === latestCopyOf(progressKey(puzzleId))?.time;
+  }
+  function copier() {
     const seen = /* @__PURE__ */ new Map();
-    const awaitsAnswer = (key) => {
+    const isHeld = (key) => {
       const owner = isProgress(key) ? key : ownerProgressKey(key);
-      if (owner === null) return false;
-      const waiting = pendingTime(puzzleIdOf(owner));
-      const copy = backupOf(owner);
-      if (waiting === void 0 || waiting !== copy?.time) return false;
-      const now = savedText(owner);
-      if (now === null || !holdsMoves(now, copy.text)) return true;
-      answerPending(puzzleIdOf(owner));
-      return false;
+      return owner !== null && awaitsAnswer(puzzleIdOf(owner));
     };
     const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
       let dropped = false;
       for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
-        if (!isCopied(key) || held.has(key)) continue;
+        if (!isCopied(key)) continue;
         const text = storage.getItem(key);
         const removal = covered.get(key);
         if (!removal && seen.get(key) === text) continue;
-        if (awaitsAnswer(key)) continue;
+        if (isHeld(key)) continue;
         const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal);
         if (next) gmStore.save(key, next);
         if (removal && next && isProgress(key)) {
@@ -1825,17 +1812,6 @@ ${stack}`;
       gmStore.retryWaiting(/* @__PURE__ */ new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]));
       if (pass(covered)) pass();
     };
-  }
-  function backUp(progressName, { progress, notes }) {
-    const time = savedTime(progress);
-    if (time === null || !backupOf(progressName)) return;
-    const writes = [[progressName, progress], ...notes].flatMap(([key, text]) => text === null ? [] : [[key, { v: STORE_VERSION, data: { text, time } }]]);
-    if (!gmStore.fits(writes, LIMIT_BYTES)) {
-      console.warn("puzzle-history: the storage is full: what another window has played is not backed up");
-      return;
-    }
-    for (const [key, text] of notes) if (text === null) gmStore.remove(key);
-    writes.forEach(([key, value]) => gmStore.setData(key, value));
   }
   function writeSaved(writes) {
     const before = writes.map(([key]) => (
@@ -1862,17 +1838,13 @@ ${stack}`;
       else window.localStorage.setItem(key, text);
     }
   }
-  function reloadWith(writes, held) {
-    writes.forEach(([key]) => held.add(key));
-    window.addEventListener("pagehide", () => writeSaved(writes));
-    window.location.reload();
-  }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
   var pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => Number.isFinite(data) ? data : void 0);
   var markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time);
   var answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => gmStore.load(dismissedKey(key), (data) => Number.isFinite(data) ? data : void 0) ?? 0;
+  var dismissNotes = (puzzleId, href) => puzzleSavedKeys(puzzleId, href).slice(1).filter((key) => savedText(key) === null).forEach((key) => gmStore.remove(key));
   var rememberDismissed = (key, time) => gmStore.save(dismissedKey(key), time);
 
   // lib/element.js
@@ -2390,14 +2362,10 @@ ${stack}`;
     root.setAttribute("viewBox", viewBox.join(" "));
     root.setAttribute("width", String(width));
     root.setAttribute("height", String(height));
-    const url = window.URL.createObjectURL(new window.Blob([new window.XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
-    try {
-      const image = Object.assign(new window.Image(), { src: url });
-      await image.decode();
-      return use(image);
-    } finally {
-      window.URL.revokeObjectURL(url);
-    }
+    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new window.XMLSerializer().serializeToString(root))}`;
+    const image = Object.assign(new window.Image(), { src });
+    await image.decode();
+    return use(image);
   }
   function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS) }, use) {
     const [left, top, right, bottom] = margins.map((cells) => cells * cell);
@@ -2442,14 +2410,14 @@ ${stack}`;
     const replay = progress ? String(progress.replay) : text;
     return `2:${replay.length}.${hashOf(replay)}`;
   }
-  function createPictures({ feature, held, clock = () => performance.now(), raster = rasterOf }) {
+  function createPictures({ feature, clock = () => performance.now(), raster = rasterOf }) {
     let drawing = Promise.resolve();
     let lastDrawMs = 0;
     const draw = async () => {
       const id = openId();
       const key = progressKey(id);
       const copy = backupOf(key);
-      if (!copy || held.has(key) || storageState().warn || !canDraw()) return;
+      if (!copy || awaitsAnswer(id) || storageState().warn || !canDraw()) return;
       const of = markOf(copy.text);
       if (pictureOf(id)?.of === of) return;
       const started = clock();
@@ -2506,153 +2474,341 @@ ${stack}`;
     });
   }
 
-  // src/puzzle-history/played-elsewhere.js
-  var ONE_SAVE_MS = 300;
-  function watchOtherPages(feature, { progressName, noteNames, copy, answer, signal }) {
-    let played = null;
-    let last = null;
-    let lastIsPlayed = false;
-    let playedAt = 0;
-    let playedEmptiedAt = null;
-    const lineOf = (progress, time) => {
-      if (holdsMoves(progress, copy) ?? answer() === "restored") return { restored: true };
-      if (!played) return answer() === "dismissed" ? { restored: false } : null;
-      const restarted = playedEmptiedAt !== null && time - playedEmptiedAt >= ONE_SAVE_MS;
-      return restarted || holdsMoves(progress, played.progress) ? played : null;
+  // src/puzzle-history/board-drawing.js
+  var MAX_SIDE_PX = 900;
+  var MAX_CELL_PX = 64;
+  var CELL_LAYERS = ["cell-colors", "cell-highlights", "cell-errors", "cell-givens", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var NO_BOX = { x: 0, y: 0, width: 0, height: 0 };
+  async function boardSvgText() {
+    const text = await PuzzleTools.puzzleToSvg({ width: MAX_SIDE_PX, height: MAX_SIDE_PX, background: "#fff", showselection: false });
+    const root = parse(text);
+    const sheets = [...document.styleSheets].map((sheet) => ({
+      rules: [...sheet.cssRules].map((rule) => {
+        const { selectorText, style } = (
+          /** @type {CSSStyleRule} */
+          rule
+        );
+        return { cssText: rule.cssText, style, selectorText: selectorText && selectorText !== ":root" ? "html" : selectorText };
+      })
+    }));
+    root.querySelector("style").append(await PuzzleTools.getSvgCSS(sheets, {}));
+    return serialize(root);
+  }
+  var parse = (text) => new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+  var serialize = (root) => new window.XMLSerializer().serializeToString(root);
+  function playBoard(progress) {
+    const { app } = Framework;
+    const { grid: { constructor: Grid }, puzzle: { constructor: Puzzle } } = (
+      /** @type {any} */
+      app
+    );
+    let penColor;
+    const own = Object.assign(Object.create(app), {
+      cellRendering: false,
+      disableRendering() {
+      },
+      renderCells() {
+      },
+      preRestartSavedProgress: void 0,
+      // The pen's color is kept with the saved states an Undo goes back to, as SudokuPad's pen tool keeps its own.
+      tools: { pen: { setStateColor(color) {
+        penColor = color;
+      }, getStateColor: () => penColor } },
+      handleToolEventForwarding(name, state) {
+        if (name === "Createstate") state.pencolor = penColor;
+        if (name === "Applystate") penColor = state.pencolor;
+      }
+    });
+    const parent = document.createElement("div");
+    parent.innerHTML = '<div class="cells"></div>';
+    const { rows, cols, cells } = app.puzzle;
+    own.grid = new Grid({ app: own, parent, rows, cols });
+    own.puzzle = Object.assign(new Puzzle({ app: own }), { cells: own.grid.getCellList(), replayPlaying: true, saveProgress() {
+    }, undoSelection: 0 });
+    own.puzzle.cells.forEach((cell, i) => {
+      const { given, givenCentremarks = [], givenCornermarks = [] } = cells[i];
+      Object.assign(cell, { given, givenCentremarks, givenCornermarks, candidates: [...givenCentremarks], pencilmarks: [...givenCornermarks] });
+    });
+    const { foglink } = app.currentPuzzle ?? {};
+    if (foglink) {
+      const ownCells = (list = []) => list.map(({ row, col }) => own.grid.getCell(row, col));
+      own.currentPuzzle = { ...app.currentPuzzle, foglink: foglink.map(([trigger, effect]) => [ownCells(trigger), ownCells(effect)]) };
+    }
+    if (hasFog(own)) {
+      const lit = onBoard(own, () => Framework.features.fog.getLitCells());
+      own.puzzle.cells.forEach((cell) => {
+        cell.hideclue = !lit.includes(cell);
+      });
+    }
+    const { replay } = progress !== null && readProgress(progress) || {};
+    if (replay !== void 0) Replay.fixReplay(Replay.decode(replay)).actions.forEach((action) => own.puzzle.act(action));
+    const marks = own.puzzle.cells.map((cell) => ({
+      digit: cell.value !== void 0,
+      marked: cell.candidates.some((mark) => !cell.givenCentremarks.includes(mark)) || cell.pencilmarks.some((mark) => !cell.givenCornermarks.includes(mark)),
+      other: cell.colours.length > 0 || cell.pen.length > 0
+    }));
+    return {
+      app: own,
+      digits: marks.filter(({ digit }) => digit).length,
+      marked: marks.filter(({ marked }) => marked).length,
+      empty: !marks.some(({ digit, marked, other }) => digit || marked || other)
     };
-    window.addEventListener("storage", feature.bind(({ key, newValue, timeStamp }) => {
-      if (key !== null && noteNames.includes(key)) {
-        last?.notes.set(key, newValue);
-        if (lastIsPlayed && timeStamp - playedAt < ONE_SAVE_MS) played?.notes.set(key, newValue);
-        return;
+  }
+  var hasFog = (own) => own.currentPuzzle?.foglight !== void 0;
+  function onBoard(own, call) {
+    const { app } = Framework;
+    Framework.app = own;
+    try {
+      return call();
+    } finally {
+      Framework.app = app;
+    }
+  }
+  function liftFog(own, svg) {
+    document.createElement("div").append(svg);
+    const part = (id) => svg.querySelector(`#${id}`);
+    const fog = Object.assign(Object.create(Framework.features.fog), {
+      litCells: [],
+      rafId: void 0,
+      pathElem: part("fog-path"),
+      fadeoutElem: part("fog-fadeout"),
+      fadeinElem: part("fog-fadein"),
+      renderFogPuffs() {
       }
-      if (key !== progressName) return;
-      if (newValue === null || hasNoMoves(newValue)) {
-        if (lastIsPlayed) playedEmptiedAt = timeStamp;
-        last = null;
-        lastIsPlayed = false;
-        return;
+    });
+    const { puzzle: played } = own;
+    played.replayPlaying = false;
+    onBoard(own, () => fog.renderFog(true));
+    played.replayPlaying = true;
+  }
+  function pictureOfBoard({ app: own }, svgText) {
+    if (!fogReady()) throw new Error("the board's fog is not whole");
+    const svg = parse(svgText);
+    CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren());
+    const live = Framework.app.svgRenderer;
+    own.svgRenderer = Object.assign(Object.create(live), {
+      svgElem: svg,
+      // SudokuPad measures each text it draws, and Firefox throws for one that is in no page.
+      renderPart(options) {
+        const part = live.renderPart.call(this, options);
+        part.getBBox = () => NO_BOX;
+        return part;
+      },
+      // Pen Tool Extras puts a mark in its layer of the page's board, from where it is brought back.
+      renderPen(options) {
+        const part = live.renderPen.call(this, options);
+        svg.querySelector("#cell-pen").append(part);
+        return part;
       }
-      const notes = noteNames.map((each) => (
-        /** @type {[string, string | null]} */
-        [each, savedText(each)]
-      ));
-      last = { progress: newValue, notes: new Map(notes) };
-      const line = lineOf(newValue, timeStamp);
-      playedEmptiedAt = null;
-      lastIsPlayed = line !== null;
-      if (!line) return;
-      playedAt = timeStamp;
-      played = { progress: newValue, notes: new Map(notes), restored: line.restored };
-    }), { signal });
-    return { played: () => played, last: () => last };
+    });
+    if (hasFog(own)) liftFog(own, svg);
+    own.cellRendering = true;
+    own.puzzle.cells.forEach((cell) => {
+      cell.highlighted = false;
+      cell.renderContent(true);
+    });
+    const { rows, cols } = own.puzzle;
+    const cellPx = Math.min(MAX_CELL_PX, MAX_SIDE_PX / Math.max(rows, cols));
+    return scanBoard(serialize(svg), { rows, cols, cell: SvgRenderer.CellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
+      const out = canvasOf(right - left, bottom - top);
+      out.getContext("2d").drawImage(canvas, -left, -top);
+      return out;
+    });
   }
 
-  // src/puzzle-history/restore-bar.js
-  var RESTORE_BAR_CLASS = "puzzle-history-restore-bar";
-  var nothing = () => {
-  };
-  function offerRestore(guard, { held }) {
-    const feature = guard.features.restore;
+  // src/puzzle-history/restore-dialog.js
+  var OPEN_AFTER_MS = 300;
+  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
+  var ANSWERS_CHANNEL = "puzzle-history-answers";
+  var NO_ROOM = "Not restored: the browser has no room. Free some space and try again.";
+  var STOPPED_EVENTS = [
+    "keydown",
+    "keypress",
+    "keyup",
+    "pointerdown",
+    "pointermove",
+    "pointerup",
+    "mousedown",
+    "mousemove",
+    "mouseup",
+    "click",
+    "dblclick",
+    "auxclick",
+    "contextmenu",
+    "wheel",
+    "touchstart",
+    "touchmove",
+    "touchend",
+    "copy",
+    "cut",
+    "paste"
+  ];
+  var inDialog = (selector) => `dialog.${RESTORE_DIALOG_CLASS} ${selector}`;
+  var RESTORE_CSS = [
+    `dialog.${RESTORE_DIALOG_CLASS} { box-sizing: border-box; width: max-content; max-width: 98vw; max-height: 98vh; overflow: auto; margin: auto; padding: 14px 20px 18px; border: 0; border-radius: 12px; background: #fff; color: #222; font: 16px/1.35 Roboto, Arial, sans-serif; text-align: center; outline: none; }`,
+    `dialog.${RESTORE_DIALOG_CLASS}::backdrop { background: rgb(40 40 40 / .75); }`,
+    `${inDialog("h1")} { margin: 0 0 10px; font-size: 22px; line-height: 1.25; color: ${SUDOKUPAD_PURPLE}; }`,
+    `${inDialog(`.${RESTORE_DIALOG_CLASS}-boards`)} { display: flex; justify-content: center; align-items: flex-end; gap: 28px; }`,
+    // Both pictures and the text round them fit a window 520 px high.
+    `${inDialog(`.${RESTORE_DIALOG_CLASS}-board`)} { width: min(440px, 44vw, 100vh - 250px); min-width: 180px; }`,
+    `${inDialog("h2")} { margin: 0; font-size: 18px; line-height: 1.3; color: #222; }`,
+    `${inDialog("p")} { margin: 0; padding: 0; font-size: 14px; color: ${TITLE_MUTED}; }`,
+    `${inDialog(`.${RESTORE_DIALOG_CLASS}-counts`)} { min-height: 1.35em; color: #222; }`,
+    `${inDialog(`.${RESTORE_DIALOG_CLASS}-picture`)} { display: flex; align-items: center; justify-content: center; box-sizing: border-box; aspect-ratio: 1; margin: 8px 0 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: ${TITLE_MUTED}; font-size: 14px; }`,
+    `${inDialog("canvas")} { display: block; max-width: 100%; max-height: 100%; }`,
+    `${inDialog(`.${RESTORE_DIALOG_CLASS}-problem`)} { color: ${STATUS_ERROR_COLOR}; font-weight: 700; }`,
+    `${inDialog(".dialog")} { display: none !important; }`,
+    `${inDialog("button")} { box-sizing: border-box; width: 100% !important; height: 44px !important; margin: 0; padding: 0 12px; border: 2px solid ${SUDOKUPAD_PURPLE} !important; border-radius: 8px; background: #fff; color: ${SUDOKUPAD_PURPLE}; font: 700 17px/1 Roboto, Arial, sans-serif; cursor: pointer; }`,
+    `${inDialog('button[data-answer="restore"]')} { background: ${SUDOKUPAD_PURPLE}; color: #fff; }`,
+    `${inDialog("button:focus-visible")} { outline: 3px solid #1a73e8; outline-offset: 2px; }`
+  ].join("\n");
+  function offerRestore(guard) {
+    const { restore: feature, restoreCounts: counting, restorePictures: pictures } = guard.features;
     const { puzzle } = Framework.app;
-    const offers = /* @__PURE__ */ new Map();
-    let withdraw = nothing;
+    let offer = null;
+    feature.onSkip(() => offer?.abort());
     const look = feature.bind(() => {
       const { puzzleId } = puzzle;
-      withdraw();
-      withdraw = puzzleId ? offerCopy(feature, { held, offers }, puzzleId) : nothing;
+      offer?.abort();
+      offer = puzzleId ? offerCopy({ feature, counting, pictures }, puzzleId) : null;
+      if (offer) puzzle.throttledSaveProgress.stop();
     });
+    feature.wrap(puzzle, "saveProgress", (stock, ...args) => offer && !offer.signal.aborted ? void 0 : stock(...args));
     look();
     puzzle.on("loaded", look);
   }
-  function offerCopy(feature, { held, offers }, puzzleId) {
+  function boardColumn(name, answer, label) {
+    const date = element("p");
+    const counts = element("p", { className: `${RESTORE_DIALOG_CLASS}-counts` });
+    const picture = element("div", { className: `${RESTORE_DIALOG_CLASS}-picture`, textContent: "Drawing the board\u2026" });
+    const button = element("button", { type: "button", textContent: label, "data-answer": answer });
+    return { column: element("div", { className: `${RESTORE_DIALOG_CLASS}-board` }, element("h2", { textContent: name }), date, counts, picture, button), date, counts, picture, button };
+  }
+  var counted = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+  var notesText = (notes) => notes === null ? "notes that cannot be read" : notes === 0 ? "" : `${counted(notes, "note", "notes")} (not pictured)`;
+  function countsText({ digits, marked, empty }, notes) {
+    if (empty && notes === 0) return "Empty board";
+    return [counted(digits, "digit", "digits"), marked > 0 && counted(marked, "cell with pencil marks", "cells with pencil marks"), notesText(notes)].filter(Boolean).join(" \xB7 ");
+  }
+  function offerCopy({ feature, counting, pictures }, puzzleId) {
     const key = progressKey(puzzleId);
-    const progress = backupOf(key);
-    const loaded = progress !== void 0 && pendingTime(puzzleId) === progress.time;
+    const copy = latestCopyOf(key);
+    if (!copy) return null;
     const saved = savedText(key);
-    const over = saved !== null;
-    if (loaded && over && holdsMoves(saved, progress.text)) {
-      answerPending(puzzleId);
-      return nothing;
-    }
-    if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return nothing;
-    if (!loaded) markPending(puzzleId, progress.time);
-    const before = offers.get(puzzleId);
-    const replaceNotes = before?.time === progress.time ? before.over : over;
-    offers.set(puzzleId, { time: progress.time, over: replaceNotes });
-    const offered = puzzleCopies(backupOf, puzzleId, window.location.href);
-    const [, ...noteNames] = puzzleSavedKeys(puzzleId, window.location.href);
-    const keys = [key, ...noteNames];
-    keys.forEach((each) => held.add(each));
-    const release = () => keys.forEach((each) => held.delete(each));
-    const listening = new AbortController();
-    const { signal } = listening;
-    const answer = () => pendingTime(puzzleId) !== void 0 ? "none" : dismissedTime(key) >= progress.time ? "dismissed" : "restored";
-    const elsewhere = watchOtherPages(feature, { progressName: key, noteNames, copy: progress.text, answer, signal });
-    const keepBothPlays = feature.bind(() => {
-      const left = savedText(key);
-      const last = elsewhere.last();
-      const isBare = left === null || hasNoMoves(left);
-      if (isBare && last) writeSaved(writesOf(last));
-      const save = isBare ? last?.progress : left;
-      const played = elsewhere.played();
-      const copy = backupOf(key);
-      if (!save || !played || !copy || save === played.progress) return;
-      if (pendingTime(puzzleId) !== void 0 && !holdsMoves(played.progress, copy.text)) return;
-      backUp(key, played);
-      markPending(puzzleId, (backupOf(key) ?? copy).time);
+    if (!awaitsAnswer(puzzleId) && (saved !== null || copy.time <= dismissedTime(key))) return null;
+    const href = window.location.href;
+    const [, ...noteKeys] = puzzleSavedKeys(puzzleId, href);
+    const [notesKey] = noteKeys;
+    const now = boardColumn("Now", "keep", "Keep current");
+    const backup = boardColumn("Backup", "restore", "Restore backup");
+    const problem = element("p", { className: `${RESTORE_DIALOG_CLASS}-problem`, role: "alert" });
+    const dialog = element(
+      "dialog",
+      { className: RESTORE_DIALOG_CLASS, tabindex: "-1", "aria-label": "Restore your progress?", "data-puzzle": puzzleId },
+      element("h1", { textContent: "Restore your progress?" }),
+      element("div", { className: `${RESTORE_DIALOG_CLASS}-boards` }, now.column, backup.column),
+      problem,
+      // SudokuPad's own dialogs have this class, and the other scripts leave their keys alone while one is on the page.
+      element("div", { className: "dialog" })
+    );
+    const up = new AbortController();
+    const { signal } = up;
+    const channel = window.BroadcastChannel ? new window.BroadcastChannel(ANSWERS_CHANNEL) : null;
+    const loadWhatIsSaved = () => window.location.reload();
+    signal.addEventListener("abort", () => {
+      channel?.close();
+      dialog.remove();
     });
-    window.addEventListener("pagehide", keepBothPlays, { signal });
-    writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
-    const writesOf = (play) => [[key, play.progress], ...play.notes];
-    const writesOver = ({ notes }) => {
-      const isNewStarts = (each) => notes.get(each) != null && savedText(each) === notes.get(each);
-      return [
-        ...noteNames.filter(isNewStarts).map((each) => (
-          /** @type {[string, null]} */
-          [each, null]
-        )),
-        ...restoreWrites(offered, (each) => isNewStarts(each) ? null : savedText(each), { replaceNotes })
-      ];
+    const answered = () => {
+      answerPending(puzzleId);
+      channel?.postMessage(puzzleId);
     };
-    let closeBar = nothing;
-    const bar = (text, label) => {
-      closeBar = showActionBar({
-        feature,
-        className: RESTORE_BAR_CLASS,
-        attribute: ["data-restore-bar", puzzleId],
-        text,
-        action: { act: "restore", label },
-        onAction: restoreThis,
-        onDismiss: () => {
-          if (elsewhere.played()?.restored) return;
-          listening.abort();
-          rememberDismissed(key, progress.time);
-          answerPending(puzzleId);
-          release();
+    const answers = {
+      restore() {
+        if (!writeSaved(restoreWrites(puzzleCopies(latestCopyOf, puzzleId, href), savedText, puzzleSavedKeys(puzzleId, href)))) {
+          problem.textContent = NO_ROOM;
+          return;
         }
-      });
+        answered();
+        loadWhatIsSaved();
+      },
+      keep() {
+        rememberDismissed(key, copy.time);
+        dismissNotes(puzzleId, href);
+        answered();
+        up.abort();
+      }
     };
-    const restoreThis = () => {
-      const played = elsewhere.played();
-      const newer = played?.restored ? played : null;
-      const newStart = played?.restored ? null : played;
-      const writes = newer ? writesOf(newer) : newStart ? writesOver(newStart) : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes });
-      if (!writeSaved(writes)) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
-      if (played) backUp(key, played);
-      if (newStart) markPending(puzzleId, (backupOf(key) ?? progress).time);
-      else answerPending(puzzleId);
-      listening.abort();
-      reloadWith(writes, held);
+    const isAsShown = () => awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved;
+    const press = (answer) => {
+      if (isAsShown()) answers[answer]();
+      else loadWhatIsSaved();
     };
-    bar(`Restore your progress (saved ${new Date(progress.time).toLocaleString()})`, "Restore");
-    return () => {
+    if (channel) channel.onmessage = feature.bind(({ data }) => {
+      if (data === puzzleId && document.hasFocus()) loadWhatIsSaved();
+    });
+    const lookAgain = feature.bind(() => {
+      if (document.hidden || isAsShown()) return;
+      const notes = noteKeys.map((each) => (
+        /** @type {[string, string | null]} */
+        [each, savedText(each)]
+      ));
+      window.addEventListener("pagehide", feature.bind(() => writeSaved(notes)), { capture: true, signal });
+      loadWhatIsSaved();
+    });
+    window.addEventListener("focus", lookAgain, { signal });
+    document.addEventListener("visibilitychange", lookAgain, { signal });
+    const stop = feature.bind((event) => {
+      if (!dialog.isConnected && event.target.closest?.(".dialog")) return;
+      event.stopImmediatePropagation();
+      if (event.key === "Escape" || event.key === "Tab") event.preventDefault();
+      if (event.type === "keydown" && event.key === "Tab") (document.activeElement === backup.button ? now : backup).button.focus();
+      const answer = event.type === "click" ? event.target.closest("[data-answer]")?.getAttribute("data-answer") : null;
+      if (answer) press(answer);
+    });
+    for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
+    const sides = [
+      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notes: noteCount(savedText(notesKey)) },
+      { side: backup, text: copy.text, time: copy.time, notes: noteCount(latestCopyOf(notesKey)?.text ?? null) }
+    ];
+    const show = feature.bind(() => {
       if (signal.aborted) return;
-      keepBothPlays();
-      listening.abort();
-      release();
-      closeBar();
+      writeStyle(`${RESTORE_DIALOG_CLASS}-style`, RESTORE_CSS);
+      for (const { side, text, time, notes } of sides) {
+        side.date.textContent = text === null ? "Nothing saved" : time === null ? "A save that cannot be read" : `Saved ${new Date(time).toLocaleString()}`;
+        side.counts.textContent = notesText(notes);
+      }
+      document.body.append(dialog);
+      try {
+        dialog.showModal();
+      } catch (error) {
+        answerPending(puzzleId);
+        throw error;
+      }
+      dialog.focus();
+      window.setTimeout(async () => {
+        const boards = sides.filter(({ text, time }) => text === null || time !== null).flatMap((shown) => counting.run(() => [countBoard(shown)]) ?? []);
+        if (boards.length > 0) await pictures.run(() => drawBoards(boards));
+        for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
+      }, 50);
+    });
+    const countBoard = ({ side, text, notes }) => {
+      const board = playBoard(text);
+      side.counts.textContent = countsText(board, notes);
+      return { side, board };
     };
+    const drawBoards = async (boards) => {
+      const svg = await boardSvgText();
+      for (const { side: { picture, counts }, board } of boards) {
+        const canvas = await pictureOfBoard(board, svg);
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", `The board: ${counts.textContent}`);
+        picture.replaceChildren(canvas);
+      }
+    };
+    markPending(puzzleId, copy.time);
+    window.setTimeout(show, OPEN_AFTER_MS);
+    return up;
   }
 
   // src/puzzle-history/top-button.js
@@ -2727,10 +2883,16 @@ ${stack}`;
     backup: { label: "backup copies", needs: {} },
     restore: {
       label: "restore",
-      needs: { "Framework.app.puzzle.on": "function" },
-      onSkip() {
-        document.querySelectorAll(`.${RESTORE_BAR_CLASS}`).forEach((bar) => bar.remove());
-      }
+      needs: { "Framework.app.puzzle.on": "function", "Framework.app.puzzle.saveProgress": "function", "Framework.app.puzzle.throttledSaveProgress.stop": "function" }
+    },
+    restoreCounts: {
+      label: "counts in the restore dialog",
+      // `Replay` is no member of the window, so it cannot be named here.
+      needs: { "Framework.app.grid": "object", "Framework.app.puzzle.cells": "array" }
+    },
+    restorePictures: {
+      label: "pictures in the restore dialog",
+      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function" }
     },
     records: {
       label: "puzzle records",
@@ -2756,9 +2918,8 @@ ${stack}`;
   function startBackups() {
     const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features;
     const dialogs = scriptGuard.dialogsFor(settings);
-    const held = /* @__PURE__ */ new Set();
-    const copy = backup.bind(copier(held));
-    const pictures = createPictures({ feature: scriptGuard.features.pictures, held });
+    const copy = backup.bind(copier());
+    const pictures = createPictures({ feature: scriptGuard.features.pictures });
     let toldFull = false;
     let ensureRecord = () => {
     };
@@ -2784,7 +2945,7 @@ ${stack}`;
     records.run(() => {
       ensureRecord = recordPuzzles(scriptGuard);
     });
-    restore.run(() => offerRestore(scriptGuard, { held }));
+    restore.run(() => offerRestore(scriptGuard));
     scriptGuard.features.pictures.run(pictures.dropOld);
     copyAndDraw();
     window.addEventListener("focus", forgetTotal);

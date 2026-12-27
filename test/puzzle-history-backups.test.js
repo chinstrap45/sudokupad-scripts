@@ -20,7 +20,7 @@ const fill = (backups, left, limit = LIMIT_BYTES) => fillTo(backups, left, limit
 test('the copier copies a saved value once, and a key whose copy is current writes nothing again', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   site.set('progress_abc', progress(10))
   site.set(NOTES, '[1]')
   site.set('unrelated', 'x')
@@ -34,29 +34,27 @@ test('the copier copies a saved value once, and a key whose copy is current writ
   assert.equal(backups.backupOf('progress_abc')?.time, 20)
 })
 
-test('the copier leaves the keys it is told to hold, and an older save never replaces a newer copy', async (t) => {
+test('an older save never replaces a newer copy', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
   site.set('progress_abc', progress(10))
-  backups.copier(new Set(['progress_abc']))()
-  assert.equal(gm.has('progress_abc'), false)
   gm.set('progress_abc', env({ text: progress(50), time: 50 }))
-  backups.copier(new Set())()
+  backups.copier()()
   assert.equal(backups.backupOf('progress_abc')?.time, 50)
 })
 
-test('a copy loaded from a file waits for the restore bar: the copier leaves it and its notes be, and copies again once the bar is answered', async (t) => {
+test('a copy loaded from a file waits for the restore dialog: the copier leaves it and its notes be, and copies again once it is answered', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
   backups.loadPuzzles([entry(200, { notes: { text: '[9]', time: 200 } })])
-  assert.equal(backups.pendingTime('abc'), 200)
+  assert.equal(backups.awaitsAnswer('abc'), true)
   site.set('progress_abc', progress(300))
   site.set(NOTES, '[1]')
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   run()
   assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [200, '[9]'])
   backups.answerPending('abc')
-  assert.equal(backups.pendingTime('abc'), undefined)
+  assert.equal(backups.awaitsAnswer('abc'), false)
   run()
   assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [300, '[1]'])
 })
@@ -67,7 +65,7 @@ test('a removal marker is dropped by the first newer save, and the notes SudokuP
   gm.set('progress_abc', env({ text: progress(100, 'one'), time: 100 }))
   backups.removePuzzles([{ id: 'abc', href: '', time: 100 }])
   assert.ok(gm.has('removed_abc'))
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   site.set(NOTES, '[1]')
   site.set('progress_abc', progress(100, 'one'))
   run()
@@ -90,7 +88,7 @@ test('loading a file writes only the values that change, and a second load of th
   assert.deepEqual(writes, [])
   gm.set('progress_abc', env({ text: progress(500), time: 500 }))
   backups.loadPuzzles([file])
-  assert.equal(backups.pendingTime('abc'), undefined, 'an older file is not offered')
+  assert.equal(backups.awaitsAnswer('abc'), false, 'an older file is not offered')
 })
 
 test('a difficulty is kept under the short id of the progress, and the record merges with the one held', async (t) => {
@@ -121,7 +119,7 @@ test('with the storage full the copier keeps the refused copy and tries it again
   t.after(() => reset(backups))
   site.set('progress_abc', progress(10, 'a'.repeat(3000)))
   fill(backups, 200)
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   run()
   assert.deepEqual([gm.has('progress_abc'), backups.hasRefused(), backups.storageState().full], [false, true, true])
   makeRoom(backups)
@@ -168,7 +166,7 @@ test('loading a file brings back a removed puzzle: its marker goes and its copy 
   backups.loadPuzzles([entry(200)])
   assert.equal(gm.has('removed_abc'), false)
   assert.equal(backups.backupOf('progress_abc')?.time, 200)
-  assert.equal(backups.pendingTime('abc'), undefined, 'not offered over a save as new')
+  assert.equal(backups.awaitsAnswer('abc'), false, 'not offered over a save as new')
 })
 
 test('a file loaded after a removal is offered only when its copy is newer than SudokuPad\'s own save, which is copied again otherwise (#2155)', async (t) => {
@@ -179,8 +177,8 @@ test('a file loaded after a removal is offered only when its copy is newer than 
     gm.set('progress_abc', env({ text: progress(300, 'one,two'), time: 300 }))
     backups.removePuzzles([{ id: 'abc', href: '', time: 300 }])
     backups.loadPuzzles([entry(time)])
-    assert.equal(backups.pendingTime('abc'), offered, `the file's copy at ${time}`)
-    backups.copier(new Set())()
+    assert.equal(backups.awaitsAnswer('abc'), offered !== undefined, `the file's copy at ${time}`)
+    backups.copier()()
     assert.equal(backups.backupOf('progress_abc')?.time, copied, `the copy after a file at ${time}`)
   }
 })
@@ -190,13 +188,13 @@ test('a load over newer progress keeps that progress as the copy, with a copier 
   t.after(() => reset(backups))
   site.set('progress_abc', progress(300, 'one,two'))
   site.set(NOTES, '[3]')
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   run()
   backups.removePuzzles([{ id: 'abc', href: '', time: 300 }])
   run()
   backups.loadPuzzles([entry(200, { notes: { text: '[2]', time: 200 } })])
   run()
-  assert.deepEqual([backups.pendingTime('abc'), backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [undefined, 300, '[3]'])
+  assert.deepEqual([backups.awaitsAnswer('abc'), backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [false, 300, '[3]'])
 })
 
 test('a file is offered over a newer save of SudokuPad\'s that holds only a clicked cell (#2155)', async (t) => {
@@ -207,7 +205,7 @@ test('a file is offered over a newer save of SudokuPad\'s that holds only a clic
   t.after(() => { delete page.Replay })
   site.set('progress_abc', progress(300, 'sl:r1c1/0'))
   backups.loadPuzzles([entry(200)])
-  assert.deepEqual([backups.pendingTime('abc'), backups.backupOf('progress_abc')?.time], [200, 200])
+  assert.deepEqual([backups.awaitsAnswer('abc'), backups.backupOf('progress_abc')?.time], [true, 200])
 })
 
 test('a copy that cannot be read is set aside and left out of the list, and the others stay in it', async (t) => {
@@ -220,7 +218,7 @@ test('a copy that cannot be read is set aside and left out of the list, and the 
   assert.deepEqual(gm.get('progress_bad_unreadable'), env({ text: 7, time: 100 }))
 })
 
-test('with the storage full, a dismissed restore bar does not come back once there is room, and newer progress is copied', async (t) => {
+test('with the storage full, a dismissed restore dialog does not come back once there is room, and newer progress is copied', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
   gm.set('progress_abc', env({ text: progress(100), time: 100 }))
@@ -231,8 +229,8 @@ test('with the storage full, a dismissed restore bar does not come back once the
   backups.answerPending('abc')
   makeRoom(backups)
   site.set('progress_abc', progress(200))
-  backups.copier(new Set())()
-  assert.deepEqual([backups.pendingTime('abc'), backups.dismissedTime('progress_abc'), backups.backupOf('progress_abc')?.time], [undefined, 100, 200])
+  backups.copier()()
+  assert.deepEqual([backups.awaitsAnswer('abc'), backups.dismissedTime('progress_abc'), backups.backupOf('progress_abc')?.time], [false, 100, 200])
 })
 
 test('with the storage full, a refused title and a later solved mark are both kept', async (t) => {
@@ -242,7 +240,7 @@ test('with the storage full, a refused title and a later solved mark are both ke
   backups.saveRecord('abc', { title: 'T' })
   backups.saveRecord('abc', { solved: true })
   makeRoom(backups)
-  backups.copier(new Set())()
+  backups.copier()()
   assert.deepEqual(gm.get('record_abc'), env({ title: 'T', solved: true }))
 })
 
@@ -259,7 +257,7 @@ test('a file loaded over a refused record keeps what that record held', async (t
 test('a notes index merged while its last copy is refused keeps the puzzles of that copy', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   fill(backups, 20)
   site.set(INDEX, '["one"]')
   run()
@@ -274,7 +272,7 @@ test('a notes index merged while its last copy is refused keeps the puzzles of t
 test('notes put back as they were last copied are not written over by the refused copy between', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   site.set(NOTES, '[1]')
   run()
   fill(backups, 0)
@@ -293,7 +291,7 @@ test('an undo puts the removed copy back and still tries a newer copy refused si
   t.after(() => reset(backups))
   gm.set('progress_abc', env({ text: progress(100, 'a'), time: 100 }))
   const removed = backups.removePuzzles([{ id: 'abc', href: '', time: 100 }])
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   fill(backups, 300)
   site.set('progress_abc', progress(200, 'b'.repeat(3000)))
   run()
@@ -320,7 +318,7 @@ test('a record saved back as it is stored drops the refused one between', async 
   assert.equal(backups.hasRefused(), true)
   backups.saveRecord('abc', { title: 'T' })
   makeRoom(backups)
-  backups.copier(new Set())()
+  backups.copier()()
   assert.deepEqual(gm.get('record_abc'), env({ title: 'T' }))
 })
 
@@ -329,7 +327,7 @@ test('a refused progress newer than the file\'s is kept through a load when Sudo
   t.after(() => reset(backups))
   fill(backups, 20)
   site.set('progress_abc', progress(300))
-  backups.copier(new Set())()
+  backups.copier()()
   assert.equal(backups.hasRefused(), true)
   makeRoom(backups)
   site.delete('progress_abc')
@@ -358,7 +356,7 @@ test('what a file load decides for a key also settles its refused write, when th
   backups.saveRecord('abc', { title: 'T' })
   fill(backups, 0)
   site.set(NOTES, '[1,2]')
-  backups.copier(new Set())()
+  backups.copier()()
   backups.saveRecord('abc', { title: 'Another title' })
   assert.equal(backups.hasRefused(), true)
   makeRoom(backups)
@@ -374,7 +372,7 @@ test('a file load that keeps a refused newer progress keeps the refused notes wi
   fill(backups, 0)
   site.set('progress_abc', progress(300, 'longer'))
   site.set(NOTES, '[1,2,3]')
-  backups.copier(new Set())()
+  backups.copier()()
   assert.equal(backups.entryOf('abc')?.notes?.text, '[1,2,3]', 'and Save all has them')
   makeRoom(backups)
   site.clear()
@@ -389,7 +387,7 @@ test('an undo also brings back what the full storage had refused before the remo
   backups.saveRecord('abc', { title: 'T' })
   // Room for the removal's marker beside the values put back, and not for the refused ones.
   fill(backups, 300)
-  const run = backups.copier(new Set())
+  const run = backups.copier()
   site.set('progress_abc', progress(200, 'b'.repeat(3000)))
   run()
   backups.saveRecord('abc', { setter: 'S'.repeat(400) })
