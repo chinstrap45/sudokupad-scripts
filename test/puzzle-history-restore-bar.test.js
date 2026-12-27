@@ -57,6 +57,8 @@ async function pageWithBar (t) {
       if (text === null) site.delete(KEY)
       else site.set(KEY, text)
       fire('storage', { key: KEY, newValue: text })
+      // Every other value a page saves is heard too.
+      fire('storage', { key: 'progress_def', newValue: ONE })
     },
     leave: () => fire('pagehide'),
     now: () => ({ site: site.get(KEY), backup: backups.backupOf(KEY)?.text })
