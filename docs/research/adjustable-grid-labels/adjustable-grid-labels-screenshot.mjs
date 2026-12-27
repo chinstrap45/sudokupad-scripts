@@ -1,8 +1,6 @@
-// Takes the site's five slides of Adjustable Grid Labels:
+// Takes the site's four slides of Adjustable Grid Labels:
 // - adjustable-grid-labels-slide-1-plain.png: the classic 9x9 with the cell r3c5 selected, so the bands behind row 3 and column 5 show the selection
 //   highlight, and Name selected cells in the top-left corner on, so the corner of the bands reads r3c5;
-// - adjustable-grid-labels-slide-2-menu.png: the button's menu open over the 9x9, as a new install has it: 2 sides, so the board shows the top and left only;
-//   the crop is the board's right part and the number pad, with the button and its menu, which is not the board alone;
 // - adjustable-grid-labels-slide-3-pick.png: an 11x11 whose regions cover the inner 9x9, with a ring of clue cells, in pick mode with the pointer on the
 //   cell two rows and two columns into the sudoku: the cell is filled, label 1 is on it, the numbers before it read 0, -1 and so on, and pick mode's line sits on the board;
 // - adjustable-grid-labels-slide-4-dark.png: the 9x9 with Dark Page on, the numbers white on one dark frame in Dark Page's page color;
@@ -35,14 +33,6 @@ async function shoot (p, name, top = Infinity) {
   await p.screenshot({ path: slide(name), clip: { x: box.x + box.width / 2 - SIDE / 2, y: Math.min(top, box.y + box.height / 2 - SIDE / 2), width: SIDE, height: SIDE } })
 }
 
-// A square of SIDE pixels ending a little past the bottom-row button and at the viewport's foot: the board's right part, the number pad, the button and the
-// menu above it. The board and the button do not fit one square.
-async function shootMenu (p, name) {
-  const button = await p.locator(BUTTON).boundingBox()
-  const x = Math.min(VIEWPORT.width - SIDE, button.x + button.width + 30 - SIDE)
-  await p.screenshot({ path: slide(name), clip: { x, y: VIEWPORT.height - SIDE, width: SIDE, height: SIDE } })
-}
-
 // Opens a puzzle on a page whose script is installed: starts it, waits for the labels, turns Sven's peek off and deselects.
 async function openPuzzle (p, data) {
   await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, data), { waitUntil: 'load' })
@@ -69,14 +59,6 @@ try {
   await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
   await installAtIdle(p, ['adjustable-grid-labels.user.js'])
   await gotoPuzzle(p)
-  // The 9x9 with the menu open. Sven's peek is off, so he is not in the crop.
-  await openPuzzle(p, PLAIN)
-  await openMenu(p)
-  await p.waitForFunction(() => document.querySelectorAll('#adjustable-grid-labels-numbers text').length === 18)
-  await p.mouse.move(0, 0)
-  await shootMenu(p, '2-menu')
-  await p.keyboard.press('Escape')
-  await p.locator(MENU).waitFor({ state: 'detached' })
   // The ring in pick mode, the pointer on the cell, then the press that picks it.
   await openPuzzle(p, RING_PUZZLE)
   await openMenu(p)

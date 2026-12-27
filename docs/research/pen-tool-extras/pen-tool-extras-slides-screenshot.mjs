@@ -1,17 +1,14 @@
-// Takes the 12 slides of Pen Tool Extras' slideshow (site/pen-tool-extras.html), from the real script on the live page, on a
+// Takes the 9 slides of Pen Tool Extras' slideshow (site/pen-tool-extras.html), from the real script on the live page, on a
 // blank grid. Each slide is the board patch in use beside the pen panel, cropped tight, with no caption drawn in (the captions are page text).
 // A slide that shows a before and an after is also an animated WebP (docs/research/site/slide-animation.py): the before, a crossfade, the after,
 // a crossfade back (slide 1 crossfades through four steps). Its PNG is the last picture, the still a visitor who prefers reduced motion sees. A * marks those slides.
 //   pen-tool-extras-slide-1-color.png    * four steps: the empty board, a line drawn in the first pen, a hold on its color button (edit mode, a color
 //                                          picker under each pen button), then a color picked: the button and the line recolored
-//   pen-tool-extras-slide-3-solid.png      a solid line
 //   pen-tool-extras-slide-4-dashed.png     a dashed line
 //   pen-tool-extras-slide-5-arrow.png      an arrow line
 //   pen-tool-extras-slide-6-edges.png      four cell edges marked, clicked once to four times: an X, a circle and both arrows
 //   pen-tool-extras-slide-7-corner.png     two grid corners marked, clicked once and twice: an X and a circle
 //   pen-tool-extras-slide-8-center.png     three cell centers marked, clicked once to three times: a circle, a cross and a dot
-//   pen-tool-extras-slide-9-thickness.png  * the default board, then the Thickness slider up: every line and mark thicker
-//   pen-tool-extras-slide-10-opacity.png   * the default board, then the Opacity slider down: the whole pen layer fainter
 //   pen-tool-extras-slide-11-outline.png   * a line across dark cells with White outlines off, then on
 //   pen-tool-extras-slide-12-erase.png     * a red ring on a line, where a right press is held (the line is not dimmed), then the whole line gone after the right click
 //   pen-tool-extras-slide-13-settings.png  a red ring on the panel's settings button, beside the settings dialog it opens
@@ -27,7 +24,6 @@ import { join } from 'node:path'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
 import { cellCentre, gridPoint, mouseDrag } from '../../../live/board.mjs'
 import { openPenTool, PAGE_BUTTON, penStrings, penValuesNoColor } from '../../../live/pen.mjs'
-import { setInputValue } from '../../../live/input.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../../../live/scripts.mjs'
 import { writeAnimation } from '../site/slide-animation.mjs'
 import { holdPenButton, PICTURE_PEN_COLORS, pickPenColor } from './pen-tool-extras-recolor.mjs'
@@ -123,10 +119,9 @@ const slide = async (name) => {
 }
 // The before pictures of the animated slides wait in the temporary folder until their after is taken.
 const before = async (name) => shoot(join(frames, `before-${name}.png`))
-// `beforeName` names a before kept for more than one slide.
-const animatedSlide = async (name, beforeName = name) => {
+const animatedSlide = async (name) => {
   await slide(name)
-  writeAnimation(join(frames, `before-${beforeName}.png`), target(name), target(name, 'webp'))
+  writeAnimation(join(frames, `before-${name}.png`), target(name), target(name, 'webp'))
 }
 const pick = (key) => p.locator(`.tool-pen button[data-key="${key}"]`).click()
 const park = () => p.mouse.move(5, 5)
@@ -163,7 +158,6 @@ const turnPage = async () => { await p.locator(PAGE_BUTTON).click(); await park(
 const [NEW_PEN_COLOR_KEY, SOLID_PEN, EDGE_PEN, CORNER_PEN, OUTLINE_PEN, CENTER_PEN] = [1, 6, 9, 5, 8, 4]
 // SudokuPad's cell color key for the dark grey the outline picture draws on.
 const DARK_CELL_KEY = '3'
-const sliderValue = async (selector, value) => { await setInputValue(p.locator(selector), value); await park() }
 const setOutline = async (on) => {
   await openExtrasEditor(p)
   await p.locator('#pen-tool-extras-editor input[data-box="outline"]').setChecked(on)
@@ -189,8 +183,6 @@ sheet.save(target)
 `
 const SETTINGS_BUTTON = '.pen-tool-extras-settings'
 const DIALOG_VIEWPORT = { width: 1200, height: 900 }
-const THICKNESS = '#pen-tool-extras-thickness'
-const OPACITY = '#pen-tool-extras-opacity'
 
 // 1. Draw a line, then recolor its pen in edit mode: four steps of one animation.
 const steps = ['blank', 'line', 'hold'].map((step) => join(frames, `step-${step}.png`))
@@ -208,7 +200,6 @@ await unring()
 
 // 3 to 5. A solid line, then dashed and arrow lines on the next pages.
 await line(SOLID_PEN, [[SOLID_ROW, 0], [SOLID_ROW, 3]])
-await slide('3-solid')
 await turnPage()
 await line(SOLID_PEN, [[DASHED_ROW, 0], [DASHED_ROW, 3]])
 await slide('4-dashed')
@@ -243,16 +234,6 @@ for (const [col, clicks, what, value] of [[0, 1, 'a circle', '5'], [1, 2, 'a cro
   await clickMark([cx, cy], clicks, `${what} in the cell of column ${col}`, value)
 }
 await slide('8-center')
-// The board as it is now, with every setting at its default, is the before of the Thickness and Opacity slides.
-await before('9-thickness')
-
-// 9 and 10. The sliders change every line and mark already drawn.
-await sliderValue(THICKNESS, 12)
-await animatedSlide('9-thickness')
-await sliderValue(THICKNESS, 5)
-await sliderValue(OPACITY, 30)
-await animatedSlide('10-opacity', '9-thickness')
-await sliderValue(OPACITY, 80)
 
 // The outline line runs through the bottom row's cell centers, so the cell marks are clicked on to empty first (a circle takes three more clicks, a cross two, a dot one).
 for (const [col, clicks] of [[0, 3], [1, 2], [2, 1]]) {

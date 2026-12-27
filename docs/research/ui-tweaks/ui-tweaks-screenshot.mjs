@@ -12,8 +12,7 @@ import { LEAD_SCALE, writePicture } from '../site/lead-picture.mjs'
 
 // Each picture: its file, then its left, top, width and height in the dialog's own pixels (DIALOG_SIZE below).
 const PICTURES = [
-  ['ui-tweaks.png', 16, 72, 396, 300],
-  ['ui-tweaks-board-text.png', 436, 72, 446, 394]
+  ['ui-tweaks.png', 16, 72, 396, 300]
 ]
 
 const browser = await chromium.launch()
