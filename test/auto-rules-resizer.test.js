@@ -549,6 +549,38 @@ test('fitRulesPane: a sideways drag keeps the pane\'s grown height and the lift 
   assert.match(controls.style.translate, /^-40px -/)
 })
 
+test('fitRulesPane: a sideways drag that drifts down with no room below gives the text and the height of a straight one', () => {
+  for (const [name, w, fontOffsetPx] of /** @type {[name: string, w: number, fontOffsetPx: number][]} */ ([['wider', 40, 0], ['narrower', -40, 0], ['wider after the small A', 40, -3]])) {
+    const shownAfter = (h) => {
+      const { rules, fit } = fakePane(1000, 1, 0, 50.5)
+      fit({ pageTop: 0, fontOffsetPx, box: { w, h, x: -w, y: 0 } })
+      return rules.style
+    }
+    assert.deepEqual(shownAfter(60), shownAfter(0), name)
+  }
+})
+
+test('fitRulesPane: a saved height gain under 1 px sizes the pane as none, with room below or without', () => {
+  for (const pageSpare of [50, 300]) {
+    const shownAfter = (h) => {
+      const { rules, fit } = fakePane(1000, 1, 0, pageSpare)
+      fit({ pageTop: 0, box: { w: 40, h, x: -40, y: 0 } })
+      return rules.style
+    }
+    assert.deepEqual(shownAfter(0.5), shownAfter(0), `${pageSpare} px below`)
+  }
+})
+
+test('fitRulesPane: a height gain under 1 px is handed back, so a slow drag\'s steps of less than a px add up', () => {
+  const { rules, fit, height } = fakePane(5000, 1, 0, 300)
+  fit()
+  const fitted = height()
+  let box = noRulesDrag()
+  for (let step = 0; step < 4; step++) box = fit({ box: { ...box, h: box.h + 0.75, y: box.y - 0.75 } }).box
+  assert.deepEqual(box, { w: 0, h: 3, x: 0, y: -3 })
+  assert.equal(rules.style.maxHeight, `${fitted + 3}px`)
+})
+
 test('fitRulesPane: a height drag adds to the grown pane, so it never shrinks it, and to the column\'s lift', () => {
   const { rules, controls, fit } = fakePane(5000, 1, 0, 50)
   fit({ pageTop: 0 })

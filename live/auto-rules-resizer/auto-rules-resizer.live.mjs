@@ -20,6 +20,7 @@ const script = scriptSource(SCRIPT_FILE)
 const RULES = 'Normal sudoku rules apply. Digits along an arrow sum to the digit in its circle. Cells separated by a white dot contain consecutive digits.'
 const LANDSCAPE = { width: 1920, height: 1080 }
 const SMALLER = { width: 1600, height: 900 }
+const LAPTOP = { width: 1366, height: 768 }
 // Too long for SudokuPad's own size at its own width, so the fit widens the pane.
 const LONG_RULES = Array(8).fill(RULES).join(' ')
 // No width the window allows stops the scroll.
@@ -207,6 +208,34 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
       } finally {
         await context.close()
       }
+    })
+  }
+  // Past the dead zone, in a pane that fills the height: the window leaves the drag a fraction of a px to grow by.
+  for (const { name, dx, smallerPresses } of [
+    { name: 'wider', dx: -100, smallerPresses: 0 },
+    { name: 'narrower', dx: 60, smallerPresses: 0 },
+    { name: 'wider after three presses of the small A', dx: -100, smallerPresses: 3 }
+  ]) {
+    it(`dl ${name} with 5 or 60 px of downward drift gives the text and the height of a straight drag, no spare room below`, async () => {
+      const shownAfter = async (drift) => {
+        const { context, p, errors } = await rulesPage(LAPTOP, undefined, FILLING_RULES)
+        try {
+          await inject(p)
+          await settle(async () => (await fontPx(p)) > 0, true)
+          for (let press = 0; press < smallerPresses; press++) await clickFont(p, -1)
+          const start = await stable(() => pane(p))
+          await dragCorner(p, 'dl', dx, drift)
+          const { font, cssHeight, cssWidth, scrolls } = await stable(() => pane(p))
+          assert.equal(cssWidth !== start.cssWidth, true, `the drag moved the width ${start.cssWidth} -> ${cssWidth}`)
+          assert.deepEqual(errors, [])
+          return { font, cssHeight, cssWidth, scrolls }
+        } finally {
+          await context.close()
+        }
+      }
+      const straight = await shownAfter(0)
+      assert.deepEqual(await shownAfter(5), straight, '5 px of drift')
+      assert.deepEqual(await shownAfter(60), straight, '60 px of drift')
     })
   }
   const cappedAt200 = (page) => page.evaluate((key) => Framework.setData(key, { v: 0, data: 200 }), MAX_HEIGHT_KEY)
