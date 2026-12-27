@@ -6,7 +6,7 @@ import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { throwawayRepo } from '../test/throwaway-repo.js'
-import { changedLiveFiles, liveFilesIn, partOf, runPart } from './run-live.mjs'
+import { changedLiveFiles, failureOf, liveFilesIn, partOf, runPart } from './run-live.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -53,11 +53,23 @@ describe('changedLiveFiles', () => {
   })
 })
 
+describe('failureOf', () => {
+  it('sorts what ran and failed from what did not run, passes over a suite that failed through its tests, and names a type it does not know', () => {
+    const kinds = (of, ...types) => types.map((type) => failureOf({ name: 'x', type, of })?.kind ?? null)
+    assert.deepEqual(kinds('test', 'testCodeFailure', 'testTimeoutFailure', 'subtestsFailed', 'hookFailed', 'cancelledByParent'), ['check', 'check', 'check', 'unrun', null])
+    assert.deepEqual(kinds('suite', 'hookFailed', 'subtestsFailed'), ['unrun', null])
+    assert.deepEqual(kinds('file', 'testCodeFailure', 'testTimeoutFailure', undefined), ['unrun', 'check', 'unrun'])
+    assert.deepEqual(failureOf({ name: 'odd', type: 'somethingNew', of: 'test' }), { kind: 'other', name: 'odd (somethingNew)' })
+    assert.deepEqual(failureOf({ name: 'odd', type: undefined, of: 'test' }), { kind: 'other', name: 'odd (no failure type)' })
+  })
+})
+
 describe('runFiles', () => {
   const BODIES = {
     passes: "test('fine', () => {}); test('later', { todo: true }, () => { throw new Error('not yet') })",
     'fails-a-check': "test.describe('group', () => { test('broken', () => { throw new Error('red') }) }); test('later', { todo: true }, () => { throw new Error('not yet') })",
     'fails-in-a-helper': "const { shared } = await import('./helper.mjs'); shared()",
+    'fails-a-subtest': "test('outer', async (t) => { await t.test('inner', () => { throw new Error('red') }) })",
     'fails-a-hook': "test.describe('group', () => { test.before(() => { throw new Error('no browser') }); test('inside', () => {}) })",
     'does-not-load': "import './not-there.mjs'",
     skips: "test('why not', { skip: 'slow' }, () => {}); test.describe.skip('whole', () => { test('inside', () => {}) }); test('ran', () => {})",
@@ -84,6 +96,7 @@ describe('runFiles', () => {
     assert.deepEqual(failed, {
       'fails-a-check.mjs': [['broken', 'check']],
       'fails-in-a-helper.mjs': [['from a helper', 'check']],
+      'fails-a-subtest.mjs': [['inner', 'check'], ['outer', 'check']],
       'fails-a-hook.mjs': [['group', 'unrun']],
       'does-not-load.mjs': [['does-not-load.mjs', 'unrun']],
       'exits-non-zero.mjs': [['exits-non-zero.mjs', 'unrun']]
@@ -111,10 +124,10 @@ describe('runFiles', () => {
 describe('runPart', () => {
   const failure = (name, kind = /** @type {'check' | 'unrun'} */ ('check')) => ({ name, path: `suite ${name}`, kind, error: 'red' })
   // `outcomes`: the failures of each run in turn, by file.
-  const part = async (outcomes, again = undefined) => {
+  const part = async (outcomes, { again = undefined, reported = ['suite one', 'suite two', 'suite three', 'suite four'] } = {}) => {
     const ran = []
     const lines = []
-    const runOnce = async (files) => { ran.push(files); return { failed: new Map(Object.entries(outcomes.shift())), seconds: {}, tests: [], skipped: [] } }
+    const runOnce = async (files) => { ran.push(files); return { failed: new Map(Object.entries(outcomes.shift())), seconds: {}, tests: reported, skipped: [] } }
     const { failed, slipped } = await runPart(['a', 'b'], { runOnce, log: (line) => lines.push(line), again })
     return { failed: Object.fromEntries([...failed].map(([file, f]) => [file, f.map(({ name }) => name)])), slipped: slipped.map(({ file, name }) => [file, name]), ran, log: lines.join('\n') }
   }
@@ -145,8 +158,13 @@ describe('runPart', () => {
     assert.match(log, /^::warning title=Needed a second run::a: one$/m)
   })
 
+  it('keeps a check red that did not run the second time', async () => {
+    const { failed, slipped } = await part([{ a: [failure('one')] }, { a: [failure('hook', 'unrun')] }], { reported: [] })
+    assert.deepEqual({ failed, slipped }, { failed: { a: ['hook', 'one'] }, slipped: [] })
+  })
+
   it('leaves a file red with no second run when `again` says no of its failures', async () => {
-    const { failed, ran } = await part([{ a: [failure('one')], b: [failure('b', 'unrun')] }, {}], (failures) => failures.some((f) => f.kind !== 'unrun'))
+    const { failed, ran } = await part([{ a: [failure('one')], b: [failure('b', 'unrun')] }, {}], { again: (failures, file) => failures.some((f) => f.path !== `suite ${file}`) })
     assert.deepEqual(failed, { b: ['b'] })
     assert.deepEqual(ran, [['a', 'b'], ['a']])
   })

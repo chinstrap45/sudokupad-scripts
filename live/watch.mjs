@@ -30,6 +30,10 @@ export const MISSED_NIGHT_MS = 36 * 60 * 60 * 1000
 /** @typedef {Failure & { file: string }} Slip a check that failed once and passed the second time */
 /** @typedef {{ checks: string[], unrun: string[], other: string[] }} FailedNames */
 
+// A file that did not load is reported, not tried again: its own failure is all there is of it.
+/** @param {Failure[]} failures @param {string} file */
+export const loaded = (failures, file) => failures.some((f) => f.path !== file)
+
 /** @param {Iterable<Failure[]>} failures @returns {FailedNames} */
 export const failedNames = (failures) => {
   const all = [...failures].flat()
@@ -85,11 +89,11 @@ export const issueFor = (version, failed, { now = Date.now(), browser = 'chromiu
 })
 
 // The checks that failed once and passed the second time: filed as `issueFor` files a red night, one open issue a browser, and the night stays green.
-/** @param {string} version @param {Slip[]} slipped @param {{ now?: number, browser?: BrowserName, runUrl?: string }} [when] */
-export const slippedIssue = (version, slipped, { now = Date.now(), browser = 'chromium', runUrl } = {}) => {
+/** @param {string} version @param {Slip[]} slipped @param {{ now?: number, browser?: BrowserName }} [when] */
+export const slippedIssue = (version, slipped, { now = Date.now(), browser = 'chromium' } = {}) => {
   // In code marks, so nothing in an error is read as Markdown or as a person's name.
   const lines = slipped.map((s) => `- ${s.name} (\`${s.file}\`)\n  First run: \`${s.error.replaceAll('`', "'")}\``)
-  const run = `The run: ${runUrl ?? 'not on GitHub Actions, so it has no page'}`
+  const run = `The run: ${runUrlOf(process.env) ?? 'not on GitHub Actions, so it has no page'}`
   return {
     title: `Live tests passed the second time in ${BROWSER_NAMES[browser]}: checks of the nightly full suite that failed once`,
     once: true,
@@ -127,10 +131,10 @@ export const didNotRunIssue = (version, why, { now = Date.now(), browser = 'chro
 // A suite that never reached its checks, or a version that could not be read, files the did-not-run issue: a bug would blame SudokuPad, which may not be at
 // fault. A suite that passed having run no tests is the same, never a green night. A missed night files the same issue and still runs the suite.
 /**
- * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => ReturnType<typeof runPart>, runUrl?: string, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
+ * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => ReturnType<typeof runPart>, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
  * @returns {Promise<string>} 'green', 'red', 'did-not-run' or 'missed-night'
  */
-export async function watch ({ browser = 'chromium', liveVersion, now, previousRunAt, runSuite, runUrl, writeSummary = async () => {}, fileIssue }) {
+export async function watch ({ browser = 'chromium', liveVersion, now, previousRunAt, runSuite, writeSummary = async () => {}, fileIssue }) {
   let version = 'unknown'
   const didNotRun = async (why) => {
     await fileIssue(didNotRunIssue(version, why, { now: now(), browser }))
@@ -164,7 +168,7 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
     if (first.tests.length === 0) return didNotRun('the suite passed but ran no tests')
     return flagged ?? 'green'
   })()
-  if (slipped.length > 0) await fileIssue(slippedIssue(version, slipped, { now: now(), browser, runUrl }))
+  if (slipped.length > 0) await fileIssue(slippedIssue(version, slipped, { now: now(), browser }))
   return outcome
 }
 
@@ -193,11 +197,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     liveVersion,
     now: () => Date.now(),
     previousRunAt: () => previousRunAt(process.env),
-    runUrl: runUrlOf(process.env),
     runSuite: () => {
       Object.assign(process.env, suiteRunEnv(process.env, homedir()))
-      // A file none of whose checks failed did not load or could not start: it is reported, not tried again.
-      return runPart(liveFilesIn(), { again: (failures) => failures.some((f) => f.kind !== 'unrun') })
+      return runPart(liveFilesIn(), { again: loaded })
     },
     fileIssue
   })

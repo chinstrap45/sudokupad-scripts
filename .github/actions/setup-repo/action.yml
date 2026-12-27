@@ -6,7 +6,7 @@ inputs:
     required: false
     default: 'false'
   firefox:
-    description: "'true', beside playwright: 'true', also installs Firefox and its system packages (the watch's Firefox job)."
+    description: "'true', beside playwright: 'true', also installs Firefox and its system packages (the Firefox jobs of the watch and of the repeat run)."
     required: false
     default: 'false'
 runs:

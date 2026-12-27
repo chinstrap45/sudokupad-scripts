@@ -17,10 +17,12 @@ const readJson = (path) => JSON.parse(readFileSync(`${ROOT}${path}`, 'utf8'))
 export const liveFilesIn = () => globSync('live/**/*.live.mjs', { cwd: ROOT }).sort()
 
 // A file with no entry counts as the longest: nothing says it is short.
+/** @param {string} file @param {Record<string, number>} seconds */
+export const secondsOf = (file, seconds) => seconds[file] ?? Math.max(1, ...Object.values(seconds))
+
 /** @param {string[]} files @param {Record<string, number>} seconds @param {number} k from 1 @param {number} n */
 export function partOf (files, seconds, k, n) {
-  const longest = Math.max(1, ...Object.values(seconds))
-  const time = (file) => seconds[file] ?? longest
+  const time = (file) => secondsOf(file, seconds)
   const parts = Array.from({ length: n }, () => ({ total: 0, files: /** @type {string[]} */ ([]) }))
   for (const file of [...files].sort((a, b) => time(b) - time(a))) {
     const part = parts.reduce((least, p) => p.total < least.total ? p : least)
@@ -45,6 +47,15 @@ export function changedLiveFiles (ref, cwd = ROOT) {
 
 /** @param {{ message: string, cause?: any }} error */
 const messageOf = (error) => stripVTControlCharacters(String(error.cause?.message ?? error.cause ?? error.message)).replace(/\s+/g, ' ').trim().slice(0, 300)
+
+// What a failure of the type Node gives says, or null for a suite that failed only because something inside it did and for a test cancelled with its parent.
+/** @param {{ name: string, type: string | undefined, of: 'file' | 'suite' | 'test' }} event @returns {{ kind: Failure['kind'], name: string } | null} */
+export function failureOf ({ name, type, of }) {
+  if (type === 'testTimeoutFailure') return { kind: 'check', name }
+  if (of === 'file' || type === 'hookFailed') return { kind: 'unrun', name }
+  if (type === 'testCodeFailure' || (type === 'subtestsFailed' && of === 'test')) return { kind: 'check', name }
+  return type === 'subtestsFailed' || type === 'cancelledByParent' ? null : { kind: 'other', name: `${name} (${type ?? 'no failure type'})` }
+}
 
 // `run()` keeps the order given, which `node --test` sorts away. A file passes only when it reported success and did not itself fail: one that cannot
 // load reports nothing, and one that exits non-zero fails after its report. `only`: run just the tests whose path matches one of these.
@@ -78,15 +89,12 @@ export async function runFiles (files, { only = null, write = (text) => process.
     if (!isFile(event) && details.type !== 'suite') tests.push(pathAt(nesting))
     if (todo !== undefined && todo !== false) return
     const type = /** @type {{ failureType?: string }} */ (details.error).failureType
-    const failure = (kind, name, path) => ({ kind, name, path, error: messageOf(details.error) })
+    const path = isFile(event) ? relative(ROOT, file) : pathAt(nesting)
+    const failure = failureOf({ type, name: isFile(event) ? path : name, of: isFile(event) ? 'file' : details.type === 'suite' ? 'suite' : 'test' })
+    if (failure) failures.push({ ...failure, path, error: messageOf(details.error) })
     if (isFile(event)) {
-      const path = relative(ROOT, file)
-      failures.push(failure(type === 'testTimeoutFailure' ? 'check' : 'unrun', path, path))
       giveFailuresTo(path)
       passed.delete(path)
-    } else if (!['subtestsFailed', 'cancelledByParent'].includes(type)) {
-      const kind = type === 'hookFailed' ? 'unrun' : ['testCodeFailure', 'testTimeoutFailure'].includes(type) ? 'check' : 'other'
-      failures.push(failure(kind, kind === 'other' ? `${name} (${type ?? 'no failure type'})` : name, pathAt(nesting)))
     }
   })
   stream.on('test:summary', ({ file, success, duration_ms: ms }) => {
@@ -102,30 +110,31 @@ export async function runFiles (files, { only = null, write = (text) => process.
   return { failed, seconds, tests, skipped }
 }
 
-// A GitHub annotation, shown on the run's page.
 /** @param {'warning' | 'error'} level @param {string} title @param {string} text */
 export const annotation = (level, title, text) => `::${level} title=${title}::${text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`
 
-// Runs the files, and each failed one once more when `again` says so of its failures. `failed`: what is still red, by file. `slipped`: what failed the first time and not the second.
+// `failed`: what is still red, by file: what failed the last time its file ran, and a check that failed the first time and did not run again. `slipped`: what failed once and then passed.
 /**
  * @param {string[]} files
- * @param {{ runOnce?: (files: string[]) => Promise<FilesResult>, log?: (line: string) => void, again?: (failures: Failure[]) => boolean }} [options]
+ * @param {{ runOnce?: (files: string[]) => Promise<FilesResult>, log?: (line: string) => void, again?: (failures: Failure[], file: string) => boolean }} [options]
  * @returns {Promise<{ first: FilesResult, failed: Map<string, Failure[]>, slipped: (Failure & { file: string })[] }>}
  */
 export async function runPart (files, { runOnce = runFiles, log = console.log, again = () => true } = {}) {
   const first = await runOnce(files)
   log(`file seconds: ${JSON.stringify(first.seconds)}`)
   const failed = new Map(first.failed)
-  const retried = [...first.failed].filter(([, failures]) => again(failures))
+  const retried = [...first.failed].filter(([file, failures]) => again(failures, file))
   if (retried.length === 0) return { first, failed, slipped: [] }
   log(`running ${retried.length} failed file(s) once more`)
   const second = await runOnce(retried.map(([file]) => file))
   const slipped = []
   for (const [file, failures] of retried) {
     const still = second.failed.get(file)
-    if (still) failed.set(file, still)
+    const gone = failures.filter((f) => !still?.some((s) => s.path === f.path))
+    const passed = gone.filter((f) => !still || second.tests.includes(f.path))
+    slipped.push(...passed.map((f) => ({ ...f, file })))
+    if (still) failed.set(file, [...still, ...gone.filter((f) => !passed.includes(f))])
     else failed.delete(file)
-    slipped.push(...failures.filter((f) => !still?.some((s) => s.path === f.path)).map((f) => ({ ...f, file })))
     const named = `${file}: ${(still ?? failures).map((f) => f.name).join('; ')}`
     log(`${still ? 'failed twice' : 'needed a second run'}: ${named}`)
     // So a green run's page says which file needed it (#2119).

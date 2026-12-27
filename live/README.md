@@ -16,7 +16,7 @@ regression in the time is a red check there and files the watch's bug. The watch
 bare `npm run test:live` measure the time, print it as a diagnostic, and fail only when the result is wrong (the action's result still has to show within 30 s). Attack 78 is the one budget gated this way;
 attack 74's paste budget (`attacks-storage.live.mjs`) and Text Anywhere's frame budget (`text-anywhere-render.live.mjs`) still decide their tests everywhere.
 Text Anywhere's note Undo budget (`text-anywhere/text-anywhere-undo-timing.live.mjs`, #1577) is gated like attack 78: with a stack of 2,000 entries and 200 undo marks it times one Undo, one Redo, a selection drag (100 selections) and a reload, prints the four times on every run and fails past its budgets (250, 250, 500 and 5000 ms) only when `LIVE_TIMING=1`. There is no quarantine: nothing is
-skipped, so there is no list. Only CI's `live` job runs a failed file again (§ The live gate).
+skipped, so there is no list. CI's `live` job and the daily watch run a failed file again (§ The live gate, § The daily watch).
 
 ## The live gate (#2011)
 
@@ -56,8 +56,8 @@ npm run test:live:repeat -- [--changed <ref>]
   the board is still", as it was before #2247, failed 4 of 4 runs so in Firefox and 3 of 10 in Chromium.
 - **Which tests** (`live/changed-tests.mjs`) is read from the code of the file before and after, comments and spacing aside. A test whose code changed runs alone. Where a `let` stands above it, the tests before it run first,
   since it may need what they left on the page; a failure of theirs is in the log and does not count. A changed helper, hook, import or loop runs
-  the whole file, as a new file does; a new import or helper whose name no older line uses does not. A changed module beside the live files (`live/page.mjs`, a script) repeats nothing.
-- **The jobs**: `repeat-plan` splits the runs into jobs of about 15 minutes by `live/file-seconds.json`, and never drops one: a pull request that needs more
+  the whole file, as a new file does, and every failure in it counts; a new import or helper whose name no older line uses does not. A changed module beside the live files (`live/page.mjs`, a script) repeats nothing.
+- **The jobs**: `repeat-plan` splits the runs into jobs by `live/file-seconds.json`, about 15 minutes each and longer for a long file, since a job holds at least 4 runs, and never drops one: a pull request that needs more
   jobs than GitHub takes is red. A job past its time limit is red too.
 
 No pull request runs the fuzz or its smoke test: the nightly runs the smoke before the fuzz (§ The nightly fuzz).
@@ -523,7 +523,7 @@ A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser loo
 - **A run writes its skips into the job summary**: the number of tests skipped, the whole suites skipped beside them (their tests are not in that
   number) and each skip line with its reason.
 - **A file with a failed check runs once more** (#2253), as on a pull request (`runPart`). A check that fails again makes the night red. One that passes the second time leaves it green and is filed: one open issue a browser, titled "Live tests passed the second time in Chrome: checks of the nightly full suite that failed once"
-  (or "in Firefox"), later nights as comments, with each check's first error and a link to the run, whose summary names it too. Read such a failure as a possible bug in a script, not only a shaky test. A file that did not load gets no second run.
+  (or "in Firefox"), later nights as comments, with each check's first error and a link to the run, whose summary names it too. Read such a failure as a possible bug in a script, not only a shaky test. A file that did not load gets no second run; one with a failed `before` hook does.
 - **A red night files one `bug` and `needs-info` issue** titled "Live tests fail in Chrome: the nightly full suite is red" (or "in Firefox"), naming every failing test and the SudokuPad version. A night that is red while that issue is still open (whatever the version) comments on it with that night's failing tests instead of filing another.
 - **A night that cannot be called green** files one issue titled "Watch did not run in Chrome: the live suite could not be checked" (or "in Firefox") and exits 1, so the night is red in Actions too. It files no second one while one is open: a later cause is a comment on it. It does not claim SudokuPad broke. That is a run that cannot reach the checks (no Chromium, a failed recording, a version
   that could not be read); a suite that passed having run no tests; and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),

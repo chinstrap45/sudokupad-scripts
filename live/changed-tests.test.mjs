@@ -69,7 +69,7 @@ describe('changedTests', () => {
 
   it('is the whole file when a helper, a hook, an import\'s source or a loop\'s table changed', () => {
     for (const change of /** @type {[string, string][]} */ ([
-      ['helper = () => 1', 'helper = () => 2'], ['p = await open()', 'p = await open(1)'], ["'./page.mjs'", "'./other.mjs'"], ["['x', 'y']", "['x']"], ["describe('alone', ", "describe('alone', { concurrency: false }, "]
+      ['helper = () => 1', 'helper = () => 2'], ['p = await open()', 'p = await open(1)'], ["'./page.mjs'", "'./other.mjs'"], ["['x', 'y']", "['x']"], ["describe('alone', ", "describe('alone', { concurrency: false }, "], ['  before(async () => { p = await open() })\n', '']
     ])) assert.equal(chosen(edited(change)), 'whole file', change[1])
   })
 

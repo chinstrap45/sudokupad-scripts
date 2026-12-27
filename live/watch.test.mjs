@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileIssue } from './issues.mjs'
-import { didNotRunIssue, exitCodeFor, failedNames, issueFor, MISSED_NIGHT_MS, previousRunAt, skipSummary, slippedIssue, slipSummary, suiteEnv, suiteRunEnv, watch } from './watch.mjs'
+import { didNotRunIssue, exitCodeFor, failedNames, issueFor, loaded, MISSED_NIGHT_MS, previousRunAt, skipSummary, slippedIssue, slipSummary, suiteEnv, suiteRunEnv, watch } from './watch.mjs'
 
 describe('suiteEnv', () => {
   it('pins Playwright to its default browser folder when XDG_CACHE_HOME moves the harness cache', () => {
@@ -37,6 +37,15 @@ const failure = (name, kind = 'check', error = 'red') => ({ name, path: `suite $
 describe('failedNames', () => {
   it('sorts the names of every file into failed checks, what did not run and what is not known', () => {
     assert.deepEqual(failedNames([[failure('one'), failure('hook', 'unrun')], [failure('odd (somethingNew)', 'other'), failure('two')]]), { checks: ['one', 'two'], unrun: ['hook'], other: ['odd (somethingNew)'] })
+  })
+})
+
+describe('loaded', () => {
+  it('is false only for a file whose one failure is its own, so a failed check and a failed hook get a second run', () => {
+    const own = { ...failure('live/a.live.mjs', 'unrun'), path: 'live/a.live.mjs' }
+    assert.equal(loaded([own], 'live/a.live.mjs'), false)
+    assert.equal(loaded([failure('hook', 'unrun')], 'live/a.live.mjs'), true)
+    assert.equal(loaded([failure('one'), own], 'live/a.live.mjs'), true)
   })
 })
 
@@ -133,8 +142,11 @@ describe('watch', () => {
     assert.match(issues[0].body, /ran no tests/)
   })
 
-  it('is green when a check passed the second time, and files it with its first error and the run (#2253)', async () => {
-    const { issues, deps } = harness({ runSuite: async () => SLIPPED, runUrl: 'https://github.com/o/r/actions/runs/7' })
+  it('is green when a check passed the second time, and files it with its first error and the run (#2253)', async (t) => {
+    const { issues, deps } = harness({ runSuite: async () => SLIPPED })
+    const env = { ...process.env }
+    t.after(() => { process.env = env })
+    process.env = { ...env, GITHUB_RUN_ID: '7', GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r' }
     assert.equal(await watch(deps), 'green')
     assert.deepEqual(issues.map((i) => i.title), [SLIP_TITLE])
     for (const text of [issues[0].body, issues[0].comment]) {

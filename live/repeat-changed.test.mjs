@@ -1,6 +1,11 @@
 // Blind to the slowdown and to the browsers: a run of it on GitHub shows those (live/README.md § The repeat run).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, symlinkSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { throwawayRepo } from '../test/throwaway-repo.js'
 import { changedSince, planOf, REPEATS, repeat, runsOf } from './repeat-changed.mjs'
 import { partOf } from './run-live.mjs'
@@ -64,15 +69,15 @@ describe('planOf', () => {
 
 describe('repeat', () => {
   const ONE = { file: 'a', judged: ['^s one$'], only: ['^s one$', '^s above$'], share: 0.5 }
-  // `outcomes`: for each run in turn, its failures by path (a kind of `unrun` for a name in capitals), over the tests that reported.
+  // `outcome` gives, for the nth call, the paths that failed (HOOK is one that did not run), the paths that reported and whether a suite was skipped.
   const repeated = async (changed, runs, outcome) => {
     const calls = []
     const lines = []
     const runOnce = async ([file], { only }) => {
       calls.push([file, only])
-      const { failed = [], tests = ['s one', 's above'] } = outcome(calls.length, only)
+      const { failed = [], tests = ['s one', 's above'], suiteSkipped = false } = outcome(calls.length, only)
       const failures = failed.map((path) => ({ path, name: path, error: 'red', kind: /** @type {'check' | 'unrun'} */ (path === 'HOOK' ? 'unrun' : 'check') }))
-      return { failed: new Map(failures.length ? [[file, failures]] : []), seconds: {}, tests, skipped: [] }
+      return { failed: new Map(failures.length ? [[file, failures]] : []), seconds: {}, tests, skipped: suiteSkipped ? [{ name: 's', suite: true, reason: '' }] : [] }
     }
     const busy = { most: 0, now: 0 }
     const start = () => { busy.now++; busy.most = busy.now; return () => { busy.now-- } }
@@ -98,12 +103,46 @@ describe('repeat', () => {
     assert.match(log, /not counted: s above/)
   })
 
-  it('runs the whole file when a changed test did not show up, and says so when it still did not', async () => {
+  it('runs the whole file when a changed test did not show up, and is red when it still did not', async () => {
     const found = await repeated([ONE], ['a #1'], (call, only) => only === null ? { failed: ['s one', 's else'] } : { tests: [] })
     assert.deepEqual(found.calls.map(([, only]) => only), [ONE.only, null])
     assert.deepEqual(found.bad, [['a #1', 's one']])
-    const skipped = await repeated([ONE], ['a #1'], () => ({ tests: ['s above'] }))
-    assert.deepEqual(skipped.bad, [])
-    assert.match(skipped.log, /skipped in this browser, or never run: \^s one\$/)
+    const never = await repeated([ONE], ['a #1'], () => ({ tests: ['s above'] }))
+    assert.deepEqual(never.bad, [['a #1', '^s one$']])
+  })
+
+  it('passes a changed test in a suite this browser skips whole, says so, and does not run the file for it again', async () => {
+    const { calls, bad, log } = await repeated([ONE], Array.from({ length: 10 }, (_, i) => `a #${i + 1}`), () => ({ tests: [], suiteSkipped: true }))
+    assert.deepEqual(bad, [])
+    assert.equal(calls.length, 8, 'the four runs under way, each with the whole file after it')
+    assert.match(log, /in a suite this browser skips: \^s one\$/)
+    assert.match(log, /^skipped a #10: this browser skips its changed tests$/m)
+  })
+})
+
+describe('the command', () => {
+  const ROOT = fileURLToPath(new URL('..', import.meta.url))
+  // Copied into a repository of its own with one new live file.
+  const status = (t, body) => {
+    const { dir, git, put } = throwawayRepo(t)
+    mkdirSync(join(dir, 'live'))
+    for (const file of ['live/repeat-changed.mjs', 'live/changed-tests.mjs', 'live/run-live.mjs', 'landing-ref.js', 'node-test.js', 'live/file-seconds.json', 'package.json']) copyFileSync(join(ROOT, file), join(dir, file))
+    symlinkSync(join(dirname(createRequire(import.meta.url).resolve('acorn/package.json')), '..'), join(dir, 'node_modules'))
+    git('commit', '-q', '--allow-empty', '-m', 'base')
+    put('live/x.live.mjs', `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { availableParallelism } from 'node:os'\ntest('x', () => { ${body} })\n`)
+    const { status, stdout } = spawnSync(process.execPath, [join(dir, 'live/repeat-changed.mjs'), '--changed', 'base'], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, LIVE_BROWSER: 'chromium' }, encoding: 'utf8' })
+    return { status, stdout }
+  }
+
+  it('runs the changed file 10 times, with one core to run on, and exits 0', (t) => {
+    const { status: code, stdout } = status(t, 'assert.equal(availableParallelism(), 1)')
+    assert.equal(code, 0, stdout)
+    assert.equal(stdout.match(/^passed live\/x\.live\.mjs #/gm).length, REPEATS)
+  })
+
+  it('exits 1 when a run failed, naming the test and how often', (t) => {
+    const { status: code, stdout } = status(t, "throw new Error('red')")
+    assert.equal(code, 1)
+    assert.match(stdout, /^::error title=Failed in the repeat run \(chromium\)::live\/x\.live\.mjs: x: 10 of its 10 runs in this part: red$/m)
   })
 })

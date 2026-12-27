@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util'
 import { landingRef } from '../landing-ref.js'
 import { DEFAULT_JOBS } from '../node-test.js'
 import { changedTests } from './changed-tests.mjs'
-import { annotation, changedLiveFiles, partOf, runFiles } from './run-live.mjs'
+import { annotation, changedLiveFiles, partOf, runFiles, secondsOf } from './run-live.mjs'
 
 /** @typedef {import('./changed-tests.mjs').Choice & { file: string }} Changed */
 /** @typedef {import('./run-live.mjs').Failure} Failure */
@@ -20,7 +20,7 @@ export const REPEATS = 10
 // How many times the seconds of live/file-seconds.json (Chromium, four files on four cores) a run costs the one core, as measured on GitHub (#2253).
 const COST = { chromium: 2, firefox: 3 }
 const BROWSERS = /** @type {(keyof typeof COST)[]} */ (Object.keys(COST))
-// What a part is planned to take, far under the job's time limit in ci.yml.
+// What a part is planned to take. One of four runs of a long file takes longer: the job's time limit in ci.yml leaves room for that.
 const PART_SECONDS = 15 * 60
 // What a run of a file takes beside its tests: a Node process and a browser.
 const START_SECONDS = 5
@@ -41,9 +41,10 @@ export function changedSince (ref, cwd = ROOT) {
 // The runs of one browser with the seconds each should take, keyed `<file> #<n>`.
 /** @param {Changed[]} changed @param {Record<string, number>} seconds of a whole file @returns {Record<string, number>} */
 export function runsOf (changed, seconds) {
-  const longest = Math.max(1, ...Object.values(seconds))
-  return Object.fromEntries(changed.flatMap(({ file, share }) => Array.from({ length: REPEATS }, (_, i) => [`${file} #${i + 1}`, START_SECONDS + (seconds[file] ?? longest) * share])))
+  return Object.fromEntries(changed.flatMap(({ file, share }) => Array.from({ length: REPEATS }, (_, i) => [`${file} #${i + 1}`, START_SECONDS + secondsOf(file, seconds) * share])))
 }
+
+const fileOf = (run) => run.slice(0, run.lastIndexOf(' #'))
 
 // The jobs of the matrix: every run of every browser is in exactly one.
 /** @param {Changed[]} changed @param {Record<string, number>} seconds */
@@ -76,26 +77,37 @@ export async function repeat (changed, runs, { runOnce = runFiles, busy = keepBu
   const byFile = new Map(changed.map((c) => [c.file, c]))
   const waiting = [...runs]
   const bad = /** @type {(Failure & { run: string })[]} */ ([])
+  // The changed tests that stand in a suite this browser skips whole.
+  const skipped = new Set()
   const stops = /** @type {(() => void)[]} */ ([])
   const next = async () => {
     for (let run = waiting.shift(); run !== undefined; run = waiting.shift()) {
-      const { file, only, judged } = byFile.get(run.slice(0, run.lastIndexOf(' #')))
-      const patterns = judged.map((pattern) => new RegExp(pattern))
+      const { file, only, judged } = byFile.get(fileOf(run))
+      const wanted = judged.filter((pattern) => !skipped.has(file + pattern))
+      if (wanted.length === 0) {
+        log(`skipped ${run}: this browser skips its changed tests`)
+        continue
+      }
+      const patterns = wanted.map((pattern) => new RegExp(pattern))
       const started = Date.now()
       let output = ''
       const once = (only) => runOnce([file], { only, write: (text) => { output += text } })
       let result = await once(only)
-      // A title the diff could not tell: the whole file runs, so no changed test goes untried.
-      const untried = () => patterns.filter((pattern) => !result.tests.some((path) => pattern.test(path)))
+      // The whole file tells a changed test in a suite skipped whole, which reports nothing when asked for alone, from one that never ran.
+      const untried = () => wanted.filter((pattern) => !result.tests.some((path) => new RegExp(pattern).test(path)))
       if (only !== null && result.failed.size === 0 && untried().length > 0) result = await once(null)
+      const missing = result.failed.size === 0 ? untried() : []
+      const suiteSkipped = result.skipped.some((s) => s.suite)
+      if (suiteSkipped) missing.forEach((pattern) => skipped.add(file + pattern))
       const failures = [...result.failed.values()].flat()
       const counted = failures.filter((f) => f.kind === 'unrun' || patterns.some((pattern) => pattern.test(f.path)))
+      if (!suiteSkipped) counted.push(...missing.map((pattern) => ({ kind: /** @type {const} */ ('unrun'), name: pattern, path: pattern, error: 'the changed test never ran' })))
       bad.push(...counted.map((f) => ({ ...f, run })))
       const names = (of) => of.map((f) => f.name).join('; ')
       log(`${counted.length ? 'FAILED' : 'passed'} ${run}, ${result.tests.length} test(s), ${Math.round((Date.now() - started) / 1000)} s${counted.length ? `: ${names(counted)}` : ''}`)
       const others = failures.filter((f) => !counted.includes(f))
       if (others.length) log(`  failed beside the changed tests, and not counted: ${names(others)}`)
-      if (untried().length) log(`  skipped in this browser, or never run: ${untried().map((pattern) => pattern.source).join(', ')}`)
+      if (suiteSkipped && missing.length) log(`  in a suite this browser skips: ${missing.join(', ')}`)
       if (failures.length) log(output)
     }
     stops.push(busy())
@@ -130,7 +142,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const bad = await repeat(changed, runs)
       for (const path of new Set(bad.map((f) => f.path))) {
         const failed = bad.filter((f) => f.path === path)
-        console.log(annotation('error', `Failed in the repeat run (${browser})`, `${failed[0].run.replace(/ #\d+$/, '')}: ${path}: ${failed.length} of ${runs.length} runs of this part: ${failed[0].error}`))
+        const file = fileOf(failed[0].run)
+        const count = runs.filter((run) => fileOf(run) === file).length
+        console.log(annotation('error', `Failed in the repeat run (${browser})`, `${file}: ${path}: ${failed.length} of its ${count} runs in this part: ${failed[0].error}`))
       }
       red ||= bad.length > 0
     }
