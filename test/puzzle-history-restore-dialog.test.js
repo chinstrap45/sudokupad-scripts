@@ -1,0 +1,246 @@
+'use strict'
+// src/puzzle-history/restore-dialog.js: what an offer holds back, and what each answer writes. The dialog as a browser shows it, with its pictures and keys, is in live/puzzle-history/restore-dialog.live.mjs.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { gm, site, fill, reset } = require('./fake-gm-store.js')
+const { LIMIT_BYTES } = require('../src/puzzle-history/budget.js')
+
+const KEY = 'progress_abc'
+const NOTES = 'svencodes_TextAnywhere_notes_abc'
+const CHANGES = 'svencodes_TextAnywhere_changes_abc'
+const progress = (time, replay) => JSON.stringify({ puzzleId: 'abc', time, replay })
+const COPY = progress(100, 'vl:1,vl:2,vl:3')
+const OTHER = progress(50, 'vl:7')
+const NEW_PLAY = progress(900, 'vl:8,vl:9')
+const env = (data) => ({ v: 0, data })
+
+// Every window of the site: what one says on a channel reaches the others.
+const channels = new Set()
+class Channel {
+  /** @param {string} name */
+  constructor (name) { this.name = name; this.onmessage = null; channels.add(this) }
+  postMessage (data) { for (const each of channels) if (each !== this && each.name === this.name) each.onmessage?.({ data }) }
+  close () { channels.delete(this) }
+}
+
+/** @param {import('node:test').TestContext} t @param {{ copy?: string | null, saved?: string, mark?: number, before?: (backups: any) => void, counts?: boolean }} [options] */
+async function openPage (t, { copy = COPY, saved, mark, before = () => {}, counts = true } = {}) {
+  const page = /** @type {any} */ (globalThis)
+  const kept = { document: page.document, Framework: page.Framework, window: { ...page.window } }
+  const backups = await import('../src/puzzle-history/backups.js')
+  const { offerRestore } = await import('../src/puzzle-history/restore-dialog.js')
+  t.after(() => {
+    Object.assign(page, kept)
+    channels.clear()
+    reset(backups)
+  })
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  if (copy !== null) gm.set(KEY, env({ text: copy, time: 100 }))
+  if (saved !== undefined) site.set(KEY, saved)
+  if (mark !== undefined) gm.set('loaded_copy_abc', env(mark))
+  before(backups)
+
+  const open = new Set()
+  const element = () => {
+    const el = { style: {}, attributes: {}, children: [], textContent: '', setAttribute (name, value) { el.attributes[name] = value }, append (...children) { el.children.push(...children) }, appendChild () {}, focus () {}, showModal () {}, remove () { open.delete(el) }, get isConnected () { return open.has(el) }, get firstElementChild () { return el.children[0] } }
+    return el
+  }
+  const listeners = {}
+  const counters = { reloads: 0, saves: 0, stops: 0 }
+  /** @type {any} */
+  const puzzle = { puzzleId: 'abc', saveProgress () { counters.saves++ }, throttledSaveProgress: { stop () { counters.stops++ } }, on: (_, fn) => { puzzle.load = fn }, load () {} }
+  page.document = { createElement: element, getElementById: () => null, head: element(), body: { append: (el) => open.add(el) } }
+  // Without a grid the moves cannot be played on a board, so there are no counts and no pictures.
+  page.Framework = { app: { puzzle } }
+  Object.assign(page.window, {
+    location: { href: 'https://sudokupad.app/abc', reload: () => { counters.reloads++ } },
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    BroadcastChannel: Channel,
+    addEventListener: (type, fn, { signal }) => {
+      (listeners[type] ??= new Set()).add(fn)
+      signal.addEventListener('abort', () => listeners[type].delete(fn))
+    }
+  })
+  const skipped = []
+  const feature = (name) => ({
+    onSkip () {},
+    bind: (fn) => fn,
+    run: (fn) => { try { return fn() } catch { skipped.push(name) } },
+    wrap: (owner, method, body) => { const stock = owner[method]; owner[method] = (...args) => body(stock, ...args) }
+  })
+  const start = () => offerRestore(/** @type {any} */ ({ features: { restore: feature('restore'), restoreCounts: counts ? feature('counts') : { run () {} }, restorePictures: feature('pictures') } }))
+  start()
+  const texts = (el) => [el.textContent, ...el.children.flatMap(texts)].filter(Boolean)
+  const fire = (type, init = {}) => {
+    const event = { type, stopped: false, prevented: false, stopImmediatePropagation () { event.stopped = true }, preventDefault () { event.prevented = true }, target: { closest: () => null }, ...init }
+    for (const fn of [...listeners[type] ?? []]) fn(event)
+    return event
+  }
+  return {
+    backups,
+    puzzle,
+    counters,
+    skipped,
+    fire,
+    show: () => t.mock.timers.tick(300),
+    draw: async () => { t.mock.timers.tick(300); t.mock.timers.tick(50); for (let i = 0; i < 10; i++) await Promise.resolve() },
+    offered: () => [...open].map((el) => el.attributes['data-puzzle']),
+    texts: () => [...open].flatMap(texts),
+    press: (answer) => fire('click', { target: { closest: () => ({ getAttribute: () => answer }) } }),
+    siteHas: () => [site.get(KEY), site.get(NOTES), site.get(CHANGES)],
+    copied: () => { backups.copier()(); return backups.backupOf(KEY)?.text },
+    anotherWindowSays: (puzzleId) => new Channel('puzzle-history-answers').postMessage(puzzleId)
+  }
+}
+
+test('a copy with no saved progress is offered, and until it is answered SudokuPad saves nothing and nothing is copied over it', async (t) => {
+  const { show, offered, puzzle, counters, copied, backups } = await openPage(t)
+  puzzle.saveProgress(true)
+  show()
+  puzzle.saveProgress(true)
+  assert.deepEqual([offered(), counters], [['abc'], { reloads: 0, saves: 0, stops: 1 }])
+  // As another window that shows no offer would save.
+  site.set(KEY, NEW_PLAY)
+  site.set(NOTES, '[8]')
+  assert.equal(copied(), COPY)
+  assert.equal(backups.backupOf(NOTES), undefined)
+})
+
+for (const [what, options] of /** @type {[string, Parameters<typeof openPage>[1]][]} */ ([
+  ['with no copy', { copy: null }],
+  ['with its progress saved', { saved: OTHER }],
+  ['whose copy has been declined', { before: (backups) => backups.rememberDismissed(KEY, 100) }]
+])) {
+  test(`a puzzle ${what} is offered nothing, and SudokuPad saves it`, async (t) => {
+    const { show, offered, puzzle, counters } = await openPage(t, options)
+    show()
+    puzzle.saveProgress()
+    assert.deepEqual([offered(), counters.saves], [[], 1])
+  })
+}
+
+test('Restore writes the copy whole over what is saved, notes it has none of included, reloads, and nothing is saved on the way out', async (t) => {
+  // A save beside a waiting copy: a file loaded over an older save, or what an older version left when moves were made under its bar.
+  const { show, press, siteHas, puzzle, counters, copied, offered } = await openPage(t, {
+    saved: OTHER, mark: 100, before () { gm.set(NOTES, env({ text: '[1]', time: 100 })); site.set(NOTES, '[2]'); site.set(CHANGES, '[3]') }
+  })
+  show()
+  assert.deepEqual(offered(), ['abc'])
+  press('restore')
+  puzzle.saveProgress(true)
+  assert.deepEqual([siteHas(), counters.reloads, counters.saves], [[COPY, '[1]', undefined], 1, 0])
+  assert.equal(copied(), COPY)
+})
+
+test('Keep leaves what is saved, backs new play up again, and that copy is not offered again', async (t) => {
+  const { show, press, siteHas, puzzle, counters, copied, offered, backups } = await openPage(t, { saved: OTHER, mark: 100 })
+  show()
+  press('keep')
+  assert.deepEqual([siteHas()[0], offered(), counters.reloads, backups.awaitsAnswer('abc'), backups.dismissedTime(KEY)], [OTHER, [], 0, false, 100])
+  puzzle.saveProgress()
+  assert.equal(counters.saves, 1)
+  site.set(KEY, NEW_PLAY)
+  assert.equal(copied(), NEW_PLAY)
+  site.delete(KEY)
+  gm.set(KEY, env({ text: COPY, time: 100 }))
+  puzzle.load()
+  show()
+  assert.deepEqual(offered(), [])
+})
+
+test('an answer in another window loads the page again, without a save and with no answer of its own', async (t) => {
+  const { show, puzzle, counters, backups, anotherWindowSays, press, siteHas } = await openPage(t)
+  show()
+  anotherWindowSays('def')
+  assert.equal(counters.reloads, 0, 'another puzzle was answered')
+  site.set(KEY, NEW_PLAY)
+  backups.answerPending('abc')
+  anotherWindowSays('abc')
+  puzzle.saveProgress(true)
+  assert.deepEqual([counters.reloads, counters.saves], [1, 0])
+  // A press made before the page has gone.
+  for (const answer of ['restore', 'keep']) press(answer)
+  assert.deepEqual([siteHas()[0], backups.dismissedTime(KEY), counters.reloads], [NEW_PLAY, 0, 3])
+})
+
+for (const [what, change] of /** @type {[string, () => void][]} */ ([
+  ['save', () => site.set(KEY, NEW_PLAY)],
+  ['copy', () => gm.set(KEY, env({ text: NEW_PLAY, time: 900 }))]
+])) {
+  test(`a press on boards that are not the ones shown any more, the ${what} being another, answers nothing and shows them again`, async (t) => {
+    const { show, press, counters, backups } = await openPage(t)
+    show()
+    change()
+    const before = [[...site], [...gm]]
+    for (const answer of ['restore', 'keep']) press(answer)
+    assert.deepEqual([[[...site], [...gm]], counters.reloads, backups.dismissedTime(KEY)], [before, 2, 0])
+  })
+}
+
+test('when the browser has no room Restore says so and changes nothing, and a later press restores', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const { show, press, siteHas, counters, texts, offered } = await openPage(t, { saved: OTHER, mark: 100, before () { gm.set(NOTES, env({ text: '[1]', time: 100 })) } })
+  show()
+  const { setItem } = window.localStorage
+  window.localStorage.setItem = (key, text) => {
+    if (key === NOTES) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' })
+    setItem(key, text)
+  }
+  t.after(() => { window.localStorage.setItem = setItem })
+  press('restore')
+  assert.deepEqual([siteHas(), counters.reloads, offered()], [[OTHER, undefined, undefined], 0, ['abc']])
+  assert.ok(texts().some((text) => text.startsWith('Not restored: the browser has no room.')))
+  window.localStorage.setItem = setItem
+  press('restore')
+  assert.deepEqual([siteHas(), counters.reloads], [[COPY, '[1]', undefined], 1])
+})
+
+test('with the script\'s own storage full the copy is offered and held all the same', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const { show, offered, copied, press, siteHas } = await openPage(t, { before: (backups) => fill(backups, 5, LIMIT_BYTES) })
+  assert.equal(gm.has('loaded_copy_abc'), false)
+  show()
+  assert.deepEqual([offered(), copied()], [['abc'], COPY])
+  press('restore')
+  assert.equal(siteHas()[0], COPY)
+})
+
+test('the offer is the open puzzle\'s: the next one takes it away unanswered, and it is back with its puzzle', async (t) => {
+  const { show, offered, puzzle, counters, backups } = await openPage(t)
+  show()
+  const loads = (id) => { puzzle.puzzleId = id; puzzle.load() }
+  loads('def')
+  puzzle.saveProgress()
+  show()
+  assert.deepEqual([offered(), counters.saves, backups.awaitsAnswer('abc')], [[], 1, true])
+  loads(undefined)
+  loads('abc')
+  // A puzzle drawn for a list's picture goes before its dialog opens.
+  loads('def')
+  loads('abc')
+  assert.deepEqual(offered(), [])
+  show()
+  puzzle.saveProgress()
+  assert.deepEqual([offered(), counters.saves], [['abc'], 1])
+})
+
+test('no key or press goes past an open dialog, and Escape and Tab do nothing of the browser\'s own', async (t) => {
+  const { show, fire, press } = await openPage(t)
+  assert.equal(fire('keydown', { key: '5' }).stopped, false, 'the dialog is not up yet')
+  show()
+  for (const type of ['keydown', 'keyup', 'pointerdown', 'mousedown', 'mousemove', 'click', 'wheel', 'paste']) assert.equal(fire(type, { key: '5' }).stopped, true, type)
+  assert.deepEqual(['Escape', 'Tab', 'Enter', ' '].map((key) => fire('keydown', { key }).prevented), [true, true, false, false])
+  press('keep')
+  assert.equal(fire('keydown', { key: '5' }).stopped, false, 'answered')
+})
+
+for (const counts of [true, false]) {
+  test(`with a board that cannot be played or drawn${counts ? '' : ', that part being off already'}, the dates and the answers are there and it says so`, async (t) => {
+    const { draw, texts, press, siteHas, skipped } = await openPage(t, { counts })
+    await draw()
+    assert.deepEqual(texts().filter((text) => /^(Nothing saved|Saved |No picture|Drawing)/.test(text)).map((text) => text.slice(0, 13)), ['Nothing saved', 'No picture of', `Saved ${new Date(100).toLocaleString()}`.slice(0, 13), 'No picture of'])
+    assert.deepEqual(skipped, counts ? ['counts'] : [])
+    press('restore')
+    assert.equal(siteHas()[0], COPY)
+  })
+}

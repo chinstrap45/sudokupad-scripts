@@ -177,7 +177,7 @@ const savedTimeOf = (key) => { const text = savedText(key); return text === null
 /** @param {string} puzzleId */
 export function awaitsAnswer (puzzleId) {
   const waiting = pendingTime(puzzleId)
-  return waiting !== undefined && waiting === backupOf(progressKey(puzzleId))?.time
+  return waiting !== undefined && waiting === latestCopyOf(progressKey(puzzleId))?.time
 }
 
 // A function that copies every saved value that has changed since its last run.

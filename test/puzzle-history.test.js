@@ -107,18 +107,20 @@ test('pause and unpause entries are no move: a removed puzzle stays removed afte
   assert.equal(nextCopy('progress_abc', progress(500, 'a'), undefined, 999, { time: 100, moves: progressWithoutTime(progress(100, 'a')) }), null)
 })
 
-test('a restore writes saved progress over what is there, notes that are missing, and merges the index', () => {
+test('a restore writes the puzzle\'s progress and notes as the backup has them, empties what it has none of, and merges the index', () => {
   /** @type {[string, { text: string, time: number }][]} */
   const copies = [
     ['progress_abc', { text: progress(10), time: 10 }],
     [NOTES, { text: '[1]', time: 5 }],
     [INDEX, { text: '["abc"]', time: 1 }]
   ]
-  assert.deepEqual(restoreWrites(copies, reader({})), [['progress_abc', progress(10)], [NOTES, '[1]'], [INDEX, '["abc"]']])
-  assert.deepEqual(restoreWrites(copies, reader({ progress_abc: progress(11), [NOTES]: '[2]', [INDEX]: '["def"]' })), [['progress_abc', progress(10)], [INDEX, '["abc","def"]']])
-  assert.deepEqual(restoreWrites(copies, reader({ [INDEX]: '["abc"]' })), [['progress_abc', progress(10)], [NOTES, '[1]']])
-  // Over an older saved progress the notes there are replaced too.
-  assert.deepEqual(restoreWrites(copies, reader({ progress_abc: progress(5), [NOTES]: '[2]', [INDEX]: '["abc"]' }), { replaceNotes: true }), [['progress_abc', progress(10)], [NOTES, '[1]']])
+  const { puzzleSavedKeys } = require('../src/puzzle-history/copies.js')
+  const keys = puzzleSavedKeys('abc', 'https://sudokupad.app/abc')
+  const [, , CHANGES] = keys
+  const whole = [['progress_abc', progress(10)], [NOTES, '[1]'], [CHANGES, null]]
+  assert.deepEqual(restoreWrites(copies, reader({}), keys), [...whole, [INDEX, '["abc"]']])
+  assert.deepEqual(restoreWrites(copies, reader({ progress_abc: progress(11), [NOTES]: '[2]', [CHANGES]: '[3]', [INDEX]: '["def"]' }), keys), [...whole, [INDEX, '["abc","def"]']])
+  assert.deepEqual(restoreWrites(copies.slice(0, 1), reader({ [NOTES]: '[2]' }), keys), [['progress_abc', progress(10)], [NOTES, null], [CHANGES, null]])
 })
 
 test('one puzzle\'s restore takes its progress, notes and place in the index, and no other puzzle\'s', () => {
@@ -133,7 +135,7 @@ test('a notes index that holds no list is warned about, never copied and never s
   assert.equal(nextCopy(INDEX, '{', undefined, 999), null)
   assert.equal(nextCopy(INDEX, '7', { text: '["abc"]', time: 5 }, 999), null)
   assert.deepEqual(nextCopy(INDEX, '["def"]', { text: '{', time: 5 }, 999), { text: '["def"]', time: 999 })
-  assert.deepEqual(restoreWrites([[INDEX, { text: '["abc"]', time: 1 }]], reader({ [INDEX]: '{' })), [])
+  assert.deepEqual(restoreWrites([[INDEX, { text: '["abc"]', time: 1 }]], reader({ [INDEX]: '{' }), []), [])
 })
 
 test('a row is solved by its solved record, in progress once its title is recorded, and not known before', () => {
@@ -385,21 +387,6 @@ test('a record removed while its puzzle is open is written again by the next cop
   handlers.dialognoerrors()
   ensureRecord()
   assert.deepEqual([recordOf('abc').title, recordOf('abc').solved], ['T', true])
-})
-
-test('a restore\'s rewrite at pagehide writes every value again, and every written key is held from the copier', async (t) => {
-  const page = /** @type {any} */ (globalThis)
-  const before = { window: page.window }
-  t.after(() => Object.assign(page, before))
-  const stored = {}
-  const listeners = {}
-  page.window = { localStorage: { getItem: (key) => stored[key] ?? null, setItem: (key, text) => { stored[key] = text } }, addEventListener: (name, fn) => { listeners[name] = fn }, location: { reload () {} } }
-  const { reloadWith } = await import('../src/puzzle-history/backups.js')
-  const held = new Set()
-  reloadWith([['progress_own', 'a'], [INDEX, 'c']], held)
-  assert.deepEqual([...held], ['progress_own', INDEX])
-  listeners.pagehide()
-  assert.deepEqual(stored, { progress_own: 'a', [INDEX]: 'c' })
 })
 
 // A storage for the budget, `get` null for a key with no value.

@@ -18,13 +18,12 @@ async function setup (t, drawMs /* { current }: the milliseconds the next raster
   let drawn = 0
   const pictures = createPictures({
     feature: /** @type {any} */ ({ off: false, skip: (error) => { throw error } }),
-    held: new Set(),
     clock: () => time,
     raster: async () => { drawn++; time += drawMs.current; return 'data:x' }
   })
   // A save of the progress, copied the way the timer copies it.
   let n = 0
-  const save = () => { site.set('progress_abc', progress(++n)); backups.copier(new Set())() }
+  const save = () => { site.set('progress_abc', progress(++n)); backups.copier()() }
   return { pictures, save, drawn: () => drawn, SLOW_DRAW_MS }
 }
 

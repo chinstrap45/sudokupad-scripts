@@ -11090,7 +11090,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   };
   function awaitsAnswer(puzzleId) {
     const waiting = pendingTime(puzzleId);
-    return waiting !== void 0 && waiting === backupOf(progressKey(puzzleId))?.time;
+    return waiting !== void 0 && waiting === latestCopyOf(progressKey(puzzleId))?.time;
   }
   function copier() {
     const seen2 = /* @__PURE__ */ new Map();
@@ -11904,14 +11904,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `${inDialog("button:focus-visible")} { outline: 3px solid #1a73e8; outline-offset: 2px; }`
   ].join("\n");
   function offerRestore(guard) {
-    const { restore: feature, restorePictures: pictures } = guard.features;
+    const { restore: feature, restoreCounts: counting, restorePictures: pictures } = guard.features;
     const { puzzle } = Framework.app;
     let offer = null;
     feature.onSkip(() => offer?.abort());
     const look = feature.bind(() => {
       const { puzzleId } = puzzle;
       offer?.abort();
-      offer = puzzleId ? offerCopy({ feature, pictures }, puzzleId) : null;
+      offer = puzzleId ? offerCopy({ feature, counting, pictures }, puzzleId) : null;
       if (offer) puzzle.throttledSaveProgress.stop();
     });
     feature.wrap(puzzle, "saveProgress", (stock, ...args) => offer && !offer.signal.aborted ? void 0 : stock(...args));
@@ -11926,12 +11926,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return { column: element("div", { className: `${RESTORE_DIALOG_CLASS}-board` }, element("h2", { textContent: name }), date, counts, picture, button), date, counts, picture, button };
   }
   var counted = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-  function offerCopy({ feature, pictures }, puzzleId) {
+  function offerCopy({ feature, counting, pictures }, puzzleId) {
     const key = progressKey(puzzleId);
-    const copy = backupOf(key);
+    const copy = latestCopyOf(key);
     if (!copy) return null;
+    const saved = savedText(key);
     if (!awaitsAnswer(puzzleId)) {
-      if (savedText(key) !== null || copy.time <= dismissedTime(key)) return null;
+      if (saved !== null || copy.time <= dismissedTime(key)) return null;
       markPending(puzzleId, copy.time);
     }
     const href = window.location.href;
@@ -11974,7 +11975,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
     };
     const press = (answer) => {
-      if (awaitsAnswer(puzzleId) && backupOf(key)?.time === copy.time) answers[answer]();
+      if (awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved) answers[answer]();
       else loadWhatIsSaved();
     };
     channel.onmessage = feature.bind(({ data }) => {
@@ -11983,14 +11984,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const stop = feature.bind((event) => {
       if (!dialog.isConnected) return;
       event.stopImmediatePropagation();
-      if (event.key === "Escape") event.preventDefault();
+      if (event.key === "Escape" || event.key === "Tab") event.preventDefault();
+      if (event.type === "keydown" && event.key === "Tab") (document.activeElement === backup.button ? now : backup).button.focus();
       const answer = event.type === "click" ? event.target.closest("[data-answer]")?.getAttribute("data-answer") : null;
       if (answer) press(answer);
     });
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
     const show = feature.bind(() => {
       if (signal.aborted) return;
-      const saved = savedText(key);
       writeStyle(`${RESTORE_DIALOG_CLASS}-style`, CSS3);
       const savedOn = (time) => time === null ? "Nothing saved" : `Saved ${new Date(time).toLocaleString()}`;
       now.date.textContent = savedOn(saved === null ? null : savedTime(saved));
@@ -11998,24 +11999,26 @@ ${editor} .${prefix}divider { margin-left: 0; }
       document.body.append(dialog);
       dialog.showModal();
       backup.button.focus();
-      window.setTimeout(() => pictures.run(async () => {
-        try {
-          await drawBoards(saved);
-        } finally {
-          for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
-        }
-      }), 50);
+      window.setTimeout(async () => {
+        const boards = counting.run(countBoards);
+        await pictures.run(async () => {
+          if (boards) await drawBoards(boards);
+        });
+        for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
+      }, 50);
     });
-    const drawBoards = async (saved) => {
-      const sides = [
-        { ...now, board: playBoard(saved), notes: noteCount(savedText(notesKey2)) },
-        { ...backup, board: playBoard(copy.text), notes: noteCount(backupOf(notesKey2)?.text ?? null) }
-      ];
-      for (const { counts, notes, board: { digits, marked, empty } } of sides) {
-        counts.textContent = empty && notes === 0 ? "Empty board" : [counted(digits, "digit", "digits"), ...marked ? [counted(marked, "cell with pencil marks", "cells with pencil marks")] : [], ...notes ? [`${counted(notes, "note", "notes")} (not pictured)`] : []].join(" \xB7 ");
-      }
+    const countBoards = () => [
+      { side: now, text: saved, notes: noteCount(savedText(notesKey2)) },
+      { side: backup, text: copy.text, notes: noteCount(latestCopyOf(notesKey2)?.text ?? null) }
+    ].map(({ side, text, notes }) => {
+      const board = playBoard(text);
+      const { digits, marked, empty } = board;
+      side.counts.textContent = empty && notes === 0 ? "Empty board" : [counted(digits, "digit", "digits"), ...marked ? [counted(marked, "cell with pencil marks", "cells with pencil marks")] : [], ...notes ? [`${counted(notes, "note", "notes")} (not pictured)`] : []].join(" \xB7 ");
+      return { side, board };
+    });
+    const drawBoards = async (boards) => {
       const svg = await boardSvgText();
-      for (const { picture, board, counts } of sides) {
+      for (const { side: { picture, counts }, board } of boards) {
         const canvas = await pictureOfBoard(board, svg);
         canvas.setAttribute("role", "img");
         canvas.setAttribute("aria-label", `The board: ${counts.textContent}`);
@@ -12099,9 +12102,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
       label: "restore",
       needs: { "Framework.app.puzzle.on": "function", "Framework.app.puzzle.saveProgress": "function", "Framework.app.puzzle.throttledSaveProgress.stop": "function" }
     },
+    restoreCounts: {
+      label: "counts in the restore dialog",
+      needs: { "Framework.app.grid": "object", "Framework.app.puzzle.cells": "array" }
+    },
     restorePictures: {
       label: "pictures in the restore dialog",
-      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.grid": "object", "Framework.app.puzzle.cells": "array" }
+      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.renderPart": "function" }
     },
     records: {
       label: "puzzle records",

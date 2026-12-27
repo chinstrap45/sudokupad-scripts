@@ -35,9 +35,13 @@ const FEATURES = {
     label: 'restore',
     needs: { 'Framework.app.puzzle.on': 'function', 'Framework.app.puzzle.saveProgress': 'function', 'Framework.app.puzzle.throttledSaveProgress.stop': 'function' }
   },
+  restoreCounts: {
+    label: 'counts in the restore dialog',
+    needs: { 'Framework.app.grid': 'object', 'Framework.app.puzzle.cells': 'array' }
+  },
   restorePictures: {
     label: 'pictures in the restore dialog',
-    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.renderPart': 'function', 'Framework.app.grid': 'object', 'Framework.app.puzzle.cells': 'array' }
+    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.renderPart': 'function' }
   },
   records: {
     label: 'puzzle records',

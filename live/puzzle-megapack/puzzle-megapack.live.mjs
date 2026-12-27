@@ -1100,7 +1100,7 @@ describe('moving Puzzle History\'s list to the Megapack', () => {
       await openList(p)
       assert.deepEqual(await listed(p), ROWS)
     })
-    await visit('lost', [MEGA], (p) => p.locator('.puzzle-history-restore-bar').waitFor({ state: 'visible' }))
+    await visit('lost', [MEGA], (p) => p.locator('dialog.puzzle-history-restore').waitFor({ state: 'visible' }))
   }
 
   it('the first bar\'s steps move every row', () => withOldList(async (visit) => {

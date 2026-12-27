@@ -2,7 +2,7 @@ import { writeStyle } from '../../lib/basics.js'
 import { element } from '../../lib/element.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { TITLE_MUTED } from '../../lib/settings-dialog.js'
-import { answerPending, awaitsAnswer, backupOf, dismissedTime, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
+import { answerPending, awaitsAnswer, dismissedTime, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
 import { noteCount, progressKey, puzzleCopies, puzzleSavedKeys, restoreWrites, savedTime } from './copies.js'
 
@@ -38,7 +38,7 @@ const CSS = [
 
 /** @param {Guard} guard */
 export function offerRestore (guard) {
-  const { restore: feature, restorePictures: pictures } = guard.features
+  const { restore: feature, restoreCounts: counting, restorePictures: pictures } = guard.features
   const { puzzle } = Framework.app
   /** @type {AbortController | null} */
   let offer = null
@@ -46,7 +46,7 @@ export function offerRestore (guard) {
   const look = feature.bind(() => {
     const { puzzleId } = puzzle
     offer?.abort()
-    offer = puzzleId ? offerCopy({ feature, pictures }, puzzleId) : null
+    offer = puzzleId ? offerCopy({ feature, counting, pictures }, puzzleId) : null
     // A save SudokuPad still waits to make is of the puzzle before, and would be made under this one's name.
     if (offer) puzzle.throttledSaveProgress.stop()
   })
@@ -74,16 +74,17 @@ const counted = (count, one, many) => `${count} ${count === 1 ? one : many}`
 
 // Until it is answered, the page saves nothing and the copier leaves the puzzle's copies be (`awaitsAnswer`), so leaving the page changes nothing and the next visit asks again.
 /**
- * @param {{ feature: Feature, pictures: Feature }} features
+ * @param {{ feature: Feature, counting: Feature, pictures: Feature }} features
  * @param {string} puzzleId
  * @returns {AbortController | null} the offer, whose `abort` takes the dialog away unanswered; null when there is nothing to offer
  */
-function offerCopy ({ feature, pictures }, puzzleId) {
+function offerCopy ({ feature, counting, pictures }, puzzleId) {
   const key = progressKey(puzzleId)
-  const copy = backupOf(key)
+  const copy = latestCopyOf(key)
   if (!copy) return null
+  const saved = savedText(key)
   if (!awaitsAnswer(puzzleId)) {
-    if (savedText(key) !== null || copy.time <= dismissedTime(key)) return null
+    if (saved !== null || copy.time <= dismissedTime(key)) return null
     markPending(puzzleId, copy.time)
   }
   const href = window.location.href
@@ -124,15 +125,17 @@ function offerCopy ({ feature, pictures }, puzzleId) {
   }
   /** @param {string} answer */
   const press = (answer) => {
-    // Another window has answered, or the copy is another one now: the first answer counts.
-    if (awaitsAnswer(puzzleId) && backupOf(key)?.time === copy.time) answers[answer]()
+    // Another window has answered, whose answer counts, or either board is not the one shown any more: what is there now is shown first.
+    if (awaitsAnswer(puzzleId) && latestCopyOf(key)?.time === copy.time && savedText(key) === saved) answers[answer]()
     else loadWhatIsSaved()
   }
   channel.onmessage = feature.bind(({ data }) => { if (data === puzzleId) loadWhatIsSaved() })
   const stop = feature.bind((/** @type {any} */ event) => {
     if (!dialog.isConnected) return
     event.stopImmediatePropagation()
-    if (event.key === 'Escape') event.preventDefault()
+    if (event.key === 'Escape' || event.key === 'Tab') event.preventDefault()
+    // From the last button the browser would go on to its own.
+    if (event.type === 'keydown' && event.key === 'Tab') (document.activeElement === backup.button ? now : backup).button.focus()
     const answer = event.type === 'click' ? event.target.closest('[data-answer]')?.getAttribute('data-answer') : null
     if (answer) press(answer)
   })
@@ -140,7 +143,6 @@ function offerCopy ({ feature, pictures }, puzzleId) {
 
   const show = feature.bind(() => {
     if (signal.aborted) return
-    const saved = savedText(key)
     writeStyle(`${RESTORE_DIALOG_CLASS}-style`, CSS)
     const savedOn = (/** @type {number | null} */ time) => time === null ? 'Nothing saved' : `Saved ${new Date(time).toLocaleString()}`
     now.date.textContent = savedOn(saved === null ? null : savedTime(saved))
@@ -149,27 +151,27 @@ function offerCopy ({ feature, pictures }, puzzleId) {
     dialog.showModal()
     backup.button.focus()
     // After the dialog has been painted: a very large board takes a while.
-    window.setTimeout(() => pictures.run(async () => {
-      try {
-        await drawBoards(saved)
-      } finally {
-        for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = 'No picture of this board'
-      }
-    }), 50)
+    window.setTimeout(async () => {
+      const boards = counting.run(countBoards)
+      await pictures.run(async () => { if (boards) await drawBoards(boards) })
+      for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = 'No picture of this board'
+    }, 50)
   })
-  /** @param {string | null} saved */
-  const drawBoards = async (saved) => {
-    const sides = [
-      { ...now, board: playBoard(saved), notes: noteCount(savedText(notesKey)) },
-      { ...backup, board: playBoard(copy.text), notes: noteCount(backupOf(notesKey)?.text ?? null) }
-    ]
-    for (const { counts, notes, board: { digits, marked, empty } } of sides) {
-      counts.textContent = empty && notes === 0
-        ? 'Empty board'
-        : [counted(digits, 'digit', 'digits'), ...(marked ? [counted(marked, 'cell with pencil marks', 'cells with pencil marks')] : []), ...(notes ? [`${counted(notes, 'note', 'notes')} (not pictured)`] : [])].join(' · ')
-    }
+  const countBoards = () => [
+    { side: now, text: saved, notes: noteCount(savedText(notesKey)) },
+    { side: backup, text: copy.text, notes: noteCount(latestCopyOf(notesKey)?.text ?? null) }
+  ].map(({ side, text, notes }) => {
+    const board = playBoard(text)
+    const { digits, marked, empty } = board
+    side.counts.textContent = empty && notes === 0
+      ? 'Empty board'
+      : [counted(digits, 'digit', 'digits'), ...(marked ? [counted(marked, 'cell with pencil marks', 'cells with pencil marks')] : []), ...(notes ? [`${counted(notes, 'note', 'notes')} (not pictured)`] : [])].join(' · ')
+    return { side, board }
+  })
+  /** @param {ReturnType<typeof countBoards>} boards */
+  const drawBoards = async (boards) => {
     const svg = await boardSvgText()
-    for (const { picture, board, counts } of sides) {
+    for (const { side: { picture, counts }, board } of boards) {
       const canvas = await pictureOfBoard(board, svg)
       canvas.setAttribute('role', 'img')
       canvas.setAttribute('aria-label', `The board: ${counts.textContent}`)
