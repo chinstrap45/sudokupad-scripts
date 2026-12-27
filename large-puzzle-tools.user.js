@@ -1485,14 +1485,10 @@ ${stack}`;
     root.setAttribute("viewBox", viewBox.join(" "));
     root.setAttribute("width", String(width));
     root.setAttribute("height", String(height));
-    const url = window.URL.createObjectURL(new window.Blob([new window.XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
-    try {
-      const image = Object.assign(new window.Image(), { src: url });
-      await image.decode();
-      return use(image);
-    } finally {
-      window.URL.revokeObjectURL(url);
-    }
+    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new window.XMLSerializer().serializeToString(root))}`;
+    const image = Object.assign(new window.Image(), { src });
+    await image.decode();
+    return use(image);
   }
   function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS) }, use) {
     const [left, top, right, bottom] = margins.map((cells) => cells * cell);

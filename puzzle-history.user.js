@@ -2362,14 +2362,10 @@ ${stack}`;
     root.setAttribute("viewBox", viewBox.join(" "));
     root.setAttribute("width", String(width));
     root.setAttribute("height", String(height));
-    const url = window.URL.createObjectURL(new window.Blob([new window.XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
-    try {
-      const image = Object.assign(new window.Image(), { src: url });
-      await image.decode();
-      return use(image);
-    } finally {
-      window.URL.revokeObjectURL(url);
-    }
+    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new window.XMLSerializer().serializeToString(root))}`;
+    const image = Object.assign(new window.Image(), { src });
+    await image.decode();
+    return use(image);
   }
   function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS) }, use) {
     const [left, top, right, bottom] = margins.map((cells) => cells * cell);
@@ -2651,7 +2647,7 @@ ${stack}`;
   ];
   var inDialog = (selector) => `dialog.${RESTORE_DIALOG_CLASS} ${selector}`;
   var RESTORE_CSS = [
-    `dialog.${RESTORE_DIALOG_CLASS} { box-sizing: border-box; width: max-content; max-width: 98vw; max-height: 98vh; overflow: auto; margin: auto; padding: 14px 20px 18px; border: 0; border-radius: 12px; background: #fff; color: #222; font: 16px/1.35 Roboto, Arial, sans-serif; text-align: center; }`,
+    `dialog.${RESTORE_DIALOG_CLASS} { box-sizing: border-box; width: max-content; max-width: 98vw; max-height: 98vh; overflow: auto; margin: auto; padding: 14px 20px 18px; border: 0; border-radius: 12px; background: #fff; color: #222; font: 16px/1.35 Roboto, Arial, sans-serif; text-align: center; outline: none; }`,
     `dialog.${RESTORE_DIALOG_CLASS}::backdrop { background: rgb(40 40 40 / .75); }`,
     `${inDialog("h1")} { margin: 0 0 10px; font-size: 22px; line-height: 1.25; color: ${SUDOKUPAD_PURPLE}; }`,
     `${inDialog(`.${RESTORE_DIALOG_CLASS}-boards`)} { display: flex; justify-content: center; align-items: flex-end; gap: 28px; }`,
@@ -2712,7 +2708,7 @@ ${stack}`;
     const problem = element("p", { className: `${RESTORE_DIALOG_CLASS}-problem`, role: "alert" });
     const dialog = element(
       "dialog",
-      { className: RESTORE_DIALOG_CLASS, "aria-label": "Restore your progress?", "data-puzzle": puzzleId },
+      { className: RESTORE_DIALOG_CLASS, tabindex: "-1", "aria-label": "Restore your progress?", "data-puzzle": puzzleId },
       element("h1", { textContent: "Restore your progress?" }),
       element("div", { className: `${RESTORE_DIALOG_CLASS}-boards` }, now.column, backup.column),
       problem,
@@ -2778,7 +2774,7 @@ ${stack}`;
       }
       document.body.append(dialog);
       dialog.showModal();
-      backup.button.focus();
+      dialog.focus();
       window.setTimeout(async () => {
         const boards = sides.filter(({ text, time }) => text === null || time !== null).flatMap((shown) => counting.run(() => [countBoard(shown)]) ?? []);
         if (boards.length > 0) await pictures.run(() => drawBoards(boards));

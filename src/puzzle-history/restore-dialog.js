@@ -19,7 +19,7 @@ const STOPPED_EVENTS = [
 
 const inDialog = (/** @type {string} */ selector) => `dialog.${RESTORE_DIALOG_CLASS} ${selector}`
 const RESTORE_CSS = [
-  `dialog.${RESTORE_DIALOG_CLASS} { box-sizing: border-box; width: max-content; max-width: 98vw; max-height: 98vh; overflow: auto; margin: auto; padding: 14px 20px 18px; border: 0; border-radius: 12px; background: #fff; color: #222; font: 16px/1.35 Roboto, Arial, sans-serif; text-align: center; }`,
+  `dialog.${RESTORE_DIALOG_CLASS} { box-sizing: border-box; width: max-content; max-width: 98vw; max-height: 98vh; overflow: auto; margin: auto; padding: 14px 20px 18px; border: 0; border-radius: 12px; background: #fff; color: #222; font: 16px/1.35 Roboto, Arial, sans-serif; text-align: center; outline: none; }`,
   `dialog.${RESTORE_DIALOG_CLASS}::backdrop { background: rgb(40 40 40 / .75); }`,
   `${inDialog('h1')} { margin: 0 0 10px; font-size: 22px; line-height: 1.25; color: ${SUDOKUPAD_PURPLE}; }`,
   `${inDialog(`.${RESTORE_DIALOG_CLASS}-boards`)} { display: flex; justify-content: center; align-items: flex-end; gap: 28px; }`,
@@ -100,7 +100,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   const now = boardColumn('Now', 'keep', 'Keep current')
   const backup = boardColumn('Backup', 'restore', 'Restore backup')
   const problem = element('p', { className: `${RESTORE_DIALOG_CLASS}-problem`, role: 'alert' })
-  const dialog = element('dialog', { className: RESTORE_DIALOG_CLASS, 'aria-label': 'Restore your progress?', 'data-puzzle': puzzleId },
+  const dialog = element('dialog', { className: RESTORE_DIALOG_CLASS, tabindex: '-1', 'aria-label': 'Restore your progress?', 'data-puzzle': puzzleId },
     element('h1', { textContent: 'Restore your progress?' }), element('div', { className: `${RESTORE_DIALOG_CLASS}-boards` }, now.column, backup.column), problem,
     // SudokuPad's own dialogs have this class, and the other scripts leave their keys alone while one is on the page.
     element('div', { className: 'dialog' }))
@@ -170,7 +170,8 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     }
     document.body.append(dialog)
     dialog.showModal()
-    backup.button.focus()
+    // On neither button, so a stray Enter or Space answers nothing.
+    dialog.focus()
     // After the dialog has been painted: a very large board takes a while.
     window.setTimeout(async () => {
       const boards = sides.filter(({ text, time }) => text === null || time !== null).flatMap((shown) => counting.run(() => [countBoard(shown)]) ?? [])

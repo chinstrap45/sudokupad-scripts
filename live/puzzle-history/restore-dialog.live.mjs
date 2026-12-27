@@ -135,14 +135,14 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     assert.deepEqual((await p.locator(`${DIALOG} h2 + p`).allTextContents()).map((text) => text.split(' ')[0]), ['Nothing', 'Saved'])
     assert.deepEqual([await inkIn(p, 0, [0, 1], DIGIT_BLUE), await inkIn(p, 1, [1, 1], DIGIT_BLUE)], [0, 0])
     assert.ok(await inkIn(p, 1, [0, 1], DIGIT_BLUE) > 20, 'the digit is in the backup\'s picture')
-    const focused = () => p.evaluate(() => document.activeElement.textContent)
-    assert.equal(await focused(), 'Restore backup')
+    const focused = () => p.evaluate(() => document.activeElement.matches('dialog') ? 'the dialog' : document.activeElement.textContent)
+    assert.equal(await focused(), 'the dialog')
     const order = []
     for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
       await p.keyboard.press(key)
       order.push(await focused())
     }
-    assert.deepEqual(order, ['Keep current', 'Restore backup', 'Keep current', 'Restore backup'])
+    assert.deepEqual(order, ['Restore backup', 'Keep current', 'Restore backup', 'Keep current'])
 
     const before = await siteData(p)
     for (const key of ['Escape', 'Escape', '5', 'Control+z', 'ArrowDown', 'Escape']) await p.keyboard.press(key)
@@ -161,10 +161,16 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await opensWith(p, url, 3, ['kept'])
   }))
 
-  it('Enter on the focused button restores', () => withPage(async ({ p, url }) => {
+  it('a stray Enter or Space answers nothing, and Enter after Tab restores', () => withPage(async ({ p, url }) => {
     await playAndLose(p, url, { note: false })
     await goto(p, url)
-    await p.locator(DIALOG).waitFor()
+    await drawn(p)
+    const before = await siteData(p)
+    for (const key of ['Enter', 'Space', 'Enter']) await p.keyboard.press(key)
+    // A "nothing happened" window.
+    await p.waitForTimeout(500)
+    assert.deepEqual([await offered(p), await siteData(p)], [['restore-one'], before])
+    await p.keyboard.press('Tab')
     await Promise.all([p.waitForEvent('load'), p.keyboard.press('Enter')])
     await startPuzzle(p)
     await shows(p, 3, [])
