@@ -15247,6 +15247,45 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)) || "";
   var buildBoardCss = (options) => buildCss3({ ...options, [MARK_HALO]: 0 });
 
+  // src/ui-tweaks/halo-changes.js
+  var wholeBoard = () => new Map(HALO_GROUPS.map(
+    /** @returns {[string, null]} */
+    (id) => [id, null]
+  ));
+  var wholeChange = (ids) => ({ kind: "whole", ids });
+  var textChange = (id, text) => ({ kind: "text", id, text });
+  function changesOf(facts) {
+    if (facts.inLayer) return facts.layerNodeGone ? [{ kind: "board" }] : [];
+    if (facts.ignored || facts.noChange) return [];
+    if (facts.groupId !== null) {
+      const id = facts.groupId;
+      const mixed = HALO_MIXED_GROUPS.includes(id);
+      const ids = mixed ? HALO_MIXED_GROUPS : [id];
+      if (facts.inText) return [{ kind: "text", id, text: facts.inText }];
+      if (!facts.childList) return [{ kind: "whole", ids }];
+      return [
+        ...facts.nodes.flatMap(({ isShape, texts }) => mixed && isShape ? [wholeChange(ids)] : texts.map((text) => textChange(id, text))),
+        { kind: "group", id }
+      ];
+    }
+    if (facts.boardArrival) return [{ kind: "board" }];
+    return facts.restyling ? [{ kind: "style" }] : [];
+  }
+  function planOf(changes, lookChanged) {
+    const plan = /* @__PURE__ */ new Map();
+    let styled = false;
+    for (const change of changes) {
+      if (change.kind === "board") return wholeBoard();
+      if (change.kind === "style") styled = true;
+      else if (change.kind === "whole") change.ids.forEach((id) => plan.set(id, null));
+      else if (plan.get(change.id) !== null) {
+        if (!plan.has(change.id)) plan.set(change.id, /* @__PURE__ */ new Set());
+        if (change.kind === "text") plan.get(change.id).add(change.text);
+      }
+    }
+    return styled && lookChanged() ? wholeBoard() : plan;
+  }
+
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
@@ -15395,10 +15434,6 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
   }
   var haloCopies = /* @__PURE__ */ new Map();
-  var wholeBoard = () => new Map(HALO_GROUPS.map(
-    /** @returns {[string, null]} */
-    (id) => [id, null]
-  ));
   function dropCopies(entries, text) {
     entries.get(text)?.under.remove();
     entries.get(text)?.over?.remove();
@@ -15559,51 +15594,44 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     }
     return reading.restyled;
   }
-  function haloPlanOf(records) {
-    const plan = /* @__PURE__ */ new Map();
-    const whole = (ids) => ids.forEach((id) => plan.set(id, null));
-    const touch = (id, text) => {
-      const only = plan.get(id);
-      if (only === null) return;
-      if (!plan.has(id)) plan.set(id, /* @__PURE__ */ new Set());
-      if (text) plan.get(id).add(text);
-    };
-    let styled = false;
-    const { wasThere, passingStyle, putBack } = pictureWork(records);
-    for (const record of records) {
-      if (putBack(record)) continue;
-      const { type, target, attributeName, addedNodes, removedNodes } = record;
-      const element2 = target instanceof window.Element ? target : target.parentElement;
-      if (element2?.closest(`#${HALO_LAYER_ID}`)) {
-        if ([...removedNodes].some(wasThere)) return wholeBoard();
-        continue;
-      }
-      if (!element2 || element2.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) continue;
-      const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
-      if (type === "childList" && changed.length === 0) continue;
-      const group = element2.closest(HALO_GROUP_SELECTOR);
-      if (group) {
-        const ids = HALO_MIXED_GROUPS.includes(group.id) ? HALO_MIXED_GROUPS : [group.id];
-        const inText = element2.closest("text");
-        if (inText) touch(group.id, inText);
-        else if (type !== "childList") whole(ids);
-        else {
-          for (const node of [...addedNodes, ...removedNodes]) {
-            if (!(node instanceof window.Element)) continue;
-            if (ids === HALO_MIXED_GROUPS && (node.matches(MIXED_SHAPE_SELECTOR) || node.querySelector(MIXED_SHAPE_SELECTOR))) whole(ids);
-            else for (const text of node.matches("text") ? [node] : node.querySelectorAll("text")) touch(group.id, text);
-          }
-          touch(group.id);
-        }
-      } else if (changed.some((node) => element2.id === "svgrenderer" && holdsHaloGroup(node) || node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer")))) {
-        return wholeBoard();
-      } else if (element2.closest("head") || type !== "childList" && (element2.id === "svgrenderer" || element2 === document.body || element2 === document.documentElement) || changed.some((node) => node instanceof window.Element && node.matches("style, link"))) {
-        styled = true;
-      }
+  function factsOf(record, { wasThere, passingStyle }) {
+    const { type, target, attributeName, addedNodes, removedNodes } = record;
+    const element2 = target instanceof window.Element ? target : target.parentElement;
+    const facts = { inLayer: false, layerNodeGone: false, ignored: false, noChange: false, groupId: null, inText: null, childList: type === "childList", nodes: [], boardArrival: false, restyling: false };
+    if (element2?.closest(`#${HALO_LAYER_ID}`)) {
+      facts.inLayer = true;
+      facts.layerNodeGone = [...removedNodes].some(wasThere);
+      return facts;
     }
-    if (styled && isRestyled()) return wholeBoard();
-    return plan;
+    if (!element2 || element2.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) return { ...facts, ignored: true };
+    const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
+    if (type === "childList" && changed.length === 0) return { ...facts, noChange: true };
+    const group = element2.closest(HALO_GROUP_SELECTOR);
+    if (group) {
+      facts.groupId = group.id;
+      facts.inText = element2.closest("text");
+      if (!facts.inText && type === "childList") {
+        facts.nodes = [...addedNodes, ...removedNodes].filter((node) => node instanceof window.Element).map((node) => {
+          const added = (
+            /** @type {Element} */
+            node
+          );
+          return { isShape: HALO_MIXED_GROUPS.includes(group.id) && (added.matches(MIXED_SHAPE_SELECTOR) || added.querySelector(MIXED_SHAPE_SELECTOR) !== null), texts: added.matches("text") ? [added] : [...added.querySelectorAll("text")] };
+        });
+      }
+    } else {
+      facts.boardArrival = changed.some((node) => element2.id === "svgrenderer" && holdsHaloGroup(node) || node instanceof window.Element && (node.id === "svgrenderer" || node.querySelector("#svgrenderer")));
+      facts.restyling = element2.closest("head") !== null || type !== "childList" && (element2.id === "svgrenderer" || element2 === document.body || element2 === document.documentElement) || changed.some((node) => node instanceof window.Element && node.matches("style, link"));
+    }
+    return facts;
   }
+  function* changesOfRecords(records) {
+    const picture = pictureWork(records);
+    for (const record of records) {
+      if (!picture.putBack(record)) yield* changesOf(factsOf(record, picture));
+    }
+  }
+  var haloPlanOf = (records) => planOf(changesOfRecords(records), isRestyled);
   var haloWatches = [];
   var watchedBoard = null;
   var isWatchingHalo = () => haloWatches.length > 0;
@@ -15612,6 +15640,12 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     haloWatches = [];
     watchedBoard = null;
   };
+  function showHalo(options, digitHalo) {
+    const wanted = digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options;
+    writeStyle(UI_TWEAKS_HALO_STYLE_ID, buildHaloCss(wanted));
+    const on = Boolean(wanted[MARK_HALO]);
+    if (on !== isWatchingHalo() || digitHalo.off) watchHaloCopies(on, digitHalo);
+  }
   function watchHaloCopies(on, digitHalo) {
     stopHaloWatches();
     haloCopies.clear();
@@ -15814,33 +15848,23 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     }
     let recentreBoard = () => {
     };
-    function writeBoardStyle(shown = options) {
-      const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown;
-      writeStyle(UI_TWEAKS_STYLE_ID, buildBoardCss(wanted));
-      writeStyle(UI_TWEAKS_HALO_STYLE_ID, buildHaloCss(wanted));
-    }
-    function setHaloCopies(wanted) {
-      if (wanted === isWatchingHalo()) return;
-      watchHaloCopies(wanted, digitHalo);
+    function showBoard(shown = options) {
+      writeStyle(UI_TWEAKS_STYLE_ID, buildBoardCss(shown));
+      showHalo(shown, digitHalo);
     }
     function previewSizes(draft) {
       const shown = { ...options };
       for (const name of SIZE_NAMES) shown[name] = draft[name];
-      writeBoardStyle(shown);
-      setHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off);
+      showBoard(shown);
     }
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
       options = next;
       if (rightDragTurnedOn) recentreBoard();
-      writeBoardStyle();
-      setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off);
+      showBoard();
       applyLetterKeys(next);
     }
-    digitHalo.onSkip(() => {
-      writeBoardStyle();
-      watchHaloCopies(false, digitHalo);
-    });
+    digitHalo.onSkip(() => showBoard());
     const dialogs = guard.dialogsFor(settingsEntry);
     const savedOptionsStore = guard.storeFor(saved);
     function openDialog3() {

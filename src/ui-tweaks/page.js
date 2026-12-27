@@ -5,14 +5,14 @@ import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { settingsDraft } from '../../lib/settings-draft.js'
-import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
-import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, optionsTable, DEFAULT_OPTIONS, readOptions } from './options.js'
+import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
+import { SIZE_NAMES, sizeText, OPTION_ROWS, optionsTable, DEFAULT_OPTIONS, readOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette } from './color-pages.js'
-import { buildBoardCss, buildHaloCss } from './board-css.js'
-import { watchHaloCopies, isWatchingHalo } from './halo.js'
+import { buildBoardCss } from './board-css.js'
+import { showHalo } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
 import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, dialogBody } from './dialog-rows.js'
 
@@ -129,17 +129,10 @@ export function runPage (guard, { version: scriptVersion }) {
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
 
-  // With the halo's copies off, SudokuPad's own outline stays on the text.
-  function writeBoardStyle (shown = options) {
-    const wanted = digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown
-    writeStyle(STYLE_ID, buildBoardCss(wanted))
-    writeStyle(HALO_STYLE_ID, buildHaloCss(wanted))
-  }
-
-  /** @param {boolean} wanted */
-  function setHaloCopies (wanted) {
-    if (wanted === isWatchingHalo()) return
-    watchHaloCopies(wanted, digitHalo)
+  // The board's rules, then the halo, which writes its own rule before its copies. With the halo off, SudokuPad's own outline stays on the text.
+  function showBoard (shown = options) {
+    writeStyle(STYLE_ID, buildBoardCss(shown))
+    showHalo(shown, digitHalo)
   }
 
   // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes.
@@ -148,9 +141,7 @@ export function runPage (guard, { version: scriptVersion }) {
     const shown = { ...options }
     for (const name of SIZE_NAMES) shown[name] = draft[name]
     // The copies come and go with Off; a size or strength is a style rule alone, so a drag does not redraw them.
-    // The style comes first: copies made before SudokuPad's own stroke is off would keep it.
-    writeBoardStyle(shown)
-    setHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off)
+    showBoard(shown)
   }
 
   /** @param {Options} next */
@@ -158,15 +149,11 @@ export function runPage (guard, { version: scriptVersion }) {
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
     if (rightDragTurnedOn) recentreBoard()
-    writeBoardStyle()
-    setHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off)
+    showBoard()
     applyLetterKeys(next)
   }
 
-  digitHalo.onSkip(() => {
-    writeBoardStyle()
-    watchHaloCopies(false, digitHalo)
-  })
+  digitHalo.onSkip(() => showBoard())
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
   const savedOptionsStore = guard.storeFor(saved)
