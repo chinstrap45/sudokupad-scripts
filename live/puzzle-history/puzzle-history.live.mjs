@@ -1249,7 +1249,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await saveAndCopy(p)
     assert.deepEqual(await Promise.all(['first', 'second'].map((name) => copiedReplay(p, name))), copies)
     // The list again: the puzzle in play is loaded once more, now with a save made under its bar.
-    await loadInPlace(p, ids.first)
+    await loadInPlace(p)
     await assertBarFor(p, 'history-first')
     await pressRestore(p)
     await shows(p, 3, ['mine'])
