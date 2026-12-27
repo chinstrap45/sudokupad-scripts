@@ -22,7 +22,7 @@ describe('attacks on input', { concurrency: false }, () => {
   const selectedCells = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`))
   const clipboard = () => p.evaluate(() => navigator.clipboard.readText())
 
-  it('attack 69: Ctrl+wheel, the wheel and a middle click in the middle of a pen line and of a note move leave a whole line and a whole note, and the next drag works', chromiumOnly('headless Chromium does not zoom the page on Ctrl+wheel; Firefox does, and the zoom outlives the test'), async () => {
+  it('attack 69: Ctrl+wheel, the wheel and a middle click in the middle of a pen line and of a note move leave a whole line and a whole note, and the next drag works', async () => {
     // SudokuPad's own pen line behaves the same without these scripts: a middle click ends the line there.
     const interruptions = [
       ['the wheel', () => p.mouse.wheel(0, 300), true],

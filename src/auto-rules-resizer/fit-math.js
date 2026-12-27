@@ -142,11 +142,15 @@ function clampDrag (box, { pane, column, boardRight, viewport }) {
   }
 }
 
+// A drag that a pane at full height cannot follow down is cut to the fraction of a px the window has left: that is no change of height, or a sideways drag that drifts would grow the text.
+/** @param {Drag} box */
+const changesHeight = (box) => box.h < 0 || box.h >= 1
+
 /** @param {{ width: number, room: number, box: Drag, scale: number }} pane */
 function draggedPane ({ width, room, box, scale }) {
   return {
     width: box.w ? Math.max(Math.min(RULES_MIN.width, width), width + box.w / scale) : width,
-    room: box.h ? Math.max(Math.min(RULES_MIN.height, room), room + box.h / scale) : room
+    room: changesHeight(box) ? Math.max(Math.min(RULES_MIN.height, room), room + box.h / scale) : room
   }
 }
 
@@ -154,4 +158,4 @@ function draggedPane ({ width, room, box, scale }) {
 /** @param {{ width: number, height: number }} gameRect */
 const isLandscape = (gameRect) => gameRect.width > gameRect.height
 
-export { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, fontEndsAt, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, draggedPane, isLandscape }
+export { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, fontEndsAt, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, changesHeight, draggedPane, isLandscape }

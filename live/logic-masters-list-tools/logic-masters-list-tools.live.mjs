@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { PICTURE_CONTEXT } from '../page.mjs'
 import { useBrowser } from '../session.mjs'
+import { DEFAULT_KEY } from '../../src/logic-masters-list-tools/lists.js'
 
 const SOURCE = readFileSync(new URL('../../logic-masters-list-tools.user.js', import.meta.url), 'utf8')
 const HOST = 'logic-masters.de'
@@ -89,10 +90,13 @@ const openMenu = async (page) => { await page.click('#lm-list-tools-menu-button'
 const entry = (page, text) => page.locator('#lm-list-tools-menu .lm-list-tools-random', { hasText: text })
 const main = (page) => page.locator('#lm-list-tools-button')
 const addItem = (page) => page.locator('#lm-list-tools-menu .lm-list-tools-add')
-const saveSearch = async (page, name) => {
+const nameSearch = async (page, name) => {
   await openMenu(page)
   await addItem(page).locator('button', { hasText: '+ Add this search' }).click()
   await addItem(page).locator('input').fill(name)
+}
+const saveSearch = async (page, name) => {
+  await nameSearch(page, name)
   await addItem(page).locator('input').press('Enter')
 }
 const openManage = async (page) => { await openMenu(page); await page.click('#lm-list-tools-menu .lm-list-tools-manage') }
@@ -526,6 +530,85 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move down' && document.activeElement.closest('.lm-list-tools-row')?.previousElementSibling)
     assert.deepEqual(await focused(), [1, 'Move down'], 'a row moved into the middle keeps the focus on the same arrow, and Move up is not the first enabled')
+  })
+
+  // A pick writes the default list and asks for its overview within the key press, so what it did shows as soon as the press is over.
+  // A focus the script moves in a timer has landed once this returns: a player's next press comes later than that.
+  const afterTimers = (page) => page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
+  const holdEnter = async (page) => {
+    for (let press = 0; press < 4; press++) {
+      await page.keyboard.down('Enter') // Playwright sends every one after the first as a repeat
+      await afterTimers(page)
+    }
+    await page.keyboard.up('Enter')
+  }
+  const saveThenPress = async (page, key) => {
+    await saveSearch(page, 'Played')
+    await afterTimers(page)
+    await page.keyboard.press(key)
+  }
+  for (const [how, press] of /** @type {[how: string, press: (page: import('playwright').Page) => Promise<unknown>][]} */ ([
+    ['a second Enter after a search is saved', (page) => saveThenPress(page, 'Enter')],
+    ['Space after a search is saved', (page) => saveThenPress(page, 'Space')],
+    ['Enter held on the name field', async (page) => { await nameSearch(page, 'Played'); await holdEnter(page) }],
+    ['Enter held on the Lists button', async (page) => { await page.focus('#lm-list-tools-menu-button'); await holdEnter(page) }],
+    ['Enter held on Done', async (page) => { await openManage(page); await page.focus('#lm-list-tools-done'); await holdEnter(page) }]
+  ])) {
+    it(`${how} opens no puzzle and leaves the default list alone`, async () => {
+      const { page, hits, errors } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
+      await visit(page, SEARCH)
+      await press(page)
+      assert.equal(await page.evaluate((key) => window.localStorage.getItem(key), DEFAULT_KEY), null)
+      assert.deepEqual(hits.overviews, [])
+      assert.equal(new URL(page.url()).pathname, `${PORTAL}Suche/erweitert.php`)
+      assert.equal(await page.isVisible('#lm-list-tools-menu'), true)
+      assert.deepEqual(errors, [])
+    })
+  }
+
+  it('Enter held on "+ Add this search" opens the name field and submits nothing', async () => {
+    const { page } = await session()
+    await visit(page, SEARCH)
+    await openMenu(page)
+    await addItem(page).locator('button').focus()
+    await holdEnter(page)
+    assert.equal(await addItem(page).locator('input').count(), 1)
+    assert.equal(await addItem(page).locator('.lm-lt-hint').textContent(), '')
+  })
+
+  it('Enter held in the Manage dialog adds a list once, from a field or from Add, and moves a row once', async () => {
+    const { page } = await session()
+    await openManage(page)
+    const failure = page.locator('#lm-list-tools-failure')
+    for (const [name, address, held] of [['Field', EASY_SEARCH, '#lm-list-tools-new-link'], ['Button', `${EASY_SEARCH}0`, '#lm-list-tools-new-add']]) {
+      await page.fill('#lm-list-tools-new-name', name)
+      await page.fill('#lm-list-tools-new-link', `https://${HOST}${address}`)
+      await page.focus(held)
+      await holdEnter(page)
+      assert.equal(await failure.textContent(), '', name)
+    }
+    assert.deepEqual(await rowNames(page), ['Observation list', 'Field', 'Button'])
+    await rows(page).nth(1).locator('button[title="Move up"]').focus()
+    await holdEnter(page)
+    assert.deepEqual(await rowNames(page), ['Field', 'Observation list', 'Button'])
+  })
+
+  it('after a search is saved, ArrowDown goes to the first item, ArrowUp to the last, and Escape closes the menu', async () => {
+    const { page } = await session()
+    // Each save needs a search of its own: one already saved cannot be added.
+    const saveThen = async (key, search) => {
+      await visit(page, SEARCH)
+      await page.evaluate((href) => document.querySelector('.rp_permalink a').setAttribute('href', href), search)
+      await saveSearch(page, key)
+      await page.keyboard.press(key)
+    }
+    await saveThen('ArrowDown', SEARCH)
+    assert.equal(await focused(page), 'Observation list')
+    await saveThen('ArrowUp', EASY_SEARCH)
+    assert.equal(await focused(page), 'Manage lists...')
+    await saveThen('Escape', `${EASY_SEARCH}0`)
+    assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'lm-list-tools-menu-button')
   })
 
   it('a puzzle the script did not open has no Next and no Ignore, even when it opened another one in this tab', async () => {

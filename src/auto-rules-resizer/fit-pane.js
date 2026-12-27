@@ -1,4 +1,4 @@
-import { EDGE_PX, autoPaneFit, autoFontPx, offsetFontPx, fontEndsAt, rulesRoom, rulesWidth, clampDrag, draggedPane } from './fit-math.js'
+import { EDGE_PX, autoPaneFit, autoFontPx, offsetFontPx, fontEndsAt, rulesRoom, rulesWidth, clampDrag, changesHeight, draggedPane } from './fit-math.js'
 import { noLimits } from './limits.js'
 
 /** @typedef {import('./fit-math.js').Size} Size */
@@ -169,8 +169,9 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
   }
   // A drag adds to the fitted pane's height: a drag that started from SudokuPad's own height would shrink a pane the fit had grown.
   // The text's own size is read in the box with the text at its automatic size, whatever the A buttons picked, so the drag asks of the text what it asks with no A press.
-  const dragging = Boolean(applied.w || applied.h)
-  const sideways = Boolean(applied.w && !applied.h)
+  const heightDragged = changesHeight(applied)
+  const dragging = Boolean(applied.w || heightDragged)
+  const sideways = Boolean(applied.w && !heightDragged)
   const autoFontUndragged = fontPx - appliedOffset
   const startRoom = dragging ? rules.offsetHeight : autoRoom
   let autoRoomHeight = startRoom

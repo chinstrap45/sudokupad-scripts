@@ -1497,10 +1497,11 @@ ${stack}`;
       y
     };
   }
+  var changesHeight = (box) => box.h < 0 || box.h >= 1;
   function draggedPane({ width, room, box, scale }) {
     return {
       width: box.w ? Math.max(Math.min(RULES_MIN.width, width), width + box.w / scale) : width,
-      room: box.h ? Math.max(Math.min(RULES_MIN.height, room), room + box.h / scale) : room
+      room: changesHeight(box) ? Math.max(Math.min(RULES_MIN.height, room), room + box.h / scale) : room
     };
   }
   var isLandscape = (gameRect) => gameRect.width > gameRect.height;
@@ -1631,8 +1632,9 @@ ${stack}`;
       controls.style.translate = lift ? `0px ${-lift}px` : "";
       setPaneWidth(rules, width, natural);
     }
-    const dragging = Boolean(applied.w || applied.h);
-    const sideways = Boolean(applied.w && !applied.h);
+    const heightDragged = changesHeight(applied);
+    const dragging = Boolean(applied.w || heightDragged);
+    const sideways = Boolean(applied.w && !heightDragged);
     const autoFontUndragged = fontPx - appliedOffset;
     const startRoom = dragging ? rules.offsetHeight : autoRoom;
     let autoRoomHeight = startRoom;

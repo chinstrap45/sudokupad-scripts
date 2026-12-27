@@ -94,6 +94,14 @@ function relabelMain () {
   if (main && !main.disabled) main.textContent = mainLabel()
 }
 
+// An Enter still held when the focus moves goes on repeating on whatever has the focus then, so in the menu and in the dialog only its first press counts.
+/** @param {KeyboardEvent} event */
+const pressesEnter = (event) => event.key === 'Enter' && !event.repeat
+/** @param {KeyboardEvent} event */
+function ignoreHeldEnter (event) {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault()
+}
+
 /** @param {HTMLElement} menu */
 function addSlot (menu) {
   const slot = element('div', { className: 'lm-list-tools-add' })
@@ -132,11 +140,11 @@ function addSlot (menu) {
       }
       if (!menuBusy(menu)) fillMenu(menu)
       else slot.replaceWith(addSlot(menu))
-      // The field or button that had the focus is gone. Later than the key press: Enter on a button that has the focus by then would click it.
-      setTimeout(() => menuItems(menu)[0]?.focus(), 0)
+      // The field or button that had the focus is gone. The menu itself takes it, not a list: a second Enter or Space would pick that list.
+      menu.focus()
     }
     save.addEventListener('click', submit)
-    name.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
+    name.addEventListener('keydown', (event) => { if (pressesEnter(event)) submit() })
     slot.replaceChildren(element('div', { className: 'lm-lt-row' }, name, save), failure)
     name.focus()
   })
@@ -196,10 +204,12 @@ const menuItems = (menu) => /** @type {HTMLButtonElement[]} */ ([...menu.querySe
 function moveFocus (event, menu) {
   const step = /** @type {Record<string, number>} */ ({ ArrowDown: 1, ArrowUp: -1 })[event.key]
   const items = menuItems(menu)
+  const onMenu = event.target === menu
   const at = items.indexOf(/** @type {HTMLButtonElement} */ (event.target))
-  if (!step || at < 0) return
+  if (!step || !items.length || (at < 0 && !onMenu)) return
   event.preventDefault() // the page would scroll
-  items[wrapIndex(at, step, items.length)].focus()
+  const next = onMenu ? (step > 0 ? 0 : items.length - 1) : wrapIndex(at, step, items.length)
+  items[next].focus()
 }
 
 // A native modal: Tab stays inside and the page behind is inert. On close the focus goes back to the Lists button: the Manage item that opened it is hidden by then.
@@ -267,7 +277,7 @@ function openManageDialog () {
     const arrows = /** @type {HTMLButtonElement[]} */ ([...moved.querySelectorAll('button[aria-label^="Move"]')])
     const same = arrows.find((button) => button.getAttribute('aria-label') === keep.title)
     const wanted = same && !same.disabled ? same : arrows.find((button) => !button.disabled)
-    setTimeout(() => wanted?.focus(), 0) // later than the key press, as in the menu
+    setTimeout(() => wanted?.focus(), 0) // later than the key press: Enter on a button that has the focus by then would click it
   }
 
   const newName = element('input', { type: 'text', className: 'lm-lt-input', id: 'lm-list-tools-new-name', placeholder: 'Name' })
@@ -284,7 +294,7 @@ function openManageDialog () {
     fillRows()
   }
   add.addEventListener('click', submit)
-  for (const input of [newName, newLink]) input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
+  for (const input of [newName, newLink]) input.addEventListener('keydown', (event) => { if (pressesEnter(event)) submit() })
 
   const done = makeButton('Done', 'lm-list-tools-done', 'lm-lt-primary')
   const box = element('dialog', { id: 'lm-list-tools-dialog', className: 'lm-lt-box lm-lt-dialog' },
@@ -318,6 +328,7 @@ function openManageDialog () {
     box.close()
     finish()
   }
+  box.addEventListener('keydown', ignoreHeldEnter)
   box.addEventListener('cancel', (event) => { event.preventDefault(); close() }) // Escape
   // A browser closes a dialog that gets a second Escape with no click between without asking, so that one is only cleaned up after.
   box.addEventListener('close', finish)
@@ -361,6 +372,7 @@ export function addCornerMenu () {
   corner.style.cssText = `position: fixed; right: ${CORNER_MARGIN_PX}px; bottom: ${CORNER_MARGIN_PX}px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: ${CORNER_GAP_PX}px;`
   const menu = element('div', { id: 'lm-list-tools-menu', className: 'lm-lt-box' })
   menu.style.cssText = 'width: 230px; max-height: calc(100vh - 110px);'
+  menu.tabIndex = -1
 
   const main = makeButton(mainLabel(), 'lm-list-tools-button')
   main.style.borderRadius = '5px 0 0 5px'
@@ -398,6 +410,7 @@ export function addCornerMenu () {
     if (event.storageArea === localStorage && (event.key === null || event.key === DEFAULT_KEY || event.key === RANDOMS_KEY)) relabelMain()
   })
   menu.addEventListener('keydown', (event) => moveFocus(event, menu))
+  menu.addEventListener('keydown', ignoreHeldEnter)
   menu.addEventListener('lm-close', () => show(false))
   // Both on the way down, so a page handler that stops the event does not keep the menu open.
   document.addEventListener('keydown', (event) => {
