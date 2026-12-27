@@ -41,7 +41,6 @@ interface Window {
   __change: () => void
   firstRowHeights: number[]
   __added: string[]
-  __backAt: number
   __clicks: string[]
   __closes: number
   __boardStyleReads: number
@@ -64,7 +63,6 @@ interface Window {
   __keptWatcher: MutationObserver
   __keptWrites: number
   __keydowns: boolean[]
-  __lastNudgeAt: number
   __leakedMousedowns: number
   __lookups: number
   __maxWritesPerFrame: number
@@ -80,7 +78,6 @@ interface Window {
   __palette: any
   __pickerAnimations: Promise<any>
   __pointer: number[]
-  __press: { down?: number, up?: number }
   __pressLog: Array<[type: string, button: number, defaultPrevented: boolean]>
   __pressLogged: boolean
   __presses: Array<[type: string, button: number, defaultPrevented: boolean]>
@@ -88,7 +85,6 @@ interface Window {
   __recordMenu: (defaultPrevented: boolean) => void
   __refits: number
   __swatchClicks: number
-  __release: { lastMove?: number, up?: number }
   __releases: number
   __replay: any
   __rightLog: Array<[type: string, button: number, defaultPrevented: boolean]>

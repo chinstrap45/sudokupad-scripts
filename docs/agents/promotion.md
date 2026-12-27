@@ -6,6 +6,13 @@ with a prod branch shares.
 Here work lands on `dev`, and `main` is prod, which every installed copy and the homepage read (`GLOSSARY.md` § Shared: dev,
 prod, promotion; spec #1529). The push to `main` starts the Pages deploy.
 
+**When, and what holds one** (Chris, 2026-12-27):
+- **Every 3 days**: when `dev` holds a change to a script's built file and `main` last moved 3 days ago or more, start a promotion without being asked
+  (`git log -1 --format=%cr origin/main`; `git diff --stat origin/main origin/dev -- '*.user.js'`). Chris still approves the changelog lines and gives the word for the push.
+- **One version**: name the `dev` commit when the promotion starts. From then until the push only fixes for that promotion are merged into `dev`; other work waits on its branch.
+- **Only a new problem holds it**: a problem the released version has too gets a ticket for the next promotion, whoever finds it. A new one that loses a player's work
+  stops the promotion; any other new one is Chris's call.
+
 **A green full run, before the walk-through** (Chris, 2026-12-27, #2253): a green run of `.github/workflows/watch.yml` on the commit to promote is enough. Name to Chris the checks that needed a second run
 in it: the run's page lists them under "Passed the second time".
 
@@ -20,7 +27,7 @@ changelog, on `dev` just before the push, run `git fetch origin main && npm run 
 made by `build-site.js` from `dev`'s full history (`docs/agents/site.md`).
 
 **The player trial, before the walk-through** (Chris, 2026-12-24): run `docs/agents/player-trial.md` on each script whose behavior this promotion changes,
-and show Chris the confirmed problems with what the promotion ships. Chris decides whether one holds the promotion.
+compare each confirmed problem with the released version, and show Chris the list with what the promotion ships. What holds the promotion: "When, and what holds one" above.
 
 **The large puzzle timing, before the walk-through**, when the promotion touches a script's drawing or Large Puzzle Tools: `docs/agents/large-puzzle-timing.md`.
 It takes over Chris's screen, so ask for it early.

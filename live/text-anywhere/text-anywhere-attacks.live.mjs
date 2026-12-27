@@ -206,7 +206,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     await typeText(p, OTHER, 'first')
     await clickAt(p, SPOT)
     await p.keyboard.type('typed')
-    await p.evaluate(() => /** @type {any} */ (Framework.app).undo())
+    await p.evaluate(() => Framework.app.act({ type: 'undo' }))
     assert.deepEqual(await settle(shown, ['typed']), ['typed'], 'the Undo took the first note back, and the typing stays')
     await noOpenBox()
     assert.deepEqual(await settle(savedTexts, ['typed']), ['typed'])

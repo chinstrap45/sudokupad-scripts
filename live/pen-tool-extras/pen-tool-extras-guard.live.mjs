@@ -337,6 +337,8 @@ describe('the pulldown is missing at one look of the panel check only', { concur
   after(async () => { await context.close() })
 
   it('the step stays on and the panel keeps its buttons', async () => {
+    // A look still due from the opening would be the first miss, and the next one would come before the pulldown is back.
+    await sleep(PANEL_CHECK_MS)
     await p.evaluate(async (ms) => {
       const box = document.querySelector('.tool-pen .penlinemode')
       const parent = box.parentNode
