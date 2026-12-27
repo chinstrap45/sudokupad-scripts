@@ -20,7 +20,7 @@ export function createSession (guard, { version }) {
   const modeListeners = []
   // The colors a restored coloring put on each given, by cell index: turning coloring off or changing the cell profile takes them off that given only.
   const restoredOn = new Map()
-  // The profile this page colors with, kept apart from the saved pick: a pick made in another tab leaves it, and an Undo that brings back another profile's colors moves it without saving.
+  // The profile this page colors with, kept apart from the saved pick: a pick made in another tab leaves it, and a board in another profile's colors, brought back by an Undo or opened with moves to redo, moves it without saving.
   /** @type {import('./types.js').Profile | null} */
   let pageProfile = null
   /** @param {ProfileState} state */
@@ -62,7 +62,7 @@ export function createSession (guard, { version }) {
       const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name)
       return index < 0 ? state : setActive(state, index)
     },
-    // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick at load, or the one an Undo brought back.
+    // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick as a puzzle opens, or the one the board is colored with.
     /** @param {number} [index] */
     holdProfile (index) {
       const state = stateFromStored(savedData)

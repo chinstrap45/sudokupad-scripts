@@ -5,61 +5,42 @@ const assert = require('node:assert/strict')
 const { withScript } = require('./unit-start.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 const { pageStandIn } = require('./page-stand-in.js')
+const { mockApp } = require('./auto-color-cells-board.js')
 
 // Digit 1 takes key 6 (the preloaded Low/5/High) and 9 key q.
 const LOW = '6'
 const HIGH = 'q'
 
-// A board of one row of givens, with SudokuPad's stacks and events, that the real script colors.
-function fakeSudokuPad ({ mode = { on: true } } = {}) {
+// `mockApp`'s board with SudokuPad's stacks and events, as the real script meets them with coloring on. An action goes on both stacks and empties the redo stack.
+function fakeSudokuPad () {
+  const app = mockApp([])
+  const { puzzle, handlers: appHandlers, act } = app
   const handlers = {}
-  const appHandlers = {}
-  const saved = { ColorByDigit_ticks: mode }
   const saves = []
-  const acted = []
-  const listen = (map) => (type, fn) => { (map[type] ??= []).push(fn) }
+  const on = (type, fn) => { (handlers[type] ??= []).push(fn) }
   const fire = (map, type) => [...(map[type] ?? [])].forEach((fn) => fn(type))
-  const puzzle = {
-    cells: [],
-    selectedCells: [],
-    undoStack: [],
-    redoStack: [],
-    replayStack: [],
+  Object.assign(puzzle, {
     stateStack: [],
     createState: () => ({ actions: 0 }),
-    logReplayAct (act) { puzzle.replayStack.push(`${act}/0`); puzzle.saveProgress() },
+    logReplayAct (entry) { puzzle.replayStack.push(`${entry}/0`); puzzle.saveProgress() },
     replayPlay: () => {},
     saveProgress: (force) => { saves.push(force) },
-    isCompleted: () => false,
-    on: listen(handlers),
-    addEventListener: listen(handlers),
+    on,
+    addEventListener: on,
     removeEventListener: (type, fn) => { handlers[type] = handlers[type].filter((each) => each !== fn) }
-  }
-  const app = {
-    puzzle,
-    /** @param {{ type: string, arg?: string }} action */
-    act ({ type, arg }) {
-      if (type === 'undo' || type === 'redo') return
-      acted.push(type)
-      for (const cell of puzzle.selectedCells) {
-        if (type === 'colour') cell.colours = cell.colours.includes(arg) ? cell.colours.filter((key) => key !== arg) : [...cell.colours, arg]
-        if (type === 'clear') cell.colours = []
-      }
-      puzzle.redoStack.length = 0
-      puzzle.undoStack.push(`${type}:${arg}`)
-      puzzle.logReplayAct(`${type}:${arg}`)
-    },
-    check: () => [],
-    select: (cells) => { puzzle.selectedCells.push(...cells) },
-    deselect: () => { puzzle.selectedCells.length = 0 },
-    on: listen(appHandlers),
-    refreshControls: () => {}
+  })
+  app.act = (action) => {
+    if (action.type === 'undo') return
+    act(action)
+    puzzle.redoStack.length = 0
+    puzzle.undoStack.push(app.calls.at(-1))
+    puzzle.logReplayAct(app.calls.at(-1))
   }
   const Framework = {
     getApp: () => Promise.resolve(app),
-    getData: (key) => saved[key] ?? null,
-    setData (key, value) { saved[key] = value },
-    removeData (key) { delete saved[key] },
+    getData: (key) => (key === 'ColorByDigit_ticks' ? { on: true } : null),
+    setData () {},
+    removeData () {},
     addControlButton () {},
     addSetting () {},
     showDialog () {},
@@ -70,16 +51,13 @@ function fakeSudokuPad ({ mode = { on: true } } = {}) {
     app,
     puzzle,
     saves,
-    acted,
-    saved,
     restart: () => fire(appHandlers, 'restarted'),
     progressLoaded: () => fire(handlers, 'progressloaded'),
-    // SudokuPad builds the new board and says 'loaded', plays the saved progress, then says 'progressloaded'.
-    open (givens, { colours = givens.map(() => []), undo = [], redo = [], replay = [] } = {}) {
-      puzzle.cells = givens.map((given, col) => ({ row: 0, col, given, value: '', colours: [], propVisible: () => false, propGet: () => [] }))
+    // SudokuPad builds the new board and says 'loaded', plays the saved progress, then says 'progressloaded'. A '' among the givens is an empty cell.
+    open (givens, { undo = [], redo = [], replay = [] } = {}) {
+      puzzle.cells = mockApp(givens.map((given) => ({ given }))).puzzle.cells
       for (const stack of [puzzle.undoStack, puzzle.redoStack, puzzle.replayStack]) stack.length = 0
       fire(handlers, 'loaded')
-      puzzle.cells.forEach((cell, i) => { cell.colours = colours[i] })
       puzzle.undoStack.push(...undo)
       puzzle.redoStack.push(...redo)
       puzzle.replayStack.push(...replay)
@@ -128,7 +106,10 @@ test('a board loaded twice keeps its coloring outside undo, and the first move p
     page.progressLoaded()
     assert.deepEqual(page.puzzle.undoStack, [])
     page.app.act({ type: 'value', arg: '4' })
-    assert.deepEqual(page.puzzle.undoStack.filter((act) => /^colour/.test(act)), [`colour:${LOW}`, `colour:${HIGH}`])
+    const coloring = [`colour:${LOW}`, `colour:${HIGH}`]
+    assert.deepEqual(page.puzzle.undoStack.filter((act) => /^colour/.test(act)), coloring)
+    // The replay matches it, or a reload would play every Redo one step off (#2031).
+    assert.deepEqual(page.puzzle.replayStack.filter((act) => /^colour/.test(act)), coloring.map((act) => `${act}/0`))
   })
 })
 
@@ -141,6 +122,17 @@ test('a puzzle opened with moves to redo is not recolored, and Redo keeps them a
   })
 })
 
+// The next digit's color tells the mode in force.
+test('a puzzle with no digits, opened with moves to redo, keeps the saved mode', () => {
+  const page = fakeSudokuPad()
+  return page.run(() => {
+    page.open([''], { redo: ['value:4'], replay: ['vl:4/0', 'ud/0'] })
+    page.app.select(page.puzzle.cells)
+    page.app.act({ type: 'value', arg: '1' })
+    assert.deepEqual(page.colours(), [[LOW]])
+  })
+})
+
 test('a puzzle opened with only selections to redo is colored', () => {
   const page = fakeSudokuPad()
   return page.run(() => {
@@ -149,23 +141,38 @@ test('a puzzle opened with only selections to redo is colored', () => {
   })
 })
 
+const undoPastRestart = (page) => {
+  page.app.preRestartSavedProgress = { replay: 'kept' }
+  page.puzzle.undoStack.length = 0
+  page.restart()
+  page.puzzle.undoStack.length = 0
+  page.app.act({ type: 'undo' })
+}
+
 test('the board an Undo past a Restart loads is not colored as a puzzle opened, in a group of its own', () => {
   const page = fakeSudokuPad()
   return page.run(() => {
     page.open(['1', '9'])
-    page.app.preRestartSavedProgress = { replay: 'kept' }
-    page.puzzle.undoStack.length = 0
-    page.restart()
-    page.puzzle.undoStack.length = 0
-    page.app.act({ type: 'undo' })
+    undoPastRestart(page)
     // The board from before the Restart, ending in the Restart's clears.
     page.puzzle.cells.forEach((cell) => { cell.colours = [] })
     page.puzzle.undoStack.push('groupstart', 'clear:0', 'groupend')
     page.puzzle.replayStack.push('gs/0', 'cl:0/0', 'ge/0')
-    page.acted.length = 0
+    page.app.calls.length = 0
     page.progressLoaded()
     assert.deepEqual(page.colours(), [[LOW], [HIGH]])
-    assert.deepEqual(page.acted.filter((type) => /^group/.test(type)), [])
+    assert.deepEqual(page.app.calls.filter((call) => /^group/.test(call)), [])
     assert.equal(page.puzzle.undoStack.at(-1), 'groupend', 'the coloring joins the clears\' step')
+  })
+})
+
+test('a puzzle that loads in place of the board an Undo past a Restart asked for is colored as any puzzle opened', () => {
+  const page = fakeSudokuPad()
+  return page.run(() => {
+    page.open(['1', '9'])
+    undoPastRestart(page)
+    page.open(['9', '9'])
+    assert.deepEqual(page.colours(), [[HIGH], [HIGH]])
+    assert.deepEqual(page.puzzle.undoStack, [])
   })
 })

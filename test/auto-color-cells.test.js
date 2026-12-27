@@ -13,6 +13,7 @@ const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
+const { mockApp } = require('./auto-color-cells-board.js')
 
 const readPaste = (text) => pastedSettings(text, READERS)
 
@@ -959,46 +960,6 @@ test('entry point: a Framework without getApp turns off the features that need a
     assert.deepEqual(calls, ['setting'])
   })
 })
-
-// SudokuPad's color toggle adds the key to the cells that lack it unless every cell holds it, then takes it off them. With Multi-color off
-// (Cell.toggleColour, `single`) a cell that holds two colors, or not the key, is cleared first.
-function mockApp (cellDefs, { single = false } = {}) {
-  const calls = []
-  const cells = cellDefs.map((def, i) => {
-    const cell = { row: 0, col: i, given: def.given || '', value: def.value || '', colours: [...(def.colours || [])] }
-    cell.propVisible = (tool) => (tool === 'normal' ? !def.given : true)
-    cell.propGet = () => [...(def.centre || [])]
-    return cell
-  })
-  const puzzle = { cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => {}, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} }
-  const app = {
-    puzzle,
-    calls,
-    act (action) {
-      calls.push(action.type + (action.arg === undefined ? '' : ':' + action.arg))
-      const sel = puzzle.selectedCells
-      if (action.type === 'groupstart') puzzle.inGroup = true
-      if (action.type === 'groupend') puzzle.inGroup = false
-      if (action.type === 'value') sel.forEach((c) => { c.value = c.value === action.arg ? '' : action.arg })
-      if (action.type === 'clear') sel.forEach((c) => { if (action.arg === 'colour') c.colours = []; else c.value = '' })
-      if (action.type === 'colour') {
-        const key = action.arg
-        const all = sel.every((c) => c.colours.includes(key))
-        sel.filter((c) => all || !c.colours.includes(key)).forEach((c) => {
-          if (single && (c.colours.length > 1 || !c.colours.includes(key))) c.colours = []
-          c.colours = c.colours.includes(key) ? c.colours.filter((k) => k !== key) : [...c.colours, key]
-        })
-      }
-    },
-    check: () => [],
-    select (list) { puzzle.selectedCells = [...[].concat(list)] },
-    deselect () { puzzle.selectedCells = [] },
-    on: (name, fn) => { (app.handlers[name] ||= []).push(fn) },
-    handlers: {},
-    refreshControls: () => {}
-  }
-  return app
-}
 
 const startedWith = (app, fn, stored = {}) => startedOn({ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 }, ...stored }, fn, app)
 
@@ -1970,6 +1931,22 @@ test('createModeHistory: a new step or forgetRedo drops the steps that could hav
   history.undo(0)
   history.record(4, OFF, BOTH, IN_FORCE)
   assert.equal(history.redo(99), undefined)
+})
+
+test('createModeHistory: forget leaves no step to undo, to redo or to bring back past a Restart', () => {
+  const history = createModeHistory()
+  history.record(3, CELL, DIGIT, IN_FORCE)
+  history.forget()
+  assert.equal(history.undo(0), undefined)
+  history.record(3, CELL, DIGIT, IN_FORCE)
+  history.undo(0)
+  history.forget()
+  assert.equal(history.redo(3), undefined)
+  history.record(3, CELL, DIGIT, IN_FORCE)
+  history.restart(false)
+  history.forget()
+  history.restoreBeforeRestart()
+  assert.equal(history.undo(0), undefined)
 })
 
 test('createModeHistory: a restart sets the steps aside, and the Undo that loads the board from before it brings them back', () => {

@@ -57,12 +57,18 @@ async function openPack (/** @type {Page} */ p) {
   await p.goto('https://sudokupad.app/' + pack, { waitUntil: 'load' })
   await listDrawn(p, IDS[0])
 }
-// A picture of the list opens its puzzle, and the browser's Back goes to the one before it.
+// A picture of the list opens its puzzle.
 const pickSecond = async (/** @type {Page} */ p) => {
   await p.locator('#puzzle1 img').click()
   await p.locator('.dialog').waitFor({ state: 'detached' })
   assert.equal(await settle(() => openId(p), IDS[1]), IDS[1])
 }
+// With the list closed: the link its picture has.
+const linkToSecond = async (/** @type {Page} */ p) => {
+  await p.evaluate(() => { window.location.hash = '#puzzle1' })
+  assert.equal(await settle(() => openId(p), IDS[1]), IDS[1])
+}
+// The browser's Back and Forward.
 const goTo = async (/** @type {Page} */ p, /** @type {number} */ index) => {
   await (index === 0 ? p.goBack() : p.goForward())
   assert.equal(await settle(() => openId(p), IDS[index]), IDS[index])
@@ -97,8 +103,7 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
     await closeList(p)
     await enter(p, ...CELL, '4')
     await flushSave(p)
-    await p.evaluate(() => { window.location.hash = '#puzzle1' })
-    assert.equal(await settle(() => openId(p), IDS[1]), IDS[1])
+    await linkToSecond(p)
     await assertColored(p, 1)
     await enter(p, ...CELL, '8')
     await flushSave(p)
@@ -122,7 +127,7 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
     const moves = await redoDepth(p)
     assert.notEqual(moves, 0)
     await flushSave(p)
-    await p.evaluate(() => { window.location.hash = '#puzzle1' })
+    await linkToSecond(p)
     await assertColored(p, 1)
     await goTo(p, 0)
     assert.equal(await settle(() => redoDepth(p), moves), moves)
@@ -140,8 +145,7 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
     await enter(p, ...CELL, '4')
     await pressTo(p, 'Off')
     await flushSave(p)
-    await p.evaluate(() => { window.location.hash = '#puzzle1' })
-    assert.equal(await settle(() => openId(p), IDS[1]), IDS[1])
+    await linkToSecond(p)
     await enter(p, ...CELL, '8')
     await p.click('#control-undo')
     assert.equal(await settle(() => digitOn(p), ''), '')

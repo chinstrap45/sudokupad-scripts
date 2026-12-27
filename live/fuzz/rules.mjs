@@ -104,7 +104,7 @@ const asReopened = (page) => {
 }
 
 // What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode with no move to redo, as one undo step: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes (notes-survive-reload's), the cells selected, the undo depth and the letter pad, which a reload does not promise to keep. Read too: the settings the scripts save, as the page shows them, since a deleted save shows only after a reload.
-// `keepsBoard`: with moves to redo the board opens uncolored as it was left, in either mode, and the button and the groups follow it, so the board is read in their place.
+// `keepsBoard`: with moves to redo the board opens as it was left, not recolored, in either mode, and the button and the groups follow it, so the board is read in their place.
 const reloadView = (page, keepsBoard) => {
   const { mode, groups, cells } = page.autoColorCells
   const shown = withoutCellSelection(page)

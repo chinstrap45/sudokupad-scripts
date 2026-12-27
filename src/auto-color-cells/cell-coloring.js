@@ -211,6 +211,7 @@ function followUndo (session, app, type) {
  * @param {Session} session
  * @param {App} app
  * @param {PlanCell[] | null} before The board before a Redo, copied.
+ * @returns {boolean} whether a saved profile colored the board
  */
 function followBoardProfile (session, app, before) {
   const { loadState, holdProfile, showModeOnPage, mode } = session
@@ -219,9 +220,11 @@ function followBoardProfile (session, app, before) {
   const found = profileOfBoard(state.profiles, state.active, after)
   // A Redo that takes back the colors an Undo of this kind brought: the button goes Off with them (an Undo's own case is `followStrippedGivens`).
   if (found < 0 && before && mode.on && strippedGivens(before, after, activeGroups(state))) showModeOnPage({ on: false })
-  if (found < 0 || (found === state.active && mode.on)) return
-  holdProfile(found)
-  showModeOnPage({ on: true })
+  if (found >= 0 && (found !== state.active || !mode.on)) {
+    holdProfile(found)
+    showModeOnPage({ on: true })
+  }
+  return found >= 0
 }
 
 // A puzzle opened with moves to redo keeps its board, since a recoloring is an action and would empty the redo stack: the button and the next digit follow the board, on this page only.
@@ -231,16 +234,9 @@ function followBoardProfile (session, app, before) {
  * @param {App} app
  */
 function followOpenedBoard (session, app) {
-  const { loadState, holdProfile, showModeOnPage } = session
-  const state = loadState()
+  if (followBoardProfile(session, app, null)) return
   const plans = allCells(app).map(toPlanCell)
-  const found = profileOfBoard(state.profiles, state.active, plans)
-  if (found >= 0) {
-    holdProfile(found)
-    showModeOnPage({ on: true })
-  } else if (planCellColors(plans, activeGroups(state), enteredIndices(plans)).length > 0) {
-    showModeOnPage({ on: false })
-  }
+  if (planCellColors(plans, session.loadGroups(), enteredIndices(plans)).length > 0) session.showModeOnPage({ on: false })
 }
 
 // The restart's own coloring is an undo step too.

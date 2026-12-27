@@ -31,12 +31,15 @@ test('a refused profiles write leaves no preload mark, so the next load adds the
   for (const { key } of ADDED_PRELOADS) assert.equal(kept.has(key), false, key)
 })
 
-test('a puzzle opened takes the saved mode, and none of the colors an Undo brought back in the puzzle before it', () => {
+test('a puzzle opened takes the saved mode and the saved pick, and none of the colors an Undo brought back in the puzzle before it', () => {
   const { session, kept } = sessionOver(false)
   kept.set('ColorByDigit_ticks', { on: true })
+  kept.set(PROFILES_KEY, { v: STORE_VERSION, data: { profiles: [{ name: 'Mine', groups: [] }, { name: 'Other', groups: [] }], active: 0 } })
   session.showModeOnPage({ on: false })
+  session.holdProfile(1)
   session.restoredOn.set(0, new Set(['1']))
   session.openPuzzle()
   assert.deepEqual(session.mode, { on: true })
+  assert.equal(session.loadState().active, 0)
   assert.deepEqual(session.restoredAt(0), [])
 })

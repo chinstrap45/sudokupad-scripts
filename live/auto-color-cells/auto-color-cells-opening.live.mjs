@@ -224,9 +224,14 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     assert.equal(await givensColoredOn(p), 0)
   }))
 
-  it('leaves its base board behind when another puzzle loads in the tab', () => withPage({ saved: SAVED_ON }, async (p) => {
+  it('leaves its coloring behind when another puzzle loads in the tab: that one\'s first move goes on its own coloring alone', () => withPage({ saved: SAVED_ON }, async (p) => {
     await loadInPlace(p, 'opening-second', { source: PUZZLE_URL.replace(/^https?:\/\/[^/]+\//, '') })
-    assert.deepEqual(await settle(() => p.evaluate(() => Framework.app.puzzle.stateStack.map(({ id }) => id)), ['opening-second']), ['opening-second'])
+    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+    await typeDigit(p, '4')
+    await undo(p)
+    await undo(p)
+    assert.equal(await settle(() => givensColoredOn(p), 0), 0)
+    assert.equal(await undoDepth(p), 0)
   }))
 })
 

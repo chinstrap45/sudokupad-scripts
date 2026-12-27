@@ -2056,21 +2056,16 @@ ${stack}`;
     const after = allCells(app).map(toPlanCell);
     const found = profileOfBoard(state.profiles, state.active, after);
     if (found < 0 && before && mode.on && strippedGivens(before, after, activeGroups(state))) showModeOnPage({ on: false });
-    if (found < 0 || found === state.active && mode.on) return;
-    holdProfile(found);
-    showModeOnPage({ on: true });
-  }
-  function followOpenedBoard(session, app) {
-    const { loadState, holdProfile, showModeOnPage } = session;
-    const state = loadState();
-    const plans = allCells(app).map(toPlanCell);
-    const found = profileOfBoard(state.profiles, state.active, plans);
-    if (found >= 0) {
+    if (found >= 0 && (found !== state.active || !mode.on)) {
       holdProfile(found);
       showModeOnPage({ on: true });
-    } else if (planCellColors(plans, activeGroups(state), enteredIndices(plans)).length > 0) {
-      showModeOnPage({ on: false });
     }
+    return found >= 0;
+  }
+  function followOpenedBoard(session, app) {
+    if (followBoardProfile(session, app, null)) return;
+    const plans = allCells(app).map(toPlanCell);
+    if (planCellColors(plans, session.loadGroups(), enteredIndices(plans)).length > 0) session.showModeOnPage({ on: false });
   }
   function colorAfterRestart(session, app) {
     const { mode } = session;
@@ -3372,7 +3367,7 @@ ${stack}`;
         const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name);
         return index < 0 ? state : setActive(state, index);
       },
-      // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick at load, or the one an Undo brought back.
+      // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick as a puzzle opens, or the one the board is colored with.
       /** @param {number} [index] */
       holdProfile(index) {
         const state = stateFromStored(savedData);
