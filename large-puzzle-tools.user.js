@@ -1685,6 +1685,7 @@ ${stack}`;
 
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_NUMBERS_ID = `${GRID_LABELS_GROUP_ID}-numbers`;
   var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
   var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
   var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
@@ -1848,7 +1849,7 @@ ${stack}`;
       Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
-    const selectionMarksOnly = (record) => record.type === "childList" && record.target.id === GRID_LABELS_GROUP_ID && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
+    const selectionMarksOnly = (record) => record.type === "childList" && [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].includes(record.target.id) && [...record.addedNodes, ...record.removedNodes].every(isSelectionMark);
     const inHaloLayer = (record) => record.target.closest?.(`#${HALO_LAYER_ID}`);
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
@@ -1905,11 +1906,12 @@ ${stack}`;
       });
     }
     function boardEdges() {
-      const drawn = (
+      const parts = looked ? [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].map((id) => (
         /** @type {SVGGraphicsElement | null} */
-        (looked ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
-      );
-      return drawn?.width ? boxAround([currentFrame(), drawn]) : currentFrame();
+        /** @type {unknown} */
+        document.getElementById(id)
+      )) : [boardSvg()];
+      return boxAround([currentFrame(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;

@@ -3,7 +3,7 @@ import { SWITCH_CLASS, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { settingsDraft } from '../../lib/settings-draft.js'
 import { darkPageColor } from '../../lib/page-style-watch.js'
 import { darkPage } from './board.js'
-import { fixedNumbers, shownHighlight, sizeRow, colorRow, frameRow, DIALOG_ID, DIALOG_CSS } from './look.js'
+import { fixedNumbers, shownHighlight, sizeRow, colorRow, frameRow, DIALOG_ID, DIALOG_CSS, ROW_CLASS, ROW_HIDDEN } from './look.js'
 import { SCRIPT_NAME, CLASS_PREFIX } from './names.js'
 import { QUIET_COLOR, SETTING_ROWS, OPTION_NAMES, DEFAULT_SETTINGS, settingsTable, upgradedSides } from './saved.js'
 /** @typedef {typeof DEFAULT_SETTINGS} Settings */
@@ -116,7 +116,12 @@ export function createDialog ({ guard, version, settingsEntry, saved, store, cur
         drawDraft.highlightColor()
       }
     }
-    for (const name of ['bold', 'highlight', 'nameSelected', 'letters']) drawDraft[name] = () => drawBox(name, () => draft[name])
+    for (const name of ['bold', 'nameSelected', 'letters']) drawDraft[name] = () => drawBox(name, () => draft[name])
+    // Highlight color does nothing while there is no highlight, so its row goes and keeps its room, as Pen Tool Extras' rows do.
+    drawDraft.highlight = () => {
+      drawBox('highlight', () => draft.highlight)
+      body.querySelector('[data-setting="highlightColor"]').closest(`.${ROW_CLASS}`).classList.toggle(ROW_HIDDEN, !draft.highlight)
+    }
     SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {
       const name = event.target.closest('[data-act^="default-"]')?.dataset.act.slice('default-'.length)
