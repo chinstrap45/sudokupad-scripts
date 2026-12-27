@@ -138,7 +138,9 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
     const { p } = session
     await closeList(p)
     await pressTo(p, 'Off')
+    // Two digits, so the press lies further up the stack than the other puzzle's stack goes once its one digit is undone.
     await enter(p, ...CELL, '4')
+    await enter(p, 0, 3, '6')
     await pressTo(p, 'On')
     await flushSave(p)
     await p.evaluate(() => { window.location.hash = '#puzzle1' })
