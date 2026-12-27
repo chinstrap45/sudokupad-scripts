@@ -24,6 +24,8 @@ const LMD_PAGE = 'https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0
 // Not a puzzle page, though served the same content.
 const LMD_OTHER_PAGE = 'https://logic-masters.de/Raetselportal/Suche/einfach.php'
 const SHORT_ID = 'backupshortid'
+// SudokuPad gives each of the three addresses it asks for a puzzle 10 s of its own, so a request left unanswered holds up a Find missing titles press that long.
+const TITLES_MS = 4 * SETTLE_MS
 
 const browser = useBrowser()
 
@@ -412,7 +414,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const due = (await rowsOnScreen(p)).filter((i) => i > 0).map((i) => `short${i - 1}`)
     assert.ok(due.length >= 3 && due.length < shortids.length, `some rows are off screen: ${due}`)
     await find.click()
-    assert.deepEqual(await settle(() => asked.length, due.length, SETTLE_MS, Infinity), due.length)
+    assert.deepEqual(await settle(() => asked.length, due.length, TITLES_MS, Infinity), due.length)
     // A "nothing happened" window: no row off screen is asked.
     await p.waitForTimeout(500)
     assert.deepEqual(asked, due)
@@ -434,11 +436,11 @@ describe('Puzzle History', { concurrency: 3 }, () => {
       return (await rowsOnScreen(p)).filter((i) => i !== 2 && titles[i] === 'Unknown puzzle')
     }
     await find.click()
-    assert.deepEqual(await settle(unnamedOnScreen, [], SETTLE_MS, Infinity), [])
+    assert.deepEqual(await settle(unnamedOnScreen, [], TITLES_MS, Infinity), [])
     assert.deepEqual(asked, ['short2'])
     for (let i = 0; i < 4 && await find.isVisible(); i++) {
       await find.click()
-      assert.deepEqual(await settle(unnamedOnScreen, [], SETTLE_MS, Infinity), [])
+      assert.deepEqual(await settle(unnamedOnScreen, [], TITLES_MS, Infinity), [])
     }
     const expected = ['short2', ...shortids.filter((shortid) => !due.includes(shortid))]
     assert.deepEqual(asked, expected)
@@ -474,7 +476,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await putShortids(p, ['cage1', 'older1', 'plain1'])
     await openDialog(p)
     await p.locator('.dialog button', { hasText: 'Find missing titles' }).click()
-    assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false, SETTLE_MS, Infinity), false)
+    assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false, TITLES_MS, Infinity), false)
     assert.deepEqual((await rowTexts(p)).slice(1).map(([title, setter]) => [title, setter]), [['Caged title', 'by Cora'], ['From metadata', 'by Meta'], ['From metadata', 'by Meta']])
     assert.deepEqual(asked, { api: ['cage1', 'older1', 'plain1'], proxy: ['older1'], firebase: [] })
   }))
@@ -488,7 +490,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await openDialog(p)
     await p.locator('.dialog button', { hasText: 'Find missing titles' }).focus()
     await p.keyboard.press('Enter')
-    assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false, SETTLE_MS, Infinity), false)
+    assert.equal(await settle(async () => (await titlesOf(p)).includes('Unknown puzzle'), false, TITLES_MS, Infinity), false)
     assert.equal(await p.evaluate(() => document.activeElement.textContent.trim()), 'Close', 'the button that went handed on its focus')
     await search(p).fill('o')
     await search(p).fill('')
@@ -583,7 +585,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     let presses = 0
     for (; presses < 10 && await find.isVisible(); presses++) {
       await find.click()
-      assert.deepEqual(await settle(unsaidOnScreen, [], SETTLE_MS, Infinity), [])
+      assert.deepEqual(await settle(unsaidOnScreen, [], TITLES_MS, Infinity), [])
       if (presses === 0) {
         assert.deepEqual(asked.api, due, 'the first press asks the rows on screen')
         assert.deepEqual((await texts()).slice(0, due.length), due.map((shortid) => ['Unknown puzzle', `${shortid} (${NOT_FOUND_NOTE})`]), 'each says so')
@@ -610,7 +612,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     assert.deepEqual((await texts()).map(([, setter]) => setter), shortids)
     asked.api.length = 0
     await find.click()
-    assert.deepEqual(await settle(() => asked.api.join(), due.join(), SETTLE_MS, Infinity), due.join())
+    assert.deepEqual(await settle(() => asked.api.join(), due.join(), TITLES_MS, Infinity), due.join())
   }))
 
   it('a solved puzzle opened again keeps its solved mark', () => withPage(async ({ p, open, add }) => {
