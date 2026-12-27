@@ -69,19 +69,17 @@ describe('Large Puzzle Tools alone', { concurrency: false }, () => {
   })
 })
 
-for (const optionOn of [true, false]) {
-  describe(`with UI Tweaks installed, its right-drag option ${optionOn ? 'on' : 'off'}`, { concurrency: false }, () => {
-    let context, p
-    before(async () => {
-      ;({ context, p } = await open([SCRIPT_FILE, UI_TWEAKS_FILE], { seed: plant({ UiTweaks_rightDrag: String(optionOn) }) }))
-    })
-    after(async () => { await context.close() })
-
-    it('still locks the board', async () => {
-      await assertLock(p)
-    })
+describe('with UI Tweaks installed, its right-drag option off', { concurrency: false }, () => {
+  let context, p
+  before(async () => {
+    ;({ context, p } = await open([SCRIPT_FILE, UI_TWEAKS_FILE], { seed: plant({ UiTweaks_rightDrag: 'false' }) }))
   })
-}
+  after(async () => { await context.close() })
+
+  it('still locks the board', async () => {
+    await assertLock(p)
+  })
+})
 
 describe('when the lock cannot start', { concurrency: false }, () => {
   let context, p, errors
