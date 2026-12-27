@@ -1,4 +1,4 @@
-// Takes the site's pictures of UI Tweaks (#1516, #1952): its options dialog, cut into three. The whole dialog is too small to read at the size
+// Takes the site's pictures of UI Tweaks (#1516, #1952): its options dialog, two parts of it. The whole dialog is too small to read at the size
 // the page shows a picture (24rem tall), so each piece is shown at about its own pixels. Mascot hidden.
 // Halo size is at 4 px, since Halo strength is hidden while it is Off.
 // Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs
@@ -12,9 +12,7 @@ import { LEAD_SCALE, writePicture } from '../site/lead-picture.mjs'
 
 // Each picture: its file, then its left, top, width and height in the dialog's own pixels (DIALOG_SIZE below).
 const PICTURES = [
-  ['ui-tweaks.png', 16, 72, 396, 300],
-  ['ui-tweaks-board-text.png', 436, 72, 446, 394],
-  ['ui-tweaks-color-pages.png', 436, 472, 446, 92]
+  ['ui-tweaks.png', 16, 72, 396, 300]
 ]
 
 const browser = await chromium.launch()

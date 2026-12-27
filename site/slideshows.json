@@ -12,11 +12,6 @@
         "caption": "Draw a line, hold its button to recolor"
       },
       {
-        "picture": "pen-tool-extras-slide-3-solid.png",
-        "alt": "A solid brown line drawn across the board, from the first page of pens",
-        "caption": "A solid line"
-      },
-      {
         "picture": "pen-tool-extras-slide-4-dashed.png",
         "alt": "A dashed brown line drawn across the board, from the second page of pens",
         "caption": "A dashed line"
@@ -40,18 +35,6 @@
         "picture": "pen-tool-extras-slide-8-center.png",
         "alt": "A green circle, a green cross and a green dot in the centers of three cells",
         "caption": "Cell centers: circle, cross, then dot"
-      },
-      {
-        "picture": "pen-tool-extras-slide-9-thickness.png",
-        "animation": "pen-tool-extras-slide-9-thickness.webp",
-        "alt": "The lines and marks at their default thickness, then every line and mark drawn thicker with the Thickness slider up",
-        "caption": "Thickness"
-      },
-      {
-        "picture": "pen-tool-extras-slide-10-opacity.png",
-        "animation": "pen-tool-extras-slide-10-opacity.webp",
-        "alt": "The lines and marks at their default opacity, then every line and mark faded with the Opacity slider down",
-        "caption": "Opacity"
       },
       {
         "picture": "pen-tool-extras-slide-11-outline.png",
@@ -97,11 +80,6 @@
         "picture": "auto-color-cells-slide-4-add.png",
         "alt": "A center mark 2 added to the same cell, from another group, so the fill goes",
         "caption": "Add a center mark 2"
-      },
-      {
-        "picture": "auto-color-cells-slide-7-off.png",
-        "alt": "Coloring off: the plain boxes",
-        "caption": "Off"
       },
       {
         "picture": "auto-color-cells-slide-8-menu.png",
@@ -203,11 +181,6 @@
         "caption": "Select a cell: its row and column are marked, and the corner names it"
       },
       {
-        "picture": "adjustable-grid-labels-slide-2-menu.png",
-        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two rows, 2 sides chosen and 4 sides not, a Look section with a gray color swatch beside the words Number color and under it a Size slider at 60%, a Numbering section with the rows Choose r1c1, saying top left, and Choose labelled cells, saying all, and last a Settings row",
-        "caption": "The button's menu"
-      },
-      {
         "picture": "adjustable-grid-labels-slide-3-pick.png",
         "alt": "The 11 by 11 grid with a ring while picking: the cell under the pointer, in the third row of the grid and its fourth column, is filled purple, the numbers along the top already read -2 to 8 and those down the left -1 to 9 as if it were row 1, column 1, and a pale yellow line on top of the board reads Click the cell that is row 1, column 1. Esc or a click elsewhere cancels.",
         "caption": "Pick any cell as row 1, column 1"
@@ -254,68 +227,29 @@
         "caption": "Random from this search, the Random from menu and Unobserve all solveds"
       },
       {
-        "picture": "corner-closed.png",
-        "alt": "A Logic Masters search page with Unobserve all solveds and the Random: Observation list button and its arrow in the bottom right corner of the window",
-        "caption": "The corner buttons, closed"
-      },
-      {
         "picture": "inline-add.png",
         "alt": "The Random from menu open above the corner button, listing the Observation list, highlighted, and Easy classics, with a name box holding Unrated, played often and a Save button, then Manage lists",
         "caption": "The menu: pick a list, or save the search you are on"
-      },
-      {
-        "picture": "manage-lists.png",
-        "alt": "The Manage lists dialog over a search page: three lists, each with a name box, up and down arrows and Remove, an Add row with a name and a permanent link, and Done",
-        "caption": "Manage lists: rename, reorder, remove or add one"
       }
     ]
   },
   "ui-tweaks": {
     "name": "UI Tweaks",
     "dir": "docs/research/ui-tweaks/",
-    "width": 635,
-    "height": 635,
+    "width": 960,
+    "height": 510,
     "slides": [
+      {
+        "picture": "marks-halo-compare.png",
+        "alt": "The same block of nine colored cells twice, holding blue digits and pencil marks: without the halo the numbers sink into the dark gray, blue, red and brown cells, and with it a pale outline makes each one stand out",
+        "caption": "The halo keeps numbers readable on any cell color"
+      },
       {
         "picture": "ui-tweaks.png",
         "width": 396,
         "height": 300,
         "alt": "The first part of the UI Tweaks options dialog, under a Keys and buttons heading: six switches, most with a line of small print under the name: Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in and Mouse wheel changes mode",
         "caption": "Every tweak has its own setting: keys and buttons"
-      },
-      {
-        "picture": "ui-tweaks-board-text.png",
-        "width": 446,
-        "height": 394,
-        "alt": "The Board text part of the UI Tweaks options dialog: a small sample of the board above six sliders, Halo size, Halo strength, Digit size, Center mark size, Corner mark size and Mark weight, each with a line of small print under it",
-        "caption": "Board text has six sliders"
-      },
-      {
-        "picture": "ui-tweaks-color-pages.png",
-        "width": 446,
-        "height": 92,
-        "alt": "The Color pages part of the UI Tweaks options dialog: the buttons Add color page and Remove last added page, with a line under them saying that each page adds nine cell colors and that removing one turns its cells gray",
-        "caption": "Extra color pages"
-      },
-      {
-        "picture": "marks-halo-board-2.png",
-        "alt": "A sudoku board with cages, an overlay and a few colored cells holding digits and pencil marks, each number with a thin white halo behind it, at Halo size 2 px",
-        "caption": "Halo size 2 px"
-      },
-      {
-        "picture": "marks-halo-board-4.png",
-        "alt": "The same board with a thicker halo behind every number, at Halo size 4 px",
-        "caption": "Halo size 4 px"
-      },
-      {
-        "picture": "marks-halo-board-8.png",
-        "alt": "The same board with a wide halo behind every number, at Halo size 8 px, so the pencil marks blur into one soft outline",
-        "caption": "Halo size 8 px"
-      },
-      {
-        "picture": "marks-halo-dark-page.png",
-        "alt": "A block of cells in grays, greens, pinks, oranges, reds, yellow and blue, each holding the same digits and pencil marks in blue with a pale halo, so they read on every cell color",
-        "caption": "The halo keeps numbers readable on every cell color"
       }
     ]
   },

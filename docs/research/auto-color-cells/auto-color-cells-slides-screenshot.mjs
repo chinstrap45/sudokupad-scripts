@@ -1,4 +1,4 @@
-// Takes the seven slides of Color by Digit's slideshow (site/auto-color-cells.html), from the real script on the live page, on the shared
+// Takes the six slides of Auto Color Cells' slideshow (site/auto-color-cells.html), from the real script on the live page, on the shared
 // example of auto-color-cells-example.mjs (two boxes, one given 2, the demo profile Entropic, no blue, with Modular to switch to). The numbers in
 // the file names are the slides' old places, kept so the site's addresses stay. One picture per step, with
 // no caption drawn in (the captions are page text):
@@ -6,8 +6,7 @@
 //   auto-color-cells-slide-2-type.png     a 1 typed in an empty cell, which fills with its group's color
 //   auto-color-cells-slide-3-marks.png    center marks 7 and 9, both in one group, typed into another cell: it fills with that group's color
 //   auto-color-cells-slide-4-add.png      a center mark 2 from another group added: the fill goes
-//   auto-color-cells-slide-7-off.png      Off: the plain boxes
-//   auto-color-cells-slide-8-menu.png     back on, the profile menu open from the button's arrow box
+//   auto-color-cells-slide-8-menu.png     the profile menu open from the button's arrow box
 //   auto-color-cells-slide-9-modular.png  Modular picked from the menu: the boxes recolored
 // Every change is real input on the real script; a slide is taken once the page has settled. The mascot is hidden. Each slide is the boxes
 // beside the profile menu's space (the menu when it is open), with the button under the boxes, all scaled to SLIDE_WIDTH, on white (Pillow: python3 with Pillow).
@@ -90,9 +89,6 @@ async function takeSlide (p, name, { scale, menuSize, menuOpen }) {
   await slide('3-marks')
   await typeInto(p, '#control-centre', 2, 5, '2')
   await slide('4-add')
-  await showMode(p, 'Off')
-  await slide('7-off')
-  await showMode(p, 'On')
   await hideOthers(true)
   await p.click(MENU_ARROW)
   await p.locator(MENU).waitFor({ state: 'visible' })

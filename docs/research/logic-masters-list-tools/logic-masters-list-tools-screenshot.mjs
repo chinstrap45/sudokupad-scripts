@@ -1,6 +1,6 @@
 // Takes docs/research/logic-masters-list-tools/logic-masters-list-tools.png, the site's picture of Logic Masters List Tools: the observation list's
-// search with "Random from this search" beside the permanent link, the menu open and "Unobserve all solveds" beside the split button. Also three
-// slides of its page, beside it: the corner closed, a search being added from the menu and the Manage lists dialog. Every request is answered by
+// search with "Random from this search" beside the permanent link, the menu open and "Unobserve all solveds" beside the split button. Also
+// inline-add.png, the other slide of its page: a search being added from the menu. Every request is answered by
 // this file's own routes or aborted, so nothing reaches logic-masters.de (AGENTS.md): the results, titles and authors are made up here.
 // A 760 x 475 px window at 2x, tall enough that the menu and the corner buttons stay clear of the results. Run from the repo root:
 // node docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs
@@ -50,7 +50,6 @@ const shot = async (name) => {
   console.log(`wrote ${out(name)}`)
 }
 await page.goto(SEARCH, { waitUntil: 'domcontentloaded' })
-await shot('corner-closed')
 await page.click('#lm-list-tools-menu-button')
 await shot('logic-masters-list-tools')
 await page.goto(OTHER_SEARCH, { waitUntil: 'domcontentloaded' })
@@ -58,7 +57,4 @@ await page.click('#lm-list-tools-menu-button')
 await page.getByRole('button', { name: '+ Add this search' }).click()
 await page.locator('#lm-list-tools-menu input').fill('Unrated, played often')
 await shot('inline-add')
-await page.locator('#lm-list-tools-menu input').press('Enter')
-await page.click('#lm-list-tools-menu .lm-list-tools-manage')
-await shot('manage-lists')
 await browser.close()

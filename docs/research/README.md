@@ -153,9 +153,8 @@ the first version.
   `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
   the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
 
-`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the four pictures its details page shows, which only the dev site has, from made-up pages:
-`docs/research/logic-masters-list-tools/logic-masters-list-tools.png`, `docs/research/logic-masters-list-tools/corner-closed.png`,
-`docs/research/logic-masters-list-tools/inline-add.png` and `docs/research/logic-masters-list-tools/manage-lists.png`.
+`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the two pictures its details page shows, from made-up pages:
+`docs/research/logic-masters-list-tools/logic-masters-list-tools.png` and `docs/research/logic-masters-list-tools/inline-add.png`.
 
 ### Pen Tool Extras
 
@@ -229,6 +228,7 @@ Includes No Tab Letters, once its own script.
 - `docs/research/ui-tweaks/ui-tweaks-marks-timing.mjs` — Takes that timing: an entry until the board is painted, with each choice saved alone, one page load from sudokupad.app.
 - `docs/research/ui-tweaks/ui-tweaks-marks-screenshot.mjs` — Takes the Halo size pictures (#1645, #1644):
   `marks-halo-<size>-page-<n>.png`, each size (2 to 8 px, at 70%) on each of SudokuPad's three palette pages, `marks-halo-strength-<percent>-page-1.png` for each strength at 4 px, `marks-halo-board-<size>.png` and `marks-halo-board-strength-<percent>.png` on a puzzle with cages, an overlay and an underlay carrying text, and `docs/research/ui-tweaks/marks-halo-dark-page.png`.
+- `docs/research/ui-tweaks/ui-tweaks-halo-compare-screenshot.mjs` — Takes `docs/research/ui-tweaks/marks-halo-compare.png`, the first slide of UI Tweaks' page: nine cell colors without and with the halo at 4 px.
 - `docs/research/ui-tweaks/ui-tweaks-minimap-screenshot.mjs` — Takes the minimap pictures of #1711: `docs/research/ui-tweaks/ui-tweaks-minimap-wide.png` (1200x900) and
   `docs/research/ui-tweaks/ui-tweaks-minimap-narrow.png` (700x500), a zoomed 20 by 20 made-up board with the map at its default corner, and `docs/research/ui-tweaks/ui-tweaks-minimap-dialog.png`, the dialog's Minimap section.
 - `docs/research/ui-tweaks/ui-tweaks-minimap-timing.mjs` — Times one redraw of UI Tweaks' minimap (#1711, 2026-12-24) on a made-up board of a given size: entry to picture, SudokuPad's own SVG, the board's bounds, drawing the image, and the longest task the page was blocked for. On the recording's SudokuPad in headless Chromium: 60 by 60 (3,600 cells) about 50 ms with no task over 50 ms; 100 by 100 (10,000 cells) 150 to 200 ms, the longest task 60 to 100 ms.
@@ -398,7 +398,6 @@ with the pages and `site/slideshows.json` that name it.
 Every path:
 
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-dark.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-letters.png`
@@ -408,16 +407,13 @@ Every path:
 - `docs/research/auto-color-cells/auto-color-cells-slide-2-type.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-3-marks.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-4-add.png`
-- `docs/research/auto-color-cells/auto-color-cells-slide-7-off.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-8-menu.png`
 - `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
 - `docs/research/dark-page/dark-page-color.png`
 - `docs/research/dark-page/dark-page.png`
 - `docs/research/large-puzzle-tools/large-puzzle-tools.png`
-- `docs/research/logic-masters-list-tools/corner-closed.png`
 - `docs/research/logic-masters-list-tools/inline-add.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
-- `docs/research/logic-masters-list-tools/manage-lists.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect-slide-1-solve.png`
 - `docs/research/penpa-redirect/penpa-redirect-slide-2-guess.png`
@@ -431,21 +427,16 @@ Every path:
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.webp`
-- `docs/research/pen-tool-extras/pen-tool-extras-slide-10-opacity.png`
-- `docs/research/pen-tool-extras/pen-tool-extras-slide-10-opacity.webp`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-11-outline.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-11-outline.webp`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.webp`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-13-settings.png`
-- `docs/research/pen-tool-extras/pen-tool-extras-slide-3-solid.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-4-dashed.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-5-arrow.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-6-edges.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-7-corner.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-8-center.png`
-- `docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.png`
-- `docs/research/pen-tool-extras/pen-tool-extras-slide-9-thickness.webp`
 - `docs/research/site/site-homepage-with.png`
 - `docs/research/site/site-homepage-without.png`
 - `docs/research/site/site-preview-card.png`
@@ -466,10 +457,5 @@ Every path:
 - `docs/research/text-anywhere/text-anywhere-slide-8-erase.png`
 - `docs/research/text-anywhere/text-anywhere-slide-8-erase.webp`
 - `docs/research/text-anywhere/text-anywhere-slide-9-settings.png`
-- `docs/research/ui-tweaks/marks-halo-board-2.png`
-- `docs/research/ui-tweaks/marks-halo-board-4.png`
-- `docs/research/ui-tweaks/marks-halo-board-8.png`
-- `docs/research/ui-tweaks/marks-halo-dark-page.png`
+- `docs/research/ui-tweaks/marks-halo-compare.png`
 - `docs/research/ui-tweaks/ui-tweaks.png`
-- `docs/research/ui-tweaks/ui-tweaks-board-text.png`
-- `docs/research/ui-tweaks/ui-tweaks-color-pages.png`
