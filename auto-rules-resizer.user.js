@@ -1215,8 +1215,8 @@ ${stack}`;
     const alone = buttons.length === 1;
     const lines = buttons.map((button) => button.getAttribute(LINE)).filter(Boolean);
     const state = alone ? `${names[0]} is on.` : `${names.join(" and ")} are on.`;
-    const options = alone && lines.length === 0 ? [`Its options: ${optionsPath(names[0])}`] : lines;
-    bar.querySelector(`[${TEXT}]`).textContent = [state, ...options].join(" ");
+    const options = alone && buttons[0].getAttribute(LABEL) === null ? [`Its options: ${optionsPath(names[0])}`] : [];
+    bar.querySelector(`[${TEXT}]`).textContent = [state, ...lines, ...options].join(" ");
     buttons.forEach((button, i) => {
       button.textContent = button.getAttribute(LABEL) ?? (alone ? "Open options" : `${names[i]} options`);
     });
@@ -1248,7 +1248,7 @@ ${stack}`;
       button.setAttribute(NAME, name);
       if (about) {
         button.setAttribute(LINE, about.line);
-        button.setAttribute(LABEL, about.button);
+        if (about.button) button.setAttribute(LABEL, about.button);
       }
       const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
       const dismiss = bar.querySelector(`[${DISMISS}]`);

@@ -4941,8 +4941,8 @@ ${stack}`;
     const alone = buttons.length === 1;
     const lines = buttons.map((button) => button.getAttribute(LINE)).filter(Boolean);
     const state = alone ? `${names[0]} is on.` : `${names.join(" and ")} are on.`;
-    const options = alone && lines.length === 0 ? [`Its options: ${optionsPath(names[0])}`] : lines;
-    bar.querySelector(`[${TEXT}]`).textContent = [state, ...options].join(" ");
+    const options = alone && buttons[0].getAttribute(LABEL) === null ? [`Its options: ${optionsPath(names[0])}`] : [];
+    bar.querySelector(`[${TEXT}]`).textContent = [state, ...lines, ...options].join(" ");
     buttons.forEach((button, i) => {
       button.textContent = button.getAttribute(LABEL) ?? (alone ? "Open options" : `${names[i]} options`);
     });
@@ -4974,7 +4974,7 @@ ${stack}`;
       button.setAttribute(NAME, name);
       if (about) {
         button.setAttribute(LINE, about.line);
-        button.setAttribute(LABEL, about.button);
+        if (about.button) button.setAttribute(LABEL, about.button);
       }
       const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
       const dismiss = bar.querySelector(`[${DISMISS}]`);
@@ -6281,6 +6281,7 @@ ${stack}`;
   var LARGE_PUZZLE = "largepuzzle";
   var TURNED_ON_KEY = "LargePuzzleTools_turnedOn";
   var turnsOnNow = (marker) => marker === null || marker === void 0;
+  var WELCOME_LINE = "SudokuPad's Test Large Puzzle UI setting is now on, for its minimap.";
   var largePuzzleNote = (on) => on ? "SudokuPad's Test Large Puzzle UI is on." : "SudokuPad's Test Large Puzzle UI is off, so the board is not kept in place and no map shows. Turn it on in SudokuPad's settings.";
 
   // lib/board-picture.js
@@ -6323,17 +6324,16 @@ ${stack}`;
       window.URL.revokeObjectURL(url);
     }
   }
-  function scanBoard(text, { rows, cols, cell, cellPx }, use) {
-    const margin = MARGIN_CELLS * cell;
-    const view = { x: -margin, y: -margin, width: cols * cell + 2 * margin, height: rows * cell + 2 * margin };
+  function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS) }, use) {
+    const [left, top, right, bottom] = margins.map((cells) => cells * cell);
+    const view = { x: -left, y: -top, width: left + cols * cell + right, height: top + rows * cell + bottom };
     const scale = cellPx / cell;
     const [width, height] = [view.width * scale, view.height * scale];
     return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
       const canvas = canvasOf(width, height);
       const context = canvas.getContext("2d", { willReadFrequently: true });
       context.drawImage(image, 0, 0, width, height);
-      const inner = margin * scale;
-      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]);
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [left * scale, top * scale, width - right * scale, height - bottom * scale]);
       return use({ canvas, bounds, view, scale });
     });
   }
@@ -6344,12 +6344,14 @@ ${stack}`;
   var BORDER_PX = 1;
   var CLEAR_PX = 4;
   var EDGE_SLACK = 0.1;
+  var FAR_CELLS = 50;
   var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
   function reachPastGrid(bounds, { rows, cols, cell }) {
     const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell];
-    const reach = past.map((value) => Math.min(MARGIN_CELLS, Math.max(0, Math.ceil(value / cell - EDGE_SLACK))));
+    const reach = past.map((value) => Math.min(FAR_CELLS, Math.max(0, Math.ceil(value / cell - EDGE_SLACK))));
     return reach.some(Boolean) ? reach : null;
   }
+  var scanMargins = (reach) => reach.map((cells) => Math.max(MARGIN_CELLS, cells + 1));
   function snapToGrid(frame, grid) {
     const own = gridFrame(grid);
     const snap = (value, edge) => Math.abs(value - edge) <= EDGE_SLACK * grid.cell ? edge : value;
@@ -6456,7 +6458,9 @@ ${stack}`;
   var DIALOG_ID4 = `${CLASS_PREFIX5}dialog`;
   var DIALOG_STYLE_ID4 = `${DIALOG_ID4}-style`;
   var NOTE_ATTRIBUTE = "data-large-puzzle-note";
-  var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX5)].join("\n");
+  var MINIMAP_ROWS = [MINIMAP_CORNER, MINIMAP_SIZE];
+  var ROW_HIDDEN = `${CLASS_PREFIX5}row-hidden`;
+  var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, `#${DIALOG_ID4} .${ROW_HIDDEN} { visibility: hidden; }`, ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX5)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var SWITCHES = [SPEED_FIXES, MINIMAP];
   var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
@@ -6487,6 +6491,7 @@ ${stack}`;
       const showDraft = (name) => {
         if (SWITCHES.includes(name)) field(name).checked = draft[name];
         else field(name).value = String(draft[name]);
+        if (name === MINIMAP) MINIMAP_ROWS.forEach((row) => field(row).closest(`.${CLASS_PREFIX5}option`).classList.toggle(ROW_HIDDEN, !draft[MINIMAP]));
         if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name]);
       };
       body.innerHTML = BODY;
@@ -6661,7 +6666,8 @@ ${stack}`;
   var SVG_REQUEST_PX = 96;
   var SCAN_CELL_PX = 8;
   var MAP_Z_INDEX = 20;
-  var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
+  var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "click", "dblclick", "contextmenu", "wheel"];
+  var KEPT_RELEASES = ["mouseup", "touchend"];
   var CSS = `
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
 #${MINIMAP_ID}[hidden] { display: none; }
@@ -6669,7 +6675,7 @@ ${stack}`;
 #${MINIMAP_ID} .${CLASS_PREFIX5}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
   var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
   var boardSvg = () => Framework.app.svgRenderer.getElem();
-  var windowArea = () => ({ left: 0, top: document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight });
+  var windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight });
   var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
   var rectOf = (element2) => {
     const { left, top, right, bottom } = element2.getBoundingClientRect();
@@ -6709,7 +6715,7 @@ ${stack}`;
       const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`;
       if (key === cropKey && frame) return frame;
       const { cell: cellSize } = grid;
-      const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid));
+      const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid));
       cropKey = key;
       return found;
     }
@@ -6811,6 +6817,13 @@ ${stack}`;
         event.stopPropagation();
       });
       for (const type of KEPT_EVENTS) root.addEventListener(type, keep, { passive: false });
+      let pressedHere = false;
+      window.addEventListener("pointerdown", feature.bind((event) => {
+        pressedHere = event.composedPath().includes(root);
+      }), CAPTURE);
+      for (const type of KEPT_RELEASES) root.addEventListener(type, feature.bind((event) => {
+        if (pressedHere) keep(event);
+      }), { passive: false });
       root.addEventListener("pointerdown", feature.bind((event) => {
         keep(event);
         press(event);
@@ -6862,13 +6875,30 @@ ${stack}`;
         lp.updateTransform();
       };
       centre(event);
-      trackPointer(window, {
+      const finish = () => {
+        stop();
+        window.removeEventListener("keydown", escape, CAPTURE);
+        window.removeEventListener("blur", finish);
+      };
+      const escape = feature.bind((key) => {
+        if (key.key !== "Escape") return;
+        key.preventDefault();
+        key.stopPropagation();
+        finish();
+      });
+      const stop = trackPointer(window, {
         move: feature.bind((at) => {
+          if (!(at.buttons & PRIMARY_HELD)) return finish();
           at.stopPropagation();
           centre(at);
         }),
-        end: feature.bind((at) => at.stopPropagation())
+        end: feature.bind((at) => {
+          at.stopPropagation();
+          finish();
+        })
       });
+      window.addEventListener("keydown", escape, CAPTURE);
+      window.addEventListener("blur", finish);
     }
     let started = false;
     function start() {
@@ -6877,6 +6907,7 @@ ${stack}`;
       new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ["style"] });
       headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
       window.addEventListener("resize", feature.bind(refresh));
+      window.addEventListener("scroll", feature.bind(refresh));
       refresh();
     }
     function remove() {
@@ -7330,7 +7361,7 @@ ${stack}`;
   var SETTINGS_POLL_MS = 100;
   var SETTINGS_WAIT_MS = 1e4;
   function runPage4(guard, script) {
-    const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -7363,13 +7394,23 @@ ${stack}`;
       Framework.saveSettings();
       marker.setData(TURNED_ON_KEY, true);
     });
-    const turnOnOnceSettingsRead = (waited = 0) => {
+    const offerBar = () => offerWelcomeBar({
+      script: SCRIPT_ID5,
+      name: script.name,
+      // A solver who turned the setting off before answering the bar is not told that it is on.
+      about: firstRun.run(largePuzzleOn, () => false) ? { line: WELCOME_LINE } : void 0,
+      store: guard.storeFor(welcomeBar),
+      feature: welcomeBar,
+      settings: settingsEntry,
+      open: openDialog3
+    });
+    const onceSettingsRead = (waited = 0) => {
       if (typeof Framework === "undefined") return;
       if (Framework.settingsInitialized) turnOnOnce();
-      else if (waited < SETTINGS_WAIT_MS) setTimeout(() => turnOnOnceSettingsRead(waited + SETTINGS_POLL_MS), SETTINGS_POLL_MS);
+      else if (waited < SETTINGS_WAIT_MS) return setTimeout(() => onceSettingsRead(waited + SETTINGS_POLL_MS), SETTINGS_POLL_MS);
+      offerBar();
     };
     const start = () => {
-      turnOnOnceSettingsRead();
       options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS);
       boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true));
       fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]));
@@ -7392,6 +7433,7 @@ ${stack}`;
         minimapOf.start();
       });
       addSettingsEntry(dialogs, settingsEntry, { name: "largepuzzletools", content: script.name, open: openDialog3 });
+      onceSettingsRead();
     };
     guard.start(start, {
       roots: () => ({
@@ -7473,6 +7515,7 @@ ${stack}`;
         "SvgRenderer.CellSize": "number"
       }
     },
+    welcomeBar: welcomeBarFeature(SCRIPT_ID5),
     settings: settingsFeature()
   };
   var scriptGuard5 = createGuard({ script: SCRIPT_ID5, name: SCRIPT_NAME5, version: VERSION5, features: FEATURES5 });
@@ -9974,18 +10017,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CELL = `${CLASS_PREFIX6}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
   var EDITOR2 = `#${DIALOG_ID5}`;
-  var ROW_HIDDEN = `${CLASS_PREFIX6}row-hidden`;
+  var ROW_HIDDEN2 = `${CLASS_PREFIX6}row-hidden`;
   var boxTicked = (state, path) => Boolean(path.split(".").reduce((at, key) => at?.[key], state));
   var ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under);
   function syncHiddenRows(box, draft) {
     for (const name of ROWS_UNDER_A_BOX) {
-      box.querySelector(`[data-row="${name}"]`)?.classList.toggle(ROW_HIDDEN, !boxTicked(draft, SETTINGS[name].dialog.under));
+      box.querySelector(`[data-row="${name}"]`)?.classList.toggle(ROW_HIDDEN2, !boxTicked(draft, SETTINGS[name].dialog.under));
     }
   }
   var DIALOG_CSS4 = [
     // The first column is as wide as the marks table; the pen colors fill it and never set it.
     twoColumnCss({ editor: EDITOR2, prefix: CLASS_PREFIX6, columns: "max-content 1fr" }),
-    `${EDITOR2} .${ROW_HIDDEN} { visibility: hidden; }`,
+    `${EDITOR2} .${ROW_HIDDEN2} { visibility: hidden; }`,
     `${EDITOR2} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR2} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
@@ -10018,7 +10061,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const sliderRow2 = (key) => {
       const { range, dialog: { label, under } } = SETTINGS[key];
       const value = state[key];
-      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ""}"><label for="${CLASS_PREFIX6}setting-${key}" ${under ? ` class="${CLASS_PREFIX6}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX6}setting-${key}" class="${CLASS_PREFIX6}range"><output data-readout="${key}">${value}</output></div>`;
+      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN2}` : ""}"><label for="${CLASS_PREFIX6}setting-${key}" ${under ? ` class="${CLASS_PREFIX6}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX6}setting-${key}" class="${CLASS_PREFIX6}range"><output data-readout="${key}">${value}</output></div>`;
     };
     const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow2).join("");
     const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX6}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;

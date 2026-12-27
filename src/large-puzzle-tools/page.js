@@ -1,12 +1,14 @@
 /* global PuzzleTools, SvgRenderer, Checker */
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
+import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { limitRightDrag } from '../../lib/right-drag.js'
 import { createDialog } from './dialog.js'
-import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow } from './first-run.js'
+import { LARGE_PUZZLE, TURNED_ON_KEY, WELCOME_LINE, turnsOnNow } from './first-run.js'
 import { skipReplayChecks } from './fast-reopen.js'
 import { createQuickChecks, wrapChecks } from './quick-checks.js'
 import { skipMeasurements } from './quick-text.js'
 import { createMinimap } from './minimap.js'
+import { SCRIPT_ID } from './names.js'
 import { createMarkTiles } from './mark-tiles.js'
 import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
 import { SPEED_FIXES, DEFAULT_OPTIONS, readOptions } from './options.js'
@@ -21,7 +23,7 @@ const SETTINGS_WAIT_MS = 10000
  * @param {{ name: string, version: string }} script
  */
 export function runPage (guard, script) {
-  const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, settings: settingsEntry } = guard.features
+  const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features
   const marker = guard.storeFor(firstRun)
   const savedStore = guard.storeFor(saved)
   const dialogs = guard.dialogsFor(settingsEntry)
@@ -60,16 +62,27 @@ export function runPage (guard, script) {
     marker.setData(TURNED_ON_KEY, true)
   })
 
+  const offerBar = () => offerWelcomeBar({
+    script: SCRIPT_ID,
+    name: script.name,
+    // A solver who turned the setting off before answering the bar is not told that it is on.
+    about: firstRun.run(largePuzzleOn, () => false) ? { line: WELCOME_LINE } : undefined,
+    store: guard.storeFor(welcomeBar),
+    feature: welcomeBar,
+    settings: settingsEntry,
+    open: openDialog
+  })
+
   // `Framework.getApp` resolves before SudokuPad reads its saved settings, and a save made before that writes the one setting over all of them (as Pen Tool Extras' turn-on knows).
-  const turnOnOnceSettingsRead = (waited = 0) => {
+  const onceSettingsRead = (waited = 0) => {
     // A page torn down while waiting (no `Framework` any more) ends the wait.
     if (typeof Framework === 'undefined') return
     if (Framework.settingsInitialized) turnOnOnce()
-    else if (waited < SETTINGS_WAIT_MS) setTimeout(() => turnOnOnceSettingsRead(waited + SETTINGS_POLL_MS), SETTINGS_POLL_MS)
+    else if (waited < SETTINGS_WAIT_MS) return setTimeout(() => onceSettingsRead(waited + SETTINGS_POLL_MS), SETTINGS_POLL_MS)
+    offerBar()
   }
 
   const start = () => {
-    turnOnOnceSettingsRead()
     options = saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS)
     boardLock.whenPresent(() => limitRightDrag(boardLock, Framework.features.largepuzzle, () => true))
     fastReopen.whenPresent(() => skipReplayChecks(fastReopen, Framework.features.conflictchecker, Framework.app, () => options[SPEED_FIXES]))
@@ -92,6 +105,8 @@ export function runPage (guard, script) {
       minimapOf.start()
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'largepuzzletools', content: script.name, open: openDialog })
+    // Last, since the bar's button opens the entry's dialog.
+    onceSettingsRead()
   }
   // SudokuPad declares Checker, PuzzleTools and SvgRenderer with `const`, so the guard is handed them.
   guard.start(start, {

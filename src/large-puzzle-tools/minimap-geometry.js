@@ -9,6 +9,8 @@ export const BORDER_PX = 1
 const CLEAR_PX = 4
 // A drawing past the grid by less than this share of a cell is the grid's own edge: a grid line's stroke reaches half its width outside it.
 const EDGE_SLACK = 0.1
+// The most cells past the grid, at each side, that are looked at for a drawing: something that shows nothing can lie any distance out, and each cell looked at costs time.
+export const FAR_CELLS = 50
 
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} Frame
@@ -22,16 +24,20 @@ const EDGE_SLACK = 0.1
  */
 export const gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell })
 
-// The whole cells `bounds` (the board SVG's own bounds) reaches past the grid, [left, top, right, bottom] and at most MARGIN_CELLS each, or null when it reaches none.
+// The whole cells `bounds` (the board SVG's own bounds) reaches past the grid, [left, top, right, bottom] and at most FAR_CELLS each, or null when it reaches none.
 /**
  * @param {Frame} bounds
  * @param {{ rows: number, cols: number, cell: number }} grid
  */
 export function reachPastGrid (bounds, { rows, cols, cell }) {
   const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell]
-  const reach = past.map((value) => Math.min(MARGIN_CELLS, Math.max(0, Math.ceil(value / cell - EDGE_SLACK))))
+  const reach = past.map((value) => Math.min(FAR_CELLS, Math.max(0, Math.ceil(value / cell - EDGE_SLACK))))
   return reach.some(Boolean) ? reach : null
 }
+
+// The cells round the grid to look at, at each side, for a board that reaches `reach` past it: one more than the reach, since a line's bounds leave out half its thickness.
+/** @param {number[]} reach */
+export const scanMargins = (reach) => reach.map((cells) => Math.max(MARGIN_CELLS, cells + 1))
 
 // `frame` with each side that lies within EDGE_SLACK of a cell of the grid's own side put on it, so the stroke of the grid's outline widens no frame.
 /**

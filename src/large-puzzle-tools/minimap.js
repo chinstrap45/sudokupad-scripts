@@ -1,15 +1,15 @@
 /* global PuzzleTools, SvgRenderer */
 // The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
-import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
+import { PRIMARY_BUTTON, PRIMARY_HELD, writeStyle } from '../../lib/basics.js'
 import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
 import { boxAround } from '../../lib/box-around.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
-import { trackPointer } from '../../lib/pointer-session.js'
+import { CAPTURE, trackPointer } from '../../lib/pointer-session.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
-import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, snapToGrid } from './minimap-geometry.js'
+import { BORDER_PX, EDGE_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, scanMargins, snapToGrid } from './minimap-geometry.js'
 /** @import { Frame, Geometry } from './minimap-geometry.js' */
 
 /** @typedef {{ type: string, attributeName?: string | null, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
@@ -24,7 +24,9 @@ const SVG_REQUEST_PX = 96
 const SCAN_CELL_PX = 8
 const MAP_Z_INDEX = 20
 // Events a press or wheel on the map keeps from the board and the tools.
-const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel']
+const KEPT_EVENTS = ['pointermove', 'pointerup', 'mousedown', 'touchstart', 'click', 'dblclick', 'contextmenu', 'wheel']
+// Kept only when the press began on the map: SudokuPad ends a drag over its board at these, wherever the drag is let go.
+const KEPT_RELEASES = ['mouseup', 'touchend']
 
 const CSS = `
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
@@ -32,10 +34,10 @@ const CSS = `
 #${MINIMAP_ID} canvas { display: block; }
 #${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`
 
-// With no top bar the window starts at the top of the page.
+// With no top bar, or one scrolled out of the window, the area starts at the window's top: SudokuPad's page can scroll when much is drawn below or beside the grid.
 const gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize })
 const boardSvg = () => Framework.app.svgRenderer.getElem()
-const windowArea = () => ({ left: 0, top: document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0, right: window.innerWidth, bottom: window.innerHeight })
+const windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight })
 // What UI Tweaks has put on the board that the picture shows: the two styles its options write and whether its halo layer is in the SVG. A change in it is a change to the picture.
 const styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? '').join('|')}|${document.getElementById(HALO_LAYER_ID) ? 'halo' : ''}`
 /** @param {Element} element */
@@ -100,7 +102,7 @@ export function createMinimap (guard, { options }) {
     const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(',')}:${revealed}`
     if (key === cropKey && frame) return frame
     const { cell: cellSize } = grid
-    const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid))
+    const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid))
     cropKey = key
     return found
   }
@@ -209,6 +211,9 @@ export function createMinimap (guard, { options }) {
     root.append(canvas, box)
     const keep = feature.bind((event) => { event.preventDefault(); event.stopPropagation() })
     for (const type of KEPT_EVENTS) root.addEventListener(type, keep, { passive: false })
+    let pressedHere = false
+    window.addEventListener('pointerdown', feature.bind((event) => { pressedHere = event.composedPath().includes(root) }), CAPTURE)
+    for (const type of KEPT_RELEASES) root.addEventListener(type, feature.bind((event) => { if (pressedHere) keep(event) }), { passive: false })
     root.addEventListener('pointerdown', feature.bind((event) => { keep(event); press(event) }), { passive: false })
     document.body.append(root)
   }
@@ -243,6 +248,7 @@ export function createMinimap (guard, { options }) {
   }
 
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).
+  // Escape leaves the view where the drag took it, as SudokuPad's own drag of the board does: nothing of the puzzle was changed, so there is nothing to put back.
   /** @param {PointerEvent} event */
   function press (event) {
     if (event.button !== PRIMARY_BUTTON) return
@@ -258,20 +264,39 @@ export function createMinimap (guard, { options }) {
       lp.updateTransform()
     }
     centre(event)
-    trackPointer(window, {
-      move: feature.bind((at) => { at.stopPropagation(); centre(at) }),
-      end: feature.bind((at) => at.stopPropagation())
+    const finish = () => {
+      stop()
+      window.removeEventListener('keydown', escape, CAPTURE)
+      window.removeEventListener('blur', finish)
+    }
+    const escape = feature.bind((key) => {
+      if (key.key !== 'Escape') return
+      key.preventDefault()
+      key.stopPropagation()
+      finish()
     })
+    const stop = trackPointer(window, {
+      move: feature.bind((at) => {
+        // The button was let go where the page could not hear it, outside the window.
+        if (!(at.buttons & PRIMARY_HELD)) return finish()
+        at.stopPropagation()
+        centre(at)
+      }),
+      end: feature.bind((at) => { at.stopPropagation(); finish() })
+    })
+    window.addEventListener('keydown', escape, CAPTURE)
+    window.addEventListener('blur', finish)
   }
 
   let started = false
-  // The watchers of the board's transform (a zoom, a pan, the board put at its size after a resize) and of the window, once.
+  // The watchers of the board's transform (a zoom, a pan, the board put at its size after a resize) and of the window's size and scroll, once.
   function start () {
     if (started) return
     started = true
     new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ['style'] })
     headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true })
     window.addEventListener('resize', feature.bind(refresh))
+    window.addEventListener('scroll', feature.bind(refresh))
     refresh()
   }
 
