@@ -325,11 +325,11 @@ test('a box over a frame past the grid counts the frame\'s units', () => {
 
 test('panToCentre gives the pan that puts the pressed spot at the centre of the window', () => {
   const area = { left: 0, top: 40, right: 700, bottom: 500 }
-  const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100, NO_PAST)
+  const pan = panToCentre(GEOMETRY, area, [10, -5], 100, 100, NO_PAST, GEOMETRY.frame)
   assert.deepEqual(pan, [10 + 676 - 350, -5 + 626 - 270])
 })
 
-const limited = (mx, my, past = NO_PAST) => panToCentre(GEOMETRY, ROOM, [0, 0], mx, my, past)
+const limited = (mx, my, past = NO_PAST) => panToCentre(GEOMETRY, ROOM, [0, 0], mx, my, past, GEOMETRY.frame)
 
 test('panToCentre with a limit stops the board at the room\'s edge at each corner and side of the map', () => {
   // The board is 1152 px wide and tall with its corner at (100, 50), the room 700 by 460; the pan is the board's move on the screen, read the other way round.
@@ -347,18 +347,18 @@ test('panToCentre with a limit keeps what is drawn past the grid at the edge: th
   const frame = { x: -64, y: 0, width: 640, height: 576 }
   const geometry = { ...GEOMETRY, frame, size: { width: 200, height: 180 } }
   // The frame's left edge, the clues', is at -28 on the screen, so a press at it brings it to the room's left (0); the grid's own edge (100) would have stopped 100 short.
-  assert.equal(panToCentre(geometry, ROOM, [0, 0], 0, 90, NO_PAST)[0], -28)
-  assert.equal(panToCentre(GEOMETRY, ROOM, [0, 0], 0, 90, NO_PAST)[0], 100)
+  assert.equal(panToCentre(geometry, ROOM, [0, 0], 0, 90, NO_PAST, geometry.frame)[0], -28)
+  assert.equal(panToCentre(GEOMETRY, ROOM, [0, 0], 0, 90, NO_PAST, GEOMETRY.frame)[0], 100)
 })
 
 test('panToCentre with a limit centres a board smaller than the room on that axis and does not move it for a press', () => {
   const geometry = { ...GEOMETRY, svgRect: { left: 100, top: 50, right: 400, bottom: 1202 } }
-  const [pan] = panToCentre(geometry, ROOM, [0, 0], 0, 100, NO_PAST)
+  const [pan] = panToCentre(geometry, ROOM, [0, 0], 0, 100, NO_PAST, geometry.frame)
   assert.equal(pan, 100 + 150 - 350)
-  assert.equal(panToCentre(geometry, ROOM, [0, 0], 200, 100, NO_PAST)[0], pan)
+  assert.equal(panToCentre(geometry, ROOM, [0, 0], 200, 100, NO_PAST, geometry.frame)[0], pan)
 })
 
-test('panToCentre lets the board go past the room only where the map covers the board\'s corner', () => {
+test('panToCentre lets the board go past the room only for a spot the map would cover', () => {
   const bottomRight = { left: 0, top: 0, right: 120, bottom: 90 }
   const topLeft = { left: 120, top: 90, right: 0, bottom: 0 }
   assert.deepEqual(limited(200, 200, bottomRight), [552 + 120, 702 + 90], 'the corner under the map is brought out from under it')
@@ -367,18 +367,52 @@ test('panToCentre lets the board go past the room only where the map covers the 
   assert.deepEqual(limited(0, 0, topLeft), [100 - 120, 10 - 90], 'the top left, with the map there')
   assert.deepEqual(limited(0, 100, topLeft), [100, 356], 'the left side, away from the map')
   assert.deepEqual(limited(100, 0, topLeft), [326, 10], 'the top side, away from the map')
+  // The spot 20.5 px of the map in is 118.08 px from the room's left, under a map edge at 120 by less than one px of the map.
+  assert.deepEqual(limited(20.5, 0, topLeft), [100, 10], 'a spot the map only grazes is not covered')
 })
 
-test('roomOf leaves out the controls column at the right or below, and nothing for none', () => {
+test('panToCentre brings the corner out from under a map that reaches past the middle of the room', () => {
+  assert.deepEqual(limited(0, 0, { left: 409, top: 300, right: 0, bottom: 0 }), [100 - 409, 10 - 300])
+  assert.deepEqual(limited(200, 200, { left: 0, top: 0, right: 409, bottom: 300 }), [552 + 409, 702 + 300])
+  // One px of the map is 5.76 px here: 4 of them in from the corner still shows the corner whole, and 10 puts the spot 4 past the map's edge.
+  assert.deepEqual(limited(4, 4, { left: 409, top: 300, right: 0, bottom: 0 }), [100 - 409, 10 - 300])
+  assert.deepEqual(limited(10, 10, { left: 409, top: 300, right: 0, bottom: 0 }).map(Math.round), [Math.round(100 - 409 + 6 * 5.76), Math.round(10 - 300 + 6 * 5.76)])
+})
+
+test('panToCentre brings the corner of a board smaller than the room out from under the map, and only for a press there', () => {
+  // The board is 600 px wide in a room of 700, so it is centred with its left edge at 50, which a map 209 px into the room covers.
+  const geometry = { ...GEOMETRY, svgRect: { left: 50, top: 50, right: 650, bottom: 1202 } }
+  const past = { left: 209, top: 0, right: 0, bottom: 200 }
+  assert.deepEqual(panToCentre(geometry, ROOM, [0, 0], 0, 200, past, geometry.frame), [50 - 209, 702 + 200])
+  assert.equal(panToCentre(geometry, ROOM, [0, 0], 200, 200, past, geometry.frame)[0], 0)
+  assert.equal(panToCentre(geometry, ROOM, [0, 0], 0, 0, past, geometry.frame)[0], 0)
+})
+
+test('panToCentre stops at the edges it is given, past the map\'s frame, where more is drawn than the map shows', () => {
+  // 32 units past the frame at the left and the top are 64 px here.
+  const edges = { x: -32, y: -32, width: 608, height: 608 }
+  assert.deepEqual(panToCentre(GEOMETRY, ROOM, [0, 0], 0, 0, NO_PAST, edges), [100 - 64, 10 - 64])
+  assert.deepEqual(panToCentre(GEOMETRY, ROOM, [0, 0], 200, 200, NO_PAST, edges), [552, 702])
+})
+
+test('roomOf leaves out the controls column at the right, below or at the left, whichever leaves the board more room', () => {
   assert.deepEqual(roomOf(ROOM, null), ROOM)
   assert.deepEqual(roomOf(ROOM, { left: 422, top: 157, right: 592, bottom: 466 }), { ...ROOM, right: 422 })
   assert.deepEqual(roomOf(ROOM, { left: 20, top: 380, right: 600, bottom: 500 }), { ...ROOM, bottom: 380 })
+  // SudokuPad's own places for it: beside the board and left of the window's middle at 1920x940, below the board at 960x1040.
+  const wide = { left: 0, top: 40, right: 1920, bottom: 940 }
+  assert.deepEqual(roomOf(wide, { left: 938, top: 245, right: 1306, bottom: 914 }), { ...wide, right: 938 })
+  const tall = { left: 0, top: 40, right: 960, bottom: 1040 }
+  assert.deepEqual(roomOf(tall, { left: 248, top: 710, right: 714, bottom: 1038 }), { ...tall, bottom: 710 })
+  assert.deepEqual(roomOf(wide, { left: 32, top: 246, right: 400, bottom: 914 }), { ...wide, left: 400 }, "SudokuPad's Layout with the controls at the left")
+  assert.deepEqual(roomOf(ROOM, { left: 0, top: 0, right: 0, bottom: 0 }), ROOM, 'a column that is not shown takes no room')
 })
 
-test('coveredBy is how far the map reaches into the room from the side it sits at', () => {
+test('coveredBy is how far the map reaches into the room from the side it sits at, and nothing for a map beside the room', () => {
   const room = { left: 0, top: 40, right: 422, bottom: 500 }
-  assert.deepEqual(coveredBy(room, { left: 492, top: 292, right: 692, bottom: 492 }), { left: 0, right: 0, top: 0, bottom: 208 })
   assert.deepEqual(coveredBy(room, { left: 8, top: 48, right: 208, bottom: 248 }), { left: 208, right: 0, top: 208, bottom: 0 })
+  assert.deepEqual(coveredBy(room, { left: 492, top: 292, right: 692, bottom: 492 }), NO_PAST, 'over the controls at the right')
+  assert.deepEqual(coveredBy({ ...ROOM, bottom: 280 }, { left: 8, top: 292, right: 208, bottom: 492 }), NO_PAST, 'over the controls below')
 })
 
 test('mapSize makes the longer side the length asked for, and shrinks to a room too small', () => {

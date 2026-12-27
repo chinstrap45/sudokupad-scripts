@@ -1371,8 +1371,8 @@ ${stack}`;
   var MINIMAP_CORNERS = ["bottom-left", "bottom-right", "top-left", "top-right"];
   var EDGE_PX = 8;
   var BORDER_PX = 1;
+  var CLEAR_PX = 4;
   var EDGE_SLACK = 0.1;
-  var SAME = 0.5;
   var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
   function reachPastGrid(bounds, { rows, cols, cell }) {
     const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell];
@@ -1403,10 +1403,10 @@ ${stack}`;
     const v = viewBox.y + (sy - svgRect.top) / (svgRect.bottom - svgRect.top) * viewBox.height;
     return [(u - frame.x) / frame.width * size.width, (v - frame.y) / frame.height * size.height];
   }
-  function mapToScreen({ svgRect, viewBox, frame, size }, mx, my) {
-    const u = frame.x + mx / size.width * frame.width;
-    const v = frame.y + my / size.height * frame.height;
-    return [svgRect.left + (u - viewBox.x) / viewBox.width * (svgRect.right - svgRect.left), svgRect.top + (v - viewBox.y) / viewBox.height * (svgRect.bottom - svgRect.top)];
+  var boardToScreen = ({ svgRect, viewBox }, u, v) => [svgRect.left + (u - viewBox.x) / viewBox.width * (svgRect.right - svgRect.left), svgRect.top + (v - viewBox.y) / viewBox.height * (svgRect.bottom - svgRect.top)];
+  function mapToScreen(geometry, mx, my) {
+    const { frame, size } = geometry;
+    return boardToScreen(geometry, frame.x + mx / size.width * frame.width, frame.y + my / size.height * frame.height);
   }
   function boxOf(geometry, area) {
     const [left, top] = screenToMap(geometry, area.left, area.top);
@@ -1419,39 +1419,42 @@ ${stack}`;
   }
   function roomOf(area, controls) {
     if (!controls) return area;
-    if (controls.left >= (area.left + area.right) / 2) return { ...area, right: controls.left };
-    if (controls.top >= (area.top + area.bottom) / 2) return { ...area, bottom: controls.top };
-    return area;
+    const cuts = [{ ...area, right: Math.min(area.right, controls.left) }, { ...area, bottom: Math.min(area.bottom, controls.top) }, { ...area, left: Math.max(area.left, controls.right) }];
+    const sizeOf = (cut) => Math.max(0, cut.right - cut.left) * Math.max(0, cut.bottom - cut.top);
+    return cuts.reduce((best, cut) => sizeOf(cut) > sizeOf(best) ? cut : best);
   }
   function coveredBy(room, rect) {
+    if (rect.left >= room.right || rect.right <= room.left || rect.top >= room.bottom || rect.bottom <= room.top) return { left: 0, right: 0, top: 0, bottom: 0 };
     const [atLeft, atTop] = [rect.left + rect.right < room.left + room.right, rect.top + rect.bottom < room.top + room.bottom];
     return {
-      left: atLeft ? Math.max(0, rect.right - room.left) : 0,
-      right: atLeft ? 0 : Math.max(0, room.right - rect.left),
-      top: atTop ? Math.max(0, rect.bottom - room.top) : 0,
-      bottom: atTop ? 0 : Math.max(0, room.bottom - rect.top)
+      left: atLeft ? rect.right - room.left : 0,
+      right: atLeft ? 0 : room.right - rect.left,
+      top: atTop ? rect.bottom - room.top : 0,
+      bottom: atTop ? 0 : room.bottom - rect.top
     };
   }
-  function keepInRoom(want, [low, high], [start, end], [pastStart, pastEnd]) {
-    if (high - low <= end - start) return (start + end) / 2 - (low + high) / 2;
-    return Math.min(start + pastStart - low, Math.max(end - pastEnd - high, want));
+  function axisOf(spot, [low, high], [start, end], [pastStart, pastEnd], step) {
+    if (pastEnd) {
+      const mirrored = axisOf(-spot, [-high, -low], [-end, -start], [pastEnd, 0], step);
+      return { shift: -mirrored.shift, covered: mirrored.covered, clear: -mirrored.clear };
+    }
+    const middle = (start + end) / 2;
+    const want = middle - spot;
+    const shift = high - low <= end - start ? middle - (low + high) / 2 : Math.min(start - low, Math.max(end - high, want));
+    const mapEdge = start + pastStart;
+    const uncovered = middle < mapEdge ? mapEdge + CLEAR_PX * step - spot : want;
+    return { shift, covered: pastStart > 0 && spot + shift < mapEdge - step, clear: Math.max(shift, Math.min(mapEdge - low, uncovered)) };
   }
-  function panToCentre(geometry, room, pan, mx, my, past) {
+  function panToCentre(geometry, room, pan, mx, my, past, edges) {
     const [sx, sy] = mapToScreen(geometry, mx, my);
-    const want = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy];
-    const [left, top] = mapToScreen(geometry, 0, 0);
-    const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height);
-    const shiftWith = (allowed) => [
-      keepInRoom(want[0], [left, right], [room.left, room.right], [allowed.left, allowed.right]),
-      keepInRoom(want[1], [top, bottom], [room.top, room.bottom], [allowed.top, allowed.bottom])
-    ];
-    const shift = shiftWith({ left: 0, top: 0, right: 0, bottom: 0 });
-    const [corner0, corner1] = [(past.left ? left : right) + shift[0], (past.top ? top : bottom) + shift[1]];
-    const underX = past.left ? corner0 <= room.left + past.left && corner0 >= room.left - SAME : corner0 >= room.right - past.right && corner0 <= room.right + SAME;
-    const underY = past.top ? corner1 <= room.top + past.top && corner1 >= room.top - SAME : corner1 >= room.bottom - past.bottom && corner1 <= room.bottom + SAME;
-    const covered = (past.left || past.right || past.top || past.bottom) && (underX || !(past.left || past.right)) && (underY || !(past.top || past.bottom));
-    const final = covered ? shiftWith(past) : shift;
-    return [pan[0] - final[0], pan[1] - final[1]];
+    const [left, top] = boardToScreen(geometry, edges.x, edges.y);
+    const [right, bottom] = boardToScreen(geometry, edges.x + edges.width, edges.y + edges.height);
+    const [mapLeft, mapTop] = mapToScreen(geometry, 0, 0);
+    const [nextX, nextY] = mapToScreen(geometry, 1, 1);
+    const x = axisOf(sx, [left, right], [room.left, room.right], [past.left, past.right], nextX - mapLeft);
+    const y = axisOf(sy, [top, bottom], [room.top, room.bottom], [past.top, past.bottom], nextY - mapTop);
+    const move = x.covered && y.covered ? [x.clear, y.clear] : [x.shift, y.shift];
+    return [pan[0] - move[0], pan[1] - move[1]];
   }
 
   // src/large-puzzle-tools/options.js
@@ -1673,6 +1676,13 @@ ${stack}`;
     });
   }
 
+  // lib/box-around.js
+  function boxAround(boxes) {
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
+
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
   var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
@@ -1743,6 +1753,7 @@ ${stack}`;
     let again = false;
     let atOnce = false;
     let pictured = false;
+    let looked = false;
     let held = null;
     let warned = false;
     let pictureStyle = "";
@@ -1808,6 +1819,7 @@ ${stack}`;
           if (!warned) console.warn(`${feature.label}: the picture could not be drawn, so the map shows the board's outline:`, error);
           warned = true;
         }
+        looked = true;
         canvas.style.display = drawn ? "block" : "none";
         if (drawn && shown) pictured = true;
         moveBox();
@@ -1892,15 +1904,23 @@ ${stack}`;
         moveBox();
       });
     }
+    function boardEdges() {
+      const drawn = (
+        /** @type {SVGGraphicsElement | null} */
+        (looked ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
+      );
+      return drawn?.width ? boxAround([currentFrame(), drawn]) : currentFrame();
+    }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;
+      const edges = boardEdges();
       const centre = (at) => {
         const inner = root.getBoundingClientRect();
         const lp = largePuzzle();
         const area = windowArea();
         const controls = document.querySelector("#controls");
         const room = roomOf(area, controls ? rectOf(controls) : null);
-        lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)));
+        lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)), edges);
         lp.updateTransform();
       };
       centre(event);

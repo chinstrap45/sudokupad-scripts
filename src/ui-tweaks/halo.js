@@ -1,3 +1,4 @@
+import { boxAround } from '../../lib/box-around.js'
 import { isFirefox } from '../../lib/browser.js'
 import { keepInOneLayer } from '../../lib/one-layer.js'
 import { PRESS_CLAIM_ATTRIBUTE } from '../../lib/press-claim.js'
@@ -212,10 +213,7 @@ const PAST_COPIES = 64
 /** @param {Element} halo */
 function boxOfCopies (halo) {
   const boxes = /** @type {SVGGraphicsElement[]} */ ([...halo.querySelectorAll(':scope > g')]).map((group) => group.getBBox()).filter(({ width }) => width > 0)
-  if (boxes.length === 0) return null
-  const x = Math.min(...boxes.map((box) => box.x))
-  const y = Math.min(...boxes.map((box) => box.y))
-  return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y }
+  return boxes.length === 0 ? null : boxAround(boxes)
 }
 
 // Each group's copies by the text they were made from: a change to one text re-copies that text and leaves every other copy in its group the same node.
