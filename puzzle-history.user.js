@@ -2530,12 +2530,8 @@ ${stack}`;
     parent.innerHTML = '<div class="cells"></div>';
     const { rows, cols, cells } = app.puzzle;
     own.grid = new Grid({ app: own, parent, rows, cols });
-    own.puzzle = new Puzzle({ app: own });
-    own.puzzle.cells = own.grid.getCellList();
-    own.puzzle.replayPlaying = true;
-    own.puzzle.saveProgress = () => {
-    };
-    own.puzzle.undoSelection = 0;
+    own.puzzle = Object.assign(new Puzzle({ app: own }), { cells: own.grid.getCellList(), replayPlaying: true, saveProgress() {
+    }, undoSelection: 0 });
     own.puzzle.cells.forEach((cell, i) => {
       const { given, givenCentremarks = [], givenCornermarks = [] } = cells[i];
       Object.assign(cell, { given, givenCentremarks, givenCornermarks, candidates: [...givenCentremarks], pencilmarks: [...givenCornermarks] });
@@ -2587,16 +2583,17 @@ ${stack}`;
       renderFogPuffs() {
       }
     });
-    own.puzzle.replayPlaying = false;
+    const { puzzle: played } = own;
+    played.replayPlaying = false;
     onBoard(own, () => fog.renderFog(true));
-    own.puzzle.replayPlaying = true;
+    played.replayPlaying = true;
   }
-  function pictureOfBoard({ app }, svgText) {
+  function pictureOfBoard({ app: own }, svgText) {
     if (!fogReady()) throw new Error("the board's fog is not whole");
     const svg = parse(svgText);
     CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren());
     const live = Framework.app.svgRenderer;
-    app.svgRenderer = Object.assign(Object.create(live), {
+    own.svgRenderer = Object.assign(Object.create(live), {
       svgElem: svg,
       // SudokuPad measures each text it draws, and Firefox throws for one that is in no page.
       renderPart(options) {
@@ -2611,13 +2608,13 @@ ${stack}`;
         return part;
       }
     });
-    if (hasFog(app)) liftFog(app, svg);
-    app.cellRendering = true;
-    app.puzzle.cells.forEach((cell) => {
+    if (hasFog(own)) liftFog(own, svg);
+    own.cellRendering = true;
+    own.puzzle.cells.forEach((cell) => {
       cell.highlighted = false;
       cell.renderContent(true);
     });
-    const { rows, cols } = app.puzzle;
+    const { rows, cols } = own.puzzle;
     const cellPx = Math.min(MAX_CELL_PX, MAX_SIDE_PX / Math.max(rows, cols));
     return scanBoard(serialize(svg), { rows, cols, cell: SvgRenderer.CellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
       const out = canvasOf(right - left, bottom - top);
@@ -2653,7 +2650,7 @@ ${stack}`;
     "paste"
   ];
   var inDialog = (selector) => `dialog.${RESTORE_DIALOG_CLASS} ${selector}`;
-  var CSS = [
+  var RESTORE_CSS = [
     `dialog.${RESTORE_DIALOG_CLASS} { box-sizing: border-box; width: max-content; max-width: 98vw; max-height: 98vh; overflow: auto; margin: auto; padding: 14px 20px 18px; border: 0; border-radius: 12px; background: #fff; color: #222; font: 16px/1.35 Roboto, Arial, sans-serif; text-align: center; }`,
     `dialog.${RESTORE_DIALOG_CLASS}::backdrop { background: rgb(40 40 40 / .75); }`,
     `${inDialog("h1")} { margin: 0 0 10px; font-size: 22px; line-height: 1.25; color: ${SUDOKUPAD_PURPLE}; }`,
@@ -2774,7 +2771,7 @@ ${stack}`;
     ];
     const show = feature.bind(() => {
       if (signal.aborted) return;
-      writeStyle(`${RESTORE_DIALOG_CLASS}-style`, CSS);
+      writeStyle(`${RESTORE_DIALOG_CLASS}-style`, RESTORE_CSS);
       for (const { side, text, time, notes } of sides) {
         side.date.textContent = text === null ? "Nothing saved" : time === null ? "A save that cannot be read" : `Saved ${new Date(time).toLocaleString()}`;
         side.counts.textContent = notesText(notes);
@@ -2811,7 +2808,7 @@ ${stack}`;
   var ICON_ONLY = "data-icon-only";
   var ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h17M3 11.5h7M3 17.5h6"/><circle cx="17" cy="16" r="5.2"/><path d="M17 13.4V16l1.8 1.2"/></svg>';
   var BUTTON = `.topbar .${TOP_BUTTON_CLASS}`;
-  var CSS2 = [
+  var CSS = [
     `${BUTTON} { display: flex; flex: none; align-items: center; align-self: center; gap: 7px; box-sizing: border-box; width: auto; height: 30px; margin: 0 10px 0 auto; padding: 0 12px 0 9px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .16); color: #fff; font: 15px/20px Roboto, Arial, sans-serif; white-space: nowrap; cursor: pointer; }`,
     `${BUTTON}:hover { background: rgba(255, 255, 255, .28); }`,
     `${BUTTON}:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`,
@@ -2840,7 +2837,7 @@ ${stack}`;
     const clock = document.querySelector(".topbar .game-clock");
     if (!clock) throw new Error("SudokuPad has no timer in its top bar");
     const bar = clock.parentElement;
-    writeStyle(`${TOP_BUTTON_CLASS}-style`, CSS2);
+    writeStyle(`${TOP_BUTTON_CLASS}-style`, CSS);
     const button = document.createElement("button");
     button.type = "button";
     button.className = TOP_BUTTON_CLASS;

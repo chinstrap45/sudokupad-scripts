@@ -7,6 +7,7 @@ import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from '../page.mjs'
 import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzleOpened, routePack } from '../puzzle-pack.mjs'
 import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '../session.mjs'
+import { canvasPixels } from '../pixels.mjs'
 import { settle } from '../settle.mjs'
 import { EMPTY_PAGE, leaveAndClear, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
@@ -111,14 +112,17 @@ const opensWith = async (p, url, digits, notes) => {
 }
 // How many pixels of a picture's cell are near a color.
 /** @param {Page} p @param {number} picture @param {number[]} cell @param {number[]} color */
-const inkIn = (p, picture, [row, col], [r, g, b]) => p.locator(`${DIALOG} canvas`).nth(picture).evaluate((canvas, [y, x, ...rgb]) => {
-  const { width, height } = /** @type {HTMLCanvasElement} */ (canvas)
+const inkIn = async (p, picture, [row, col], color) => {
+  const { width, height, data } = await canvasPixels(p, `${DIALOG} .puzzle-history-restore-board:nth-child(${picture + 1}) canvas`)
   const [w, h] = [width / 9, height / 9]
-  const { data } = /** @type {HTMLCanvasElement} */ (canvas).getContext('2d').getImageData(Math.round(x * w), Math.round(y * h), Math.round(w), Math.round(h))
   let near = 0
-  for (let i = 0; i < data.length; i += 4) if (rgb.every((want, j) => Math.abs(data[i + j] - want) < 40)) near++
+  for (let y = Math.round(row * h); y < Math.round((row + 1) * h); y++) {
+    for (let x = Math.round(col * w); x < Math.round((col + 1) * w); x++) {
+      if (color.every((want, j) => Math.abs(data[(y * width + x) * 4 + j] - want) < 40)) near++
+    }
+  }
   return near
-}, [row, col, r, g, b])
+}
 const DIGIT_BLUE = [29, 106, 229]
 
 describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {

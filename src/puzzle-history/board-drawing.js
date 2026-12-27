@@ -57,12 +57,8 @@ export function playBoard (progress) {
   parent.innerHTML = '<div class="cells"></div>'
   const { rows, cols, cells } = app.puzzle
   own.grid = new Grid({ app: own, parent, rows, cols })
-  own.puzzle = new Puzzle({ app: own })
-  own.puzzle.cells = own.grid.getCellList()
   // SudokuPad saves nothing while a replay plays, and here nothing may ever be saved.
-  own.puzzle.replayPlaying = true
-  own.puzzle.saveProgress = () => {}
-  own.puzzle.undoSelection = 0
+  own.puzzle = Object.assign(new Puzzle({ app: own }), { cells: own.grid.getCellList(), replayPlaying: true, saveProgress () {}, undoSelection: 0 })
   own.puzzle.cells.forEach((/** @type {any} */ cell, /** @type {number} */ i) => {
     const { given, givenCentremarks = [], givenCornermarks = [] } = cells[i]
     Object.assign(cell, { given, givenCentremarks, givenCornermarks, candidates: [...givenCentremarks], pencilmarks: [...givenCornermarks] })
@@ -117,9 +113,10 @@ function liftFog (own, svg) {
     litCells: [], rafId: undefined, pathElem: part('fog-path'), fadeoutElem: part('fog-fadeout'), fadeinElem: part('fog-fadein'), renderFogPuffs () {}
   })
   // It draws nothing while a replay plays.
-  own.puzzle.replayPlaying = false
+  const { puzzle: played } = own
+  played.replayPlaying = false
   onBoard(own, () => fog.renderFog(true))
-  own.puzzle.replayPlaying = true
+  played.replayPlaying = true
 }
 
 /**
@@ -127,12 +124,12 @@ function liftFog (own, svg) {
  * @param {string} svgText `boardSvgText()`
  * @returns {Promise<HTMLCanvasElement>} the board with what is drawn round it
  */
-export function pictureOfBoard ({ app }, svgText) {
+export function pictureOfBoard ({ app: own }, svgText) {
   if (!fogReady()) throw new Error('the board\'s fog is not whole')
   const svg = parse(svgText)
   CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren())
   const live = Framework.app.svgRenderer
-  app.svgRenderer = Object.assign(Object.create(live), {
+  own.svgRenderer = Object.assign(Object.create(live), {
     svgElem: svg,
     // SudokuPad measures each text it draws, and Firefox throws for one that is in no page.
     renderPart (/** @type {any} */ options) {
@@ -147,10 +144,10 @@ export function pictureOfBoard ({ app }, svgText) {
       return part
     }
   })
-  if (hasFog(app)) liftFog(app, svg)
-  app.cellRendering = true
-  app.puzzle.cells.forEach((/** @type {any} */ cell) => { cell.highlighted = false; cell.renderContent(true) })
-  const { rows, cols } = app.puzzle
+  if (hasFog(own)) liftFog(own, svg)
+  own.cellRendering = true
+  own.puzzle.cells.forEach((/** @type {any} */ cell) => { cell.highlighted = false; cell.renderContent(true) })
+  const { rows, cols } = own.puzzle
   const cellPx = Math.min(MAX_CELL_PX, MAX_SIDE_PX / Math.max(rows, cols))
   return scanBoard(serialize(svg), { rows, cols, cell: SvgRenderer.CellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
     const out = canvasOf(right - left, bottom - top)

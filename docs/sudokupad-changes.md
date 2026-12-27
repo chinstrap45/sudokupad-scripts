@@ -16,7 +16,8 @@ A change the test cannot see is not listed: a write through another name for the
 `withOwnProperty(` call whose member is not a quoted name makes the test throw. `types/sudokupad.d.ts` lists the members the scripts
 only read. `color-by-digit.user.js` is frozen and left out.
 Puzzle History's restore dialog stops the save SudokuPad still waits to make (`throttledSaveProgress.stop()`), and to read what the fog of a
-board it draws has lifted from it puts that board in `Framework.app` for the length of one call. Its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
+board it draws has lifted from it puts that board in `Framework.app` for the length of one call. The moves are played on a grid and puzzle of its own, made
+with SudokuPad's classes, so what it writes there is not SudokuPad's board. Its pictures call `PuzzleTools.puzzleToSvg`, which changes the board SVG's attributes and puts
 them back before anything is painted. Large Puzzle Tools' minimap calls it too, and watches the board's SVG for changes other than that one's.
 Large Puzzle Tools' mark tiles put the attribute `data-large-puzzle-tools-tiled` on SudokuPad's own center and corner marks (`#cell-pencilmarks`, `#cell-candidates`) once a copy is drawn in a tile over the board, which a rule scoped to `#board #svgrenderer` switches off; the marks are neither replaced nor written to.
 Adjustable Grid Labels sets the size of SudokuPad's own background picture (its `x`, `y`, `width` and `height`) to the board's box without labels, when SudokuPad put it back as big as the board with them (#2230).

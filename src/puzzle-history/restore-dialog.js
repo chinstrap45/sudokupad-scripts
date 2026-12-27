@@ -18,7 +18,7 @@ const STOPPED_EVENTS = [
 ]
 
 const inDialog = (/** @type {string} */ selector) => `dialog.${RESTORE_DIALOG_CLASS} ${selector}`
-const CSS = [
+const RESTORE_CSS = [
   `dialog.${RESTORE_DIALOG_CLASS} { box-sizing: border-box; width: max-content; max-width: 98vw; max-height: 98vh; overflow: auto; margin: auto; padding: 14px 20px 18px; border: 0; border-radius: 12px; background: #fff; color: #222; font: 16px/1.35 Roboto, Arial, sans-serif; text-align: center; }`,
   `dialog.${RESTORE_DIALOG_CLASS}::backdrop { background: rgb(40 40 40 / .75); }`,
   `${inDialog('h1')} { margin: 0 0 10px; font-size: 22px; line-height: 1.25; color: ${SUDOKUPAD_PURPLE}; }`,
@@ -163,7 +163,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   ]
   const show = feature.bind(() => {
     if (signal.aborted) return
-    writeStyle(`${RESTORE_DIALOG_CLASS}-style`, CSS)
+    writeStyle(`${RESTORE_DIALOG_CLASS}-style`, RESTORE_CSS)
     for (const { side, text, time, notes } of sides) {
       side.date.textContent = text === null ? 'Nothing saved' : time === null ? 'A save that cannot be read' : `Saved ${new Date(time).toLocaleString()}`
       side.counts.textContent = notesText(notes)
