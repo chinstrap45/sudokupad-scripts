@@ -515,22 +515,26 @@ only the workflow's own are read. A part that did not finish records nothing and
 
 ## The daily watch
 
-`npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` checks that branch out, #1531), so a SudokuPad update that breaks a script or a break only Firefox shows shows up as a bug and not when someone installs it. Its header comment is the full rule.
+The daily watch (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` tests its newest commit, #1531), so a SudokuPad update that breaks a script or a break only Firefox shows shows up as a bug and not when someone installs it. Its header comment is the full rule.
 SudokuPad is recorded again for every run (`LIVE_REFRESH=1`), since `?v=` may not move when its assets do, and nothing is kept between nights.
 A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser lookup alike, so `suiteEnv` pins `PLAYWRIGHT_BROWSERS_PATH` to `~/.cache/ms-playwright` for the suite (on Linux, unless it or npm's `playwright_browsers_path` is already set, which is how to point the watch at browsers installed under a moved `XDG_CACHE_HOME`).
 
-- **One job, a matrix of browsers** (#1795, #2180): `watch` runs once with `matrix.browser` `chromium` (named Chrome) and once `firefox` (Playwright's Firefox, `LIVE_BROWSER=firefox`, § Running in Firefox),
-  each `watch:live` and then the Tampermonkey test. `fail-fast: false` means neither stops the other, so one that cannot start does not stop the other's run. Every title filed names its browser, "Chrome" or "Firefox", and each browser's issue is deduped on its own.
+- **Parts on machines of their own** (#2268): the job `live` runs each browser's live files in parts, `npm run watch:live -- --part <k>/<n>`, split as the live gate's are (§ The live gate): 2 for Chromium and 4 for Firefox
+  (Playwright's Firefox, `LIVE_BROWSER=firefox`, § Running in Firefox). The Tampermonkey test has a job of its own beside them. A run takes 8 machines at once, of the 20 GitHub gives the organization; a pull request takes 6, and more for its repeat run.
+- **One report a browser** (#1795): each part hands its result (test names and errors, nothing SudokuPad served) as an artifact to the job `watch`, named Chrome or Firefox, whose `npm run watch:live -- --parts <n>` joins them and
+  files the issues below. Every title filed names its browser, and each browser's issue is deduped on its own.
 - **A run writes its skips into the job summary**: the number of tests skipped, the whole suites skipped beside them (their tests are not in that
   number) and each skip line with its reason.
 - **A file with a failed check runs once more** (#2253), as on a pull request (`runPart`). A check that fails again makes the night red. One that passes the second time leaves it green and is filed: one open issue a browser, titled "Live tests passed the second time in Chrome: checks of the nightly full suite that failed once"
   (or "in Firefox"), later nights as comments, with each check's first error and a link to the run, whose summary names it too. Read such a failure as a possible bug in a script, not only a shaky test. A file that did not load gets no second run; one with a failed `before` hook does.
 - **A red night files one `bug` and `needs-info` issue** titled "Live tests fail in Chrome: the nightly full suite is red" (or "in Firefox"), naming every failing test and the SudokuPad version. A night that is red while that issue is still open (whatever the version) comments on it with that night's failing tests instead of filing another.
 - **A night that cannot be called green** files one issue titled "Watch did not run in Chrome: the live suite could not be checked" (or "in Firefox") and exits 1, so the night is red in Actions too. It files no second one while one is open: a later cause is a comment on it. It does not claim SudokuPad broke. That is a run that cannot reach the checks (no Chromium, a failed recording, a version
-  that could not be read); a suite that passed having run no tests; and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
-  so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still runs the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite still runs. A workflow step before the watch that fails (`npm ci`, a browser install) files the same issue from the workflow.
+  that could not be read); a part that passed having run no tests; and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
+  so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still reports the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite is still reported. A part that gave no result (a failed `npm ci` or browser install, a lost machine) is this issue too, or, when another part has a check that failed twice, a line of the red one. A step before the report that fails files it from the workflow.
 
-It runs nightly on GitHub Actions (`.github/workflows/watch.yml`, 06:17 UTC, though GitHub often starts it hours late; `workflow_dispatch` runs it by hand), 120 minutes at most. The recording never goes in the repo, an artifact or the Actions cache.
+It runs nightly on GitHub Actions (`.github/workflows/watch.yml`, 06:17 UTC, though GitHub often starts it hours late), a part 60 minutes at most. By hand it is `gh workflow run watch.yml --ref dev`, with
+`-f ref=<full sha>` to test that commit in place of the newest on `dev`; it files issues as a night does,
+and each issue names the commit and the run. The recording never goes in the repo, an artifact or the Actions cache.
 
 GitHub turns off a public repository's scheduled workflows after 60 days with no repository activity. To turn it
 back on, open the Actions tab, pick "Watch SudokuPad" and press "Enable workflow" (or run
@@ -598,10 +602,10 @@ never start. The recipe and its caveats are `docs/research/tooling/tampermonkey-
   (`live/tampermonkey/rdp.mjs`, `docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md`), as is the dashboard's
   "Check for updates".
 - It runs when a change touches a `// ==UserScript==` header line other than `@version` or adds a script (`AGENTS.md` § End-to-end seam),
-  and every night in the daily watch, after `watch:live`, so a new Tampermonkey shows up within a day. Chromium changes
+  and every night in the daily watch, beside the live files, so a new Tampermonkey shows up within a day. Chromium changes
   only when `package-lock.json`'s Playwright does. A red nightly run files one `bug` issue, and none while it is open.
-- A script that answers 404 on `raw.githubusercontent.com` is looked up with git on `origin/main`. The watch checks out only
-  `dev`, so its step fetches `origin/main` first (#1624).
+- A script that answers 404 on `raw.githubusercontent.com` is looked up with git on `origin/main`. The watch checks out one
+  commit, so its step fetches `origin/main` first (#1624).
 - In a Tampermonkey of its own, it follows Auto Color Cells' move (#1620): the last copy main served from `color-by-digit.user.js`,
   fetched at its commit, installs; two clicks on the dashboard's "Check for updates" take it to the handover and then to
   the checkout's `auto-color-cells.user.js`, in the same row, under the new `@name`. Each copy is served from `127.0.0.1` with its

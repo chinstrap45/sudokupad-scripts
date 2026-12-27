@@ -1,11 +1,16 @@
 name: Watch SudokuPad
+# A run by hand on a named commit says which: GitHub shows it under the newest commit of the branch it was started on. Empty is GitHub's own name for the run.
+run-name: ${{ inputs.ref && format('Watch SudokuPad on {0}', inputs.ref) || '' }}
 
-# The full live suite on dev, every night: a fresh recording, both browsers and one more run of a file with a failed check (live/README.md § The daily watch).
+# The full live suite on dev, every night: a fresh recording on each machine, both browsers and one more run of a file with a failed check (live/README.md § The daily watch).
 
 on:
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
+    inputs:
+      ref:
+        description: The full sha of the commit to test, in place of the newest of the branch chosen above
 
 permissions:
   contents: read
@@ -18,33 +23,108 @@ concurrency:
   group: watch-sudokupad
   cancel-in-progress: false
 
+# A night's sha is the newest on dev, the default branch, where work lands: a regression shows before it is promoted to main. A sha, so every job tests the same commit.
+env:
+  TESTED_COMMIT: ${{ inputs.ref || github.sha }}
+
 jobs:
-  # One job a browser, each its own run, so one browser failing to start does not stop the other (fail-fast: false). The issue titles name the browser and are dedupe keys: keep them as they are.
-  watch:
-    name: watch (${{ matrix.name }})
+  # Every live file of each browser, each in exactly one part. Firefox takes twice as long as Chromium, so it gets twice the parts (live/README.md § The daily watch).
+  live:
+    name: live (${{ matrix.browser }}, ${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, name: Chrome, firefox: false, install: 'the Chromium install', outage: "raw.githubusercontent.com or Google's CRX endpoint" }
-          - { browser: firefox, name: Firefox, firefox: true, install: 'a browser install', outage: 'raw.githubusercontent.com or addons.mozilla.org' }
+          - { browser: chromium, part: 1/2 }
+          - { browser: chromium, part: 2/2 }
+          - { browser: firefox, part: 1/4 }
+          - { browser: firefox, part: 2/4 }
+          - { browser: firefox, part: 3/4 }
+          - { browser: firefox, part: 4/4 }
     env:
       LIVE_BROWSER: ${{ matrix.browser }}
     steps:
-      # dev, where work lands: a regression shows before it is promoted to main.
       - uses: actions/checkout@v6
         with:
-          ref: dev
+          ref: ${{ env.TESTED_COMMIT }}
       # Firefox replays a recording Chromium makes, hence both installs.
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
-          firefox: ${{ matrix.firefox }}
-      # The recording is SudokuPad's own code: made again every run and kept nowhere (not the repo, an artifact or the Actions cache).
+          firefox: ${{ matrix.browser == 'firefox' }}
+      # The recording is SudokuPad's own code: made again by every machine and kept nowhere (not the repo, an artifact or the Actions cache).
+      - run: npm run watch:live -- --part ${{ matrix.part }}
+      # Only the names of the tests and what failed.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: live-${{ matrix.browser }}-${{ strategy.job-index }}
+          path: live-results
+          # For a failed job run again.
+          overwrite: true
+
+  # Fetches the current Tampermonkey each night, so a new one shows within a day (live/README.md § The Tampermonkey test).
+  tampermonkey:
+    name: tampermonkey (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    # The test takes 3 minutes. Installing the browsers' system packages has taken 20.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, name: Chrome, outage: "raw.githubusercontent.com or Google's CRX endpoint" }
+          - { browser: firefox, name: Firefox, outage: 'raw.githubusercontent.com or addons.mozilla.org' }
+    env:
+      LIVE_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TESTED_COMMIT }}
+      - uses: ./.github/actions/setup-repo
+        with:
+          playwright: true
+          firefox: ${{ matrix.browser == 'firefox' }}
+      # The test asks git whether origin/main has a script that GitHub's raw host answers 404 for, and the checkout brings no origin/main.
+      - run: |
+          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          npm run test:tampermonkey
+      - name: File the Tampermonkey issue
+        if: ${{ failure() }}
+        uses: ./.github/actions/file-issue-once
+        with:
+          title: 'Tampermonkey test fails in ${{ matrix.name }}: a script does not install or run in real Tampermonkey'
+          body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, ${{ matrix.outage }}, fails it too. So does a step before it that failed: npm ci, a browser install or the fetch of origin/main. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+
+  # One report a browser, over all of its parts, red and lost ones too. The issue titles name the browser and are dedupe keys: keep them as they are.
+  watch:
+    name: watch (${{ matrix.name }})
+    needs: live
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, name: Chrome, parts: 2 }
+          - { browser: firefox, name: Firefox, parts: 4 }
+    env:
+      LIVE_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TESTED_COMMIT }}
+      - uses: ./.github/actions/setup-repo
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: live-${{ matrix.browser }}-*
+          path: live-results
+          merge-multiple: true
       - id: watch
-        run: npm run watch:live
+        run: npm run watch:live -- --parts ${{ matrix.parts }}
         env:
           GH_TOKEN: ${{ github.token }}
       # live/watch.mjs never ran, so it filed nothing. Same title as its own "did not run" issue, so only one is ever open.
@@ -53,18 +133,4 @@ jobs:
         uses: ./.github/actions/file-issue-once
         with:
           title: 'Watch did not run in ${{ matrix.name }}: the live suite could not be checked'
-          body: "A step before `npm run watch:live` failed (npm ci or ${{ matrix.install }}), so the live suite was not checked. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
-      # Fetches the current Tampermonkey each night, so a new one shows within a day. Runs after a red watch, not after one that never ran
-      # (live/README.md § The Tampermonkey test).
-      - id: tampermonkey
-        # The test asks git whether origin/main has a script that GitHub's raw host answers 404 for, and the checkout of dev brings no origin/main.
-        run: |
-          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
-          npm run test:tampermonkey
-        if: ${{ !cancelled() && steps.watch.outcome != 'skipped' }}
-      - name: File the Tampermonkey issue
-        if: ${{ failure() && steps.tampermonkey.outcome == 'failure' }}
-        uses: ./.github/actions/file-issue-once
-        with:
-          title: 'Tampermonkey test fails in ${{ matrix.name }}: a script does not install or run in real Tampermonkey'
-          body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, ${{ matrix.outage }}, fails it too. So does a failed fetch of origin/main, which the step runs before the test. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+          body: "A step before the report failed (npm ci or the download of the results), so the result of the live suite was not read. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
