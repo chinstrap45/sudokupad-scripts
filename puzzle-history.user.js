@@ -1086,8 +1086,8 @@ ${stack}`;
     const alone = buttons.length === 1;
     const lines = buttons.map((button) => button.getAttribute(LINE)).filter(Boolean);
     const state = alone ? `${names[0]} is on.` : `${names.join(" and ")} are on.`;
-    const options = alone && lines.length === 0 ? [`Its options: ${optionsPath(names[0])}`] : lines;
-    bar.querySelector(`[${TEXT}]`).textContent = [state, ...options].join(" ");
+    const options = alone && buttons[0].getAttribute(LABEL) === null ? [`Its options: ${optionsPath(names[0])}`] : [];
+    bar.querySelector(`[${TEXT}]`).textContent = [state, ...lines, ...options].join(" ");
     buttons.forEach((button, i) => {
       button.textContent = button.getAttribute(LABEL) ?? (alone ? "Open options" : `${names[i]} options`);
     });
@@ -1119,7 +1119,7 @@ ${stack}`;
       button.setAttribute(NAME, name);
       if (about) {
         button.setAttribute(LINE, about.line);
-        button.setAttribute(LABEL, about.button);
+        if (about.button) button.setAttribute(LABEL, about.button);
       }
       const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
       const dismiss = bar.querySelector(`[${DISMISS}]`);
@@ -1319,6 +1319,10 @@ ${stack}`;
   function savedTime(text) {
     const time = readProgress(text)?.time;
     return Number.isFinite(time) ? time : null;
+  }
+  function savedAt(text, time) {
+    const progress = readProgress(text);
+    return progress ? JSON.stringify({ ...progress, time }) : text;
   }
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
@@ -2350,17 +2354,16 @@ ${stack}`;
       window.URL.revokeObjectURL(url);
     }
   }
-  function scanBoard(text, { rows, cols, cell, cellPx }, use) {
-    const margin = MARGIN_CELLS * cell;
-    const view = { x: -margin, y: -margin, width: cols * cell + 2 * margin, height: rows * cell + 2 * margin };
+  function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS) }, use) {
+    const [left, top, right, bottom] = margins.map((cells) => cells * cell);
+    const view = { x: -left, y: -top, width: left + cols * cell + right, height: top + rows * cell + bottom };
     const scale = cellPx / cell;
     const [width, height] = [view.width * scale, view.height * scale];
     return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
       const canvas = canvasOf(width, height);
       const context = canvas.getContext("2d", { willReadFrequently: true });
       context.drawImage(image, 0, 0, width, height);
-      const inner = margin * scale;
-      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [inner, inner, width - inner, height - inner]);
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [left * scale, top * scale, width - right * scale, height - bottom * scale]);
       return use({ canvas, bounds, view, scale });
     });
   }
@@ -2481,6 +2484,15 @@ ${stack}`;
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
+      let savedElsewhere = null;
+      const dismissedBefore = dismissedTime(key);
+      window.addEventListener("storage", feature.bind((event) => {
+        if (event.key === key) savedElsewhere = event.newValue;
+      }));
+      window.addEventListener("pagehide", feature.bind(() => {
+        const left = savedText(key);
+        if (savedElsewhere !== null && held.has(key) && (left === null || hasNoMoves(left))) writeSaved([[key, savedElsewhere]]);
+      }));
       writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
       const bar = (text, label) => showActionBar({
         feature,
@@ -2496,8 +2508,13 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
-        if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        const noRoom = () => bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        if (savedElsewhere !== null && dismissedTime(key) === dismissedBefore) {
+          if (writeSaved([[key, savedAt(savedElsewhere, Date.now())]]) === 0) return noRoom();
+          copier(/* @__PURE__ */ new Set())();
+        }
+        const writes = restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
+        if (writeSaved(writes) < writes.length) return noRoom();
         answerPending(puzzleId);
         reloadWith(writes, held);
       };

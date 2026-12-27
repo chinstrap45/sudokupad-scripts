@@ -16,7 +16,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzl
   Space press the focused button, Save, Cancel and Restore defaults included (Chris, 2026-12-03); a held Enter presses it once.
   SudokuPad's own dialogs do none of this. Escape closes the dialog and drops the draft, as in SudokuPad's, and the keys then reach
   the puzzle. A screen reader is told of a dialog with its script's name.
-- **Drafts**: while a dialog is open, an edit changes the draft only. Save writes the settings changed in this tab, and Cancel drops them. A tab opened earlier and not reloaded does not put back what another tab saved since (Chris, Q36); the other tab's change shows after a reload. Restore defaults and Paste settings still set every setting they show or carry. Every dialog writes this way, the Puzzle Megapack's switches included. A Restore
+- **Drafts**: while a dialog is open, an edit changes the draft only. Save writes the settings changed in this tab, and Cancel drops them. A tab opened earlier and not reloaded does not put back what another tab saved since (Chris, Q36); the other tab's change shows after a reload. Pen Tool Extras' groups of boxes (marks, slider boxes, line styles) and the nine colors of Pen Tool Extras and Text Anywhere are kept box by box and color by color in the same way, by the dialog and by hold to edit; a picked color preset sets all nine. Restore defaults and Paste settings still set every setting they show or carry. Every dialog writes this way, the Puzzle Megapack's switches included. A Restore
   defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Three dialogs
   show their draft on the page while open: Dark Page, because a page color can only be judged on the page; Adjustable Grid
   Labels, on its labels and selection highlight, because the labels follow the Size slider as it is dragged (Chris, 2026-11-28)
@@ -115,11 +115,12 @@ snow is back on the next load without the scripts. When SudokuPad's own switch-o
 
 ## The welcome bar
 
-UI Tweaks and Auto Rules Resizer put nothing on the page until you use them, so after install a bar at the bottom says they are on
-(`lib/welcome-bar.js`). With one script waiting it reads "<script> is on. Its options: Settings › ChinStrap's Script Settings ›
-<script>", with an **Open options** button that opens its dialog and a × that dismisses it. With both waiting they share one bar:
-"Auto Rules Resizer and UI Tweaks are on.", a **<script> options** button for each, and one × that answers both. A script's button
-answers it alone, and the bar goes back to the other's.
+UI Tweaks, Auto Rules Resizer and Large Puzzle Tools put nothing on the page until you use them, so after install a bar at the bottom says they are on,
+and Puzzle History has it to point at its button (`lib/welcome-bar.js`). With one script waiting it reads "<script> is on. Its options: Settings › ChinStrap's Script Settings ›
+<script>", with an **Open options** button that opens its dialog and a × that dismisses it. With two or more waiting they share one bar:
+"Auto Rules Resizer and UI Tweaks are on.", a **<script> options** button for each, and one × that answers them all. A script's button
+answers it alone, and the bar goes back to the other's. Large Puzzle Tools has the bar too, with a sentence that names the SudokuPad setting it
+turned on; the sentence stays when the bar is shared.
 
 A press on the board hides the bar until the next load. It comes back on every load until answered and never after: a button or the ×
 saves the answer under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar

@@ -38,6 +38,13 @@ export function savedTime (text) {
   return Number.isFinite(time) ? time : null
 }
 
+// A saved progress with another `time`; a text `readProgress` cannot read stays as it is.
+/** @param {string} text @param {number} time */
+export function savedAt (text, time) {
+  const progress = readProgress(text)
+  return progress ? JSON.stringify({ ...progress, time }) : text
+}
+
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
 // and `wt:` entries with no move made, and a click (`sl`), an Escape (`ds`) or a highlight (`hl`) is an entry that moves nothing. Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
 /**

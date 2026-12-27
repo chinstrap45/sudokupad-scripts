@@ -13,7 +13,7 @@ export const DASH = { min: 0, max: 8, step: 1, fallback: 3 }
 export const ARROW_SPACING = { min: 3, max: 12, step: 1, fallback: 5 }
 
 // SudokuPad draws every pen mark with `.cell-pen { opacity: 0.8 }` (tool-pen.css), so 80 leaves the marks as they are; 20 is the floor where a mark still shows.
-export const OPACITY = { min: 20, max: 100, step: 5, fallback: 80 }
+export const OPACITY = { min: 20, max: 100, step: 5, fallback: 80, unit: '%' }
 
 export const OPACITY_LABEL = 'Opacity'
 
