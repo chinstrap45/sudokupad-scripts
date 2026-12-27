@@ -1320,6 +1320,10 @@ ${stack}`;
     const time = readProgress(text)?.time;
     return Number.isFinite(time) ? time : null;
   }
+  function savedAt(text, time) {
+    const progress = readProgress(text);
+    return progress ? JSON.stringify({ ...progress, time }) : text;
+  }
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
@@ -2481,6 +2485,15 @@ ${stack}`;
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
+      let savedElsewhere = null;
+      const dismissedBefore = dismissedTime(key);
+      window.addEventListener("storage", feature.bind((event) => {
+        if (event.key === key) savedElsewhere = event.newValue;
+      }));
+      window.addEventListener("pagehide", feature.bind(() => {
+        const left = savedText(key);
+        if (savedElsewhere !== null && held.has(key) && (left === null || hasNoMoves(left))) writeSaved([[key, savedElsewhere]]);
+      }));
       writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
       const bar = (text, label) => showActionBar({
         feature,
@@ -2496,8 +2509,13 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
-        if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        const noRoom = () => bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        if (savedElsewhere !== null && dismissedTime(key) === dismissedBefore) {
+          if (writeSaved([[key, savedAt(savedElsewhere, Date.now())]]) === 0) return noRoom();
+          copier(/* @__PURE__ */ new Set())();
+        }
+        const writes = restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
+        if (writeSaved(writes) < writes.length) return noRoom();
         answerPending(puzzleId);
         reloadWith(writes, held);
       };
