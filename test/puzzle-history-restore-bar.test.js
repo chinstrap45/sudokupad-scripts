@@ -19,7 +19,7 @@ const CHANGES = 'svencodes_TextAnywhere_changes_abc'
 const replayIn = (text) => (text === undefined ? undefined : JSON.parse(text).replay)
 
 // A page with the restore bar up over a three-digit backup.
-async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) => {} } = {}) {
+async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) => {}, copy = THREE } = {}) {
   const page = /** @type {any} */ (globalThis)
   const kept = { document: page.document, Framework: page.Framework, Replay: page.Replay, window: { ...page.window } }
   const backups = await import('../src/puzzle-history/backups.js')
@@ -37,7 +37,15 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
   Object.assign(page, {
     document: { createElement: element, getElementById: () => host, head: host },
     Framework: { app: { puzzle: { puzzleId: 'abc' } } },
-    Replay: { decode: (text) => ({ actions: text.split(',') }) }
+    Replay: {
+      decode: (text) => ({ actions: text.split(',') }),
+      // SudokuPad's own: what follows the last unpause goes when it is one move.
+      fixReplay: (replay) => {
+        const last = replay.actions.length - 2
+        if (replay.actions[last]?.startsWith('up:')) replay.actions.length = last
+        return replay
+      }
+    }
   })
   Object.assign(page.window, {
     location: { href: 'https://sudokupad.app/abc', reload: () => fire('pagehide') },
@@ -52,7 +60,7 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
     Object.assign(page, { document: kept.document, Framework: kept.Framework, Replay: kept.Replay })
     reset(backups)
   })
-  gm.set(KEY, { v: 0, data: { text: THREE, time: 100 } })
+  gm.set(KEY, { v: 0, data: { text: copy, time: 100 } })
   earlier(backups)
   const held = new Set()
   offerRestore(/** @type {any} */ ({ features: { restore: { bind: (fn) => fn } } }), { held })
@@ -293,7 +301,7 @@ test('a page left after another one typed under its bar keeps the newer play fro
   p.savesElsewhere(NINE)
   // The third page is left with its digits: it makes what it heard the backup and asks again.
   p.savesElsewhere(progress(300, 'vl:8,vl:8'))
-  p.backups.backUp(new Map([[KEY, NINE]]))
+  p.backups.backUp(KEY, { progress: NINE, notes: new Map() })
   p.backups.markPending('abc', 200)
   const played = `${nine},vl:4`
   p.savesElsewhere(progress(400, played))
@@ -395,4 +403,132 @@ test('when the browser has room for the other page\'s progress and not its notes
   }
   p.restore()
   assert.deepEqual([p.now().site, p.notes().site, p.said().at(-1)], [one, undefined, 'Retry'])
+})
+
+test('digits typed in other cells are not play from the copy, though they are the same digits', async (t) => {
+  const p = await pageWithBar(t)
+  p.leave(progress(300, 'sl:r5c1,vl:1,vl:2,vl:3'))
+  assert.equal(p.offeredAgain(), true)
+  p.copiesElsewhere()
+  assert.equal(p.now().backup, three)
+})
+
+test('Restore gives the other page\'s play though SudokuPad cut the last move of the copy as it loaded it', async (t) => {
+  const p = await pageWithBar(t, { copy: progress(100, `${three},up:,vl:4`) })
+  p.answeredElsewhere()
+  const played = `${three},vl:5,vl:6`
+  p.savesElsewhere(progress(200, played))
+  p.restore()
+  assert.deepEqual(p.now(), { site: played, backup: played })
+})
+
+test('Restore gives the other page\'s play when SudokuPad\'s replays cannot be read', async (t) => {
+  const p = await pageWithBar(t)
+  const page = /** @type {any} */ (globalThis)
+  page.Replay.decode = () => { throw new Error('changed') }
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE)
+  p.restore()
+  assert.deepEqual(p.now(), { site: nine, backup: nine })
+})
+
+test('a page that has restored goes on being backed up after this one is left with digits of its own', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE)
+  p.leave(ONE)
+  const played = `${nine},vl:4`
+  site.set(KEY, progress(400, played))
+  site.set(NOTES, 'N')
+  p.copiesElsewhere()
+  assert.deepEqual([p.now().backup, p.notes().backup], [played, 'N'])
+})
+
+test('a copy that waits for an answer is not replaced by play that does not go on from it', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE)
+  // A file has brought another copy since.
+  gm.set(KEY, { v: 0, data: { text: progress(900, 'vl:5,vl:5'), time: 900 } })
+  p.backups.markPending('abc', 900)
+  p.leave(ONE)
+  assert.deepEqual(p.now(), { site: one, backup: 'vl:5,vl:5' })
+})
+
+test('digits typed under a third page\'s bar are not the new start of a page whose × came first', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.backups.rememberDismissed(KEY, 100)
+  p.savesElsewhere(progress(250, 'vl:8,vl:8'))
+  p.savesElsewhere(progress(300, 'vl:9'))
+  p.leave(ONE)
+  assert.deepEqual(p.now(), { site: one, backup: 'vl:8,vl:8' })
+})
+
+test('a page left with nothing on its board does not put back a board of clicks alone', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE)
+  p.savesElsewhere(progress(300, 'sl:r1c1/0,sl:r1c2/0'))
+  p.leave()
+  assert.equal(p.now().site, undefined)
+})
+
+test('notes written just after a Restart in the other page do not join the play from before it', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE, 'N')
+  // The save goes, and its notes with it.
+  p.savesElsewhere(null)
+  p.restore()
+  assert.deepEqual(p.now(), { site: nine, backup: nine })
+  assert.deepEqual(p.notes(), bothNotes('N'))
+})
+
+test('a full storage keeps the backup it has, says so, and the bar comes back for it', async (t) => {
+  const { mock } = t.mock.method(console, 'warn', () => {})
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE)
+  p.backups.markPending('abc', 100)
+  fill(p.backups, 0, LIMIT_BYTES)
+  p.leave(ONE)
+  assert.match(String(mock.calls.at(-1)?.arguments[0]), /storage is full/)
+  assert.equal(p.backups.latestCopyOf(KEY)?.text, THREE)
+  assert.equal(p.offeredAgain(), true)
+})
+
+test('a puzzle removed from the list while its bar is up is not backed up again as the page is left', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE)
+  p.backups.removePuzzles([{ id: 'abc', href: '', time: 100 }])
+  p.leave(ONE)
+  assert.deepEqual([p.now().backup, p.backups.pendingTime('abc')], [undefined, undefined])
+})
+
+test('while the bar is up the page copies neither the puzzle\'s progress nor its notes, though the backup has none', async (t) => {
+  const p = await pageWithBar(t)
+  assert.deepEqual([...p.held], [KEY, NOTES, CHANGES])
+})
+
+test('a refused Restore puts every value back, also where they only fit once the new ones are gone', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE, 'N'.repeat(400))
+  const own = progress(300, 'vl:7,'.repeat(100) + 'vl:7')
+  site.set(KEY, own)
+  site.delete(NOTES)
+  site.delete(CHANGES)
+  const { localStorage } = /** @type {any} */ (globalThis).window
+  const { setItem } = localStorage
+  t.after(() => { localStorage.setItem = setItem })
+  localStorage.setItem = (key, text) => {
+    const others = [...site].reduce((sum, [each, value]) => sum + (each === key ? 0 : value.length), 0)
+    if (others + text.length > 700) throw new DOMException('full', 'QuotaExceededError')
+    setItem(key, text)
+  }
+  p.restore()
+  assert.deepEqual([site.get(KEY), site.get(NOTES), p.said().at(-1)], [own, undefined, 'Retry'])
 })

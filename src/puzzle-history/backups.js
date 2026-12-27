@@ -2,11 +2,11 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, STORE_VERSION } from '../../lib/store.js'
 import { LIMIT_BYTES, WARN_BYTES } from './budget.js'
-import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
+import { hasNoMoves, holdsMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { gmStore } from './gm-store.js'
 import { readDifficulty } from './puzzle-list.js'
-/** @import { Copy } from './copies.js' */
+/** @import { Copy, Saved } from './copies.js' */
 /** @import { PuzzleEntry } from './file.js' */
 /** @import { Taken } from './gm-store.js' */
 /** @import { Difficulty, PuzzleRecord, Row } from './puzzle-list.js' */
@@ -179,12 +179,18 @@ export function copier (held) {
   // The text each key had when last looked at: a run every minute then reads and parses only what has changed.
   const seen = new Map()
   // A puzzle's copies, a loaded copy among them, wait for the restore bar's answer: SudokuPad stamps a save with the time the page is left, which no
-  // later visit tells from a newer board.
+  // later visit tells from a newer board. A save played on from the copy is that answer: a window that has restored goes on being backed up.
   /** @param {string} key */
   const awaitsAnswer = (key) => {
     const owner = isProgress(key) ? key : ownerProgressKey(key)
-    const waiting = owner === null ? undefined : pendingTime(puzzleIdOf(owner))
-    return waiting !== undefined && waiting === backupOf(/** @type {string} */ (owner))?.time
+    if (owner === null) return false
+    const waiting = pendingTime(puzzleIdOf(owner))
+    const copy = backupOf(owner)
+    if (waiting === undefined || waiting !== copy?.time) return false
+    const now = savedText(owner)
+    if (now === null || !holdsMoves(now, copy.text)) return true
+    answerPending(puzzleIdOf(owner))
+    return false
   }
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
   const pass = (covered = coveredKeys()) => {
@@ -216,19 +222,20 @@ export function copier (held) {
   }
 }
 
-// Makes what another page has played the puzzle's backup, its notes with it, though a newer one may hold what was typed under a bar. True when it was taken: a
-// full storage keeps the backup it has, and a puzzle with none was removed from the list.
-/** @param {Map<string, string | null>} saved the saved values, the progress first */
-export function backUp (saved) {
-  const [[progressName, progress]] = saved
-  const time = progress === null ? null : savedTime(progress)
-  if (time === null || !backupOf(progressName)) return false
+// Makes what another page has played the puzzle's backup, its notes with it, though a newer one may hold what was typed under a bar. A full storage keeps the
+// backup it has, and a puzzle with none was removed from the list.
+/** @param {string} progressName @param {Saved} saved */
+export function backUp (progressName, { progress, notes }) {
+  const time = savedTime(progress)
+  if (time === null || !backupOf(progressName)) return
   /** @type {[string, unknown][]} */
-  const writes = [...saved].flatMap(([key, text]) => (text === null ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: { text, time } }])]))
-  if (!gmStore.fits(writes, LIMIT_BYTES)) return false
-  for (const [key, text] of saved) if (text === null) gmStore.remove(key)
+  const writes = [[progressName, progress], ...notes].flatMap(([key, text]) => (text === null ? [] : [[key, { v: STORE_VERSION, data: { text, time } }]]))
+  if (!gmStore.fits(writes, LIMIT_BYTES)) {
+    console.warn('puzzle-history: the storage is full: what another window has played is not backed up')
+    return
+  }
+  for (const [key, text] of notes) if (text === null) gmStore.remove(key)
   writes.forEach(([key, value]) => gmStore.setData(key, value))
-  return true
 }
 
 // Writes every value, or none when the browser refuses one, so a progress never stands beside the notes of another. A null removes its key.

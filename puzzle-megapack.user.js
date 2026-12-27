@@ -10652,9 +10652,22 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
   var hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false;
+  function placedMoves(replay, { atLoad = false } = {}) {
+    const read = replayActions(replay);
+    if (!read) return null;
+    const actions = atLoad && typeof Replay.fixReplay === "function" ? Replay.fixReplay({ actions: read }).actions : read;
+    const selected = /* @__PURE__ */ new Set();
+    return actions.flatMap((action) => {
+      const cells = action.match(/r\d+c\d+/gi) ?? [];
+      if (action.startsWith("sl")) cells.forEach((cell) => selected.add(cell));
+      if (action.startsWith("ds")) (cells.length > 0 ? cells : [...selected]).forEach((cell) => selected.delete(cell));
+      return isSelectionEntry(action) || isWaitEntry(action) ? [] : [`${action}@${[...selected].sort().join()}`];
+    });
+  }
   function holdsMoves(text, earlier) {
-    const [moves, first] = [text, earlier].map((each) => moveActions(readProgress(each)?.replay));
-    return moves !== null && first !== null && first.every((move, i) => moves[i] === move);
+    const moves = placedMoves(readProgress(text)?.replay);
+    const first = placedMoves(readProgress(earlier)?.replay, { atLoad: true });
+    return moves && first && first.length > 0 ? first.every((move, i) => moves[i] === move) : null;
   }
   function hashOf(text) {
     let hash = 0;
@@ -11083,11 +11096,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const seen2 = /* @__PURE__ */ new Map();
     const awaitsAnswer = (key) => {
       const owner = isProgress(key) ? key : ownerProgressKey(key);
-      const waiting = owner === null ? void 0 : pendingTime(puzzleIdOf(owner));
-      return waiting !== void 0 && waiting === backupOf(
-        /** @type {string} */
-        owner
-      )?.time;
+      if (owner === null) return false;
+      const waiting = pendingTime(puzzleIdOf(owner));
+      const copy = backupOf(owner);
+      if (waiting === void 0 || waiting !== copy?.time) return false;
+      const now = savedText(owner);
+      if (now === null || !holdsMoves(now, copy.text)) return true;
+      answerPending(puzzleIdOf(owner));
+      return false;
     };
     const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
@@ -11115,18 +11131,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (pass(covered)) pass();
     };
   }
-  function backUp(saved) {
-    const [[progressName, progress]] = saved;
-    const time = progress === null ? null : savedTime(progress);
-    if (time === null || !backupOf(progressName)) return false;
-    const writes = [...saved].flatMap(([key, text]) => text === null ? [] : [
-      /** @type {[string, unknown]} */
-      [key, { v: STORE_VERSION, data: { text, time } }]
-    ]);
-    if (!gmStore.fits(writes, LIMIT_BYTES)) return false;
-    for (const [key, text] of saved) if (text === null) gmStore.remove(key);
+  function backUp(progressName, { progress, notes }) {
+    const time = savedTime(progress);
+    if (time === null || !backupOf(progressName)) return;
+    const writes = [[progressName, progress], ...notes].flatMap(([key, text]) => text === null ? [] : [[key, { v: STORE_VERSION, data: { text, time } }]]);
+    if (!gmStore.fits(writes, LIMIT_BYTES)) {
+      console.warn("puzzle-history: the storage is full: what another window has played is not backed up");
+      return;
+    }
+    for (const [key, text] of notes) if (text === null) gmStore.remove(key);
     writes.forEach(([key, value]) => gmStore.setData(key, value));
-    return true;
   }
   function writeSaved(writes) {
     const before = writes.map(([key]) => (
@@ -11724,39 +11738,42 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/puzzle-history/played-elsewhere.js
   var ONE_SAVE_MS = 300;
-  function watchOtherPages(feature, { keys, copy, wasDismissed, signal }) {
-    const [progressName] = keys;
+  function watchOtherPages(feature, { progressName, noteNames, copy, answer, signal }) {
     let played = null;
     let last = null;
-    let isLast = false;
-    let at = 0;
-    let emptiedAt = null;
+    let lastIsPlayed = false;
+    let playedAt = 0;
+    let playedEmptiedAt = null;
+    const lineOf = (progress, time) => {
+      if (holdsMoves(progress, copy) ?? answer() === "restored") return { restored: true };
+      if (!played) return answer() === "dismissed" ? { restored: false } : null;
+      const restarted = playedEmptiedAt !== null && time - playedEmptiedAt >= ONE_SAVE_MS;
+      return restarted || holdsMoves(progress, played.progress) ? played : null;
+    };
     window.addEventListener("storage", feature.bind(({ key, newValue, timeStamp }) => {
-      if (key === null || !keys.includes(key)) return;
-      if (key !== progressName) {
-        last?.set(key, newValue);
-        if (played && isLast && timeStamp - at < ONE_SAVE_MS) played.saved.set(key, newValue);
+      if (key !== null && noteNames.includes(key)) {
+        last?.notes.set(key, newValue);
+        if (lastIsPlayed && timeStamp - playedAt < ONE_SAVE_MS) played?.notes.set(key, newValue);
         return;
       }
+      if (key !== progressName) return;
       if (newValue === null || hasNoMoves(newValue)) {
+        if (lastIsPlayed) playedEmptiedAt = timeStamp;
         last = null;
-        if (isLast) emptiedAt = timeStamp;
-        isLast = false;
+        lastIsPlayed = false;
         return;
       }
-      last = new Map(keys.map((each) => [each, each === progressName ? newValue : savedText(each)]));
-      const fromCopy = holdsMoves(newValue, copy);
-      const restarted = emptiedAt !== null && timeStamp - emptiedAt >= ONE_SAVE_MS;
-      const goesOn = played !== null && (restarted || holdsMoves(
-        newValue,
-        /** @type {string} */
-        played.saved.get(progressName)
+      const notes = noteNames.map((each) => (
+        /** @type {[string, string | null]} */
+        [each, savedText(each)]
       ));
-      emptiedAt = null;
-      isLast = fromCopy || goesOn || !played && wasDismissed();
-      if (!isLast) return;
-      at = timeStamp;
-      played = { saved: new Map(last), restored: fromCopy || goesOn && played !== null && played.restored };
+      last = { progress: newValue, notes: new Map(notes) };
+      const line = lineOf(newValue, timeStamp);
+      playedEmptiedAt = null;
+      lastIsPlayed = line !== null;
+      if (!line) return;
+      playedAt = timeStamp;
+      played = { progress: newValue, notes: new Map(notes), restored: line.restored };
     }), { signal });
     return { played: () => played, last: () => last };
   }
@@ -11783,36 +11800,28 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (loaded && over && holdsMoves(saved, progress.text)) return answerPending(puzzleId);
       if (!progress || over && !loaded || !loaded && progress.time <= dismissedTime(key)) return;
       if (!loaded) markPending(puzzleId, progress.time);
-      const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
-      const keys = puzzleSavedKeys(puzzleId, window.location.href);
-      const holding = [...keys, ...copies.map(([copied]) => copied)];
-      holding.forEach((each) => held.add(each));
-      const release = () => holding.forEach((each) => held.delete(each));
+      const [, ...noteNames] = puzzleSavedKeys(puzzleId, window.location.href);
+      const keys = [key, ...noteNames];
+      keys.forEach((each) => held.add(each));
       const listening = new AbortController();
       const { signal } = listening;
-      const wasDismissed = () => pendingTime(puzzleId) === void 0 && dismissedTime(key) >= progress.time;
-      const elsewhere = watchOtherPages(feature, { keys, copy: progress.text, wasDismissed, signal });
+      const answer = () => pendingTime(puzzleId) !== void 0 ? "none" : dismissedTime(key) >= progress.time ? "dismissed" : "restored";
+      const elsewhere = watchOtherPages(feature, { progressName: key, noteNames, copy: progress.text, answer, signal });
       window.addEventListener("pagehide", feature.bind(() => {
         const left = savedText(key);
         const last = elsewhere.last();
         const isBare = left === null || hasNoMoves(left);
-        if (isBare && last) writeSaved([...last]);
+        if (isBare && last) writeSaved(writesOf(last));
+        const save = isBare ? last?.progress : left;
         const played = elsewhere.played();
         const copy = backupOf(key);
-        if (!played || !copy || isBare && (!last || last.get(key) === played.saved.get(key))) return;
-        const newest = (
-          /** @type {string} */
-          played.saved.get(key)
-        );
-        if (pendingTime(puzzleId) !== void 0 && !holdsMoves(newest, copy.text)) return;
-        backUp(played.saved);
-        markPending(
-          puzzleId,
-          /** @type {import('./copies.js').Copy} */
-          backupOf(key).time
-        );
+        if (!save || !played || !copy || save === played.progress) return;
+        if (pendingTime(puzzleId) !== void 0 && !holdsMoves(played.progress, copy.text)) return;
+        backUp(key, played);
+        markPending(puzzleId, (backupOf(key) ?? copy).time);
       }), { signal });
       writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
+      const writesOf = (play) => [[key, play.progress], ...play.notes];
       const bar = (text, label) => showActionBar({
         feature,
         className: RESTORE_BAR_CLASS,
@@ -11825,15 +11834,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
           listening.abort();
           rememberDismissed(key, progress.time);
           answerPending(puzzleId);
-          release();
+          keys.forEach((each) => held.delete(each));
         }
       });
       const restoreThis = () => {
         const played = elsewhere.played();
-        const newer = played?.restored ? played.saved : null;
-        const writes = newer ? [...newer] : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
+        const newer = played?.restored ? played : null;
+        const writes = newer ? writesOf(newer) : restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
         if (!writeSaved(writes)) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
-        if (newer) backUp(newer);
+        if (newer) backUp(key, newer);
         answerPending(puzzleId);
         listening.abort();
         reloadWith(writes, held);

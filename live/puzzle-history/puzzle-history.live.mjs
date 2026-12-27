@@ -959,10 +959,10 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.waitForTimeout(500)
     assert.equal(await p.locator(BAR).count(), 0)
   }
-  const reopenAndRestore = async (p, open, digitsBefore) => {
+  const reopenAndRestore = async (p, open, digitsBefore, notesBefore = []) => {
     await open('first')
     await p.locator(BAR).filter({ hasText: /^Restore your progress/ }).waitFor()
-    assert.equal(await settle(() => digitCount(p), digitsBefore), digitsBefore)
+    await shows(p, digitsBefore, notesBefore)
     await pressRestore(p)
   }
   const leave = async (...windows) => { for (const each of windows) await each.goto(EMPTY_PAGE) }
@@ -1018,6 +1018,51 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await shows(p, 6, ['kept'])
   }))
 
+  it('a first window played on after the second is left with digits of its own goes on being backed up (#2224)', () => sixAndANoteInTheFirst(async ([p, other]) => {
+    await typeRow(other, 4, [0, 1])
+    await leave(other)
+    await typeRow(p, 0, [6])
+    await saveAndCopy(p)
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
+  }))
+
+  it('the bar comes back over the same digits typed in other cells (#2224)', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeRow(p, 0, [0, 1, 2])
+    await save(p)
+    const replay = await replayOf(p, 'first')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    await typeRow(p, 4, [0, 1, 2])
+    await reloadWithBar(p)
+    assert.equal(await copiedReplay(p, 'first'), replay)
+  }))
+
+  // SudokuPad logs an unpause when Start Puzzle comes a second after the load, and cuts a single move made after it off the replay it loads.
+  it('Restore in the second window gives what the first has played though SudokuPad cut the end of the copy it restored (#2224)', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeRow(p, 0, [0, 1, 2])
+    await save(p)
+    await p.reload({ waitUntil: 'load' })
+    // The second that makes the unpause an entry.
+    await p.waitForTimeout(1500)
+    await startPuzzle(p, { logPauses: true })
+    await typeRow(p, 0, [3])
+    await save(p)
+    await leaveAndClear(p)
+    await open('first')
+    const { other, errors } = await secondWindow(p)
+    await other.locator(BAR).waitFor()
+    await pressRestore(p)
+    assert.equal(await settle(() => digitCount(p), 3), 3, 'SudokuPad cut the fourth digit')
+    await typeRow(p, 0, [4, 5, 6])
+    await save(p)
+    await pressRestore(other)
+    assert.equal(await settle(() => digitCount(other), 6), 6)
+    assert.deepEqual(errors, [])
+  }))
+
   it('the first window played on and left last after digits typed in the second leaves no bar (#2224)', () => sixAndANoteInTheFirst(async ([p, other], open) => {
     await typeRow(other, 4, [0, 1])
     await leave(other)
@@ -1036,7 +1081,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await pressRestore(other)
     await shows(other, 6, ['kept'])
     await leave(other, third)
-    await reopenAndRestore(p, open, 1)
+    await reopenAndRestore(p, open, 1, ['third'])
     await shows(p, 6, ['kept'])
   }, 3))
 
