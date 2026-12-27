@@ -9,9 +9,9 @@ const { BOX_PRESETS, boxFill, shadedAgainst } = require('../src/text-anywhere/no
 // Text Anywhere's looks over a page with a counted note redraw and slider-row draw.
 function page () {
   Object.assign(globalThis, { Framework: { app: { puzzle: { currentPuzzle: {} }, grid: { rows: 9, cols: 9 } } } })
-  const count = { redraw: 0, sliderRows: 0 }
+  const count = { redraw: 0, sliderRows: 0, order: [] }
   const state = { look: {}, selected: [], textBox: null, colorSet: { colors: [] }, freshInstall: false }
-  const parts = { noteList: { redraw: () => count.redraw++ }, panel: { showSliderRows: () => count.sliderRows++, showPanelValues: () => {} } }
+  const parts = { noteList: { redraw: () => { count.redraw++; count.order.push('redraw') } }, panel: { showSliderRows: () => { count.sliderRows++; count.order.push('rows') }, showPanelValues: () => {} } }
   const deps = /** @type {any} */ ({ boardNotes: { run: (fn) => fn() }, presets: { off: true }, savedData: fakeStore(), state, parts })
   return { looks: createLooks(deps), state, count }
 }
@@ -24,10 +24,16 @@ test('a Save after Restore defaults draws the notes and the slider rows once', (
   assert.equal(state.look.boxColor, dialogDefaults().boxColor)
 })
 
+test('the slider rows are drawn before the notes, whose redraw shows a slider a look has just shown', () => {
+  const { looks, count } = page()
+  looks.saveChoices(null, LOOKS, dialogDefaults())
+  assert.deepEqual(count.order, ['rows', 'redraw'])
+})
+
 test('a Save of one look that draws nothing draws nothing', () => {
   const { looks, count } = page()
   looks.saveChoices(null, LOOKS.filter(({ name }) => name === 'opacity'), { opacity: 50 })
-  assert.deepEqual(count, { redraw: 0, sliderRows: 0 })
+  assert.deepEqual([count.redraw, count.sliderRows], [0, 0])
 })
 
 test('each box preset has a label, a fill and a ground, and a color that is no preset is its own', () => {

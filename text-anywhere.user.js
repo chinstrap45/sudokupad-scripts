@@ -3032,8 +3032,8 @@ ${stack}`;
       saveLook(savedData, row, value);
     }
     function showLooks(rows) {
-      if (rows.some((row) => row.redraws)) showBoxes();
       if (rows.some((row) => row.shows)) parts.panel.showSliderRows();
+      if (rows.some((row) => row.redraws)) showBoxes();
     }
     function setLook(name, value) {
       const row = lookRow(name);

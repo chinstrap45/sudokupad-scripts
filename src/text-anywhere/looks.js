@@ -74,8 +74,9 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   // The notes and the slider rows are drawn once for all the looks written, not once for each.
   /** @param {(SettingsRow & { redraws?: boolean, shows?: boolean })[]} rows */
   function showLooks (rows) {
-    if (rows.some((row) => row.redraws)) showBoxes()
+    // The slider rows first: the notes' redraw shows the panel's values, which look for each slider a look has just shown.
     if (rows.some((row) => row.shows)) parts.panel.showSliderRows()
+    if (rows.some((row) => row.redraws)) showBoxes()
   }
   /**
    * @param {string} name
