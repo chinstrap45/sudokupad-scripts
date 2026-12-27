@@ -28,14 +28,29 @@ const SHORT_ID = 'backupshortid'
 
 const browser = useBrowser()
 
+/** @param {Page} p @param {import('../session.mjs').Script[]} scripts */
+async function setUp (p, scripts) {
+  await answerTagManager(p)
+  await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
+  await installAtIdle(p, scripts)
+}
+
+// The puzzle of `p` open in a second window of the same browser.
+/** @param {Page} p */
+async function secondWindow (p) {
+  const { p: other, errors } = await newPage(p.context())
+  await setUp(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
+  await other.goto(p.url(), { waitUntil: 'load' })
+  await startPuzzle(other)
+  return { other, errors }
+}
+
 /** @param {(tools: any) => Promise<unknown>} body @param {{ scripts?: import('../session.mjs').Script[], expectedSkips?: RegExp[] }} [options] */
 async function withPage (body, { scripts = ['puzzle-history.user.js', 'text-anywhere.user.js'], expectedSkips } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   try {
     const { p, errors } = await newPage(context, { expectedSkips })
-    await answerTagManager(p)
-    await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
-    await installAtIdle(p, scripts)
+    await setUp(p, scripts)
     await gotoPuzzle(p)
     const ids = {}
     for (const name of ['first', 'second']) ids[name] = await puzzleIdFor(p, puzzleData({ id: `history-${name}` }))
@@ -825,15 +840,6 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     await p.locator(BAR).waitFor()
   }))
 
-  const secondWindow = async (p) => {
-    const { p: other, errors } = await newPage(p.context())
-    await answerTagManager(other)
-    await installAtIdle(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
-    await other.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
-    await other.goto(p.url(), { waitUntil: 'load' })
-    await startPuzzle(other)
-    return { other, errors }
-  }
   const pressRestore = async (p) => {
     await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
     await startPuzzle(p)
@@ -856,8 +862,7 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     const newest = await copiedReplay(other, 'first')
     assert.equal(newest, await replayOf(other, 'first'))
     await other.close()
-    await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
-    await startPuzzle(p)
+    await pressRestore(p)
     assert.equal(await settle(() => digitAt(p, 2, 4), '3'), '3')
     assert.equal(await copiedReplay(p, 'first'), newest)
     assert.deepEqual(errors, [])
@@ -898,10 +903,13 @@ describe('Puzzle History', { concurrency: 3 }, () => {
     }))
   }
 
-  it('Restore in a second window gives what the first has played since, also after a digit typed over it while the bar was up (#2224)', () => withPage(async ({ p, open }) => {
+  it('Restore in a second window gives what the first has played since, also after a digit typed over it while the bar was up has become the backup (#2224)', () => withPage(async ({ p, open }) => {
     const { other, errors } = await nineInTheOther(p, open)
     await typeDigit(other, 5, 5, '1')
     await other.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    // The first window's own copy pass takes the digit, as its minute's one does.
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
     await pressRestore(other)
     assert.equal(await settle(() => digitCount(other), 9), 9)
     assert.equal(await digitAt(other, 5, 5), undefined)
@@ -1418,11 +1426,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await hideAndShow(p)
     await hideAndShow(p)
     await p.locator('.puzzle-history-full-bar').waitFor()
-    const { p: other, errors } = await newPage(p.context())
-    await answerTagManager(other)
-    await installAtIdle(other, ['puzzle-history.user.js', 'text-anywhere.user.js'])
-    await other.goto(p.url(), { waitUntil: 'load' })
-    await startPuzzle(other)
+    const { other, errors } = await secondWindow(p)
     await openDialog(other)
     await other.locator(PICKS).nth(0).click()
     await barButton(other, 'Remove 1').click()

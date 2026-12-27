@@ -1320,6 +1320,10 @@ ${stack}`;
     const time = readProgress(text)?.time;
     return Number.isFinite(time) ? time : null;
   }
+  function savedAt(text, time) {
+    const progress = readProgress(text);
+    return progress ? JSON.stringify({ ...progress, time }) : text;
+  }
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
@@ -2482,6 +2486,7 @@ ${stack}`;
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
       let savedElsewhere = null;
+      const dismissedBefore = dismissedTime(key);
       window.addEventListener("storage", feature.bind((event) => {
         if (event.key === key) savedElsewhere = event.newValue;
       }));
@@ -2504,9 +2509,13 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        if (savedElsewhere !== null && dismissedTime(key) < progress.time && writeSaved([[key, savedElsewhere]]) === 1) copier(/* @__PURE__ */ new Set())();
+        const noRoom = () => bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        if (savedElsewhere !== null && dismissedTime(key) === dismissedBefore) {
+          if (writeSaved([[key, savedAt(savedElsewhere, Date.now())]]) === 0) return noRoom();
+          copier(/* @__PURE__ */ new Set())();
+        }
         const writes = restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
-        if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        if (writeSaved(writes) < writes.length) return noRoom();
         answerPending(puzzleId);
         reloadWith(writes, held);
       };
