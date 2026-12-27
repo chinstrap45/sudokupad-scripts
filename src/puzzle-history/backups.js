@@ -272,10 +272,11 @@ export function reloadWith (writes, held) {
 }
 
 // The `time` of a copy whose restore bar has not been answered (one loaded from a file, or one the bar was shown for), kept until it is.
+// Where the storage is full the mark waits, and holds in this page all the same.
 /** @param {string} puzzleId */
 const pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`
 /** @param {string} puzzleId @returns {number | undefined} */
-export const pendingTime = (puzzleId) => gmStore.load(pendingKey(puzzleId), (data) => (Number.isFinite(data) ? data : undefined))
+export const pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => (Number.isFinite(data) ? data : undefined))
 /** @param {string} puzzleId @param {number} time */
 export const markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time)
 /** @param {string} puzzleId */
