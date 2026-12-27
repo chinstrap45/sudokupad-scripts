@@ -107,7 +107,7 @@ export const DEFAULT_SETTINGS = settingsTable.defaults
 export const { read: readSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = settingsTable
 
 // Older versions saved a key per side, read once: all four on (a missing side is on) is 4 sides, anything else 2. A choice already saved stands.
-const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
+export const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
 /** @param {(side: import('./labels.js').Side) => boolean} isOn */
 const sidesFromOld = (isOn) => (SIDES.every(isOn) ? 4 : 2)
 // True when the choice is saved (already there, or it reads back), so the old keys are safe to remove; false with no old keys or a refused write, which the next load retries.

@@ -48,7 +48,7 @@ export function openPlainDialog ({ name, parts }) {
   box.querySelector('[data-act="cancel"]').addEventListener('click', close)
   box.querySelector('[data-act="save"]').addEventListener('click', () => {
     try {
-      writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.checked()))
+      writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.changes()))
     } catch (error) {
       box.querySelector(`.${CLASS_PREFIX}status`).textContent = `Not saved: ${error?.message ?? error}`
       return
