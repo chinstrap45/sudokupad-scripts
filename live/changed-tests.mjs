@@ -6,7 +6,9 @@ import { parse } from 'acorn'
 /** @typedef {{ suite: boolean, title: string, text: string, scope: Scope | null }} Unit a test or a `describe` */
 /** @typedef {{ names: string[] | null, text: string, units: Unit[] }} Statement `names`: what it declares, when declaring it runs nothing */
 /** @typedef {{ statements: Statement[], units: Unit[], sharesState: boolean }} Scope */
-/** @typedef {{ judged: string[], run: string[] | null }} Choice patterns of full test names; `run` null is the whole file */
+// `judged` and `only` are patterns of a test's path, its name behind those of its suites: the tests that changed, and those to run, which null makes the whole file.
+// `share` is the part of the file's tests that run.
+/** @typedef {{ judged: string[], only: string[] | null, share: number }} Choice */
 
 const ANY = '[\\s\\S]*'
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
@@ -97,6 +99,11 @@ function sameSetup (before, after, knownNames) {
     missingFrom(before.statements, after.statements).every((s) => s.names || holdsOnly(s, titles(after)))
 }
 
+/** @param {Scope} scope @returns {number} */
+const testsIn = (scope) => scope.units.reduce((sum, unit) => sum + testsOf(unit), 0)
+/** @param {Unit} unit */
+const testsOf = (unit) => unit.scope ? testsIn(unit.scope) : 1
+
 const WHOLE = Symbol('the whole file')
 
 /**
@@ -105,33 +112,38 @@ const WHOLE = Symbol('the whole file')
  * @returns {Choice | null} null when no test changed
  */
 export function changedTests (before, after) {
-  const everything = { judged: [ANY], run: null }
+  const everything = { judged: [ANY], only: null, share: 1 }
   if (before === null) return everything
   const { scope: scopeBefore, names: knownNames } = readFile(before)
   const named = (path, unit) => `(?:^| )${[...path, unit.title].join(' ')}${unit.suite ? '(?: |$)' : '$'}`
 
-  /** @param {Scope} old @param {Scope} now @param {string[]} path @returns {{ judged: string[], run: string[] } | typeof WHOLE} */
-  const choose = (old, now, path) => {
+  /** @param {Scope} old @param {Scope} now @param {string[]} path @param {boolean} shares a `let` stands above the scope @returns {{ judged: string[], run: string[], count: number } | typeof WHOLE} */
+  const choose = (old, now, path, shares) => {
     if (!sameSetup(old, now, knownNames)) return WHOLE
+    const sharesState = shares || now.sharesState
     const judged = []
     const run = []
     let last = -1
+    let count = 0
     for (const [i, unit] of now.units.entries()) {
       const twins = old.units.filter((o) => o.suite === unit.suite && o.title === unit.title)
       if (twins.some((o) => o.text === unit.text)) continue
-      const inner = unit.scope && twins[0]?.scope ? choose(twins[0].scope, unit.scope, [...path, unit.title]) : null
+      const inner = unit.scope && twins[0]?.scope ? choose(twins[0].scope, unit.scope, [...path, unit.title], sharesState) : null
       if (inner === WHOLE) return WHOLE
-      const chosen = inner ?? { judged: [named(path, unit)], run: [named(path, unit)] }
+      const chosen = inner ?? { judged: [named(path, unit)], run: [named(path, unit)], count: testsOf(unit) }
       if (chosen.judged.length === 0) continue
       judged.push(...chosen.judged)
       run.push(...chosen.run)
+      count += chosen.count
       last = i
     }
     // A test beside a shared `let` reads what the tests above it left there.
-    if (now.sharesState) run.push(...now.units.slice(0, last).map((unit) => named(path, unit)))
-    return { judged, run }
+    const above = sharesState ? now.units.slice(0, Math.max(last, 0)) : []
+    run.push(...above.map((unit) => named(path, unit)))
+    return { judged, run, count: Math.min(testsIn(now), count + above.reduce((sum, unit) => sum + testsOf(unit), 0)) }
   }
-  const chosen = choose(scopeBefore, readFile(after).scope, [])
+  const now = readFile(after).scope
+  const chosen = choose(scopeBefore, now, [], false)
   if (chosen === WHOLE) return everything
-  return chosen.judged.length === 0 ? null : chosen
+  return chosen.judged.length === 0 ? null : { judged: chosen.judged, only: chosen.run, share: chosen.count / testsIn(now) }
 }

@@ -64,6 +64,7 @@ export async function runFiles (files, { only = null, write = (text) => process.
   const names = []
   stream.on('test:start', ({ name, nesting }) => { names.length = nesting; names.push(name) })
   const pathAt = (nesting) => names.slice(0, nesting + 1).join(' ')
+  /** @param {{ name: string, file?: string }} event */
   const isFile = ({ name, file }) => resolve(name) === file
   stream.on('test:pass', (event) => {
     const { name, nesting, skip, details } = event

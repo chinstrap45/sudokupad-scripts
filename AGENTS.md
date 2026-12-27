@@ -20,7 +20,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
 - **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push to `dev` runs `npm test` and `npm run lint` first and is refused on a red one; `sh hooks/install.sh` installs it, and the script's header has the rest.
 - **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17
-  UTC on GitHub Actions (and by hand through `workflow_dispatch`), in Chromium and in Firefox (one `watch` job, a matrix over the browsers);
+  UTC on GitHub Actions (and by hand through `workflow_dispatch`), in Chromium and in Firefox (one `watch` job, a matrix over the browsers), a file with a failed check once more;
   `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
   against the recorded SudokuPad; the performance audit runs it, and no workflow does. Before you change a step or its baseline:
@@ -113,7 +113,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Listing**: `node live/run-live.mjs --list --changed origin/dev`
 - **Slice**: `npm test && npm run lint && npm run test:live:changed -- --changed origin/dev`
 - **The per-change run** is the `Narrowed` line: `npm test`, lint, then the live files the diff itself adds or edits. GitHub runs
-  every live file on the pull request (`live/README.md` § The live gate): merge only on a green `test` check.
+  every live file on the pull request (`live/README.md` § The live gate) and repeats each live test it adds or edits 20 times (§ The repeat run; here, `npm run test:live:repeat`): merge only on a green `test` check.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
   covers them in headless Chromium (and in Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
@@ -125,7 +125,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns
   nothing that report names by its command, with a pass count and no failure, at the PR's head, while the base is in that head. A
   moved base or a run the report does not name is run at the merge. The controller names each run it skipped in a PR comment.
-  GitHub's `test` check (`npm test`, lint and every live file in Chromium) must be green on every PR.
+  GitHub's `test` check (`npm test`, lint, every live file in Chromium and the repeat run) must be green on every PR.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not, and the nightly watch covers a new Tampermonkey.
 - **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run.

@@ -31,6 +31,7 @@ describe('suiteEnv', () => {
   })
 })
 
+/** @param {string} name @param {import('./run-live.mjs').Failure['kind']} [kind] @param {string} [error] */
 const failure = (name, kind = 'check', error = 'red') => ({ name, path: `suite ${name}`, kind, error })
 
 describe('failedNames', () => {
