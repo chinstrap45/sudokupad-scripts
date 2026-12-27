@@ -259,6 +259,16 @@ test('the notes saved when a page turns to load what was answered are there afte
   assert.deepEqual([siteHas(), backups.backupOf(NOTES)?.text], [[NEW_PLAY, '[2]', undefined], '[2]'])
 })
 
+test('another window\'s word can come before the notes it saved, which are left as they arrive', async (t) => {
+  const { show, fire, backups, siteHas, anotherWindowSays } = await openPage(t)
+  show()
+  backups.answerPending('abc')
+  anotherWindowSays('abc')
+  site.set(NOTES, '[2]')
+  fire('pagehide')
+  assert.equal(siteHas()[1], '[2]')
+})
+
 test('a dialog the browser cannot open lets the keys go and leaves nothing waiting, so new play is backed up', async (t) => {
   const { show, fire, skips, offered, puzzle, counters, backups } = await openPage(t, { showModal () { throw new Error('planted') } })
   assert.throws(show, /planted/)

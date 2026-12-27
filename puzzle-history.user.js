@@ -2714,14 +2714,7 @@ ${stack}`;
     const up = new AbortController();
     const { signal } = up;
     const channel = window.BroadcastChannel ? new window.BroadcastChannel(ANSWERS_CHANNEL) : null;
-    const loadWhatIsSaved = () => {
-      const notes = noteKeys.map((each) => (
-        /** @type {[string, string | null]} */
-        [each, savedText(each)]
-      ));
-      window.addEventListener("pagehide", feature.bind(() => writeSaved(notes)), { capture: true, signal });
-      window.location.reload();
-    };
+    const loadWhatIsSaved = () => window.location.reload();
     signal.addEventListener("abort", () => {
       channel?.close();
       dialog.remove();
@@ -2755,7 +2748,13 @@ ${stack}`;
       if (data === puzzleId && document.hasFocus()) loadWhatIsSaved();
     });
     const lookAgain = feature.bind(() => {
-      if (!document.hidden && !isAsShown()) loadWhatIsSaved();
+      if (document.hidden || isAsShown()) return;
+      const notes = noteKeys.map((each) => (
+        /** @type {[string, string | null]} */
+        [each, savedText(each)]
+      ));
+      window.addEventListener("pagehide", feature.bind(() => writeSaved(notes)), { capture: true, signal });
+      loadWhatIsSaved();
     });
     window.addEventListener("focus", lookAgain, { signal });
     document.addEventListener("visibilitychange", lookAgain, { signal });

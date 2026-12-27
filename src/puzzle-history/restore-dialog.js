@@ -106,13 +106,8 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   const { signal } = up
   // Only a faster word: without it the press and the player's coming to the window still look at what is saved.
   const channel = window.BroadcastChannel ? new window.BroadcastChannel(ANSWERS_CHANNEL) : null
-  // The dialog stays up until the page is gone, so nothing is played or saved on the way. But a tab opened behind gets its first frame only now, in which Text Anywhere
-  // saves the notes it loaded over those saved since: they are put back, before the copier takes them.
-  const loadWhatIsSaved = () => {
-    const notes = noteKeys.map((each) => /** @type {[string, string | null]} */ ([each, savedText(each)]))
-    window.addEventListener('pagehide', feature.bind(() => writeSaved(notes)), { capture: true, signal })
-    window.location.reload()
-  }
+  // The dialog stays up until the page is gone, so nothing is played or saved on the way.
+  const loadWhatIsSaved = () => window.location.reload()
   signal.addEventListener('abort', () => {
     channel?.close()
     dialog.remove()
@@ -148,7 +143,14 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   // A window behind another loads once the player comes to it: loaded now, it would hold a board that goes old while the other plays on, and save that as it is left.
   if (channel) channel.onmessage = feature.bind(({ data }) => { if (data === puzzleId && document.hasFocus()) loadWhatIsSaved() })
   // Looks for itself too, since a tab the browser has put to sleep may not have been told yet. A tab is shown before its first frame.
-  const lookAgain = feature.bind(() => { if (!document.hidden && !isAsShown()) loadWhatIsSaved() })
+  const lookAgain = feature.bind(() => {
+    if (document.hidden || isAsShown()) return
+    // A tab opened behind gets that first frame now, and in it Text Anywhere saves the notes it loaded over those saved since: they are put back, before the copier takes
+    // them. Only here: at another window's message its notes may not have reached this one yet, and what is read would be older than what is saved.
+    const notes = noteKeys.map((each) => /** @type {[string, string | null]} */ ([each, savedText(each)]))
+    window.addEventListener('pagehide', feature.bind(() => writeSaved(notes)), { capture: true, signal })
+    loadWhatIsSaved()
+  })
   window.addEventListener('focus', lookAgain, { signal })
   document.addEventListener('visibilitychange', lookAgain, { signal })
   const stop = feature.bind((/** @type {any} */ event) => {
