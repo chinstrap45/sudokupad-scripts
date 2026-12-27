@@ -1282,6 +1282,8 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     await p.locator(RESTORE).getByRole('button', { name: 'Keep current' }).click()
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
+    // The offer opens a while after the page loads: a "nothing happened" window.
+    await p.waitForTimeout(500)
     assert.equal(await p.locator(RESTORE).count(), 0)
     await openDialog(p)
     await loadFile(p, text)
@@ -1597,8 +1599,9 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
       const visit = async () => {
         await other.goto(`https://sudokupad.app/${ids.first}`, { waitUntil: 'load' })
         const boards = other.locator(`${RESTORE} .puzzle-history-restore-counts`)
-        await boards.last().filter({ hasText: /./ }).waitFor()
-        assert.deepEqual(await boards.allTextContents(), ['1 digit · 1 note (not pictured)', '1 digit · 1 note (not pictured)'])
+        // The dialog opens with the notes alone and adds the digits once each board has been played, on a slow machine later than any quiet time.
+        const counts = Array(2).fill('1 digit · 1 note (not pictured)')
+        assert.deepEqual(await settle(() => boards.allTextContents(), counts, SETTLE_MS, Infinity), counts)
       }
       await visit()
       await other.goto(EMPTY_PAGE)
