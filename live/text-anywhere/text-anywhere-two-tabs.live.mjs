@@ -5,7 +5,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { addPage, useBrowser } from '../session.mjs'
-import { closeDialogWith, savedValue } from '../settings.mjs'
+import { closeDialogsAFailedCaseOpens, closeDialogWith, savedValue } from '../settings.mjs'
 import { boardState, enter, placeNote, restart } from '../board.mjs'
 
 const { CHANGES_PREFIX, SCRIPT_FILE, texts } = textAnywhere
@@ -98,6 +98,8 @@ describe('Text Anywhere\'s text colors in two tabs', { concurrency: false }, () 
     await newer.locator(textAnywhere.TOOL_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => older)
+  closeDialogsAFailedCaseOpens(() => newer)
 
   const saveColor = async (page, n, value) => {
     await page.bringToFront()

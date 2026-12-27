@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { holdUntil } from '../input.mjs'
 import { useBrowser } from '../session.mjs'
-import { savedValue } from '../settings.mjs'
+import { closeDialogsAFailedCaseOpens, savedValue } from '../settings.mjs'
 import { closeExtrasEditorWith, EXTRAS_EDITOR, openExtrasEditor } from '../scripts.mjs'
 
 const COLORS_KEY = 'PenColor_colors'
@@ -20,6 +20,8 @@ describe('Pen Tool Extras in two windows', { concurrency: false }, () => {
     ;({ p: newer } = await extras.openSecondWindow(context))
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => older)
+  closeDialogsAFailedCaseOpens(() => newer)
 
   const saveEdit = async (p, edit) => {
     await p.bringToFront()
