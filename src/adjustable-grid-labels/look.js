@@ -13,10 +13,10 @@ import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, SID
 // One rule hides SudokuPad's labels while these show; its setting is never changed. On the dark frame the numbers are Penpa's dark-desk `#f3f4f6`
 // (penpa-edit docs/ui/desk.css, `.ui-dark`).
 export const RUN_CLASS = `${CLASS_PREFIX}run`
-// On the board while the dark frame is drawn.
+// On the board while a frame, dark or light, is drawn.
 export const FRAMED_CLASS = `${CLASS_PREFIX}framed`
-// DARK_PAGE_COLOR_VAR (lib/page-style-watch.js) is Dark Page's page color on the body. On the dark frame (Dark Page on, frame setting Dark) the band and the
-// frame take it, so the dark area runs into the page whatever dark color the solver chose.
+// DARK_PAGE_COLOR_VAR (lib/page-style-watch.js) is Dark Page's page color on the body. While Dark Page is on, the board's box takes it past the light area, and on
+// the dark frame (frame setting Dark) the bands do too, so the dark area runs into the page whatever dark color the solver chose.
 const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
 const NUMBERS_ON_DARK = '#f3f4f6'
 /**
@@ -69,9 +69,9 @@ export const buildCss = (settings, darkPageOn = false) => {
     `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
-    // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the hole's light fill showed
+    // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the light area's fill showed
     // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
-    ...(onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
+    ...(darkPageOn ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
     `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
   ].join('\n')
 }

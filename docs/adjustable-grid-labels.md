@@ -63,7 +63,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   2026-12-05): the top and the left only, 60%, not bold, the numbers `#8a8a8a`, and bands in the page's own white, so there is no band to see. An
   install from before keeps Penpa's look (see "Settings"). A band runs on past the grid's end into the corner it shares with a
   neighbouring side that is on, out to that
-  side's outer edge, so the bands join into one piece with no white corner. With 2 sides, each band also runs on past the grid's far end to the edge of the board's box, so no white is left at the right of the top band or below the left band (docs/research/adjustable-grid-labels/box-and-bands.md).
+  side's outer edge, so the bands join into one piece with no white corner. With 2 sides, each band also runs on past the grid's far end to the edge of the board's box (not under a Light frame, see below), so no white is left at the right of the top band or below the left band (docs/research/adjustable-grid-labels/box-and-bands.md).
   While **Dark Page** is on
   (its `--dark-page-color` on the body is a color that takes light text) and the Frame under Dark Page setting is Dark (the default), the numbers of an unchosen color are white (`#f3f4f6`, as on Penpa's dark desk), and
   the **frame** is drawn
@@ -87,12 +87,14 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   board's edge shrank the board to a dot. With 4 sides the rect lies inside
   the extent the labels and bands already give the fit; with 2 sides its right or bottom edge can be the furthest thing there: it
   moves only when the top or left band does, and the fit that move asks for (below) takes the rect in too. A normal page has no frame.
-  **A Light frame** (the Frame under Dark Page setting) draws no frame: no rect, no box background rule, so the box stays the light color Dark Page
-  leaves it, the bands take the Band color, the numbers are the default gray `#8a8a8a` unless a Number color is chosen (an install that keeps the page's text color gets
+  **A Light frame** (the Frame under Dark Page setting) gives the box the same page-colored background, so the bands meet the dark page with no white rim (#2273). The rect
+  is the light area here: the grid, out to that same reach, and the bands that are on, to their outer edges, so on a side with no labels the board itself meets the page color. It
+  lies under the bands and does not stop where they start, since two light shapes that only meet let a dark hairline through at a fraction of a pixel. With 2 sides the bands end where the rect
+  does and do not run on to the box's edge. Text Anywhere reads the rect as the board, so a note over a light band keeps its own color. The bands take the Band color, the numbers are the default gray `#8a8a8a` unless a Number color is chosen (an install that keeps the page's text color gets
   `#222222`, Dark Page's own dark text, since the body's text is light there), and the selection highlight is its light form. A change of Dark Page or of this setting redraws.
 - **Selection highlight** (#1326): a square band sits behind the row and column numbers of every row and column that holds a selected
   cell, each once, on every side that is on: `rgba(17, 24, 39, .08)` on the light band, `rgba(255, 255, 255, .15)` on the dark frame
-  (Dark Page, by the test the frame uses). A chosen **Highlight color** fills it opaque on every band, light or dark, and the numbers keep their color on it. It is the whole cell along the side (a column's width on the top and bottom, a row's height on
+  (Dark Page on and the Frame setting Dark). A chosen **Highlight color** fills it opaque on every band, light or dark, and the numbers keep their color on it. It is the whole cell along the side (a column's width on the top and bottom, a row's height on
   the left and right) and the label band's whole depth across it: no inset and no corner radius, as in Penpa Edit. It is a `rect` in the
   label group above the label band, and so below the numbers, so they keep their color and weight, and it takes no pointer. Nothing selected,
   nothing banded; it never follows the pointer. It follows SudokuPad's own `act` events (`select`, `deselect`, `undo`, `redo`), as

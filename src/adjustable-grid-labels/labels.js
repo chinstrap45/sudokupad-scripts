@@ -1,3 +1,4 @@
+import { boxAround } from '../../lib/box-around.js'
 import { penMarkPoint } from '../../lib/pen-marks.js'
 import { GRID_LABELS_FRAME_ID } from '../../lib/grid-labels-marks.js'
 
@@ -118,7 +119,8 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
 // The band of each side that is on, in board units: `band` thick, from `reach` past the grid's edge outward (`pairedReach` reads the reach off the
 // puzzle's drawing; 0 or less, or none, moves nothing). `border` is half the outer border's width, drawn centred on the grid's edge: no band starts
 // nearer than that, so it never paints over the border's outer half. `frameHole` stays at the reach: the strip between it and a band is the
-// dark frame's own color. A band runs on into the corner it shares with a neighbouring side that is on, so the two join as one piece.
+// dark frame's own color. A band runs on into the corner it shares with a neighbouring side that is on, so the two join as one piece. At a side that is
+// off it ends at the grid, or with `toReach` at the reach, where a Light frame's light area ends (`lightArea`).
 /**
  * @param {Grid} grid
  * @param {number} cellSize
@@ -126,14 +128,15 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
  * @param {number} band
  * @param {Reach} [reach]
  * @param {number} [border]
+ * @param {boolean} [toReach]
  */
-export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}, border = 0) {
+export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}, border = 0, toReach = false) {
   const [width, height] = [cols * cellSize, rows * cellSize]
   /** @param {Side} side */
   const from = (side) => Math.max(reachOf(reach, side), border)
   // `0 - n` below and in `frameHole`, not `-n`: a reach of 0 must read as 0 and not -0.
   /** @param {Side} side */
-  const into = (side) => (sides[side] ? from(side) + band : 0)
+  const into = (side) => (sides[side] ? from(side) + band : toReach ? reachOf(reach, side) : 0)
   const [left, right, top, bottom] = [into('left'), into('right'), into('top'), into('bottom')]
   const rects = {
     top: { x: 0 - left, y: -from('top') - band, width: left + width + right, height: band },
@@ -163,7 +166,7 @@ export function fitDecision (before, extent, view) {
   return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
 }
 
-// With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG
+// With a side off, but not under a Light frame, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG
 // draws, in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. What a filter
 // paints is not in what it fits to: each such band has an unstroked line across its far end whose filter floods the band's color from a unit before the
 // end to past the board, and the box clips the rest. A wide stroke would not do: Firefox counts strokes in the bounds SudokuPad fits to.
@@ -179,8 +182,8 @@ export function bandRuns (bands) {
   ))
 }
 
-// Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: the grid out to
-// `reach` on every side, on or not. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background, not a shape reaching past the board.
+// Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: `frameHole`, the grid
+// out to `reach` on every side, on or not, or with a Light frame `lightArea`, which holds the bands too. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background, not a shape reaching past the board.
 export const BOARD_SELECTOR = '#svgrenderer'
 export const FRAME_ID = GRID_LABELS_FRAME_ID
 /**
@@ -193,6 +196,16 @@ export function frameHole ({ rows, cols }, cellSize, reach = {}) {
   const from = (side) => reachOf(reach, side)
   return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
 }
+
+// One rect under the bands, not one that ends where they start: two light shapes that only meet let a dark hairline through at a fraction of a pixel.
+/**
+ * @param {Grid} grid
+ * @param {number} cellSize
+ * @param {Band[]} bands
+ * @param {Reach} [reach]
+ * @returns {Rect}
+ */
+export const lightArea = (grid, cellSize, bands, reach) => boxAround([frameHole(grid, cellSize, reach), ...bands])
 
 // Whether row or column `index` has a label in `labels` (`sideLabels`' output): one cut off by the labelled range is '', and one not drawn yet is missing.
 /**

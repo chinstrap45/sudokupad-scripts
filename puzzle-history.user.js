@@ -2357,11 +2357,12 @@ ${stack}`;
     return bounds;
   }
   var canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
-  async function withBoardImage(text, { viewBox, width, height }, use) {
+  async function withBoardImage(text, { viewBox, width, height, omit }, use) {
     const root = new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
     root.setAttribute("viewBox", viewBox.join(" "));
     root.setAttribute("width", String(width));
     root.setAttribute("height", String(height));
+    if (omit) root.querySelectorAll(omit).forEach((part) => part.remove());
     const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new window.XMLSerializer().serializeToString(root))}`;
     const image = Object.assign(new window.Image(), { src });
     await image.decode();

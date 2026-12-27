@@ -14,7 +14,7 @@ import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { darkPage, labelGroup, numberGroup, drawnBoxes, halfOuterBorder, screenshotRule } from './board.js'
-import { sideLabels, labelPlacements, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, pairedReach, r1c1For, labelledRangeIn, numberingOf, cellAtPoint } from './labels.js'
+import { sideLabels, labelPlacements, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, lightArea, pairedReach, r1c1For, labelledRangeIn, numberingOf, cellAtPoint } from './labels.js'
 import { FRAMED_CLASS, RUN_CLASS, darkFrame, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, MENU_SLIDER_ROW, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml } from './look.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, NUMBERS_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
 import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, forgetLabelledRange, sidesOn, DEFAULT_SETTINGS, readSettings, saveChangedSettings, upgradeSaved } from './saved.js'
@@ -59,16 +59,15 @@ export function runPage (guard, { version: scriptVersion }) {
 
   /**
    * @param {SVGSVGElement} svg
-   * @param {Rect} hole
+   * @param {Rect | null} light where the board stays light under Dark Page; null on a normal page
    */
-  function drawFrame (svg, hole) {
+  function drawFrame (svg, light) {
     document.getElementById(FRAME_ID)?.remove()
-    const framed = darkFrame(settings, darkPage())
-    svg.classList.toggle(FRAMED_CLASS, framed)
-    if (!framed) return
+    svg.classList.toggle(FRAMED_CLASS, light !== null)
+    if (light === null) return
     const frame = document.createElementNS(SVG_NS, 'rect')
     frame.id = FRAME_ID
-    for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value))
+    for (const [name, value] of Object.entries(light)) frame.setAttribute(name, String(value))
     svg.prepend(frame)
   }
 
@@ -101,13 +100,16 @@ export function runPage (guard, { version: scriptVersion }) {
     const cellSize = renderer.constructor.CellSize
     const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize)
     const sides = sidesOn(settings.sides)
-    labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg))
+    const onDarkPage = darkPage()
+    const onLightFrame = onDarkPage && !darkFrame(settings, onDarkPage)
+    labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg), onLightFrame)
     const bands = labelBands.map(({ side, ...box }) => {
       const rect = document.createElementNS(SVG_NS, 'rect')
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, String(value)))
       return rect
     })
-    const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
+    // Under a Light frame the box past the light area is the page's color, so no band runs on into it.
+    const runs = (onLightFrame ? [] : bandRuns(labelBands)).map(({ side, flood, ...ends }) => {
       const id = `${RUN_CLASS}-${side}`
       const filter = document.createElementNS(SVG_NS, 'filter')
       filter.id = id
@@ -122,7 +124,7 @@ export function runPage (guard, { version: scriptVersion }) {
       Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, /** @type {any} */ (value)))
       return { filter, run }
     })
-    // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
+    // In `defs`, which no box counts; with all four sides on, or under a Light frame, there are no runs and no `defs`.
     const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
     defs.forEach((element) => element.append(...runs.map(({ filter }) => filter)))
     group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands)
@@ -136,7 +138,8 @@ export function runPage (guard, { version: scriptVersion }) {
       label.textContent = text
       return label
     }))
-    drawFrame(svg, frameHole({ rows, cols }, cellSize, reach))
+    const light = onLightFrame ? lightArea({ rows, cols }, cellSize, labelBands, reach) : frameHole({ rows, cols }, cellSize, reach)
+    drawFrame(svg, onDarkPage ? light : null)
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
     fitIfReaching(svg, [group, numbers])

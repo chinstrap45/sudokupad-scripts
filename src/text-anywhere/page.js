@@ -51,7 +51,7 @@ export function boardMap () {
   const { left, top, right, bottom } = svg.getBoundingClientRect()
   return { box: { left, top, right, bottom }, lit: litBox() ?? { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] }
 }
-// Under Dark Page's dark frame Adjustable Grid Labels keeps a rect of the box's light color where the board stays light; the box round it is Dark Page's color.
+// Under Dark Page Adjustable Grid Labels keeps a rect of the box's light color where the board stays light; the box round it is Dark Page's color.
 // null when that rect is not drawn: the whole box is the board's.
 /** @returns {Rect | null} */
 export function litBox () {

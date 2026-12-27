@@ -187,7 +187,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   `#dddddd` instead, wherever that reads at 4.5 to 1. Any other color, and color 2 once changed, is a chosen one and is only shaded.
 - With Adjustable Grid Labels' dark frame (Dark Page on, its Frame setting Dark), the board's box grows to hold the labels and the part past
   the grid is Dark Page's color, so a note whose middle is over a label band counts as off the board. The board is the light rect the labels
-  script keeps (`#adjustable-grid-labels-frame`). With the Light frame, or no labels, the whole box is the board. Turning the frame or the
+  script keeps (`#adjustable-grid-labels-frame`). With the Light frame that rect holds the light bands too, so a note over a band keeps its color and only one past the bands counts as off the board. With no labels the whole box is the board. Turning the frame or the
   labels on or off draws the notes again.
 - A boxed note is measured against its box: Page is the page color; Own is its color; Tint is the 15% mix over the light page
   background. A White or Yellow box always keeps the note's own color.

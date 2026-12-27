@@ -1656,6 +1656,13 @@ ${stack}`;
     for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
   }
 
+  // lib/box-around.js
+  function boxAround(boxes) {
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
+
   // lib/pen-claims.js
   var PEN_CLAIMS = {
     // SudokuPad's own lines, edge X marks and cell circle and cross.
@@ -1759,10 +1766,10 @@ ${stack}`;
       return (flat ? labels.cols : labels.rows).flatMap((text, index) => text === "" ? [] : [{ side, text, x: across(text, flat ? centre(index) : x + width / 2), y: down(text, flat ? y + height / 2 : centre(index)) }]);
     });
   }
-  function bandRects({ rows, cols }, cellSize, sides, band, reach = {}, border = 0) {
+  function bandRects({ rows, cols }, cellSize, sides, band, reach = {}, border = 0, toReach = false) {
     const [width, height] = [cols * cellSize, rows * cellSize];
     const from = (side) => Math.max(reachOf(reach, side), border);
-    const into = (side) => sides[side] ? from(side) + band : 0;
+    const into = (side) => sides[side] ? from(side) + band : toReach ? reachOf(reach, side) : 0;
     const [left, right, top, bottom] = [into("left"), into("right"), into("top"), into("bottom")];
     const rects = {
       top: { x: 0 - left, y: -from("top") - band, width: left + width + right, height: band },
@@ -1791,6 +1798,7 @@ ${stack}`;
     const from = (side) => reachOf(reach, side);
     return { x: 0 - from("left"), y: 0 - from("top"), width: from("left") + cols * cellSize + from("right"), height: from("top") + rows * cellSize + from("bottom") };
   }
+  var lightArea = (grid, cellSize, bands, reach) => boxAround([frameHole(grid, cellSize, reach), ...bands]);
   var hasLabel = (labels, side, index) => Boolean(labels[side][index]);
   function selectionBands(cells, cellSize, bands, labels) {
     const labelled = (side) => (index) => hasLabel(labels, side, index);
@@ -2256,9 +2264,9 @@ ${stack}`;
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
-      // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the hole's light fill showed
+      // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the light area's fill showed
       // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
-      ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR2}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
+      ...darkPageOn ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR2}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
       `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
     ].join("\n");
   };
@@ -2723,13 +2731,6 @@ ${stack}`;
     else arrow?.removeAttribute("aria-disabled");
   }
 
-  // lib/box-around.js
-  function boxAround(boxes) {
-    const x = Math.min(...boxes.map((box) => box.x));
-    const y = Math.min(...boxes.map((box) => box.y));
-    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
-  }
-
   // src/adjustable-grid-labels/page.js
   function runPage(guard, { version: scriptVersion }) {
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
@@ -2747,14 +2748,13 @@ ${stack}`;
     let app;
     let labelBands = [];
     let drawnLabels = { rows: [], cols: [] };
-    function drawFrame(svg, hole) {
+    function drawFrame(svg, light) {
       document.getElementById(FRAME_ID)?.remove();
-      const framed = darkFrame(settings, darkPage());
-      svg.classList.toggle(FRAMED_CLASS, framed);
-      if (!framed) return;
+      svg.classList.toggle(FRAMED_CLASS, light !== null);
+      if (light === null) return;
       const frame = document.createElementNS(SVG_NS, "rect");
       frame.id = FRAME_ID;
-      for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, String(value));
+      for (const [name, value] of Object.entries(light)) frame.setAttribute(name, String(value));
       svg.prepend(frame);
     }
     function draw() {
@@ -2783,13 +2783,15 @@ ${stack}`;
       const cellSize = renderer.constructor.CellSize;
       const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize);
       const sides = sidesOn(settings.sides);
-      labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg));
+      const onDarkPage = darkPage();
+      const onLightFrame = onDarkPage && !darkFrame(settings, onDarkPage);
+      labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg), onLightFrame);
       const bands = labelBands.map(({ side, ...box }) => {
         const rect = document.createElementNS(SVG_NS, "rect");
         Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, String(value)));
         return rect;
       });
-      const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
+      const runs = (onLightFrame ? [] : bandRuns(labelBands)).map(({ side, flood, ...ends }) => {
         const id = `${RUN_CLASS}-${side}`;
         const filter = document.createElementNS(SVG_NS, "filter");
         filter.id = id;
@@ -2826,7 +2828,8 @@ ${stack}`;
         label.textContent = text;
         return label;
       }));
-      drawFrame(svg, frameHole({ rows, cols }, cellSize, reach));
+      const light = onLightFrame ? lightArea({ rows, cols }, cellSize, labelBands, reach) : frameHole({ rows, cols }, cellSize, reach);
+      drawFrame(svg, onDarkPage ? light : null);
       group.setAttribute(R1C1_ROW_ATTR, r1c1.row);
       group.setAttribute(R1C1_COL_ATTR, r1c1.col);
       fitIfReaching(svg, [group, numbers]);
@@ -6463,11 +6466,12 @@ ${stack}`;
     return bounds;
   }
   var canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
-  async function withBoardImage(text, { viewBox, width, height }, use) {
+  async function withBoardImage(text, { viewBox, width, height, omit }, use) {
     const root = new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
     root.setAttribute("viewBox", viewBox.join(" "));
     root.setAttribute("width", String(width));
     root.setAttribute("height", String(height));
+    if (omit) root.querySelectorAll(omit).forEach((part) => part.remove());
     const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new window.XMLSerializer().serializeToString(root))}`;
     const image = Object.assign(new window.Image(), { src });
     await image.decode();
@@ -6514,6 +6518,8 @@ ${stack}`;
     const fit = Math.min(long / Math.max(frame.width, frame.height), room.width / frame.width, room.height / frame.height);
     return { width: Math.max(1, Math.floor(frame.width * fit)), height: Math.max(1, Math.floor(frame.height * fit)) };
   }
+  var MIN_LINED_CELL_PX = 4;
+  var cellLinesShow = (frame, size, cell) => size.width / frame.width * cell >= MIN_LINED_CELL_PX;
   function cornerStyle(corner, topBarBottom) {
     const [side, edge] = corner.split("-").reverse();
     return {
@@ -6806,6 +6812,7 @@ ${stack}`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
   var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
+  var CELL_LINES = ".cell-grid";
   var MAP_Z_INDEX = 20;
   var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
   var CSS = `
@@ -6866,8 +6873,9 @@ ${stack}`;
       if (!fogReady()) return false;
       frame = await frameFor(text);
       placeMap();
-      await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height }, (image) => {
-        const context = canvas.getContext("2d");
+      const omit = cellLinesShow(frame, size, SvgRenderer.CellSize) ? void 0 : CELL_LINES;
+      await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height, omit }, (image) => {
+        const context = canvas.getContext("2d", { willReadFrequently: true });
         context.fillStyle = "#fff";
         context.fillRect(0, 0, size.width, size.height);
         context.drawImage(image, 0, 0, size.width, size.height);

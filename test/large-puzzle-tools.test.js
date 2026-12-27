@@ -11,7 +11,7 @@ const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions } = script
+const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions } = script
 const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
@@ -412,6 +412,12 @@ test('mapSize makes the longer side the length asked for, and shrinks to a room 
   assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 200 })
   assert.deepEqual(mapSize({ x: 0, y: 0, width: 640, height: 320 }, 200, { width: 1000, height: 1000 }), { width: 200, height: 100 })
   assert.deepEqual(mapSize({ x: 0, y: 0, width: 576, height: 576 }, 400, { width: 300, height: 150 }), { width: 150, height: 150 })
+})
+
+test('cellLinesShow is true from 4 px a cell on the map', () => {
+  const frame = { x: 0, y: 0, width: 50 * 64, height: 40 * 64 }
+  assert.equal(cellLinesShow(frame, { width: 200, height: 160 }, 64), true)
+  assert.equal(cellLinesShow(frame, { width: 199, height: 159 }, 64), false)
 })
 
 test('cornerStyle puts the top corners below the top bar', () => {
