@@ -34,10 +34,10 @@ export const saveSwitches = (value) => GM_setValue(SWITCHES_KEY, value)
 export const allSwitchState = (on, total) => ({ checked: total > 0 && on === total, indeterminate: on > 0 && on < total })
 
 /**
- * The parts that are on after a paste of switches: the pasted ones decide, and a part the paste does not name stays as it was.
+ * The parts that are on after some switches were set: those decide, and a part they do not name stays as it was saved.
  * @param {unknown} saved what is stored under SWITCHES_KEY
  * @param {string[]} ids every part's id
- * @param {Record<string, boolean>} pasted
+ * @param {Record<string, boolean>} changes
  * @returns {string[]}
  */
-export const partsAfterPaste = (saved, ids, pasted) => ids.filter((id) => (Object.hasOwn(pasted, id) ? pasted[id] : partsOn(saved, ids).includes(id)))
+export const partsAfterChanges = (saved, ids, changes) => ids.filter((id) => (Object.hasOwn(changes, id) ? changes[id] : partsOn(saved, ids).includes(id)))

@@ -350,6 +350,9 @@ function withUnobserveBeside (split) {
   return row
 }
 
+// How far up the window the corner reaches with its menu closed: 16 px of margin, and two rows of 28 px buttons with 10 px between, the most it holds (a puzzle opened from a list).
+export const CORNER_TOP_PX = 82
+
 export function addCornerMenu () {
   const corner = element('div', { id: 'lm-list-tools' })
   corner.style.cssText = 'position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;'

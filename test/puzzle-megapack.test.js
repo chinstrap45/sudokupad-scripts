@@ -176,6 +176,19 @@ test('the look at a site is due once: on SudokuPad only while no switch is saved
   assert.equal(lookDue('penpa', false, {}), false, 'Penpa+ Redirect gets no look')
 })
 
+test('the warning before Puzzle History is removed shows only with its copy there, and says to switch the part off where the list is not the separate script\'s', () => {
+  const { historyWarning, listIsSeparate } = require('../src/puzzle-megapack/first-run.js')
+  assert.equal(historyWarning(['dark-page'], true), '')
+  const here = historyWarning(['dark-page', 'puzzle-history'], true)
+  const aside = historyWarning(['puzzle-history'], false)
+  assert.match(here, /Removing the separate Puzzle History deletes its list.*Save all.*reload.*Load a file in the Megapack's list/)
+  assert.doesNotMatch(here, /switch Puzzle History off/)
+  assert.match(aside, /switch Puzzle History off.*reload SudokuPad.*Save all.*switch Puzzle History on again, reload.*Load a file in the Megapack's list/)
+  assert.equal(listIsSeparate('sudokupad', ['puzzle-history']), true)
+  assert.equal(listIsSeparate('sudokupad', ['dark-page']), false, 'its copy stood aside')
+  assert.equal(listIsSeparate('logic-masters', ['puzzle-history']), false, 'Logic Masters has no list')
+})
+
 test('after a look the parts that were on and the parts with a copy are on, and a part off before stays off unless it has a copy', () => {
   const { switchesAfterLook } = require('../src/puzzle-megapack/first-run.js')
   const ids = ['a', 'b', 'c']

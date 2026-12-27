@@ -1255,16 +1255,12 @@ ${stack}`;
       bar.insertBefore(button, next ?? dismiss);
       drawWelcomeBar(bar);
       const release = keepPressKeys(feature, bar);
-      const onPress = feature.bind((event) => {
-        if (!event.target.closest?.(BOARD_SELECTOR)) return;
-        noticeHost(document).setAttribute(HIDDEN, "");
-        window.removeEventListener("pointerdown", onPress, true);
+      const stopWatching = onBoardPress(feature, () => {
         release();
         bar.remove();
       });
-      window.addEventListener("pointerdown", onPress, true);
       const answer = () => {
-        window.removeEventListener("pointerdown", onPress, true);
+        stopWatching();
         release();
         store.setData(key, true);
         button.remove();
@@ -1299,6 +1295,17 @@ ${stack}`;
     });
     window.addEventListener("keydown", listener, true);
     return () => window.removeEventListener("keydown", listener, true);
+  }
+  function onBoardPress(feature, hide) {
+    const onPress = feature.bind((event) => {
+      if (!event.target.closest?.(BOARD_SELECTOR)) return;
+      noticeHost(document).setAttribute(HIDDEN, "");
+      stop();
+      hide();
+    });
+    const stop = () => window.removeEventListener("pointerdown", onPress, true);
+    window.addEventListener("pointerdown", onPress, true);
+    return stop;
   }
 
   // src/auto-rules-resizer/ids.js

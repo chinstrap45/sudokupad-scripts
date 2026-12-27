@@ -54,6 +54,24 @@ export function foundText (site, names) {
   return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? 'separate script' : 'separate scripts'} can be removed in Tampermonkey.${where}`
 }
 
+const HISTORY_ID = 'puzzle-history'
+
+/**
+ * What to do before the separate Puzzle History is removed, with a space ahead, or nothing when it is not among the copies: its list is in its own Tampermonkey storage, which the Megapack cannot read (ADR 0016).
+ * The file is loaded before the script is removed, so nothing is deleted until its rows are seen in the Megapack.
+ * @param {string[]} ids the parts with a separate copy @param {boolean} listOpens whether the list on this page is the separate script's
+ */
+export function historyWarning (ids, listOpens) {
+  if (!ids.includes(HISTORY_ID)) return ''
+  const steps = listOpens
+    ? 'press Save all in its list, reload,'
+    : 'switch Puzzle History off under "Choose scripts" in Tampermonkey\'s menu, reload SudokuPad, press Save all in its list, switch Puzzle History on again, reload,'
+  return ` Removing the separate Puzzle History deletes its list and backups, so move them first: ${steps} and press Load a file in the Megapack's list.`
+}
+
+/** @param {string} site @param {string[]} running the separate copies running on this page */
+export const listIsSeparate = (site, running) => site === 'sudokupad' && running.includes(HISTORY_ID)
+
 /** @param {string} site */
 export const emptyText = (site) => site === 'logic-masters'
   ? `Puzzle Megapack is installed, and everything in it is off. ${ON_LOGIC_MASTERS}`

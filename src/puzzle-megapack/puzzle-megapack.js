@@ -16,13 +16,14 @@ import { writeStyle } from '../../lib/basics.js'
 import { inBrowser, onDocumentReady, onSudokuPad, releaseStarts, setMegapack } from '../../lib/boot.js'
 import { addToPartsNote, announceParts, copiesIdle, copiesRunning } from '../../lib/separate-copy.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
-import { createGuard } from '../../lib/sudokupad.js'
+import { createGuard, NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
+import { CORNER_TOP_PX } from '../logic-masters-list-tools/controls.js'
 import { findOldCopies, saveOldCopies, savedOldCopies } from './copies.js'
 import { MENU_LABEL } from './choice.js'
 import { createSwitchDialog, DIALOG_ID } from './dialog.js'
 import { openPlainDialog } from './plain-dialog.js'
-import { emptyText, foundText, isAnswered, isChosen, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
+import { emptyText, foundText, historyWarning, isAnswered, isChosen, listIsSeparate, listOf, lookDue, looked, markAnswered, markLooked, switchesAfterLook } from './first-run.js'
 import { PARTS, partsFor, siteOf } from './sites.js'
 import { partsOn, saveSwitches, savedSwitches } from './switches.js'
 
@@ -68,6 +69,9 @@ function openOnSudokuPad (open) {
 const SETTLE_MS = 1000
 const COPIES_BAR_CLASS = 'megapack-copies-bar'
 
+// Logic Masters List Tools' corner, the Megapack's part or a separate copy, lies over every bar.
+const CLEAR_OF_CORNER_CSS = `body:has(#lm-list-tools) #${NOTICE_HOST_ID} { bottom: ${CORNER_TOP_PX + 8}px !important; }`
+
 /** @param {string[]} ids @returns {string[]} the names of those parts */
 const namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id)
 
@@ -84,18 +88,19 @@ function showCopiesBar (ids) {
     feature: megapackGuard.features.copies,
     className: COPIES_BAR_CLASS,
     attribute: ['data-megapack-copies', ids.join(' ')],
-    text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? 'script' : 'scripts'} can be removed in Tampermonkey.`,
+    text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? 'script' : 'scripts'} can be removed in Tampermonkey.${historyWarning(ids, false)}`,
+    hideOnBoardPress: true,
     onDismiss () {}
   })
 }
 
 const WELCOME_BAR_CLASS = 'megapack-welcome-bar'
 
-// The bar of the first run: what the look found, or that everything is off. Its button opens the switches, and it stays on every load until the button or its × answers it.
+// The bar of the first run: what the look found, or that everything is off. Its button opens the switches, and it comes back on every load until the button or its × answers it.
 /** @param {{ text: string, ids: string[], open: () => void }} bar */
 function showWelcomeBar ({ text, ids, open }) {
   writeStyle(`${WELCOME_BAR_CLASS}-style`, actionBarCss(WELCOME_BAR_CLASS, 'open-switches'))
-  showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS, attribute: ['data-megapack-welcome', ids.join(' ')], text, action: { act: 'open-switches', label: 'Open the switches' }, onAction: () => { markAnswered(); open() }, onDismiss: markAnswered })
+  showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS, attribute: ['data-megapack-welcome', ids.join(' ')], text, hideOnBoardPress: true, action: { act: 'open-switches', label: 'Open the switches' }, onAction: () => { markAnswered(); open() }, onDismiss: markAnswered })
 }
 
 /**
@@ -109,7 +114,7 @@ function firstLook (site, running, entries, open) {
   saveSwitches(switchesAfterLook(ALL_IDS, savedSwitches(), found))
   addToPartsNote(found)
   markAnswered()
-  showWelcomeBar({ text: foundText(site, namesOf(found)), ids: found, open })
+  showWelcomeBar({ text: foundText(site, namesOf(found)) + historyWarning(found, listIsSeparate(site, copiesRunning())), ids: found, open })
 }
 
 // Looks for the older separate copies, keeps which parts they are in Tampermonkey's storage so the next loads hold those parts back, and returns the parts that have any copy.
@@ -175,7 +180,10 @@ inBrowser(() => {
     }), { keepSnow: true })
   } else if (site === 'logic-masters') {
     addMenuItem(openChoice)
-    onDocumentReady(() => setTimeout(() => afterLoad(null, openChoice), SETTLE_MS))
+    onDocumentReady(() => {
+      writeStyle('megapack-corner-style', CLEAR_OF_CORNER_CSS)
+      setTimeout(() => afterLoad(null, openChoice), SETTLE_MS)
+    })
   }
   // A Penpa+ page the redirect leaves at once gets an item that is never used.
   if (site === 'penpa') addMenuItem(openChoice)

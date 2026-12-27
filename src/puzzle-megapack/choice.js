@@ -1,7 +1,7 @@
 // What a Save of the switches writes to Tampermonkey's storage, which every address of every site reads: the switches, and the mark that the solver chose them.
 import { snapshotStore } from '../../lib/settings-dialog.js'
 import { CHOSEN_KEY, markChosen } from './first-run.js'
-import { saveSwitches, switchesFor, SWITCHES_KEY } from './switches.js'
+import { partsAfterChanges, savedSwitches, saveSwitches, switchesFor, SWITCHES_KEY } from './switches.js'
 
 export const MENU_LABEL = 'Choose scripts'
 
@@ -12,9 +12,9 @@ const store = {
   removeData: (/** @type {string} */ key) => GM_deleteValue(key)
 }
 
-/** @param {string[]} ids every part's id @param {string[]} chosen the ids that are on */
-export function saveChoice (ids, chosen) {
-  saveSwitches(switchesFor(ids, chosen))
+/** @param {string[]} ids every part's id @param {Record<string, boolean>} changes the switches set here; the others stay as they are saved now, by another tab too */
+export function saveChoice (ids, changes) {
+  saveSwitches(switchesFor(ids, partsAfterChanges(savedSwitches(), ids, changes)))
   markChosen()
 }
 

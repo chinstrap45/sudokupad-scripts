@@ -2595,7 +2595,7 @@ ${stack}`;
     }
     const onPuzzleLoaded = () => step({ kind: "forget" });
     const onSelectionAct = feature.bind(onAct, () => stop());
-    const onBoardPress = feature.bind(onPress, () => stop());
+    const onBoardPress2 = feature.bind(onPress, () => stop());
     const onToolEnter = feature.bind(onToolChange, () => stop());
     const onLoaded = feature.bind(onPuzzleLoaded, () => stop());
     function start() {
@@ -2603,7 +2603,7 @@ ${stack}`;
         app().puzzle.on("act", onSelectionAct);
         app().puzzle.on("progressloaded", onLoaded);
         app().on("tool-handleToolEnter", onToolEnter);
-        window.addEventListener("pointerdown", onBoardPress, PRESS_OPTIONS);
+        window.addEventListener("pointerdown", onBoardPress2, PRESS_OPTIONS);
         following = true;
       }
       paint();
@@ -2613,7 +2613,7 @@ ${stack}`;
         app().puzzle.off("act", onSelectionAct);
         app().puzzle.off("progressloaded", onLoaded);
         app().off("tool-handleToolEnter", onToolEnter);
-        window.removeEventListener("pointerdown", onBoardPress, PRESS_OPTIONS);
+        window.removeEventListener("pointerdown", onBoardPress2, PRESS_OPTIONS);
         following = false;
       }
       last = NO_PRESS;
@@ -4981,16 +4981,12 @@ ${stack}`;
       bar.insertBefore(button, next ?? dismiss);
       drawWelcomeBar(bar);
       const release = keepPressKeys(feature, bar);
-      const onPress = feature.bind((event) => {
-        if (!event.target.closest?.(BOARD_SELECTOR)) return;
-        noticeHost(document).setAttribute(HIDDEN, "");
-        window.removeEventListener("pointerdown", onPress, true);
+      const stopWatching = onBoardPress(feature, () => {
         release();
         bar.remove();
       });
-      window.addEventListener("pointerdown", onPress, true);
       const answer = () => {
-        window.removeEventListener("pointerdown", onPress, true);
+        stopWatching();
         release();
         store2.setData(key, true);
         button.remove();
@@ -5026,13 +5022,30 @@ ${stack}`;
     window.addEventListener("keydown", listener, true);
     return () => window.removeEventListener("keydown", listener, true);
   }
-  function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
+  function onBoardPress(feature, hide) {
+    const onPress = feature.bind((event) => {
+      if (!event.target.closest?.(BOARD_SELECTOR)) return;
+      noticeHost(document).setAttribute(HIDDEN, "");
+      stop();
+      hide();
+    });
+    const stop = () => window.removeEventListener("pointerdown", onPress, true);
+    window.addEventListener("pointerdown", onPress, true);
+    return stop;
+  }
+  function showActionBar({ feature, className, attribute, text, hideOnBoardPress = false, action, onAction, onDismiss }) {
     const { bar, line, dismiss } = newBar(className, attribute);
     line.textContent = text;
     const release = keepPressKeys(feature, bar);
-    const close = (then) => {
+    const takeAway = () => {
       bar.remove();
       release();
+    };
+    const stopWatching = hideOnBoardPress ? onBoardPress(feature, takeAway) : () => {
+    };
+    const close = (then) => {
+      stopWatching();
+      takeAway();
       then();
     };
     if (action) {
@@ -7978,6 +7991,7 @@ ${stack}`;
     row.prepend(unobserve);
     return row;
   }
+  var CORNER_TOP_PX = 82;
   function addCornerMenu() {
     const corner = element("div", { id: "lm-list-tools" });
     corner.style.cssText = "position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;";
@@ -16171,7 +16185,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var savedSwitches = () => typeof GM_getValue === "function" ? GM_getValue(SWITCHES_KEY, null) : null;
   var saveSwitches = (value) => GM_setValue(SWITCHES_KEY, value);
   var allSwitchState = (on, total) => ({ checked: total > 0 && on === total, indeterminate: on > 0 && on < total });
-  var partsAfterPaste = (saved, ids, pasted) => ids.filter((id) => Object.hasOwn(pasted, id) ? pasted[id] : partsOn(saved, ids).includes(id));
+  var partsAfterChanges = (saved, ids, changes) => ids.filter((id) => Object.hasOwn(changes, id) ? changes[id] : partsOn(saved, ids).includes(id));
 
   // src/puzzle-megapack/first-run.js
   var LOOKED_KEY = "megapack-looked";
@@ -16199,6 +16213,13 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     const where = site === "logic-masters" ? ` ${ON_LOGIC_MASTERS}` : "";
     return `Puzzle Megapack switched on ${listOf(names)}, which you have as ${copies}. They take over after a reload, and then the ${names.length === 1 ? "separate script" : "separate scripts"} can be removed in Tampermonkey.${where}`;
   }
+  var HISTORY_ID = "puzzle-history";
+  function historyWarning(ids, listOpens) {
+    if (!ids.includes(HISTORY_ID)) return "";
+    const steps = listOpens ? "press Save all in its list, reload," : `switch Puzzle History off under "Choose scripts" in Tampermonkey's menu, reload SudokuPad, press Save all in its list, switch Puzzle History on again, reload,`;
+    return ` Removing the separate Puzzle History deletes its list and backups, so move them first: ${steps} and press Load a file in the Megapack's list.`;
+  }
+  var listIsSeparate = (site, running) => site === "sudokupad" && running.includes(HISTORY_ID);
   var emptyText = (site) => site === "logic-masters" ? `Puzzle Megapack is installed, and everything in it is off. ${ON_LOGIC_MASTERS}` : "Puzzle Megapack is installed, and everything in it is off until you switch it on.";
 
   // src/puzzle-megapack/choice.js
@@ -16208,8 +16229,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     setData: (key, value) => GM_setValue(key, value),
     removeData: (key) => GM_deleteValue(key)
   };
-  function saveChoice(ids, chosen) {
-    saveSwitches(switchesFor(ids, chosen));
+  function saveChoice(ids, changes) {
+    saveSwitches(switchesFor(ids, partsAfterChanges(savedSwitches(), ids, changes)));
     markChosen();
   }
   var snapshotChoice = () => snapshotStore(store, [SWITCHES_KEY, CHOSEN_KEY]);
@@ -16223,7 +16244,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     if (!savedMode(store2.getData(MODE_KEY))) store2.setData(MODE_KEY, mode);
   }
   var SCRIPTS = [
-    { id: "adjustable-grid-labels", readers: READERS, upgrade: upgradedSides, copied: copiedSettings, rows: SETTING_ROWS },
+    // A paste leaves label settings with no LOOK_KEY in a browser that never ran the labels, which its next load would take for an old install and give the earlier look.
+    { id: "adjustable-grid-labels", readers: READERS, upgrade: upgradedSides, copied: copiedSettings, before: upgradeSaved, rows: SETTING_ROWS, alsoWrites: [LOOK_KEY, ...OLD_SIDE_KEYS] },
     { id: "color-by-digit", readers: READERS2, copied: copiedSettings2, rows: PRELOAD_ROWS, raw: { [PROFILES_KEY]: savedProfilesKeepingMode }, alsoWrites: [MODE_KEY] },
     { id: "auto-rules-resizer", readers: READERS3, copied: copiedSettings3, rows: LIMITS },
     { id: "dark-page", readers: READERS4, copied: copiedSettings4, rows: SETTING_ROWS3 },
@@ -16250,13 +16272,15 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     const on = partsOn(savedOn, ids);
     return JSON.stringify(Object.assign({ [SWITCHES_COPY_KEY]: Object.fromEntries(ids.map((id) => [id, on.includes(id)])) }, ...SCRIPTS.map(({ copied }) => JSON.parse(copied(store2)))));
   }
+  var holdsAny = (values, readers) => Object.keys(readers).some((key) => Object.hasOwn(values, key));
   function writeSettings(store2, values) {
-    for (const { rows, save = saveRow, raw = {} } of SCRIPTS) {
+    for (const { readers, before, rows, save = saveRow, raw = {} } of SCRIPTS) {
+      if (before && holdsAny(values, readers)) before(store2);
       for (const row of rows) if (Object.hasOwn(values, row.key)) save(store2, row, values[row.key]);
       for (const [key, write] of Object.entries(raw)) if (Object.hasOwn(values, key)) write(store2, values[key]);
     }
   }
-  var scriptsIn = (values) => SCRIPTS.filter(({ readers }) => Object.keys(readers).some((key) => Object.hasOwn(values, key))).map(({ id }) => id);
+  var scriptsIn = (values) => SCRIPTS.filter(({ readers }) => holdsAny(values, readers)).map(({ id }) => id);
   function pasteMessage(values, skipped, from) {
     const scripts = scriptsIn(values).length;
     const switches = Object.hasOwn(values, SWITCHES_COPY_KEY);
@@ -16290,9 +16314,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       snapshot: () => undoAll([snapshotStore(pageStore, keys), snapshotChoice()]),
       apply: (values) => {
         const pasted = values[SWITCHES_COPY_KEY];
-        if (pasted) {
-          saveChoice(ids, partsAfterPaste(savedSwitches(), ids, pasted));
-        }
+        if (pasted) saveChoice(ids, pasted);
         writeSettings(pageStore, values);
         if (pasted) show(partsOn(savedSwitches(), ids));
       }
@@ -16321,6 +16343,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       /** @type {HTMLInputElement} */
       body.querySelector(`[data-part="${id}"]`)
     ));
+    const checked = () => ids.filter((id, i) => boxes[i].checked);
+    let shown = checked();
     const showAll = () => Object.assign(all, allSwitchState(boxes.filter((box) => box.checked).length, boxes.length));
     body.addEventListener("change", (event) => {
       if (event.target === all) for (const box of boxes) box.checked = all.checked;
@@ -16328,12 +16352,17 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     });
     showAll();
     return {
-      checked: () => ids.filter((id, i) => boxes[i].checked),
+      /** @returns {Record<string, boolean>} the switches that differ from what the dialog last showed as saved, so a Save leaves what another tab saved */
+      changes: () => Object.fromEntries(ids.map((id, i) => (
+        /** @type {const} */
+        [id, boxes[i].checked]
+      )).filter(([id, on]) => on !== shown.includes(id))),
       /** @param {string[]} on */
       show(on) {
         boxes.forEach((box, i) => {
           box.checked = on.includes(ids[i]);
         });
+        shown = checked();
         showAll();
       }
     };
@@ -16356,8 +16385,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         copyPaste: copyPasteOf({ ids, pageStore, feature: saved }, (on) => wired?.show(on)),
         feature,
         snapshot: snapshotChoice,
-        changed: () => wired.checked().join() !== savedOn().join(),
-        save: () => saveChoice(ids, wired.checked())
+        changed: () => Object.keys(wired.changes()).length > 0,
+        save: () => saveChoice(ids, wired.changes())
       });
       if (!body) return;
       body.innerHTML = switchesHtml(parts, savedOn(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`);
@@ -16411,7 +16440,7 @@ ${DIALOG_CSS6}`);
     box.querySelector('[data-act="cancel"]').addEventListener("click", close);
     box.querySelector('[data-act="save"]').addEventListener("click", () => {
       try {
-        writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.checked()));
+        writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.changes()));
       } catch (error) {
         box.querySelector(`.${CLASS_PREFIX9}status`).textContent = `Not saved: ${error?.message ?? error}`;
         return;
@@ -16480,6 +16509,7 @@ ${DIALOG_CSS6}`);
   }
   var SETTLE_MS = 1e3;
   var COPIES_BAR_CLASS = "megapack-copies-bar";
+  var CLEAR_OF_CORNER_CSS = `body:has(#lm-list-tools) #${NOTICE_HOST_ID} { bottom: ${CORNER_TOP_PX + 8}px !important; }`;
   var namesOf = (ids) => ids.map((id) => PARTS.find((part) => part.id === id)?.name ?? id);
   var ALL_IDS = PARTS.map(({ id }) => id);
   function showCopiesBar(ids) {
@@ -16491,7 +16521,8 @@ ${DIALOG_CSS6}`);
       feature: megapackGuard.features.copies,
       className: COPIES_BAR_CLASS,
       attribute: ["data-megapack-copies", ids.join(" ")],
-      text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? "script" : "scripts"} can be removed in Tampermonkey.`,
+      text: `${MEGAPACK_NAME} runs ${list}, so the separate ${names.length === 1 ? "script" : "scripts"} can be removed in Tampermonkey.${historyWarning(ids, false)}`,
+      hideOnBoardPress: true,
       onDismiss() {
       }
     });
@@ -16499,7 +16530,7 @@ ${DIALOG_CSS6}`);
   var WELCOME_BAR_CLASS2 = "megapack-welcome-bar";
   function showWelcomeBar({ text, ids, open }) {
     writeStyle(`${WELCOME_BAR_CLASS2}-style`, actionBarCss(WELCOME_BAR_CLASS2, "open-switches"));
-    showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS2, attribute: ["data-megapack-welcome", ids.join(" ")], text, action: { act: "open-switches", label: "Open the switches" }, onAction: () => {
+    showActionBar({ feature: megapackGuard.features.copies, className: WELCOME_BAR_CLASS2, attribute: ["data-megapack-welcome", ids.join(" ")], text, hideOnBoardPress: true, action: { act: "open-switches", label: "Open the switches" }, onAction: () => {
       markAnswered();
       open();
     }, onDismiss: markAnswered });
@@ -16511,7 +16542,7 @@ ${DIALOG_CSS6}`);
     saveSwitches(switchesAfterLook(ALL_IDS, savedSwitches(), found));
     addToPartsNote(found);
     markAnswered();
-    showWelcomeBar({ text: foundText(site, namesOf(found)), ids: found, open });
+    showWelcomeBar({ text: foundText(site, namesOf(found)) + historyWarning(found, listIsSeparate(site, copiesRunning())), ids: found, open });
   }
   function lookForCopies(onHere, running, entries) {
     const aware = [...copiesRunning(), ...copiesIdle()];
@@ -16566,7 +16597,10 @@ ${DIALOG_CSS6}`);
       }), { keepSnow: true });
     } else if (site === "logic-masters") {
       addMenuItem(openChoice);
-      onDocumentReady(() => setTimeout(() => afterLoad(null, openChoice), SETTLE_MS));
+      onDocumentReady(() => {
+        writeStyle("megapack-corner-style", CLEAR_OF_CORNER_CSS);
+        setTimeout(() => afterLoad(null, openChoice), SETTLE_MS);
+      });
     }
     if (site === "penpa") addMenuItem(openChoice);
     startParts(running);

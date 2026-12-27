@@ -1,10 +1,12 @@
 // The Megapack on the recorded SudokuPad (#2005, #2006, spec #1933): a switch for each part. Tampermonkey's storage is stood in for as Puzzle History's live tests do, on the page's localStorage.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { pickTool } from '../board.mjs'
+import { readFileSync } from 'node:fs'
+import { clickCell, pickTool } from '../board.mjs'
 import { closeRouted } from '../cache.mjs'
-import { captureConsoleErrors, openPage, PICTURE_CONTEXT, START, startPuzzle } from '../page.mjs'
-import { SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
+import { captureConsoleErrors, newPage, openPage, PICTURE_CONTEXT, START, startPuzzle } from '../page.mjs'
+import { answerTagManager, CLASSIC_SOLUTION, dialogWith, puzzleData, puzzleIdFor } from '../puzzles.mjs'
+import { PUZZLE_HISTORY_DIALOG, SCRIPTS, seedAutoColorCellsOn } from '../scripts.mjs'
 import { addPage, GM_PREFIX, installAtIdle, MEGAPACK, openFresh, openWith, publishedSource, reloadWith, scriptSource, useBrowser, withGmStorage } from '../session.mjs'
 import { HOMEPAGE_URL } from '../../lib/settings-dialog.js'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
@@ -13,6 +15,7 @@ import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
 import { openScriptDialog, openSettings, dialogButton, paste, actButton, STATUS } from '../settings.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { MENU_LABEL } from '../../src/puzzle-megapack/choice.js'
+import { GROUP_ID as LABELS_GROUP_ID } from '../../src/adjustable-grid-labels/names.js'
 import { headerVersion } from '../../userscript-header.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 import { ANSWERED_KEY, CHOSEN_KEY } from '../../src/puzzle-megapack/first-run.js'
@@ -290,6 +293,21 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       await p.locator(DIALOG).waitFor({ state: 'visible' })
     }))
 
+    // Another tab's Save, made while this tab's switches are open.
+    const saveInAnotherTab = (p, ids) => p.evaluate(([key, value]) => window.localStorage.setItem(key, value), [GM_PREFIX + SWITCHES_KEY, JSON.stringify(Object.fromEntries(ids.map((id) => [id, true])))])
+
+    it('Save writes only the switches changed here, so the ones another tab saved since the dialog opened stay', () => withPage(['dark-page'], async (p) => {
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      await saveInAnotherTab(p, ['pen-tool-extras', 'text-anywhere'])
+      await p.locator(`${DIALOG} input[data-part="ui-tweaks"]`).check()
+      await dialogButton(p, 'Save').click()
+      assert.deepEqual(await savedSwitches(p), { 'pen-tool-extras': true, 'text-anywhere': true, 'ui-tweaks': true })
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      await saveInAnotherTab(p, ['dark-page'])
+      await dialogButton(p, 'Save').click()
+      assert.deepEqual(await savedSwitches(p), { 'dark-page': true }, 'a Save with nothing changed writes nothing')
+    }))
+
     it('Save keeps the switches, Cancel changes nothing, and the part that was switched on starts after a reload', () => withPage(null, async (p) => {
       await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
       await p.locator(`${DIALOG} input[data-part="dark-page"]`).check()
@@ -351,6 +369,17 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       // The copy of one script pastes here too, and a value its script refuses is skipped and counted.
       assert.equal(await paste(p, '{"DarkPage_color":"nope","UiTweaks_digitSize":130}'), 'Pasted the settings of 1 script; skipped 1 value that did not check out. Reload the page for them to take effect.')
       assert.equal(await p.evaluate(() => Framework.getData('UiTweaks_digitSize')), 130)
+    }))
+
+    it('grid label settings pasted into a browser that never ran the labels keep their look after the reload', () => withPage([], async (p) => {
+      await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
+      assert.match(await paste(p, JSON.stringify({ megapack_switches: { 'adjustable-grid-labels': true }, AdjustableGridLabels_fontSize: 90 })), /^Pasted the switches and the settings of 1 script\./)
+      await dialogButton(p, 'Cancel').click()
+      await reloadWith(p, [MEGAPACK])
+      const label = p.locator(`#${LABELS_GROUP_ID} text`).first()
+      await label.waitFor({ state: 'attached' })
+      assert.equal(await label.evaluate((el) => window.getComputedStyle(el).fontWeight), '400', 'not the bold look of an older install')
+      assert.deepEqual(await p.evaluate(() => [Framework.getData('AdjustableGridLabels_fontSize').data, Framework.getData('AdjustableGridLabels_bold')]), [90, null])
     }))
 
     it('a Paste whose write fails halfway puts back every setting and the switches', () => withPage(['dark-page'], async (p) => {
@@ -489,6 +518,15 @@ describe('a script installed both ways runs once, and the Megapack wins', () => 
       assert.equal(await p.locator(MEGAPACK_BAR).count(), 1)
     }))
 
+    it('goes with a press on the board, and is back on the next load', () => {
+      const load = { scripts: [MEGAPACK, DARK], switches: ['dark-page'] }
+      return inLoads([load, load], async (p) => {
+        await p.locator(MEGAPACK_BAR).waitFor({ state: 'visible', timeout: SETTLE_WAIT_MS * 2 })
+        await clickCell(p, 4, 4)
+        assert.equal(await p.locator(MEGAPACK_BAR).count(), 0)
+      })
+    })
+
     it('stays away when there are no copies', () => inLoads([{ scripts: [MEGAPACK], switches: ['dark-page'] }], async (p) => {
       await DARK_PAGE.ready(p)
       await p.waitForTimeout(SETTLE_WAIT_MS) // nothing happens: the look is made within this time
@@ -598,6 +636,18 @@ describe('the Puzzle Megapack on the other sites', () => {
       assert.equal(await box.count(), 0)
       assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'logic-masters-list-tools': true })
       assert.equal(await p.evaluate((key) => JSON.parse(window.localStorage.getItem(key)), GM_PREFIX + CHOSEN_KEY), true)
+    })
+  })
+
+  it('Save in the Megapack\'s own dialog writes only the switches changed there, so the ones another tab saved since it opened stay', async (t) => {
+    await onOtherSite(t, ['logic-masters-list-tools'], PORTAL, async (p) => {
+      await p.locator(LIST_TOOLS_BUTTON).waitFor({ state: 'attached' })
+      await pressMenu(p)
+      const box = p.locator(PLAIN_DIALOG)
+      await p.evaluate(([key, value]) => window.localStorage.setItem(key, value), [GM_PREFIX + SWITCHES_KEY, JSON.stringify({ 'pen-tool-extras': true })])
+      await box.locator('input[data-part="dark-page"]').check()
+      await box.getByRole('button', { name: 'Save' }).click()
+      assert.deepEqual(await savedSwitches(p), { 'dark-page': true, 'pen-tool-extras': true })
     })
   })
 
@@ -756,6 +806,13 @@ describe('the first run', () => {
     }
   }))
 
+  it('a press on the board takes the bar away without answering it, so it is back on the next load', () => inLoads([{ scripts: [MEGAPACK] }, { scripts: [MEGAPACK] }], async (p) => {
+    await bar(p)
+    await clickCell(p, 4, 4)
+    assert.equal(await p.locator(WELCOME).count(), 0)
+    assert.equal(await answered(p), null)
+  }))
+
   it('a SudokuPad dialog hides the bar while it is open', () => inLoads([{ scripts: [MEGAPACK] }], async (p) => {
     await bar(p)
     await openSettings(p)
@@ -862,5 +919,189 @@ describe('the first run on Logic Masters', () => {
     await p.locator('.megapack-welcome-bar [data-act="open-switches"]').click()
     await p.locator(PLAIN_DIALOG).waitFor({ state: 'visible' })
     assert.equal(await p.locator('.megapack-welcome-bar').count(), 0)
+  }))
+})
+
+// The three pages Logic Masters List Tools' corner differs on: one button alone, the Unobserve button beside it, and the Ignore and Next row over it.
+describe('the Megapack\'s bars and Logic Masters List Tools\' corner', () => {
+  const BODY = { contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><body>page</body>' }
+  const COPIES = ['logic-masters-list-tools.user.js', 'logic-masters-puzzle-preview.user.js', 'puzzle-history.user.js'].map(SEPARATE)
+  const BARS = ['.megapack-welcome-bar', '.megapack-copies-bar']
+  /** @type {[string, string, string][]} each page: its name, its address and a button of its corner that the others lack */
+  const pages = [
+    ['a plain page', 'index.php', '#lm-list-tools-button'],
+    ['the observation list', 'Suche/erweitert.php?suchliste=beobachtung', '.lm-list-tools-unobserve'],
+    ['a puzzle opened from a list', 'Raetsel/zeigen.php?id=000SYN', '#lm-list-tools-next']
+  ]
+  // The points of a button a press could land on that something else takes.
+  const covered = (locator) => locator.evaluate((button) => {
+    const box = button.getBoundingClientRect()
+    const at = [0.1, 0.5, 0.9]
+    return at.flatMap((x) => at.map((y) => document.elementFromPoint(box.left + x * box.width, box.top + y * box.height))).filter((hit) => !button.contains(hit)).map((hit) => hit?.id || hit?.className || hit?.tagName || 'outside the window')
+  })
+  for (const width of [1200, 1366, 1536, 1920]) {
+    for (const [name, path, corner] of pages) {
+      it(`${width} px, ${name}: every button on both bars takes its own press`, async () => {
+        const context = await browser().newContext({ ...PICTURE_CONTEXT, viewport: { width, height: 768 } })
+        try {
+          await context.route('**/*', (route) => route.request().url().startsWith(PORTAL) ? route.fulfill(BODY) : route.abort())
+          const p = await context.newPage()
+          await p.addInitScript(() => window.sessionStorage.setItem('lm-list-tools:opened', JSON.stringify({ '000SYN': '/Raetselportal/Suche/erweitert.php?suchliste=beobachtung' })))
+          for (const script of [MEGAPACK, ...COPIES]) await p.addInitScript({ content: withGmStorage(script.code) })
+          for (const selector of BARS) {
+            await p.goto(PORTAL + path, { waitUntil: 'load' })
+            const bar = p.locator(selector)
+            await bar.waitFor({ state: 'visible', timeout: SETTLE_WAIT_MS * 2 })
+            await p.locator(corner).waitFor({ state: 'visible' })
+            const buttons = await bar.locator('button').all()
+            assert.equal(buttons.length, selector === '.megapack-welcome-bar' ? 2 : 1)
+            for (const button of buttons) assert.deepEqual(await covered(button), [], `${await button.innerText()} on ${selector}`)
+            await bar.locator('[aria-label="Dismiss"]').click()
+            assert.equal(await bar.count(), 0)
+          }
+        } finally {
+          await context.close()
+        }
+      })
+    }
+  }
+})
+
+// The warning on the bars, followed word for word, with each script's Tampermonkey storage its own, as in a real manager.
+describe('moving Puzzle History\'s list to the Megapack', () => {
+  const SEPARATE_GM = '__gm_separate__:'
+  const HISTORY = `;{
+  const GM_getValue = (key, fallback) => { const held = window.localStorage.getItem('${SEPARATE_GM}' + key); return held === null ? fallback : JSON.parse(held) }
+  const GM_setValue = (key, value) => window.localStorage.setItem('${SEPARATE_GM}' + key, JSON.stringify(value))
+  const GM_listValues = () => Object.keys(window.localStorage).filter((key) => key.startsWith('${SEPARATE_GM}')).map((key) => key.slice(${SEPARATE_GM.length}))
+  const GM_deleteValue = (key) => window.localStorage.removeItem('${SEPARATE_GM}' + key)
+;${publishedSource('puzzle-history.user.js')}
+}`
+  const MEGA = withGmStorage(MEGAPACK.code)
+  const EMPTY_PAGE = 'https://sudokupad.app/megapack-empty'
+  const PUZZLES = {
+    lost: { metadata: { title: 'Lost one', author: 'Ann' } },
+    kept: { metadata: { title: 'Kept one', author: 'Bea' } },
+    solved: { givens: [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]]), metadata: { title: 'Solved one', author: 'Cy', solution: CLASSIC_SOLUTION } }
+  }
+  const HISTORY_SWITCH = 'input[data-part="puzzle-history"]'
+  const row = (p) => p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-search-row`)
+  const openList = async (p) => {
+    await p.locator('.puzzle-history-top-button').first().waitFor()
+    assert.equal(await p.locator('.puzzle-history-top-button').count(), 1, 'one Puzzle History runs')
+    await p.locator('.puzzle-history-top-button').click()
+    await row(p).waitFor()
+  }
+  const listed = (p) => p.locator(`${PUZZLE_HISTORY_DIALOG} li a`).evaluateAll((links) => links.map((link) => ['title', 'setter', 'chip'].map((part) => link.querySelector(`.puzzle-history-${part}`).textContent).join(' | ')).sort())
+  const ROWS = ['Kept one | by Bea | In progress', 'Lost one | by Ann | In progress', 'Solved one | by Cy | Solved']
+
+  // Plays three puzzles with the separate script alone and drops SudokuPad's own save of one, then gives `visit`, which opens a puzzle with the scripts given.
+  const withOldList = async (body) => {
+    const context = await browser().newContext(PICTURE_CONTEXT)
+    try {
+      const ids = {}
+      const visit = async (name, scripts, use) => {
+        const { p, errors } = await newPage(context, { firstRun: true })
+        await answerTagManager(p)
+        await p.route(EMPTY_PAGE, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+        if (scripts.includes(MEGA)) await p.addInitScript({ content: MEGA })
+        // At `document-idle`, as its header asks.
+        if (scripts.includes(HISTORY)) await installAtIdle(p, [{ code: HISTORY }])
+        await p.goto(`https://sudokupad.app/${ids[name] ?? ''}`, { waitUntil: 'load' })
+        await startPuzzle(p)
+        await use(p)
+        // SudokuPad saves and Puzzle History copies on the way out.
+        await p.goto(EMPTY_PAGE)
+        await p.close()
+        assert.deepEqual(errors, [])
+      }
+      const { context: first, p } = await openPage(browser(), {})
+      try {
+        for (const [name, data] of Object.entries(PUZZLES)) ids[name] = await puzzleIdFor(p, puzzleData({ id: `megapack-${name}`, ...data }))
+      } finally {
+        await closeRouted(first)
+        await first.close()
+      }
+      for (const name of ['lost', 'kept']) {
+        await visit(name, [HISTORY], async (p) => {
+          await clickCell(p, 1, 2)
+          await p.keyboard.press('5')
+        })
+      }
+      await visit('solved', [HISTORY], async (p) => {
+        await clickCell(p, 0, 2)
+        await p.keyboard.press(CLASSIC_SOLUTION[2])
+        await dialogWith(p, 'You solved the puzzle!').waitFor()
+        await dialogButton(p, 'OK').click()
+      })
+      await visit('kept', [HISTORY], async (p) => {
+        await p.evaluate(() => window.localStorage.removeItem('progress_megapack-lost'))
+        await openList(p)
+        assert.deepEqual(await listed(p), ROWS)
+      })
+      await body(visit)
+    } finally {
+      await closeRouted(context)
+      await context.close()
+    }
+  }
+  const barText = async (p, selector) => {
+    await p.locator(selector).waitFor({ state: 'visible', timeout: SETTLE_WAIT_MS * 2 })
+    return p.locator(selector).innerText()
+  }
+  const saveAll = async (p) => {
+    await openList(p)
+    const [download] = await Promise.all([p.waitForEvent('download'), row(p).getByRole('button', { name: 'Save all' }).click()])
+    return readFileSync(await download.path(), 'utf8')
+  }
+  const removeSeparate = (p) => p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), SEPARATE_GM)
+  const loadFile = async (p, text) => {
+    await openList(p)
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), row(p).getByRole('button', { name: 'Load a file' }).click()])
+    await chooser.setFiles({ name: 'puzzle-history.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+    await p.locator('.puzzle-history-removed').filter({ hasText: /^Loaded/ }).waitFor()
+    assert.deepEqual(await listed(p), ROWS)
+  }
+  const setHistory = async (p, on) => {
+    await pressMenu(p)
+    await p.locator(DIALOG).waitFor({ state: 'visible' })
+    await p.locator(`${DIALOG} ${HISTORY_SWITCH}`).setChecked(on)
+    await dialogButton(p, 'Save').click()
+  }
+
+  // The separate script and its storage gone, the list is whole and SudokuPad's lost save is offered back.
+  const checkMoved = async (visit) => {
+    await visit('kept', [MEGA], async (p) => {
+      await removeSeparate(p)
+      await openList(p)
+      assert.deepEqual(await listed(p), ROWS)
+    })
+    await visit('lost', [MEGA], (p) => p.locator('.puzzle-history-restore-bar').waitFor({ state: 'visible' }))
+  }
+
+  it('the first bar\'s steps move every row', () => withOldList(async (visit) => {
+    let file
+    await visit('kept', [MEGA, HISTORY], async (p) => {
+      assert.match(await barText(p, '.megapack-welcome-bar'), /move them first: press Save all in its list, reload, and press Load a file in the Megapack's list\./)
+      file = await saveAll(p)
+    })
+    await visit('kept', [MEGA, HISTORY], (p) => loadFile(p, file))
+    await checkMoved(visit)
+  }))
+
+  it('the second bar\'s steps move every row', () => withOldList(async (visit) => {
+    let file
+    await visit('kept', [MEGA, HISTORY], (p) => barText(p, '.megapack-welcome-bar'))
+    await visit('kept', [MEGA, HISTORY], async (p) => {
+      assert.match(await barText(p, '.megapack-copies-bar'), /move them first: switch Puzzle History off under "Choose scripts" in Tampermonkey's menu, reload SudokuPad, press Save all in its list, switch Puzzle History on again, reload, and press Load a file in the Megapack's list\./)
+      await setHistory(p, false)
+    })
+    await visit('kept', [MEGA, HISTORY], async (p) => {
+      file = await saveAll(p)
+      await p.keyboard.press('Escape')
+      await setHistory(p, true)
+    })
+    await visit('kept', [MEGA, HISTORY], (p) => loadFile(p, file))
+    await checkMoved(visit)
   }))
 })
