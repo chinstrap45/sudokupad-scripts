@@ -1126,16 +1126,12 @@ ${stack}`;
       bar.insertBefore(button, next ?? dismiss);
       drawWelcomeBar(bar);
       const release = keepPressKeys(feature, bar);
-      const onPress = feature.bind((event) => {
-        if (!event.target.closest?.(BOARD_SELECTOR)) return;
-        noticeHost(document).setAttribute(HIDDEN, "");
-        window.removeEventListener("pointerdown", onPress, true);
+      const stopWatching = onBoardPress(feature, () => {
         release();
         bar.remove();
       });
-      window.addEventListener("pointerdown", onPress, true);
       const answer = () => {
-        window.removeEventListener("pointerdown", onPress, true);
+        stopWatching();
         release();
         store.setData(key, true);
         button.remove();
@@ -1171,13 +1167,30 @@ ${stack}`;
     window.addEventListener("keydown", listener, true);
     return () => window.removeEventListener("keydown", listener, true);
   }
-  function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
+  function onBoardPress(feature, hide) {
+    const onPress = feature.bind((event) => {
+      if (!event.target.closest?.(BOARD_SELECTOR)) return;
+      noticeHost(document).setAttribute(HIDDEN, "");
+      stop();
+      hide();
+    });
+    const stop = () => window.removeEventListener("pointerdown", onPress, true);
+    window.addEventListener("pointerdown", onPress, true);
+    return stop;
+  }
+  function showActionBar({ feature, className, attribute, text, hideOnBoardPress = false, action, onAction, onDismiss }) {
     const { bar, line, dismiss } = newBar(className, attribute);
     line.textContent = text;
     const release = keepPressKeys(feature, bar);
-    const close = (then) => {
+    const takeAway = () => {
       bar.remove();
       release();
+    };
+    const stopWatching = hideOnBoardPress ? onBoardPress(feature, takeAway) : () => {
+    };
+    const close = (then) => {
+      stopWatching();
+      takeAway();
       then();
     };
     if (action) {

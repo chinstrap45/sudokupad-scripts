@@ -31,13 +31,15 @@ export const switchesHtml = (parts, on, moreNote = '') =>
   parts.map((part) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${on.includes(part.id) ? ' checked' : ''}><span>${part.name}<small>${part.summary}</small>${hint(part.sites)}</span></label>`).join('')
 
 /**
- * Makes "All scripts" follow the switches and the switches follow it, and returns how to read and set them. Nothing is stored here.
+ * Makes "All scripts" follow the switches and the switches follow it, and returns how to read what was changed and how to set them. Nothing is stored here.
  * @param {HTMLElement} body
  * @param {string[]} ids
  */
 export function wireSwitches (body, ids) {
   const all = /** @type {HTMLInputElement} */ (body.querySelector('[data-all]'))
   const boxes = ids.map((id) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-part="${id}"]`)))
+  const checked = () => ids.filter((id, i) => boxes[i].checked)
+  let shown = checked()
   const showAll = () => Object.assign(all, allSwitchState(boxes.filter((box) => box.checked).length, boxes.length))
   body.addEventListener('change', (event) => {
     if (event.target === all) for (const box of boxes) box.checked = all.checked
@@ -45,10 +47,12 @@ export function wireSwitches (body, ids) {
   })
   showAll()
   return {
-    checked: () => ids.filter((id, i) => boxes[i].checked),
+    /** @returns {Record<string, boolean>} the switches that differ from what the dialog last showed as saved, so a Save leaves what another tab saved */
+    changes: () => Object.fromEntries(ids.map((id, i) => /** @type {const} */ ([id, boxes[i].checked])).filter(([id, on]) => on !== shown.includes(id))),
     /** @param {string[]} on */
     show (on) {
       boxes.forEach((box, i) => { box.checked = on.includes(ids[i]) })
+      shown = checked()
       showAll()
     }
   }
@@ -78,8 +82,8 @@ export function createSwitchDialog ({ guard, dialogs, feature, saved, name, vers
       copyPaste: copyPasteOf({ ids, pageStore, feature: saved }, (on) => wired?.show(on)),
       feature,
       snapshot: snapshotChoice,
-      changed: () => wired.checked().join() !== savedOn().join(),
-      save: () => saveChoice(ids, wired.checked())
+      changed: () => Object.keys(wired.changes()).length > 0,
+      save: () => saveChoice(ids, wired.changes())
     })
     if (!body) return
     body.innerHTML = switchesHtml(parts, savedOn(), `Copy and Paste move the switches and every script's settings to another browser. ${NOT_CARRIED_NOTE}`)

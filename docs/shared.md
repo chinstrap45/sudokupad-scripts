@@ -16,7 +16,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzl
   Space press the focused button, Save, Cancel and Restore defaults included (Chris, 2026-12-03); a held Enter presses it once.
   SudokuPad's own dialogs do none of this. Escape closes the dialog and drops the draft, as in SudokuPad's, and the keys then reach
   the puzzle. A screen reader is told of a dialog with its script's name.
-- **Drafts**: while a dialog is open, an edit changes the draft only. Save writes the settings changed in this tab, and Cancel drops them. A tab opened earlier and not reloaded does not put back what another tab saved since (Chris, Q36); the other tab's change shows after a reload. Restore defaults and Paste settings still set every setting they show or carry. UI Tweaks, Adjustable Grid Labels and Auto Rules Resizer's limits dialog write this way, as Pen Tool Extras and Text Anywhere already did; Large Puzzle Tools' dialog still writes every setting. A Restore
+- **Drafts**: while a dialog is open, an edit changes the draft only. Save writes the settings changed in this tab, and Cancel drops them. A tab opened earlier and not reloaded does not put back what another tab saved since (Chris, Q36); the other tab's change shows after a reload. Restore defaults and Paste settings still set every setting they show or carry. UI Tweaks, Adjustable Grid Labels, Auto Rules Resizer's limits dialog and the Puzzle Megapack's switches write this way, as Pen Tool Extras and Text Anywhere already did; Large Puzzle Tools' dialog still writes every setting. A Restore
   defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Two dialogs
   show their draft on the page while open: Dark Page, because a page color can only be judged on the page, and Adjustable Grid
   Labels, on its labels and selection highlight, because the labels follow the Size slider as it is dragged (Chris, 2026-11-28)
@@ -27,6 +27,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzl
   saved sizings, its dialog only emptying the two limit boxes. An extra button of a dialog, such as Reset puzzle
   size, is no Restore defaults. Restore defaults asks nothing first, since Cancel drops it, even where it drops Custom colors.
   Auto Color Cells alone asks, before it removes profiles you made: a profile holds a name and its groups, more than a color picked again.
+  The Puzzle Megapack's dialog has no Restore defaults: its switches have "All scripts", which turns every one on or off.
 - **Copy settings** carries the saved settings only. **Paste settings** saves the pasted keys at once and puts only those into the
   dialog's draft, so an unsaved edit of any setting the pasted text lacks stays there for Save or Cancel. Auto Color Cells' paste
   rule for profiles and mode is on its page. Text that is no copy of settings, a copy cut off part way included, is refused as
@@ -120,7 +121,7 @@ A press on the board hides the bar until the next load. It comes back on every l
 saves the answer under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar
 existed shows it once too. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. With Framework's `getData`
 or `setData` missing, or the settings dialog off, it does not show. Inside the Megapack no part shows one (`insideMegapack()` of
-`lib/boot.js`), and the Megapack's own bar of separate copies is the one above.
+`lib/boot.js`); the Megapack's own two bars (below) hide on a press on the board in the same way.
 
 ## The Megapack on the site
 
@@ -145,7 +146,8 @@ A part that throws while it starts is logged and the others still start.
 Copy and Paste in the SudokuPad dialog (`transfer.js`, #2131) carry the switches (`megapack_switches`, every part true or false) and the scripts' own
 copies side by side: each script's keys start with its own name, so one text holds them all, and each value goes through that script's reader
 (`SCRIPTS` lists them). A paste is written at once, the switches in Tampermonkey's storage and the settings in SudokuPad's, and a failure
-puts back both. A new script that keeps settings is added to `SCRIPTS`; `test/puzzle-megapack-transfer.test.js` fails on a key two scripts read.
+puts back both. A paste that holds a grid label setting runs the labels' own upgrade first (`before` in `SCRIPTS`), whose mark keeps their next load from taking the
+pasted settings for an old install and giving them the earlier bold look. A new script that keeps settings is added to `SCRIPTS`; `test/puzzle-megapack-transfer.test.js` fails on a key two scripts read.
 Left out, and named in the dialog: Logic Masters List Tools' lists (Logic Masters' own storage), Puzzle History, notes and the error log.
 
 ## The Megapack's first run
@@ -182,8 +184,14 @@ forms meet on the page:
   any `.puzzle-preview` while its part is held back, since the Megapack's own cannot be told from the copy's). The parts found
   are kept in Tampermonkey's storage (`megapack-old-copies`) and held back on later loads, until a look finds the copy gone or a
   sign of the same script updated. The part of a copy that is gone starts right after that look, so the first load without the copy has the script, about a second late. Puzzle History on Logic Masters has no look.
-- One bar on SudokuPad (`.megapack-copies-bar`) names the parts that are on and have a copy, running or idle, or an older one
-  found.
+- One bar (`.megapack-copies-bar`) names the parts that are on and have a copy, running or idle, or an older one found.
+- With Puzzle History among the copies, this bar and the first run's each end with how to move its list before the separate script is
+  removed (`historyWarning`, `src/puzzle-megapack/first-run.js`): its copies are in its own Tampermonkey storage. Where the list on
+  the page is the separate script's (the first run on SudokuPad), Save all there, a reload and Load a file are enough; elsewhere the
+  Megapack's part has to be switched off first, since the separate script stands aside for it (Chris, 2026-12-27). The second bar's
+  **Show the steps** button opens them in `docs/puzzle-history.md`, since no bar shows while the part is off.
+- On Logic Masters the bars sit above Logic Masters List Tools' corner (`CORNER_TOP_PX` of its `controls.js`), which would cover their
+  buttons.
 
 ## Saved values
 
