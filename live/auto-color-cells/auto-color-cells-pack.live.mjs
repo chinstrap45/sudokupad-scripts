@@ -134,6 +134,21 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
     await assertColored(p, 0, 1)
   })
 
+  it('an Undo takes back no press made in the puzzle before', async () => {
+    const { p } = session
+    await closeList(p)
+    await pressTo(p, 'Off')
+    await enter(p, ...CELL, '4')
+    await pressTo(p, 'On')
+    await flushSave(p)
+    await p.evaluate(() => { window.location.hash = '#puzzle1' })
+    await assertColored(p, 1)
+    await enter(p, ...CELL, '8')
+    await p.click('#control-undo')
+    assert.equal(await settle(() => digitOn(p), ''), '')
+    await assertColored(p, 1)
+  })
+
   it('opens the next puzzle with the Off or On last pressed', async () => {
     const { p } = session
     await pickSecond(p)

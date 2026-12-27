@@ -8,6 +8,7 @@ const { ADDED_PRELOADS, PROFILES_KEY } = require('../src/auto-color-cells/profil
 // `refuse`: writes to the profiles are refused, as a full browser does.
 function sessionOver (refuse) {
   // Saved profiles that lack the added preloads, so adding them is a write.
+  /** @type {Map<string, any>} */
   const kept = new Map([[PROFILES_KEY, { v: STORE_VERSION, data: { profiles: [{ name: 'Mine', groups: [] }], active: 0 } }]])
   const store = {
     getData: (key) => kept.get(key) ?? null,
@@ -28,4 +29,14 @@ test('a refused profiles write leaves no preload mark, so the next load adds the
   const { session, kept } = sessionOver(true)
   session.addPreloadsOnce()
   for (const { key } of ADDED_PRELOADS) assert.equal(kept.has(key), false, key)
+})
+
+test('a puzzle opened takes the saved mode, and none of the colors an Undo brought back in the puzzle before it', () => {
+  const { session, kept } = sessionOver(false)
+  kept.set('ColorByDigit_ticks', { on: true })
+  session.showModeOnPage({ on: false })
+  session.restoredOn.set(0, new Set(['1']))
+  session.openPuzzle()
+  assert.deepEqual(session.mode, { on: true })
+  assert.deepEqual(session.restoredAt(0), [])
 })
