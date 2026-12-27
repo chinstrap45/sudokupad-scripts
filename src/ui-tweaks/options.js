@@ -1,7 +1,7 @@
-import { savedBoolean, oneOf, tableDefaults, readTable, copiedTable, pasteReaders, withPasted, saveTable, saveChangedTable } from '../../lib/settings-table.js'
+import { savedBoolean, oneOf, settingsOf } from '../../lib/settings-table.js'
 
 // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
-/** @typedef {ReturnType<typeof tableDefaults>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
+/** @typedef {Record<string, any>} Options the options by name: each one's value is a boolean, a number or a corner name, by its row */
 
 export const OPTIONS = [
   { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The letter button and / still switch.', default: true },
@@ -90,35 +90,8 @@ export const OPTION_ROWS = [
   { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
   { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
 ]
-export const DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS)
-
-/** @param {Store} store */
-export const readOptions = (store) => readTable(OPTION_ROWS, store)
-
-// An option at its default leaves no key, so a default that changes later reaches everyone who never chose another.
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} options
- */
-export const saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options)
-
-// A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
-/**
- * @param {Store} store
- * @param {Record<string, unknown>} draft
- * @param {Record<string, unknown>} current
- * @param {Set<string>} [restored]
- */
-export const saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored)
-
-export const READERS = pasteReaders(OPTION_ROWS)
-
-/** @param {Store} store */
-export const copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store))
-
-// What a paste leaves in force: the options now saved, with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
-/**
- * @param {Record<string, unknown>} current
- * @param {Record<string, unknown>} values
- */
-export const pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values)
+// An option at its default leaves no key, so a default that changes later reaches everyone who never chose another. A Save writes only the options changed in this tab, and those Restore defaults set, so an option another tab saved is left as it is.
+// What a paste leaves in force (`pasted`) is the options now saved with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
+const table = settingsOf(OPTION_ROWS)
+export const DEFAULT_OPTIONS = table.defaults
+export const { read: readOptions, save: saveOptions, saveChanged: saveChangedOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = table

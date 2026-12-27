@@ -1586,6 +1586,33 @@ ${stack}`;
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -2089,11 +2116,9 @@ ${stack}`;
     { name: "highlightColor", key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: "" }
   ].map((row) => ({ ...row, envelope: ENVELOPE }));
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
-  var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
-  var readSettings = (store) => readTable(SETTING_ROWS, store);
-  var saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings);
-  var saveChangedSettings = (store, settings, current, forced) => saveChangedTable(store, SETTING_ROWS, settings, current, forced);
-  var READERS = pasteReaders(SETTING_ROWS);
+  var table = settingsOf(SETTING_ROWS);
+  var DEFAULT_SETTINGS = table.defaults;
+  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = table;
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
   function moveSides(store) {
@@ -2136,7 +2161,6 @@ ${stack}`;
     const malformed = OLD_SIDE_KEYS.find((key) => key in data && typeof data[key] !== "boolean");
     return { ...rest, [SIDES_KEY]: malformed ? data[malformed] ?? null : sidesFromOld((side) => data[KEY_PREFIX + side] !== false) };
   }
-  var copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store));
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;

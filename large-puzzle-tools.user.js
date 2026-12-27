@@ -1216,6 +1216,33 @@ ${stack}`;
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
 
   // lib/dialog-rows.js
   var small = (hint) => hint ? `<small>${hint}</small>` : "";
@@ -1372,13 +1399,9 @@ ${stack}`;
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
-  var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
-  var readOptions = (store) => readTable(OPTION_ROWS, store);
-  var saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options);
-  var saveChangedOptions = (store, draft, current, restored) => saveChangedTable(store, OPTION_ROWS, draft, current, restored);
-  var READERS = pasteReaders(OPTION_ROWS);
-  var copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store));
-  var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
+  var table = settingsOf(OPTION_ROWS);
+  var DEFAULT_OPTIONS = table.defaults;
+  var { read: readOptions, save: saveOptions, saveChanged: saveChangedOptions, readers: READERS, copied: copiedSettings, pasted: pastedOptions } = table;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;

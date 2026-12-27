@@ -450,6 +450,33 @@ var __exports = (() => {
     saveTable(store, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store) => readTable(rows, store),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store, values) => saveTable(store, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store, draft, current, forced) => saveChangedTable(store, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store) => JSON.stringify(copiedTable(rows, store)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
 
   // lib/color-set.js
   var CUSTOM = "custom";
@@ -1882,11 +1909,12 @@ ${stack}`;
     if (!known) throw new Error(`pen-tool-extras: the dialog box path "${path}" names no box of the settings table`);
     return { ...draft, [name]: flagName === void 0 ? checked : { ...draft[name], [flagName]: checked } };
   }
-  var settingDefaults = () => tableDefaults(SETTING_ROWS);
-  var readSettings = (store) => readTable(SETTING_ROWS, store);
+  var table = settingsOf(SETTING_ROWS);
+  var settingDefaults = () => ({ ...table.defaults });
+  var readSettings = table.read;
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS, draft, current).map((row) => row.name);
   function saveChangedSettings(store, draft, current, forced) {
-    const changed = saveChangedTable(store, SETTING_ROWS, draft, current, forced).map((row) => row.name);
+    const changed = table.saveChanged(store, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });

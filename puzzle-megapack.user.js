@@ -1561,6 +1561,33 @@ ${stack}`;
     saveTable(store2, changed, draft);
     return changed;
   }
+  function settingsOf(rows, pasteRows = rows) {
+    return {
+      defaults: tableDefaults(rows),
+      /** @param {Store} store */
+      read: (store2) => readTable(rows, store2),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} values
+       */
+      save: (store2, values) => saveTable(store2, rows, values),
+      /**
+       * @param {Store} store
+       * @param {Record<string, unknown>} draft
+       * @param {Record<string, unknown>} current
+       * @param {Set<string>} [forced]
+       */
+      saveChanged: (store2, draft, current, forced) => saveChangedTable(store2, rows, draft, current, forced),
+      readers: pasteReaders(pasteRows),
+      /** @param {Store} store */
+      copied: (store2) => JSON.stringify(copiedTable(rows, store2)),
+      /**
+       * @param {Record<string, unknown>} current
+       * @param {Record<string, unknown>} values
+       */
+      pasted: (current, values) => withPasted(rows, current, values)
+    };
+  }
 
   // lib/page-style-watch.js
   var DARK_PAGE_COLOR_VAR = "--dark-page-color";
@@ -2069,10 +2096,9 @@ ${stack}`;
     { name: "highlightColor", key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: "" }
   ].map((row) => ({ ...row, envelope: ENVELOPE }));
   var OPTION_NAMES = { bold: "Bold", highlight: "Highlight selected rows and columns", nameSelected: "Name selected cells in the top-left corner", letters: "Letters for the labels before 1" };
-  var DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS);
-  var readSettings = (store2) => readTable(SETTING_ROWS, store2);
-  var saveChangedSettings = (store2, settings, current, forced) => saveChangedTable(store2, SETTING_ROWS, settings, current, forced);
-  var READERS = pasteReaders(SETTING_ROWS);
+  var table = settingsOf(SETTING_ROWS);
+  var DEFAULT_SETTINGS = table.defaults;
+  var { read: readSettings, save: saveSettings, saveChanged: saveChangedSettings, readers: READERS, copied: copiedSettings } = table;
   var OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side);
   var sidesFromOld = (isOn) => SIDES.every(isOn) ? 4 : 2;
   function moveSides(store2) {
@@ -2112,7 +2138,6 @@ ${stack}`;
     const malformed = OLD_SIDE_KEYS.find((key) => key in data && typeof data[key] !== "boolean");
     return { ...rest, [SIDES_KEY]: malformed ? data[malformed] ?? null : sidesFromOld((side) => data[KEY_PREFIX + side] !== false) };
   }
-  var copiedSettings = (store2) => JSON.stringify(copiedTable(SETTING_ROWS, store2));
 
   // src/adjustable-grid-labels/look.js
   var RUN_CLASS = `${CLASS_PREFIX}run`;
@@ -5086,11 +5111,9 @@ ${stack}`;
     /** @type {number | null} */
     null
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
-  var noLimits = () => tableDefaults(LIMITS);
-  var readLimits = (store2) => readTable(LIMITS, store2);
-  var saveChangedLimits = (store2, limits, current, forced) => saveChangedTable(store2, LIMITS, limits, current, forced);
-  var READERS3 = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
-  var copiedSettings3 = (store2) => JSON.stringify(copiedTable(LIMITS, store2));
+  var table2 = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
+  var noLimits = () => ({ ...table2.defaults });
+  var { read: readLimits, save: saveLimits, saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table2;
 
   // src/auto-rules-resizer/fit-pane.js
   function rulesContainer(rules, getStyle) {
@@ -5946,11 +5969,11 @@ ${stack}`;
   ];
   var swatchIndexOf = (color) => PAGE_SWATCHES.findIndex((swatch) => swatch.color === color.toLowerCase());
   var SETTING_ROWS3 = [{ name: "color", key: DATA_KEY, fallback: DEFAULT_COLOR, read: (data) => savedHex(data) }];
-  var readPageColor = (store2) => readTable(SETTING_ROWS3, store2).color;
+  var table3 = settingsOf(SETTING_ROWS3);
+  var readPageColor = (store2) => table3.read(store2).color;
   var LOCAL_DATA_KEY = `svencodes_${DATA_KEY}`;
   var earlyColor = (storage) => savedHex(storage.getItem(LOCAL_DATA_KEY)) ?? null;
-  var READERS4 = pasteReaders(SETTING_ROWS3);
-  var copiedSettings4 = (store2) => JSON.stringify(copiedTable(SETTING_ROWS3, store2));
+  var { readers: READERS4, copied: copiedSettings4 } = table3;
 
   // src/dark-page/page-css.js
   var CLASS_PREFIX4 = "dark-page-";
@@ -6367,12 +6390,9 @@ ${stack}`;
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
   ];
-  var DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS);
-  var readOptions = (store2) => readTable(OPTION_ROWS, store2);
-  var saveChangedOptions = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS, draft, current, restored);
-  var READERS5 = pasteReaders(OPTION_ROWS);
-  var copiedSettings5 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS, store2));
-  var pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values);
+  var table4 = settingsOf(OPTION_ROWS);
+  var DEFAULT_OPTIONS = table4.defaults;
+  var { read: readOptions, save: saveOptions, saveChanged: saveChangedOptions, readers: READERS5, copied: copiedSettings5, pasted: pastedOptions } = table4;
 
   // src/large-puzzle-tools/dialog.js
   var DIALOG_ID4 = `${CLASS_PREFIX5}dialog`;
@@ -8585,11 +8605,12 @@ ${stack}`;
     if (!known) throw new Error(`pen-tool-extras: the dialog box path "${path}" names no box of the settings table`);
     return { ...draft, [name]: flagName === void 0 ? checked : { ...draft[name], [flagName]: checked } };
   }
-  var settingDefaults = () => tableDefaults(SETTING_ROWS4);
-  var readSettings2 = (store2) => readTable(SETTING_ROWS4, store2);
+  var table5 = settingsOf(SETTING_ROWS4);
+  var settingDefaults = () => ({ ...table5.defaults });
+  var readSettings2 = table5.read;
   var changedSettings = (draft, current) => changedRows(SETTING_ROWS4, draft, current).map((row) => row.name);
   function saveChangedSettings2(store2, draft, current, forced) {
-    const changed = saveChangedTable(store2, SETTING_ROWS4, draft, current, forced).map((row) => row.name);
+    const changed = table5.saveChanged(store2, draft, current, forced).map((row) => row.name);
     changed.forEach((name) => {
       current[name] = draft[name];
     });
@@ -15062,12 +15083,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
     { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
   ];
-  var DEFAULT_OPTIONS2 = tableDefaults(OPTION_ROWS2);
-  var readOptions2 = (store2) => readTable(OPTION_ROWS2, store2);
-  var saveChangedOptions2 = (store2, draft, current, restored) => saveChangedTable(store2, OPTION_ROWS2, draft, current, restored);
-  var READERS8 = pasteReaders(OPTION_ROWS2);
-  var copiedSettings8 = (store2) => JSON.stringify(copiedTable(OPTION_ROWS2, store2));
-  var pastedOptions2 = (current, values) => withPasted(OPTION_ROWS2, current, values);
+  var table6 = settingsOf(OPTION_ROWS2);
+  var DEFAULT_OPTIONS2 = table6.defaults;
+  var { read: readOptions2, save: saveOptions2, saveChanged: saveChangedOptions2, readers: READERS8, copied: copiedSettings8, pasted: pastedOptions2 } = table6;
 
   // src/ui-tweaks/letter-keys.js
   var TOGGLE_KEY = "/";
