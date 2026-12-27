@@ -425,8 +425,8 @@ function factsOf (record, { wasThere, passingStyle }) {
     facts.inText = element.closest('text')
     if (!facts.inText && type === 'childList') {
       facts.nodes = [...addedNodes, ...removedNodes].filter((node) => node instanceof window.Element).map((node) => {
-        const added = /** @type {Element} */ (node)
-        return { isShape: HALO_MIXED_GROUPS.includes(group.id) && (added.matches(MIXED_SHAPE_SELECTOR) || added.querySelector(MIXED_SHAPE_SELECTOR) !== null), texts: added.matches('text') ? [added] : [...added.querySelectorAll('text')] }
+        const el = /** @type {Element} */ (node)
+        return { isShape: HALO_MIXED_GROUPS.includes(group.id) && (el.matches(MIXED_SHAPE_SELECTOR) || el.querySelector(MIXED_SHAPE_SELECTOR) !== null), texts: el.matches('text') ? [el] : [...el.querySelectorAll('text')] }
       })
     }
   } else {
@@ -452,13 +452,12 @@ let haloWatches = []
 /** @type {Element | null} */
 let watchedBoard = null
 /** Whether the observers of the copies are running, which the layer's being there does not say: a page with no board has watchers and no layer. */
-export const isWatchingHalo = () => haloWatches.length > 0
+const isWatchingHalo = () => haloWatches.length > 0
 const stopHaloWatches = () => {
   for (const watch of haloWatches) watch.disconnect()
   haloWatches = []
   watchedBoard = null
 }
-// The observers run before the next paint, so no frame shows stale copies.
 /**
  * The halo the options want: its rule first, then its copies, because copies made before SudokuPad's own stroke is off would keep it. With the feature off the halo is off.
  * @param {Record<string, any>} options
@@ -476,6 +475,7 @@ export function showHalo (options, digitHalo) {
  * @param {{ run: (work: () => void) => void }} digitHalo the digit halo feature, which runs the draws
  */
 function watchHaloCopies (on, digitHalo) {
+  // The observers run before the next paint, so no frame shows stale copies.
   stopHaloWatches()
   haloCopies.clear()
   madeWith.clear()

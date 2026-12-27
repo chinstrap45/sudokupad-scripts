@@ -11,7 +11,7 @@ import { boardSize } from './page.js'
 import { LOOKS, dialogPalette, lookRow, penColorSet, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
 
 // `range` and `read` are the saved look's, which the settings dialog's row uses; `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
-// The panel's size slider is in the grid's own units (#2049), so `fromPanel` reads it where `read` would refuse a width the 9x9's steps lack, and `panelRange` is the range it runs over: with a note to size the grid's, else the widths a new note can take.
+// The panel's size slider is in the grid's own units, so `fromPanel` reads it where `read` would refuse a width the 9x9's steps lack, and `panelRange` is the range it runs over: with a note to size the grid's, else the widths a new note can take.
 // `next` puts a value the panel shows into the saved look the next note takes (a width on this grid, saved in 9x9 units, which a tiny size on a small grid does not go below).
 /** @type {Record<string, SliderLook>} */
 export const SLIDER_LOOKS = {

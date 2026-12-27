@@ -36,12 +36,12 @@ test('a Save of one look that draws nothing draws nothing', () => {
   assert.deepEqual([count.redraw, count.sliderRows], [0, 0])
 })
 
-test('each box preset has a label, a fill and a ground, and a color that is no preset is its own', () => {
+test('each box preset has a fill and a ground, and a color that is no preset is its own', () => {
   const colors = { ink: '#112233', page: '#000000', light: '#ffffff' }
   for (const name of Object.keys(BOX_PRESETS)) {
     assert.match(boxFill(name, '#112233', '#abcdef'), /^(#|color-mix)/, name)
     assert.notEqual(boxFill(name, '#112233'), name)
-    assert.ok(shadedAgainst({ bg: true }, name, colors) !== name, name)
+    assert.notEqual(shadedAgainst({ bg: true }, name, colors), name, name)
   }
   assert.equal(shadedAgainst({ bg: true }, '#123456', colors), '#123456')
   assert.equal(shadedAgainst({ bg: false }, 'white', colors), '#000000')

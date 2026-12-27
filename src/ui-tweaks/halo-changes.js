@@ -1,6 +1,6 @@
 import { HALO_GROUPS, HALO_MIXED_GROUPS } from './board-css.js'
 
-// What a batch of changes to the page asks of the digit halo, apart from the drawing: plain records in, a plan out, so a unit test can call every rule (#2177).
+// What a batch of changes to the page asks of the digit halo, apart from the drawing: plain records in, a plan out, so a unit test can call every rule.
 // The page's reading is halo.js's `factsOf`, which turns one MutationRecord into the facts below.
 
 /**

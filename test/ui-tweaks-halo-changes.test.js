@@ -64,7 +64,7 @@ test('planOf: a board ends the reading with every group whole, and asks nothing 
   }
   const plan = await planFrom(changes(), () => { throw new Error('asked') })
   assert.deepEqual([...plan.keys()], HALO_GROUPS)
-  assert.ok([...plan.values()].every((only) => only === null))
+  assert.deepEqual([...plan.values()], HALO_GROUPS.map(() => null))
   assert.equal(read, 0)
 })
 

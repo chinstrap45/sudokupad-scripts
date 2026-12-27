@@ -1,6 +1,6 @@
 # Which Board text choices slow a very large puzzle (#1652, 2026-12-13)
 
-UI Tweaks can mark a Board text option that slows a big puzzle with a `*` on its label and a note, "* can slow a very large puzzle." The star and the note
+UI Tweaks used to mark a Board text option that slows a big puzzle with a `*` on its label and a note, "* can slow a very large puzzle." The star and the note
 are gone (#2179); `test/ui-tweaks.test.js` still fails when a choice in the table below adds more than 100 ms to an entry's redraw (Chris, 2026-12-13), a Halo size at either strength. None does now.
 
 The Halo size rows were taken again on 2026-12-15 for the stroke halo (#1677), which draws the copies with a stroke and the strength as the group's opacity

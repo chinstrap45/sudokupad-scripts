@@ -2088,11 +2088,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       facts.inText = element.closest("text");
       if (!facts.inText && type === "childList") {
         facts.nodes = [...addedNodes, ...removedNodes].filter((node) => node instanceof window.Element).map((node) => {
-          const added = (
+          const el = (
             /** @type {Element} */
             node
           );
-          return { isShape: HALO_MIXED_GROUPS.includes(group.id) && (added.matches(MIXED_SHAPE_SELECTOR) || added.querySelector(MIXED_SHAPE_SELECTOR) !== null), texts: added.matches("text") ? [added] : [...added.querySelectorAll("text")] };
+          return { isShape: HALO_MIXED_GROUPS.includes(group.id) && (el.matches(MIXED_SHAPE_SELECTOR) || el.querySelector(MIXED_SHAPE_SELECTOR) !== null), texts: el.matches("text") ? [el] : [...el.querySelectorAll("text")] };
         });
       }
     } else {
