@@ -11712,11 +11712,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
   }
 
-  // lib/restore-offer.js
-  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
-  var RESTORE_ANSWERED = "data-answered";
-  var restoreAnswered = () => document.querySelector(`dialog.${RESTORE_DIALOG_CLASS}[${RESTORE_ANSWERED}]`) !== null;
-
   // src/puzzle-history/board-drawing.js
   var MAX_SIDE_PX = 900;
   var MAX_CELL_PX = 64;
@@ -11861,6 +11856,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/puzzle-history/restore-dialog.js
   var OPEN_AFTER_MS = 300;
+  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
   var ANSWERS_CHANNEL = "puzzle-history-answers";
   var NO_ROOM = "Not restored: the browser has no room. Free some space and try again.";
   var STOPPED_EVENTS = [
@@ -11937,12 +11933,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const copy = latestCopyOf(key);
     if (!copy) return null;
     const saved = savedText(key);
-    if (!awaitsAnswer(puzzleId)) {
-      if (saved !== null || copy.time <= dismissedTime(key)) return null;
-      markPending(puzzleId, copy.time);
-    }
+    if (!awaitsAnswer(puzzleId) && (saved !== null || copy.time <= dismissedTime(key))) return null;
     const href = window.location.href;
-    const [, notesKey2] = puzzleSavedKeys(puzzleId, href);
+    const [, ...noteKeys] = puzzleSavedKeys(puzzleId, href);
+    const [notesKey2] = noteKeys;
     const now = boardColumn("Now", "keep", "Keep current");
     const backup = boardColumn("Backup", "restore", "Restore backup");
     const problem = element("p", { className: `${RESTORE_DIALOG_CLASS}-problem`, role: "alert" });
@@ -11957,19 +11951,22 @@ ${editor} .${prefix}divider { margin-left: 0; }
     );
     const up = new AbortController();
     const { signal } = up;
-    const channel = new window.BroadcastChannel(ANSWERS_CHANNEL);
+    const channel = window.BroadcastChannel ? new window.BroadcastChannel(ANSWERS_CHANNEL) : null;
     const loadWhatIsSaved = () => {
-      markAnswered2();
+      const notes = noteKeys.map((each) => (
+        /** @type {[string, string | null]} */
+        [each, savedText(each)]
+      ));
+      window.addEventListener("pagehide", feature.bind(() => writeSaved(notes)), { capture: true, signal });
       window.location.reload();
     };
-    const markAnswered2 = () => dialog.setAttribute(RESTORE_ANSWERED, "");
     signal.addEventListener("abort", () => {
-      channel.close();
+      channel?.close();
       dialog.remove();
     });
     const answered = () => {
       answerPending(puzzleId);
-      channel.postMessage(puzzleId);
+      channel?.postMessage(puzzleId);
     };
     const answers = {
       restore() {
@@ -11992,10 +11989,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (isAsShown()) answers[answer]();
       else loadWhatIsSaved();
     };
-    channel.onmessage = feature.bind(({ data }) => {
-      if (data !== puzzleId) return;
-      if (document.hasFocus()) loadWhatIsSaved();
-      else markAnswered2();
+    if (channel) channel.onmessage = feature.bind(({ data }) => {
+      if (data === puzzleId && document.hasFocus()) loadWhatIsSaved();
     });
     const lookAgain = feature.bind(() => {
       if (!document.hidden && !isAsShown()) loadWhatIsSaved();
@@ -12003,7 +11998,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     window.addEventListener("focus", lookAgain, { signal });
     document.addEventListener("visibilitychange", lookAgain, { signal });
     const stop = feature.bind((event) => {
-      if (!dialog.isConnected) return;
+      if (!dialog.isConnected && event.target.closest?.(".dialog")) return;
       event.stopImmediatePropagation();
       if (event.key === "Escape" || event.key === "Tab") event.preventDefault();
       if (event.type === "keydown" && event.key === "Tab") (document.activeElement === backup.button ? now : backup).button.focus();
@@ -12023,7 +12018,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
         side.counts.textContent = notesText(notes);
       }
       document.body.append(dialog);
-      dialog.showModal();
+      try {
+        dialog.showModal();
+      } catch (error) {
+        answerPending(puzzleId);
+        throw error;
+      }
       dialog.focus();
       window.setTimeout(async () => {
         const boards = sides.filter(({ text, time }) => text === null || time !== null).flatMap((shown) => counting.run(() => [countBoard(shown)]) ?? []);
@@ -12045,6 +12045,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         picture.replaceChildren(canvas);
       }
     };
+    markPending(puzzleId, copy.time);
     window.setTimeout(show, OPEN_AFTER_MS);
     return up;
   }
@@ -14395,16 +14396,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const texts = new Set(state.puzzleNotes.map((note) => note.text));
       for (const text of parsedTexts.keys()) if (!texts.has(text)) parsedTexts.delete(text);
     }
-    const session = noteSession({ store: savedData, report });
-    const savedNotes = {
-      ...session,
-      save(notes) {
-        if (!restoreAnswered()) session.save(notes);
-      },
-      saveChanges(record) {
-        if (!restoreAnswered()) session.saveChanges(record);
-      }
-    };
+    const savedNotes = noteSession({ store: savedData, report });
     function writeNotes(notes = state.puzzleNotes) {
       forgetParsedTexts();
       savedNotes.save(notes);

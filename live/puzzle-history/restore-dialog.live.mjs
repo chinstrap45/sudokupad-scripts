@@ -8,7 +8,7 @@ import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzl
 import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzleOpened, routePack } from '../puzzle-pack.mjs'
 import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '../session.mjs'
 import { canvasPixels } from '../pixels.mjs'
-import { settle } from '../settle.mjs'
+import { settle, SETTLE_MS } from '../settle.mjs'
 import { EMPTY_PAGE, leaveAndClear, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
@@ -287,7 +287,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     window.requestAnimationFrame = (run) => window.shown ? frame(run) : waiting.push(run) + 1e6
     window.comeTo = () => { window.shown = true; window.dispatchEvent(new Event('focus')); waiting.splice(0).forEach((run) => run(performance.now())) }
   }`
-  for (const [told, deaf] of [['told', ''], ['not told', ';window.BroadcastChannel = class { postMessage () {} close () {} }']]) {
+  for (const [told, deaf] of [['told', ''], ['not told', ';delete window.BroadcastChannel']]) {
     it(`a tab opened behind, ${told} of the answer, loses no note of the first window's when the player comes to it`, () => withPage(async ({ p, url, window: open }) => {
       await playAndLose(p, url)
       const other = await open({ before: NO_FRAMES + deaf })
@@ -466,7 +466,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     })
     await p.evaluate(() => Framework.features.endless.handleShowDialog())
     const loads = ['restore-two', 'restore-one']
-    assert.deepEqual(await settle(() => p.evaluate(() => /** @type {any} */ (window).loadedInPlace), loads), loads)
+    // SudokuPad loads the player's own puzzle back once the list is drawn, which on a slow machine is later than any quiet time.
+    assert.deepEqual(await settle(() => p.evaluate(() => /** @type {any} */ (window).loadedInPlace), loads, SETTLE_MS, Infinity), loads)
     await offers(p, 'restore-one')
     await loadInPlace(p)
     await offers(p, 'restore-one')

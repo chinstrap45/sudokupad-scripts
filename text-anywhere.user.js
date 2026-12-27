@@ -3849,11 +3849,6 @@ ${stack}`;
     return { writeNote, changeSelected, selectedNotes, redraw, setNotesHidden, confirmClear, deleteSelected, readNote, select, keepNotes, tickCheck, showSavedNotes, restartNotes };
   }
 
-  // lib/restore-offer.js
-  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
-  var RESTORE_ANSWERED = "data-answered";
-  var restoreAnswered = () => document.querySelector(`dialog.${RESTORE_DIALOG_CLASS}[${RESTORE_ANSWERED}]`) !== null;
-
   // lib/pen-claims.js
   var PEN_CLAIMS = {
     // SudokuPad's own lines, edge X marks and cell circle and cross.
@@ -4222,16 +4217,7 @@ ${stack}`;
       const texts = new Set(state.puzzleNotes.map((note) => note.text));
       for (const text of parsedTexts.keys()) if (!texts.has(text)) parsedTexts.delete(text);
     }
-    const session = noteSession({ store: savedData, report });
-    const savedNotes = {
-      ...session,
-      save(notes) {
-        if (!restoreAnswered()) session.save(notes);
-      },
-      saveChanges(record) {
-        if (!restoreAnswered()) session.saveChanges(record);
-      }
-    };
+    const savedNotes = noteSession({ store: savedData, report });
     function writeNotes(notes = state.puzzleNotes) {
       forgetParsedTexts();
       savedNotes.save(notes);

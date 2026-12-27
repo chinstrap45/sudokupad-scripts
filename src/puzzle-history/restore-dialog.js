@@ -1,7 +1,6 @@
 import { writeStyle } from '../../lib/basics.js'
 import { element } from '../../lib/element.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { RESTORE_ANSWERED, RESTORE_DIALOG_CLASS } from '../../lib/restore-offer.js'
 import { STATUS_ERROR_COLOR, TITLE_MUTED } from '../../lib/settings-dialog.js'
 import { answerPending, awaitsAnswer, dismissedTime, dismissNotes, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
@@ -9,6 +8,7 @@ import { noteCount, progressKey, puzzleCopies, puzzleSavedKeys, restoreWrites, s
 
 // SudokuPad loads puzzle after puzzle in the page to draw the pictures of a pack's or Endless Puzzles' list: the dialog waits for the one that stays.
 const OPEN_AFTER_MS = 300
+const RESTORE_DIALOG_CLASS = 'puzzle-history-restore'
 // Tells the other windows of this site which puzzle's offer has been answered.
 const ANSWERS_CHANNEL = 'puzzle-history-answers'
 const NO_ROOM = 'Not restored: the browser has no room. Free some space and try again.'
@@ -91,12 +91,10 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   const copy = latestCopyOf(key)
   if (!copy) return null
   const saved = savedText(key)
-  if (!awaitsAnswer(puzzleId)) {
-    if (saved !== null || copy.time <= dismissedTime(key)) return null
-    markPending(puzzleId, copy.time)
-  }
+  if (!awaitsAnswer(puzzleId) && (saved !== null || copy.time <= dismissedTime(key))) return null
   const href = window.location.href
-  const [, notesKey] = puzzleSavedKeys(puzzleId, href)
+  const [, ...noteKeys] = puzzleSavedKeys(puzzleId, href)
+  const [notesKey] = noteKeys
   const now = boardColumn('Now', 'keep', 'Keep current')
   const backup = boardColumn('Backup', 'restore', 'Restore backup')
   const problem = element('p', { className: `${RESTORE_DIALOG_CLASS}-problem`, role: 'alert' })
@@ -106,20 +104,22 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     element('div', { className: 'dialog' }))
   const up = new AbortController()
   const { signal } = up
-  const channel = new window.BroadcastChannel(ANSWERS_CHANNEL)
-  // The dialog stays up until the page is gone, so nothing is played or saved on the way.
+  // Only a faster word: without it the press and the player's coming to the window still look at what is saved.
+  const channel = window.BroadcastChannel ? new window.BroadcastChannel(ANSWERS_CHANNEL) : null
+  // The dialog stays up until the page is gone, so nothing is played or saved on the way. But a tab opened behind gets its first frame only now, in which Text Anywhere
+  // saves the notes it loaded over those saved since: they are put back, before the copier takes them.
   const loadWhatIsSaved = () => {
-    markAnswered()
+    const notes = noteKeys.map((each) => /** @type {[string, string | null]} */ ([each, savedText(each)]))
+    window.addEventListener('pagehide', feature.bind(() => writeSaved(notes)), { capture: true, signal })
     window.location.reload()
   }
-  const markAnswered = () => dialog.setAttribute(RESTORE_ANSWERED, '')
   signal.addEventListener('abort', () => {
-    channel.close()
+    channel?.close()
     dialog.remove()
   })
   const answered = () => {
     answerPending(puzzleId)
-    channel.postMessage(puzzleId)
+    channel?.postMessage(puzzleId)
   }
   /** @type {Record<string, () => void>} */
   const answers = {
@@ -146,17 +146,14 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     else loadWhatIsSaved()
   }
   // A window behind another loads once the player comes to it: loaded now, it would hold a board that goes old while the other plays on, and save that as it is left.
-  channel.onmessage = feature.bind(({ data }) => {
-    if (data !== puzzleId) return
-    if (document.hasFocus()) loadWhatIsSaved()
-    else markAnswered()
-  })
+  if (channel) channel.onmessage = feature.bind(({ data }) => { if (data === puzzleId && document.hasFocus()) loadWhatIsSaved() })
   // Looks for itself too, since a tab the browser has put to sleep may not have been told yet. A tab is shown before its first frame.
   const lookAgain = feature.bind(() => { if (!document.hidden && !isAsShown()) loadWhatIsSaved() })
   window.addEventListener('focus', lookAgain, { signal })
   document.addEventListener('visibilitychange', lookAgain, { signal })
   const stop = feature.bind((/** @type {any} */ event) => {
-    if (!dialog.isConnected) return
+    // Nothing saves the board from the moment there is an offer, so nothing is played on it either. SudokuPad's own dialogs, as a pack's list, work until this one opens.
+    if (!dialog.isConnected && event.target.closest?.('.dialog')) return
     event.stopImmediatePropagation()
     if (event.key === 'Escape' || event.key === 'Tab') event.preventDefault()
     // From the last button the browser would go on to its own.
@@ -178,7 +175,13 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
       side.counts.textContent = notesText(notes)
     }
     document.body.append(dialog)
-    dialog.showModal()
+    try {
+      dialog.showModal()
+    } catch (error) {
+      // A browser that cannot show it would wait for the answer for ever, and copy nothing meanwhile.
+      answerPending(puzzleId)
+      throw error
+    }
     // On neither button, so a stray Enter or Space answers nothing.
     dialog.focus()
     // After the dialog has been painted: a very large board takes a while.
@@ -204,6 +207,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
       picture.replaceChildren(canvas)
     }
   }
+  markPending(puzzleId, copy.time)
   window.setTimeout(show, OPEN_AFTER_MS)
   return up
 }

@@ -23,8 +23,8 @@ class Channel {
   close () { channels.delete(this) }
 }
 
-/** @param {import('node:test').TestContext} t @param {{ copy?: string | null, saved?: string, mark?: number, before?: (backups: any) => void, counts?: boolean }} [options] */
-async function openPage (t, { copy = COPY, saved, mark, before = () => {}, counts = true } = {}) {
+/** @param {import('node:test').TestContext} t @param {{ copy?: string | null, saved?: string, mark?: number, before?: (backups: any) => void, counts?: boolean, channel?: typeof Channel, showModal?: () => void }} [options] */
+async function openPage (t, { copy = COPY, saved, mark, before = () => {}, counts = true, channel = Channel, showModal = () => {} } = {}) {
   const page = /** @type {any} */ (globalThis)
   const kept = { document: page.document, Framework: page.Framework, window: { ...page.window } }
   const backups = await import('../src/puzzle-history/backups.js')
@@ -42,7 +42,7 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
 
   const open = new Set()
   const element = () => {
-    const el = { style: {}, attributes: {}, children: [], textContent: '', setAttribute (name, value) { el.attributes[name] = value }, append (...children) { el.children.push(...children) }, appendChild () {}, focus () {}, showModal () {}, remove () { open.delete(el) }, get isConnected () { return open.has(el) }, get firstElementChild () { return el.children[0] } }
+    const el = { style: {}, attributes: {}, children: [], textContent: '', setAttribute (name, value) { el.attributes[name] = value }, append (...children) { el.children.push(...children) }, appendChild () {}, focus () {}, showModal, remove () { open.delete(el) }, get isConnected () { return open.has(el) }, get firstElementChild () { return el.children[0] } }
     return el
   }
   const listeners = {}
@@ -60,7 +60,7 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
   Object.assign(page.window, {
     location: { href: 'https://sudokupad.app/abc', reload: () => { counters.reloads++ } },
     setTimeout: (fn, ms) => setTimeout(fn, ms),
-    BroadcastChannel: Channel,
+    BroadcastChannel: channel,
     addEventListener: listen
   })
   const skipped = []
@@ -89,7 +89,6 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
     fire,
     show: () => t.mock.timers.tick(300),
     draw: async () => { t.mock.timers.tick(300); t.mock.timers.tick(50); for (let i = 0; i < 10; i++) await Promise.resolve() },
-    answered: () => [...open].map((el) => 'data-answered' in el.attributes),
     offered: () => [...open].map((el) => el.attributes['data-puzzle']),
     texts: () => [...open].flatMap(texts),
     press: (answer) => fire('click', { target: { closest: () => ({ getAttribute: () => answer }) } }),
@@ -217,22 +216,23 @@ test('an answer in another window loads the page again, without a save and with 
 })
 
 test('answered in another window while the player is there, the page waits for the player, and saves nothing until then', async (t) => {
-  const { show, puzzle, counters, focus, fire, backups, anotherWindowSays, answered } = await openPage(t)
+  const { show, puzzle, counters, focus, fire, backups, anotherWindowSays } = await openPage(t)
   show()
   focus.here = false
   fire('focus')
-  assert.deepEqual([counters.reloads, answered()], [0, [false]], 'not answered yet')
+  assert.deepEqual(counters.reloads, 0, 'not answered yet')
   backups.answerPending('abc')
   anotherWindowSays('abc')
   puzzle.saveProgress(true)
-  assert.deepEqual([counters.reloads, counters.saves, answered()], [0, 0, [true]])
+  assert.deepEqual([counters.reloads, counters.saves], [0, 0])
   fire('focus')
   assert.equal(counters.reloads, 1)
 })
 
-test('a window that was not told of the answer finds it when the player comes to it', async (t) => {
-  const { show, counters, fire, backups, answered } = await openPage(t)
+test('a window that was not told of the answer, in a browser that cannot tell it, finds it when the player comes to it', async (t) => {
+  const { show, offered, counters, fire, backups } = await openPage(t, { channel: undefined })
   show()
+  assert.deepEqual(offered(), ['abc'])
   backups.answerPending('abc')
   const page = /** @type {any} */ (globalThis).document
   page.hidden = true
@@ -240,7 +240,31 @@ test('a window that was not told of the answer finds it when the player comes to
   assert.equal(counters.reloads, 0)
   page.hidden = false
   fire('visibilitychange')
-  assert.deepEqual([counters.reloads, answered()], [1, [true]])
+  assert.equal(counters.reloads, 1)
+})
+
+test('the notes saved when a page turns to load what was answered are there after it, whatever Text Anywhere saves on the way', async (t) => {
+  const { show, fire, backups, siteHas, copied } = await openPage(t)
+  show()
+  site.set(KEY, NEW_PLAY)
+  site.set(NOTES, '[1]')
+  backups.answerPending('abc')
+  fire('pagehide')
+  site.set(NOTES, '[2]')
+  fire('focus')
+  site.set(NOTES, '[]')
+  site.set(CHANGES, '[3]')
+  fire('pagehide')
+  copied()
+  assert.deepEqual([siteHas(), backups.backupOf(NOTES)?.text], [[NEW_PLAY, '[2]', undefined], '[2]'])
+})
+
+test('a dialog the browser cannot open lets the keys go and leaves nothing waiting, so new play is backed up', async (t) => {
+  const { show, fire, skips, offered, puzzle, counters, backups } = await openPage(t, { showModal () { throw new Error('planted') } })
+  assert.throws(show, /planted/)
+  skips.restore()
+  puzzle.saveProgress()
+  assert.deepEqual([offered(), fire('keydown', { key: '5' }).stopped, counters.saves, backups.awaitsAnswer('abc')], [[], false, 1, false])
 })
 
 for (const [what, change] of /** @type {[string, () => void][]} */ ([
@@ -306,10 +330,13 @@ test('the offer is the open puzzle\'s: the next one takes it away unanswered, an
   assert.deepEqual([offered(), counters.saves], [['abc'], 1])
 })
 
-test('no key or press goes past an open dialog, and Escape and Tab do nothing of the browser\'s own', async (t) => {
+test('no key or press reaches the board from the moment there is an offer, and Escape and Tab do nothing of the browser\'s own', async (t) => {
   const { show, fire, press } = await openPage(t)
-  assert.equal(fire('keydown', { key: '5' }).stopped, false, 'the dialog is not up yet')
+  const inOwnDialog = { target: { closest: (selector) => selector === '.dialog' ? {} : null } }
+  assert.deepEqual([fire('keydown', { key: '5' }).stopped, fire('pointerdown').stopped], [true, true], 'nothing would save it')
+  assert.equal(fire('click', inOwnDialog).stopped, false, 'a list of SudokuPad works until the dialog opens')
   show()
+  assert.equal(fire('click', inOwnDialog).stopped, true)
   for (const type of ['keydown', 'keyup', 'pointerdown', 'mousedown', 'mousemove', 'click', 'wheel', 'paste']) assert.equal(fire(type, { key: '5' }).stopped, true, type)
   assert.deepEqual(['Escape', 'Tab', 'Enter', ' '].map((key) => fire('keydown', { key }).prevented), [true, true, false, false])
   press('keep')

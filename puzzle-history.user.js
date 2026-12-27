@@ -2474,10 +2474,6 @@ ${stack}`;
     });
   }
 
-  // lib/restore-offer.js
-  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
-  var RESTORE_ANSWERED = "data-answered";
-
   // src/puzzle-history/board-drawing.js
   var MAX_SIDE_PX = 900;
   var MAX_CELL_PX = 64;
@@ -2622,6 +2618,7 @@ ${stack}`;
 
   // src/puzzle-history/restore-dialog.js
   var OPEN_AFTER_MS = 300;
+  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
   var ANSWERS_CHANNEL = "puzzle-history-answers";
   var NO_ROOM = "Not restored: the browser has no room. Free some space and try again.";
   var STOPPED_EVENTS = [
@@ -2698,12 +2695,10 @@ ${stack}`;
     const copy = latestCopyOf(key);
     if (!copy) return null;
     const saved = savedText(key);
-    if (!awaitsAnswer(puzzleId)) {
-      if (saved !== null || copy.time <= dismissedTime(key)) return null;
-      markPending(puzzleId, copy.time);
-    }
+    if (!awaitsAnswer(puzzleId) && (saved !== null || copy.time <= dismissedTime(key))) return null;
     const href = window.location.href;
-    const [, notesKey] = puzzleSavedKeys(puzzleId, href);
+    const [, ...noteKeys] = puzzleSavedKeys(puzzleId, href);
+    const [notesKey] = noteKeys;
     const now = boardColumn("Now", "keep", "Keep current");
     const backup = boardColumn("Backup", "restore", "Restore backup");
     const problem = element("p", { className: `${RESTORE_DIALOG_CLASS}-problem`, role: "alert" });
@@ -2718,19 +2713,22 @@ ${stack}`;
     );
     const up = new AbortController();
     const { signal } = up;
-    const channel = new window.BroadcastChannel(ANSWERS_CHANNEL);
+    const channel = window.BroadcastChannel ? new window.BroadcastChannel(ANSWERS_CHANNEL) : null;
     const loadWhatIsSaved = () => {
-      markAnswered();
+      const notes = noteKeys.map((each) => (
+        /** @type {[string, string | null]} */
+        [each, savedText(each)]
+      ));
+      window.addEventListener("pagehide", feature.bind(() => writeSaved(notes)), { capture: true, signal });
       window.location.reload();
     };
-    const markAnswered = () => dialog.setAttribute(RESTORE_ANSWERED, "");
     signal.addEventListener("abort", () => {
-      channel.close();
+      channel?.close();
       dialog.remove();
     });
     const answered = () => {
       answerPending(puzzleId);
-      channel.postMessage(puzzleId);
+      channel?.postMessage(puzzleId);
     };
     const answers = {
       restore() {
@@ -2753,10 +2751,8 @@ ${stack}`;
       if (isAsShown()) answers[answer]();
       else loadWhatIsSaved();
     };
-    channel.onmessage = feature.bind(({ data }) => {
-      if (data !== puzzleId) return;
-      if (document.hasFocus()) loadWhatIsSaved();
-      else markAnswered();
+    if (channel) channel.onmessage = feature.bind(({ data }) => {
+      if (data === puzzleId && document.hasFocus()) loadWhatIsSaved();
     });
     const lookAgain = feature.bind(() => {
       if (!document.hidden && !isAsShown()) loadWhatIsSaved();
@@ -2764,7 +2760,7 @@ ${stack}`;
     window.addEventListener("focus", lookAgain, { signal });
     document.addEventListener("visibilitychange", lookAgain, { signal });
     const stop = feature.bind((event) => {
-      if (!dialog.isConnected) return;
+      if (!dialog.isConnected && event.target.closest?.(".dialog")) return;
       event.stopImmediatePropagation();
       if (event.key === "Escape" || event.key === "Tab") event.preventDefault();
       if (event.type === "keydown" && event.key === "Tab") (document.activeElement === backup.button ? now : backup).button.focus();
@@ -2784,7 +2780,12 @@ ${stack}`;
         side.counts.textContent = notesText(notes);
       }
       document.body.append(dialog);
-      dialog.showModal();
+      try {
+        dialog.showModal();
+      } catch (error) {
+        answerPending(puzzleId);
+        throw error;
+      }
       dialog.focus();
       window.setTimeout(async () => {
         const boards = sides.filter(({ text, time }) => text === null || time !== null).flatMap((shown) => counting.run(() => [countBoard(shown)]) ?? []);
@@ -2806,6 +2807,7 @@ ${stack}`;
         picture.replaceChildren(canvas);
       }
     };
+    markPending(puzzleId, copy.time);
     window.setTimeout(show, OPEN_AFTER_MS);
     return up;
   }

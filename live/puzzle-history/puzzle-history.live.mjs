@@ -95,10 +95,12 @@ const rowTexts = (p) => p.locator(ROWS).evaluateAll((links) => links.map((link) 
   })))
 const titlesOf = async (p) => (await rowTexts(p)).map(([title]) => title)
 // The rows the list shows without a scroll, by their place in it.
-const rowsOnScreen = (p) => p.locator(ROWS).evaluateAll((links) => {
+// Found and measured in one step: the list may be drawn again between two.
+const rowsOnScreen = (p) => p.evaluate((rows) => {
+  const links = [...document.querySelectorAll(rows)]
   const box = links[0].closest('ul').getBoundingClientRect()
   return links.map((link, i) => ({ i, box: link.getBoundingClientRect() })).filter((row) => row.box.top < box.bottom - 1 && row.box.bottom > box.top + 1).map((row) => row.i)
-})
+}, ROWS)
 const statesOf = async (p) => (await rowTexts(p)).map(([, , state]) => state)
 const TAB = `${PUZZLE_HISTORY_DIALOG} .puzzle-history-tab`
 const tab = (p, name) => p.locator(TAB).filter({ hasText: new RegExp(`^${name}\\d`) })

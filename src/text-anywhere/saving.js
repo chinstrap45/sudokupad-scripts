@@ -1,4 +1,3 @@
-import { restoreAnswered } from '../../lib/restore-offer.js'
 import { UNDO_MARK, applyChange, createMarkTimeline, diffItems, sameItems, sendUndoMark } from './undo-marks.js'
 import { OK_LABEL } from './constants.js'
 import { parsedTexts } from './markdown.js'
@@ -28,15 +27,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     const texts = new Set(state.puzzleNotes.map((note) => note.text))
     for (const text of parsedTexts.keys()) if (!texts.has(text)) parsedTexts.delete(text)
   }
-  const session = noteSession({ store: savedData, report })
-  // Once Puzzle History's restore dialog is answered in another window, which may have played on since, this page saves nothing: a tab opened behind gets its first frame,
-  // which shows and saves the notes it loaded, only when the player comes to it. Before that it saves as ever, or a record half corrected at the load would stay.
-  /** @type {typeof session} */
-  const savedNotes = {
-    ...session,
-    save (notes) { if (!restoreAnswered()) session.save(notes) },
-    saveChanges (record) { if (!restoreAnswered()) session.saveChanges(record) }
-  }
+  const savedNotes = noteSession({ store: savedData, report })
   function writeNotes (notes = state.puzzleNotes) {
     forgetParsedTexts()
     savedNotes.save(notes)
