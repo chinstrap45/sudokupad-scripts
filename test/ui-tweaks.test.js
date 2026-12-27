@@ -707,6 +707,7 @@ test('a pasted copy brings back every added page taken out since, under its own 
   const palette = addColorPage(addColorPage(stockPalette()))
   palette.colors.v3 = 'rgb(16, 32, 48)'
   assert.deepEqual(withCopiedPages(stockPalette(), copiedPagesOf(palette)), palette)
+  assert.deepEqual(withCopiedPages(stockPalette(), copiedPagesOf(palette).slice(1)).pages[3], tens('v'), 'not on the first free keys')
 })
 
 test('a page already there is not added twice, whatever its keys, and no page is removed', () => {
