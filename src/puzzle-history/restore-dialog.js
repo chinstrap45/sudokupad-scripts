@@ -2,7 +2,7 @@ import { writeStyle } from '../../lib/basics.js'
 import { element } from '../../lib/element.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { TITLE_MUTED } from '../../lib/settings-dialog.js'
-import { answerPending, awaitsAnswer, dismissedTime, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
+import { answerPending, awaitsAnswer, declineNotes, dismissedTime, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
 import { noteCount, progressKey, puzzleCopies, puzzleSavedKeys, restoreWrites, savedTime } from './copies.js'
 
@@ -119,6 +119,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     },
     keep () {
       rememberDismissed(key, copy.time)
+      declineNotes(puzzleId, href)
       answered()
       up.abort()
     }

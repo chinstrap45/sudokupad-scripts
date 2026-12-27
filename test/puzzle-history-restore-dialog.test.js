@@ -150,6 +150,21 @@ test('Keep leaves what is saved, backs new play up again, and that copy is not o
   assert.deepEqual(offered(), [])
 })
 
+test('Keep declines the copy\'s notes with it, but for notes Text Anywhere still has, and a file with that copy brings them back', async (t) => {
+  const planted = { mark: 100, before () { gm.set(NOTES, env({ text: '[1]', time: 100 })); gm.set(CHANGES, env({ text: '[2]', time: 100 })) } }
+  const { show, press, backups, offered, puzzle } = await openPage(t, planted)
+  const file = backups.entryOf('abc')
+  site.set(CHANGES, '[2]')
+  show()
+  press('keep')
+  assert.deepEqual([gm.has(NOTES), gm.has(CHANGES), site.get(CHANGES)], [false, true, '[2]'])
+  backups.loadPuzzles([file])
+  assert.equal(backups.entryOf('abc').notes.text, '[1]')
+  puzzle.load()
+  show()
+  assert.deepEqual(offered(), ['abc'])
+})
+
 test('an answer in another window loads the page again, without a save and with no answer of its own', async (t) => {
   const { show, puzzle, counters, backups, anotherWindowSays, press, siteHas } = await openPage(t)
   show()

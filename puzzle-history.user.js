@@ -1570,8 +1570,9 @@ ${stack}`;
     const setter = firstText(a.setter, b.setter);
     const link = firstText(a.link, b.link);
     const lookup = a.lookup ?? b.lookup;
-    const notes = winner.notes ?? held.notes;
-    const changes = winner.changes ?? held.changes;
+    const same = incoming.progress.time === held.progress.time ? incoming : void 0;
+    const notes = winner.notes ?? held.notes ?? same?.notes;
+    const changes = winner.changes ?? held.changes ?? same?.changes;
     const difficulty = winner.difficulty ?? other.difficulty;
     return {
       id: held.id,
@@ -1842,6 +1843,7 @@ ${stack}`;
   var answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => gmStore.load(dismissedKey(key), (data) => Number.isFinite(data) ? data : void 0) ?? 0;
+  var declineNotes = (puzzleId, href) => puzzleSavedKeys(puzzleId, href).slice(1).filter((key) => savedText(key) === null).forEach((key) => gmStore.remove(key));
   var rememberDismissed = (key, time) => gmStore.save(dismissedKey(key), time);
 
   // lib/element.js
@@ -2732,6 +2734,7 @@ ${stack}`;
       },
       keep() {
         rememberDismissed(key, copy.time);
+        declineNotes(puzzleId, href);
         answered();
         up.abort();
       }

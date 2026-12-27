@@ -168,8 +168,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await shows(p, 3, [])
   }))
 
-  it('after Keep that copy is not offered again, and new play is backed up and offered when it is lost', () => withPage(async ({ p, url }) => {
-    await playAndLose(p, url, { note: false })
+  it('after Keep that copy is not offered again, and new play is backed up and offered when it is lost, without the declined note', () => withPage(async ({ p, url }) => {
+    await playAndLose(p, url)
     await goto(p, url)
     await pressKeep(p)
     await opensWith(p, url, 0, [])
