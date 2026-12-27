@@ -69,7 +69,8 @@ jobs:
   tampermonkey:
     name: tampermonkey (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The test takes 3 minutes. Installing the browsers' system packages has taken 20.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
