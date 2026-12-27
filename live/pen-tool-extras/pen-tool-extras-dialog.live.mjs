@@ -146,6 +146,14 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
+  it('the longest opacity, 100%, fits its column', async () => {
+    await openSettledEditor(p)
+    await editor().locator('input[data-setting="opacity"]').fill('100')
+    const readout = await editor().locator('output[data-readout="opacity"]').evaluate((el) => ({ text: el.textContent, over: Math.max(0, el.scrollWidth - el.clientWidth) }))
+    assert.deepEqual(readout, { text: '100%', over: 0 })
+    await closeExtrasEditorWith(p, 'Cancel')
+  })
+
   it('each line style\'s box is before its label, and Other reads White outlines and Right click erase', async () => {
     await openSettledEditor(p)
     for (const [path, text] of [['lineStyles.dashed', 'Dashed lines'], ['lineStyles.arrows', 'Directional arrow lines'], ['outline', 'White outlines'], ['eraseClicks', 'Right click erase']]) {

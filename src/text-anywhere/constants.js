@@ -16,7 +16,7 @@ export const MIN_OPACITY = 20
 export const MAX_OPACITY = 100
 const OPACITY_STEP = 5
 export const WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP }
-export const OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP }
+export const OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP, unit: '%' }
 export const DEFAULT_OPACITY = 100
 // A note saves its color as a number, 1 to 9, the number of one of the nine colors, so a recolor recolors it.
 export const NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length

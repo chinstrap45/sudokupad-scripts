@@ -2,7 +2,8 @@
 // The keys are typed out here, not imported from the script (docs/adr/0001-live-tests-type-storage-keys.md).
 
 import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
-import { openWith, reloadWith, scriptSource } from '../session.mjs'
+import { startPuzzle } from '../page.mjs'
+import { addScripts, openWith, reloadWith, scriptSource } from '../session.mjs'
 import { TEXT_ANYWHERE_BUTTON as TOOL_BUTTON, TEXT_ANYWHERE_EDITOR as SETTINGS_EDITOR } from '../scripts.mjs'
 import { currentTool, gridPoint, muteProgressSaved, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
 import { holdUntil } from '../input.mjs'
@@ -242,6 +243,24 @@ export async function open (browser, options) {
 export async function reload (p) {
   await reloadWith(p, [SCRIPT_FILE])
   await ready(p)
+}
+
+// Runs SudokuPad's own Undo or Redo and reloads in the same task, with no frame between or after them, as a reload right behind the key can.
+/** @param {Page} p @param {'undo' | 'redo'} step */
+export async function reloadRightAfter (p, step) {
+  const loaded = p.waitForEvent('load')
+  await p.evaluate((name) => {
+    setTimeout(() => {
+      window.requestAnimationFrame = () => 1
+      Framework.app[name]()
+      window.location.reload()
+    }, 0)
+  }, `${step}Once`)
+  await loaded
+  await startPuzzle(p)
+  await addScripts(p, [SCRIPT_FILE])
+  await ready(p)
+  await pickTextAnywhere(p)
 }
 
 /** @param {Page} p */

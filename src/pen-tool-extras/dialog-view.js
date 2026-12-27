@@ -1,5 +1,6 @@
 import { hiddenRowClass, hiddenRowRule } from '../../lib/dialog-rows.js'
 import { colorBlockCss, presetChoices, renderColorBlock } from '../../lib/color-block.js'
+import { sliderReadout } from '../../lib/panel.js'
 import { paletteNoteHtml } from '../../lib/palette.js'
 import { PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
 import { FIELD_INDENT_COLOR, FIELD_INDENT_PX, SWITCH_CLASS } from '../../lib/settings-dialog.js'
@@ -87,7 +88,7 @@ export const DIALOG_CSS = [
   `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
   // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
   // Every slider row has one label column, so the five sliders start at the same x.
-  `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2em; column-gap: 8px; align-items: center; }`,
+  `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2.5em; column-gap: 8px; align-items: center; }`,
   `${EDITOR} .${CLASS_PREFIX}under { margin-left: ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; }`,
   `${EDITOR} .${CLASS_PREFIX}range { width: 100%; min-width: 0; }`,
   `${EDITOR} .${CLASS_PREFIX}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 2px 0 0; }`,
@@ -128,7 +129,7 @@ export function renderEditor (state) {
     return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN}` : ''}">` +
       `<label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ''}>${label}</label>` +
       `<input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range">` +
-      `<output data-readout="${key}">${value}</output></div>`
+      `<output data-readout="${key}">${sliderReadout(range, value)}</output></div>`
   }
   /** @param {string} path */
   const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow).join('')
