@@ -587,9 +587,9 @@ describe('the switch, switched off', { concurrency: false }, () => {
 
   it('after it is switched off, a reload keeps it off; the number beside the size slider follows it before the Save', async () => {
     await useDialog(p, async () => {
-      await p.locator(OPTION).setChecked(false)
       await p.locator(SIZE).fill('300')
       assert.equal(await p.locator(`${DIALOG} output[data-readout="minimapSize"]`).textContent(), '300 px')
+      await p.locator(OPTION).setChecked(false)
     })
     await reloadWith(p, [SCRIPT_FILE])
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
