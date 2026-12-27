@@ -6,6 +6,7 @@ import { createDialog, drawControl, controlValue } from './dialog.js'
 import { createPickMode } from './pick.js'
 import { createSelection } from './selection.js'
 import { nameToolButton } from '../../lib/off-button.js'
+import { boxAround } from '../../lib/box-around.js'
 import { rem, MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { PRESS_LAYER, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { watchPageStyles } from '../../lib/page-style-watch.js'
@@ -37,8 +38,7 @@ export function runPage (guard, { version: scriptVersion }) {
   let darkNow = null
   const isDark = () => (darkNow ??= darkPage())
   const removeLabels = () => {
-    for (const id of [GROUP_ID, NUMBERS_ID]) document.getElementById(id)?.remove()
-    document.getElementById(FRAME_ID)?.remove()
+    for (const id of [GROUP_ID, NUMBERS_ID, FRAME_ID]) document.getElementById(id)?.remove()
     document.querySelector(BOARD_SELECTOR)?.classList.remove(FRAMED_CLASS)
     document.getElementById(STYLE_ID)?.remove()
     // The next draw measures against a board fitted without labels.
@@ -87,7 +87,11 @@ export function runPage (guard, { version: scriptVersion }) {
     const group = labelGroup(svg)
     const numbers = numberGroup(svg)
     // A load in the tab empties the board and fits it with no labels (#2042), so a group with nothing in it is a board fitted around none: the extent drawn last no longer holds.
-    if (group.childElementCount === 0) drawnExtent = undefined
+    if (group.childElementCount === 0) {
+      drawnExtent = undefined
+      const { x, y, width, height } = svg.viewBox.baseVal
+      bareView = { x, y, width, height }
+    }
     const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize)
     // A label in the numbers' group takes that group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
@@ -134,32 +138,49 @@ export function runPage (guard, { version: scriptVersion }) {
     drawFrame(svg, frameHole({ rows, cols }, cellSize, reach))
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
-    fitIfReaching(svg, group)
-    // After the fit, which reads the group's extent: the selection highlight is inside the group too.
+    fitIfReaching(svg, [group, numbers])
+    // After the fit, which reads the groups' extent: the selection highlight and the corner name are inside them too.
     highlight.run(selection.paint)
     pick.run(pickMode.paint)
   }
 
   // SudokuPad adds a background picture once it has fetched it, after the labels are drawn, and its Hide Background Image takes it off or puts it back: either draws the labels again, outside what is there now. A
-  // puzzle load clears the label group too, and its own draw comes later. `draw` names the layer to watch, since a puzzle may choose it.
+  // puzzle load clears the label group too, and its own draw comes later, on the board fitted again: a draw before it would take the old puzzle's box for `bareView`.
   const isPicture = (/** @type {Node} */ node) => node.nodeName === 'image'
   const pictures = new window.MutationObserver(labels.bind((records) => {
-    if (records.some((/** @type {MutationRecord} */ { addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(isPicture)) && document.getElementById(GROUP_ID)?.childElementCount > 0) draw()
+    const changed = records.flatMap((/** @type {MutationRecord} */ { addedNodes, removedNodes }) => [...addedNodes, ...removedNodes]).filter(isPicture)
+    if (changed.length === 0 || !document.getElementById(GROUP_ID)?.childElementCount) return
+    changed.forEach(framePicture)
+    draw()
   }))
+  // SudokuPad makes a picture as big as the board's box is when it asks for it. Shown again after Hide Background Image, that box holds the labels, and the picture would push them out by their own room: it gets the
+  // box without them, as at a puzzle's opening.
+  /** @param {Element} picture */
+  function framePicture (picture) {
+    const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((name) => Number(picture.getAttribute(name)))
+    if (bareView && (x < bareView.x || y < bareView.y || x + width > bareView.x + bareView.width || y + height > bareView.y + bareView.height)) {
+      for (const [name, value] of Object.entries(bareView)) picture.setAttribute(name, String(value))
+    }
+  }
+  // The puzzle may choose the picture's layer.
   function watchForPicture () {
     const layer = document.getElementById(app.puzzle.currentPuzzle?.metadata?.bgimagetarget || 'background')
     if (layer) pictures.observe(layer, { childList: true })
   }
 
+  // The board's box as SudokuPad fitted it with no labels.
+  /** @type {Rect | undefined} */
+  let bareView
   /** @type {Rect | undefined} */
   let drawnExtent
   // A fit triggers no redraw, and a draw that changes nothing asks for none.
   /**
    * @param {SVGSVGElement} svg
-   * @param {SVGGraphicsElement} group
+   * @param {SVGGraphicsElement[]} groups
    */
-  function fitIfReaching (svg, group) {
-    const box = group.getBBox()
+  function fitIfReaching (svg, groups) {
+    // A group with nothing in it (no side has a number to show) has a box at the board's corner, which is no extent.
+    const box = boxAround(groups.filter((group) => group.childElementCount > 0).map((group) => group.getBBox()))
     const extent = { x: rem(box.x), y: rem(box.y), width: rem(box.width), height: rem(box.height) }
     const { changed, refit } = fitDecision(drawnExtent, extent, svg.viewBox.baseVal)
     if (changed) drawnExtent = extent
@@ -381,7 +402,7 @@ export function runPage (guard, { version: scriptVersion }) {
     }, () => DEFAULT_SETTINGS)
     labels.run(() => {
       // Every puzzle load, a change in the tab included, ends with `progressloaded`, after SudokuPad's `clearAllLayers` has emptied the
-      // group (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
+      // groups (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
       app.puzzle.on('progressloaded', labels.bind(draw))
       // A Restart and a Screenshot's Blank Puzzle send `start` and no `progressloaded`. SudokuPad's emoji replacement copies every non-empty `text` of the board at a
       // `start` and puts the copies back by position at the next one, so a label drawn after the digits takes the place of a digit that has gone (SudokuPad's own

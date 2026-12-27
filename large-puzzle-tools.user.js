@@ -1906,11 +1906,12 @@ ${stack}`;
       });
     }
     function boardEdges() {
-      const drawn = (
+      const parts = looked ? [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].map((id) => (
         /** @type {SVGGraphicsElement | null} */
-        (looked ? document.getElementById(GRID_LABELS_GROUP_ID) : boardSvg())?.getBBox()
-      );
-      return drawn?.width ? boxAround([currentFrame(), drawn]) : currentFrame();
+        /** @type {unknown} */
+        document.getElementById(id)
+      )) : [boardSvg()];
+      return boxAround([currentFrame(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;

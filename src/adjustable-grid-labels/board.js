@@ -41,9 +41,9 @@ const STROKED_TAGS = ['rect', 'circle', 'ellipse', 'path', 'polygon', 'polyline'
 const PAINTED_TAGS = [...STROKED_TAGS, 'text']
 const written = (/** @type {Element} */ at, /** @type {string} */ name) => /** @type {SVGElement} */ (at).style.getPropertyValue(name) || at.getAttribute(name)
 const isZero = (/** @type {Element} */ at, /** @type {string} */ name) => Number.parseFloat(written(at, name) ?? '') === 0
-const drawn = (/** @type {Element} */ at, /** @type {string} */ name) => written(at, name) || window.getComputedStyle(at).getPropertyValue(name)
-const shows = (/** @type {Element} */ at, /** @type {'fill' | 'stroke'} */ paint) => drawn(at, paint) !== 'none' && !isTransparent(drawn(at, paint)) && !isZero(at, paint + '-opacity')
-const shownStroke = (/** @type {Element} */ at) => (shows(at, 'stroke') ? Number.parseFloat(drawn(at, 'stroke-width')) || 0 : 0)
+const paintOf = (/** @type {Element} */ at, /** @type {string} */ name) => written(at, name) || window.getComputedStyle(at).getPropertyValue(name)
+const shows = (/** @type {Element} */ at, /** @type {'fill' | 'stroke'} */ paint) => paintOf(at, paint) !== 'none' && !isTransparent(paintOf(at, paint)) && !isZero(at, paint + '-opacity')
+const shownStroke = (/** @type {Element} */ at) => (shows(at, 'stroke') ? Number.parseFloat(paintOf(at, 'stroke-width')) || 0 : 0)
 /**
  * @param {Element} element
  * @param {Element} topmost
@@ -110,7 +110,8 @@ export function drawnBoxes (svg, { rows, cols }, cellSize) {
     const stroked = strokedIn(layer)
     const elements = gap < 0 ? allIn(layer) : stroked.filter((element) => writtenHalf(element) > gap).flatMap((element) => [element, ...allIn(element)])
     const members = membersOf(elements, ', defs, clipPath, mask, pattern, symbol, marker')
-    // A shape further inside than any stroke of the layer reaches moves nothing, seen or not, and its style, which is slow to read, is left alone.
+    // A shape further inside than the widest stroke written in the layer moves nothing, seen or not, and its style, which is slow to read, is left alone. Only the `stroke-width` attribute is looked for: SudokuPad
+    // writes a shape's width as one, and puts it in a style on a text alone, whose stroke does not count.
     const widest = widestHalf(stroked)
     const boxes = (gap < 0 && members.length === 0 ? [layer] : members).flatMap((member) => {
       const bare = boxOf(member)

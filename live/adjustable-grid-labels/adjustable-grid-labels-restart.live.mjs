@@ -28,9 +28,9 @@ describe('Adjustable Grid Labels after SudokuPad starts a puzzle again', { concu
   let context, p, errors
   afterEach(() => closeClean({ context, errors }))
 
-  const openPlain = async () => {
+  const openPlain = async (puzzle = PLAIN) => {
     ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await plantEarlierInstall(page); await installAll(page) } }))
-    await openPuzzleId(p, await puzzleIdFor(p, PLAIN))
+    await openPuzzleId(p, await puzzleIdFor(p, puzzle))
     await p.locator(`#${NUMBERS_ID} text`).first().waitFor({ state: 'attached' })
   }
   const typeDigits = async () => { for (const [row, col, key] of DIGITS) await enter(p, row, col, key) }
@@ -71,9 +71,8 @@ describe('Adjustable Grid Labels after SudokuPad starts a puzzle again', { concu
 
   // #2230: the numbers stay after the puzzle's own pencil marks on the board, so a change in how many there are moves none of the marks.
   it('a Restart after 2 sides, or none, in place of 4 keeps the puzzle\'s own pencil marks', async () => {
-    ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await plantEarlierInstall(page); await installAll(page) } }))
     const cells = PLAIN.cells.map((row, r) => row.map((cell) => (r === 4 ? { ...cell, centremarks: ['2', '5'] } : r === 6 ? { ...cell, pencilMarks: ['7', '8'] } : cell)))
-    await openPuzzleId(p, await puzzleIdFor(p, { ...PLAIN, id: 'labels-marked', cells }))
+    await openPlain({ ...PLAIN, id: 'labels-marked', cells })
     const marks = () => p.evaluate(() => ['pencilmarks', 'candidates'].map((layer) => [...document.querySelectorAll(`#cell-${layer} text`)].map((t) => t.textContent).join('')))
     const want = ['78'.repeat(9), '25'.repeat(9)]
     assert.deepEqual(await settle(marks, want), want, 'as opened')

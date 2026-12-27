@@ -51,13 +51,13 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   ones, which differ by under a unit.
 - **Outside the puzzle's art**: a side's labels (its band included) sit outside everything SudokuPad draws on that side: on the side of
   a pair that is drawn further past, just outside the drawing, with the band between the two and no gap. The script reads the bounding box of each of SudokuPad's layers in the board SVG (`#underlay`,
-  `#overlay`, the arrows, cages and the rest, never the solver's own marks (pen strokes, highlights, errors, pencil marks, candidates, values), UI Tweaks' digit halo layer (copies of the puzzle's texts), its own label group or SudokuPad's hidden `#labels-rowcol`) at every redraw,
+  `#overlay`, the arrows, cages and the rest, never the solver's own marks (pen strokes, highlights, errors, pencil marks, candidates, values), UI Tweaks' digit halo layer (copies of the puzzle's texts), its own groups or SudokuPad's hidden `#labels-rowcol`) at every redraw,
   and each side's whole line moves out together. In a layer that reaches past the grid it reads each shape, and leaves out one the puzzle drew to show nothing (docs/research/adjustable-grid-labels/transparent-shapes.md). A shape's box takes half its stroke's width on every side, which the browser's own box leaves out, so a thick border or line is whole; a text's does not, nor do the grid's own lines, and an arrow's head is not counted (#2230). Opposite sides take the same distance, the larger of the two: left and right the
   further of the drawing's reach past the grid on the left and on the right, top and bottom likewise, whichever sides are switched
   on (Chris, 2026-12-03). A pair where neither side is drawn past keeps its place, and so does a puzzle with nothing drawn outside
   the grid. There is no limit on how far a side moves.
   A puzzle's **background picture** counts too: SudokuPad adds it once it has fetched it, after the labels are drawn, so the script watches its layer and draws again when it arrives, and when SudokuPad's Hide
-  Background Image takes it off. SudokuPad makes the picture as big as the board is without labels, 16 units past the grid, so the labels stand 16 units further out, and the board is about 2% smaller once SudokuPad next fits it (#2230).
+  Background Image takes it off or puts it back. SudokuPad makes the picture as big as the board is without labels, 16 units past the grid, so the labels stand 16 units further out, and the board is about 2% smaller once SudokuPad next fits it. A picture put back by Hide Background Image would be as big as the board with its labels, so the script gives it the box the board had before them (#2230).
 - **Look**: the Size setting is a percent of Penpa's coordinate size (`.ui-grid-coordinate`): 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`; the numerals are tabular. A new install is quiet (#1519, Chris,
   2026-12-05): the top and the left only, 60%, not bold, the numbers `#8a8a8a`, and bands in the page's own white, so there is no band to see. An
@@ -315,7 +315,7 @@ These **features** are each turned off alone (`button`, the bottom-row button an
 - `labels` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.getMinMaxRC`
   and `app.puzzle.on`. A missing one turns the labels off at startup with a skip line and the notice bar, and the style rule never
   goes in, so SudokuPad's own labels show as its setting says. A throw while drawing turns the feature off the same way and removes
-  the group and the rule.
+  the groups and the rule.
 - `saved settings` needs `Framework.getData`. Without it the labels draw with the defaults.
 - `pick`, the numbering rows and their resets, pick mode and the saved picks and labelled ranges, needs `Framework.getData`,
   `Framework.setData`, `Framework.removeData`, `Framework.app.svgRenderer.getElem`,

@@ -1454,10 +1454,10 @@ ${stack}`;
     return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0"><svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`;
   }
   function showButtonSwitch(button, on) {
-    const drawn2 = button.querySelector('[data-role="switch"]');
-    if (!drawn2) return;
-    drawn2.parentElement?.setAttribute("data-on", String(on));
-    drawn2.outerHTML = buttonSwitchHtml(on);
+    const drawn = button.querySelector('[data-role="switch"]');
+    if (!drawn) return;
+    drawn.parentElement?.setAttribute("data-on", String(on));
+    drawn.outerHTML = buttonSwitchHtml(on);
   }
 
   // src/adjustable-grid-labels/ink.js
@@ -1828,9 +1828,9 @@ ${stack}`;
     return touching(r, rows).flatMap((row) => touching(c, cols).map((col) => ({ row, col })));
   }
   function pairedReach(boxes, { rows, cols }, cellSize) {
-    const drawn2 = boxes.filter((box) => box.width > 0 || box.height > 0);
-    if (drawn2.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 };
-    const past = (at, size, length) => Math.max(-Math.min(...drawn2.map((box) => box[at])), Math.max(...drawn2.map((box) => box[at] + box[size])) - length);
+    const drawn = boxes.filter((box) => box.width > 0 || box.height > 0);
+    if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 };
+    const past = (at, size, length) => Math.max(-Math.min(...drawn.map((box) => box[at])), Math.max(...drawn.map((box) => box[at] + box[size])) - length);
     const upDown = past("y", "height", rows * cellSize);
     const across = past("x", "width", cols * cellSize);
     return { top: upDown, bottom: upDown, left: across, right: across };
@@ -1904,9 +1904,9 @@ ${stack}`;
     at.style.getPropertyValue(name) || at.getAttribute(name)
   );
   var isZero = (at, name) => Number.parseFloat(written(at, name) ?? "") === 0;
-  var drawn = (at, name) => written(at, name) || window.getComputedStyle(at).getPropertyValue(name);
-  var shows = (at, paint) => drawn(at, paint) !== "none" && !isTransparent(drawn(at, paint)) && !isZero(at, paint + "-opacity");
-  var shownStroke = (at) => shows(at, "stroke") ? Number.parseFloat(drawn(at, "stroke-width")) || 0 : 0;
+  var paintOf = (at, name) => written(at, name) || window.getComputedStyle(at).getPropertyValue(name);
+  var shows = (at, paint) => paintOf(at, paint) !== "none" && !isTransparent(paintOf(at, paint)) && !isZero(at, paint + "-opacity");
+  var shownStroke = (at) => shows(at, "stroke") ? Number.parseFloat(paintOf(at, "stroke-width")) || 0 : 0;
   function drawnToBeSeen(element, topmost) {
     for (let at = (
       /** @type {Element | null} */
@@ -2700,14 +2700,20 @@ ${stack}`;
     else arrow?.removeAttribute("aria-disabled");
   }
 
+  // lib/box-around.js
+  function boxAround(boxes) {
+    const x = Math.min(...boxes.map((box) => box.x));
+    const y = Math.min(...boxes.map((box) => box.y));
+    return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  }
+
   // src/adjustable-grid-labels/page.js
   function runPage(guard, { version: scriptVersion }) {
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
     const removeLabels = () => {
-      for (const id of [GROUP_ID, NUMBERS_ID]) document.getElementById(id)?.remove();
-      document.getElementById(FRAME_ID)?.remove();
+      for (const id of [GROUP_ID, NUMBERS_ID, FRAME_ID]) document.getElementById(id)?.remove();
       document.querySelector(BOARD_SELECTOR)?.classList.remove(FRAMED_CLASS);
       document.getElementById(STYLE_ID)?.remove();
       drawnExtent = void 0;
@@ -2741,7 +2747,11 @@ ${stack}`;
       watchForPicture();
       const group = labelGroup(svg);
       const numbers = numberGroup(svg);
-      if (group.childElementCount === 0) drawnExtent = void 0;
+      if (group.childElementCount === 0) {
+        drawnExtent = void 0;
+        const { x, y, width, height } = svg.viewBox.baseVal;
+        bareView = { x, y, width, height };
+      }
       const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize);
       const probe = document.createElementNS(SVG_NS, "text");
       numbers.replaceChildren(probe);
@@ -2795,21 +2805,31 @@ ${stack}`;
       drawFrame(svg, frameHole({ rows, cols }, cellSize, reach));
       group.setAttribute(R1C1_ROW_ATTR, r1c1.row);
       group.setAttribute(R1C1_COL_ATTR, r1c1.col);
-      fitIfReaching(svg, group);
+      fitIfReaching(svg, [group, numbers]);
       highlight.run(selection.paint);
       pick.run(pickMode.paint);
     }
     const isPicture = (node) => node.nodeName === "image";
     const pictures = new window.MutationObserver(labels.bind((records) => {
-      if (records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(isPicture)) && document.getElementById(GROUP_ID)?.childElementCount > 0) draw();
+      const changed = records.flatMap(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes]).filter(isPicture);
+      if (changed.length === 0 || !document.getElementById(GROUP_ID)?.childElementCount) return;
+      changed.forEach(framePicture);
+      draw();
     }));
+    function framePicture(picture) {
+      const [x, y, width, height] = ["x", "y", "width", "height"].map((name) => Number(picture.getAttribute(name)));
+      if (bareView && (x < bareView.x || y < bareView.y || x + width > bareView.x + bareView.width || y + height > bareView.y + bareView.height)) {
+        for (const [name, value] of Object.entries(bareView)) picture.setAttribute(name, String(value));
+      }
+    }
     function watchForPicture() {
       const layer = document.getElementById(app.puzzle.currentPuzzle?.metadata?.bgimagetarget || "background");
       if (layer) pictures.observe(layer, { childList: true });
     }
+    let bareView;
     let drawnExtent;
-    function fitIfReaching(svg, group) {
-      const box = group.getBBox();
+    function fitIfReaching(svg, groups) {
+      const box = boxAround(groups.filter((group) => group.childElementCount > 0).map((group) => group.getBBox()));
       const extent = { x: rem(box.x), y: rem(box.y), width: rem(box.width), height: rem(box.height) };
       const { changed, refit } = fitDecision(drawnExtent, extent, svg.viewBox.baseVal);
       if (changed) drawnExtent = extent;

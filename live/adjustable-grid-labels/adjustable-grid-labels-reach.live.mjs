@@ -1,13 +1,13 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { restart } from '../board.mjs'
+import { gridPoint, restart } from '../board.mjs'
 import { openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, DIALOG, LABELS, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, LABELS, MENU, openMenu, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
@@ -153,10 +153,12 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
   })
 
   // #2230: a stroke is drawn half outside its shape's box.
-  const outerEdge = (selector) => p.evaluate((shape) => { const element = document.querySelector(shape); return element.getBBox().y - Number(element.getAttribute('stroke-width')) / 2 }, selector)
+  const outerEdge = (selector) => p.evaluate((shape) => Math.min(...[...document.querySelectorAll(shape)].map((element) => /** @type {SVGGraphicsElement} */ (element).getBBox().y - Number(element.closest('[stroke-width]').getAttribute('stroke-width')) / 2)), selector)
   for (const [name, art, selector] of /** @type {[string, Record<string, unknown>, string][]} */ ([
     ['a circle with a thick border outside the grid', { underlays: [{ center: [-1, 4.5], width: 1, height: 1, rounded: true, borderColor: '#000000', borderSize: 10, backgroundColor: '#ffffff' }] }, '#underlay rect[rx]'],
-    ['a thick line on the grid\'s own edge', { lines: [{ wayPoints: [[0, 1.5], [0, 6.5]], color: '#dd0000', thickness: 12 }] }, '#arrows path[stroke-width="12"]']
+    ['a thick line on the grid\'s own edge', { lines: [{ wayPoints: [[0, 1.5], [0, 6.5]], color: '#dd0000', thickness: 12 }] }, '#arrows path[stroke-width="12"]'],
+    // SudokuPad writes an arrow's width on the group around it. The arrow points off the edge, so its head is inside the grid.
+    ['a thick arrow\'s shaft on the grid\'s own edge', { arrows: [{ wayPoints: [[0, 1.5], [0, 6.5], [2.5, 6.5]], color: '#dd0000', thickness: 12, headLength: 0.3 }] }, '#arrows g[stroke-width="12"] path']
   ])) {
     it(`${name} is whole: the top band starts where its stroke ends`, async () => {
       await openWith('labels-reach-stroke', art)
@@ -168,7 +170,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
   // #2230: SudokuPad fetches a background picture and adds it after the labels are drawn, as big as the board is with no labels.
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==', 'base64')
   for (const target of ['background', 'underlay']) {
-    it(`the labels stand outside a picture in the ${target} layer from the opening, and move in when SudokuPad hides it`, async () => {
+    it(`the labels stand outside a picture in the ${target} layer from the opening, move in when SudokuPad hides it, and stand where they did when it shows it again`, async () => {
       let served
       const asked = new Promise((resolve) => { served = resolve })
       await p.route(/made-up\.test/, async (route) => {
@@ -189,8 +191,32 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
       await p.evaluate(() => Framework.setSetting('hidebgimage', true))
       await picture.waitFor({ state: 'detached' })
       assert.equal(await settle(topBandFoot, flush), flush, 'back against the border')
+      await p.evaluate(() => Framework.setSetting('hidebgimage', false))
+      await picture.waitFor({ state: 'attached' })
+      assert.equal(await settle(topBandFoot, top), top, 'shown again: where the opening put them')
+      assert.equal(Number(await picture.getAttribute('y')), top, 'the picture is as big as it was')
     })
   }
+
+  it('a picture hidden from the opening, or on a puzzle loaded in the tab, comes back no bigger than the board without labels', async () => {
+    await p.route(/made-up\.test/, (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }))
+    const withPicture = (id) => puzzleData({ id, metadata: { title: id, bgimage: `https://made-up.test/${id}.png` } })
+    await p.addInitScript(() => window.localStorage.setItem('svencodes_settings', JSON.stringify({ ...JSON.parse(window.localStorage.getItem('svencodes_settings')), hidebgimage: true })))
+    await openPuzzleId(p, await puzzleIdFor(p, withPicture('labels-reach-hidden')))
+    assert.equal(await settle(topBandFoot, -1.5), -1.5, 'hidden: against the border')
+    const picture = p.locator('#background image')
+    await p.evaluate(() => Framework.setSetting('hidebgimage', false))
+    await picture.waitFor({ state: 'attached' })
+    assert.equal(await settle(topBandFoot, -16), -16, 'shown for the first time')
+    // A puzzle with art far out, loaded in the tab: its board without labels is bigger.
+    const far = { ...withPicture('labels-reach-far'), underlays: [{ center: [-1.5, 4.5], width: 1, height: 1, backgroundColor: '#ff8080' }] }
+    await loadInPlace(p, 'labels-reach-far', { source: await puzzleIdFor(p, far) })
+    await p.evaluate(() => Framework.setSetting('hidebgimage', true))
+    await picture.waitFor({ state: 'detached' })
+    await p.evaluate(() => Framework.setSetting('hidebgimage', false))
+    await picture.waitFor({ state: 'attached' })
+    assert.equal(await settle(topBandFoot, -144), -144, 'after a load in the tab')
+  })
 
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
   // copies are there when the labels are first drawn. The tall box is in place as the page loads, so the copies are made from it.
@@ -259,6 +285,27 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.notDeepEqual(await settle(() => placed(p), before), before, 'the planted art moved labels')
     await loadInPlace(p, 'labels-reach-plain', { source: await puzzleIdFor(p, PLAIN) })
     assert.deepEqual(await settle(() => placed(p), before), before)
+  })
+
+  it('a number wider than its band is not clipped: the board is fitted to the numbers too (#2230)', async () => {
+    await openPuzzleId(p, await puzzleIdFor(p, puzzleData({ id: 'labels-reach-tall', rows: 120, cols: 9, metadata: { title: 'labels reach tall' } })))
+    await openMenu(p)
+    await p.locator(`${MENU} [data-act="pick"]`).click()
+    await p.mouse.click(...await gridPoint(p, [115.5, 3.5]))
+    const longest = () => p.locator(LABELS).evaluateAll((texts) => Math.max(...texts.map((t) => t.textContent.length)))
+    assert.equal(await settle(longest, 4), 4, 'the first rows read -114 and on')
+    await openMenu(p)
+    await p.locator(`${MENU} [data-setting="size"]`).evaluate((/** @type {HTMLInputElement} */ slider) => {
+      slider.value = slider.max
+      for (const type of ['input', 'change']) slider.dispatchEvent(new window.Event(type, { bubbles: true }))
+    })
+    const pastTheBox = () => p.evaluate((selector) => {
+      const { x } = Framework.app.svgRenderer.getElem().viewBox.baseVal
+      const lefts = [...document.querySelectorAll(selector)].map((t) => /** @type {SVGTextElement} */ (t).getBBox().x)
+      const band = Math.min(...[...document.querySelectorAll('#adjustable-grid-labels > rect')].map((r) => Number(r.getAttribute('x'))))
+      return { wide: Math.min(...lefts) < band, past: lefts.filter((left) => left < x).length }
+    }, LABELS)
+    assert.deepEqual(await settle(pastTheBox, { wide: true, past: 0 }), { wide: true, past: 0 })
   })
 
   for (const size of ['20', '100', '120']) {
