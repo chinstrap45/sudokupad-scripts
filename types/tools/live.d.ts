@@ -95,6 +95,7 @@ interface Window {
   __rightPresses: string[]
   __saved: boolean
   __saves: number
+  __sizes: number[]
   __selectCalls: number
   __startShownAtInjection: boolean
   __stockSelect: Function

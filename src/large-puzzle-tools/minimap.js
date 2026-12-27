@@ -247,6 +247,9 @@ export function createMinimap (guard, { options }) {
   /** @param {PointerEvent} event */
   function press (event) {
     if (event.button !== PRIMARY_BUTTON) return
+    // SudokuPad draws a zoom up to a frame or two after `zoomLevel` and `panPos` change: drawn now, so the press reads the board where they put it (#2242).
+    largePuzzle().rawUpdateTransform()
+    moveBox()
     const edges = boardEdges()
     /** @param {PointerEvent} at */
     const centre = (at) => {

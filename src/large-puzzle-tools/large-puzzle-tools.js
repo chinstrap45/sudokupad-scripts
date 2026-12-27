@@ -77,6 +77,7 @@ const FEATURES = {
     label: 'minimap',
     late: true,
     needs: {
+      'Framework.features.largepuzzle.rawUpdateTransform': 'function',
       'Framework.features.largepuzzle.updateTransform': 'function',
       'Framework.getSetting': 'function',
       'Framework.app.svgRenderer.getElem': 'function',

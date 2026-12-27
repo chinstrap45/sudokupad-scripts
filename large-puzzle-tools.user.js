@@ -2082,6 +2082,8 @@ ${stack}`;
     }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;
+      largePuzzle().rawUpdateTransform();
+      moveBox();
       const edges = boardEdges();
       const centre = (at) => {
         const inner = root.getBoundingClientRect();
@@ -2702,6 +2704,7 @@ ${stack}`;
       label: "minimap",
       late: true,
       needs: {
+        "Framework.features.largepuzzle.rawUpdateTransform": "function",
         "Framework.features.largepuzzle.updateTransform": "function",
         "Framework.getSetting": "function",
         "Framework.app.svgRenderer.getElem": "function",

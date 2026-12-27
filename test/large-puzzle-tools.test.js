@@ -20,7 +20,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 // A SudokuPad that keeps its data and settings in plain objects and has the Large Puzzle feature's three methods, each counting its calls.
 function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
   const calls = { setSetting: [], saved: 0, moves: 0, transforms: 0, added: [], checks: 0 }
-  const feature = { zoomLevel: 1, panPos: [0, 0], handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ } }
+  const feature = { zoomLevel: 1, panPos: [0, 0], handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ }, rawUpdateTransform () {} }
   // SudokuPad's Conflict Checker feature, whose `checkConflicts` runs the full check, and the app's two states the replay sets.
   const conflictchecker = { checkConflicts () { calls.checks++ } }
   return {
@@ -170,6 +170,7 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
   /** @type {Array<[string, (r: any) => void, string[]]>} */
   const removals = [
     ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['boardLock', 'minimap']],
+    ['Framework.features.largepuzzle.rawUpdateTransform', (r) => { delete r.Framework.features.largepuzzle.rawUpdateTransform }, ['minimap']],
     ['Framework.getSetting', (r) => { delete r.Framework.getSetting }, ['firstRun', 'quickChecks', 'minimap']],
     ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['markTiles', 'minimap']],
     ['Framework.app.puzzle.rows', (r) => { delete r.Framework.app.puzzle.rows }, ['markTiles']],
