@@ -2,7 +2,6 @@
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { PICTURE_CONTEXT } from '../page.mjs'
 import { useBrowser } from '../session.mjs'
 import { DEFAULT_KEY } from '../../src/logic-masters-list-tools/lists.js'
@@ -33,10 +32,11 @@ const open = []
 
 /** @type {(index: number) => unknown} */
 const answersAtOnce = () => null
-// `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index (null for a 404), to LOGIN for the logged-out answer or to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status; `random` is what Math.random returns; a listen.php answer waits for what `holdAction` returns for the request's index.
+const neverAnswers = () => new Promise(() => {})
+// `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index (null for a 404), to LOGIN for the logged-out answer or to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status; `random` is what Math.random returns; an overview's answer waits for what `holdOverview` returns for the request's index, and a listen.php answer for what `holdAction` returns.
 const LOGIN = 'login'
 const REDIRECT = 'redirect'
-async function session ({ overviews = {}, answers = {}, random = null, holdAction = answersAtOnce, overviewDelay = 0, loggedOut = false } = {}) {
+async function session ({ overviews = {}, answers = {}, random = null, holdAction = answersAtOnce, holdOverview = answersAtOnce, loggedOut = false } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -47,7 +47,7 @@ async function session ({ overviews = {}, answers = {}, random = null, holdActio
     if (url.pathname === `${PORTAL}Suche/erweitert.php`) return html(searchHtml())
     if (url.pathname === `${PORTAL}Statistik/uebersicht.php`) {
       hits.overviews.push(url.pathname + url.search)
-      if (overviewDelay) await sleep(overviewDelay)
+      await holdOverview(hits.overviews.length - 1)
       const entry = overviews[url.pathname + url.search]
       if (entry === LOGIN) return html(loggedOutHtml)
       if (entry === REDIRECT) return html(plainHtml)
@@ -263,7 +263,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a menu first opened while a pick is loading has its lists', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] }, overviewDelay: 2000 })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] }, holdOverview: neverAnswers })
     await main(page).click()
     await openMenu(page)
     assert.deepEqual(await menuLabels(page), ['Observation list'])
@@ -785,7 +785,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a search added during Unobserve all solveds is in the menu at once, and the run goes on', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, holdAction: (index) => index === 0 ? null : new Promise(() => {}) })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, holdAction: (index) => index === 0 ? null : neverAnswers() })
     await visit(page, OBSERVATION_SEARCH)
     page.once('dialog', (dialog) => dialog.accept())
     await unobserveButton(page).click()
@@ -796,7 +796,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a pick from the main button does not freeze the menu: a search added meanwhile is in it', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] }, overviewDelay: 1500 })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] }, holdOverview: neverAnswers })
     await visit(page, SEARCH)
     await main(page).click()
     await main(page).filter({ hasText: 'Random: Observation list' }).waitFor({ state: 'attached' })
@@ -805,7 +805,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a pick from the search button does not freeze the menu either', async () => {
-    const { page } = await session({ overviews: { [SEARCH_OVERVIEW]: [['notsolved', 'A']] }, overviewDelay: 1500 })
+    const { page } = await session({ overviews: { [SEARCH_OVERVIEW]: [['notsolved', 'A']] }, holdOverview: neverAnswers })
     await visit(page, SEARCH)
     await page.click('#lm-list-tools-search')
     await saveSearch(page, 'Mine')

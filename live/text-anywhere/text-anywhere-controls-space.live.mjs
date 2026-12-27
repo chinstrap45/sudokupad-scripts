@@ -212,10 +212,10 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       assert.equal(await hovered(), 0, 'the Digit tool current')
       await p.keyboard.press('t')
       assert.equal(await settle(() => tool(p), 'textanywhere'), 'textanywhere')
-      // The note is drawn again with the pointer still, so the outline comes from the place kept under the Digit tool. Not Ctrl+Z: a held Ctrl switches the tool.
-      await p.evaluate(() => /** @type {any} */ (Framework.app).undo())
+      // The note is drawn again with the pointer still, so the outline comes from the place kept under the Digit tool. Not Ctrl+Z: a held Ctrl switches the tool. Not `app.undo()`: that starts SudokuPad's repeat, which undoes again 0.7 s on unless a press ends it.
+      await p.evaluate(() => Framework.app.act({ type: 'undo' }))
       await p.locator(TEXTS).waitFor({ state: 'detached' })
-      await p.evaluate(() => /** @type {any} */ (Framework.app).redo())
+      await p.evaluate(() => Framework.app.act({ type: 'redo' }))
       await p.locator(TEXTS).waitFor()
       assert.equal(await settle(hovered, 1), 1, 'redrawn after T, the pointer still')
     })
@@ -233,10 +233,10 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
       // Read in one go: a redraw swaps the note's element.
       const left = () => p.evaluate((selector) => Math.round(document.querySelector(selector)?.getBoundingClientRect().x ?? NaN), TEXTS)
       const dragged = await left()
-      await p.evaluate(() => /** @type {any} */ (Framework.app).undo())
+      await p.evaluate(() => Framework.app.act({ type: 'undo' }))
       await settle(async () => await left() !== dragged, true)
       assert.notEqual(await left(), dragged, 'the drag is undone')
-      await p.evaluate(() => /** @type {any} */ (Framework.app).redo())
+      await p.evaluate(() => Framework.app.act({ type: 'redo' }))
       assert.equal(await settle(left, dragged), dragged, 'and done again')
       assert.equal(await hovered(), 0, 'redrawn after T, the pointer still')
       await p.mouse.dblclick(...middleOf(await p.locator(TEXTS).boundingBox()))

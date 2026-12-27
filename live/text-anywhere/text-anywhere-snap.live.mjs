@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { withClockStopped } from '../clock.mjs'
+import { FRAME_PASSED_MS, withClockStopped } from '../clock.mjs'
 import { useBrowser } from '../session.mjs'
 import { cellCentre, finishNote, gridPoint } from '../board.mjs'
 
@@ -20,8 +20,6 @@ const CLEAR_PX = SNAP_PX + 2
 const OUTLINE_ON_GUIDE_PX = 0.25
 // A "nothing happened" wait: a pointer that rests this long would have been pulled by now, were the note near enough a target.
 const NOTHING_HAPPENS_MS = 300
-// Time enough for the page's next animation frame.
-const FRAME_PASSED_MS = 20
 // What an earlier version saved, planted as it wrote it.
 const OLD_STROKE = { kind: 'stroke', color: 2, width: 6, opacity: 100, points: [[100, 100], [300, 200], [500, 100]] }
 const OLD_SHAPE = { kind: 'shape', shape: 'rect', color: 3, width: 4, opacity: 60, box: [64, 320, 256, 448] }

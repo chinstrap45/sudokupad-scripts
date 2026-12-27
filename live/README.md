@@ -99,8 +99,8 @@ Three checks load a script another way, each because no time `live/session.mjs` 
 ## The page's clock
 
 A check that something has not happened yet, or a press that must come, before one of the page's timers runs out goes inside
-`withClockStopped` (`live/clock.mjs`, #2247): the page's timers, animation frames and dates then move only by the check's own `pass(ms)`, so
-a slow machine cannot make the read late. Inside it a helper that waits on the page's frames, as `textAnywhere.frames`, never returns: `pass` a frame's
+`withClockStopped` (`live/clock.mjs`, #2247): the page's dates, animation frames and the timers set inside the check then move only by the check's own `pass(ms)`, so
+a slow machine cannot make the read late. Put the press that starts the timer inside too: a timer already running is not held. Inside it a helper that waits on the page's frames, as `textAnywhere.frames`, never returns: `pass` a frame's
 time instead.
 
 ## Looking at SudokuPad

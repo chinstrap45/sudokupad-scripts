@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash, openWithAllScripts, reloadWithScripts } from './all-scripts.mjs'
 import { finishNote, gridPoint, mouseDrag, pickTool, typeText, withoutUndoMarks } from './board.mjs'
+import { withClockStopped } from './clock.mjs'
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { penDrawnCount, penEntries as allPenEntries } from './pen.mjs'
 import { settle } from './settle.mjs'
@@ -30,12 +31,14 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   const rowLine = (row) => mouseDrag(p, [[row + 0.5, 1.5], [row + 0.5, 4.5]])
   const penEntries = async (/** @type {import('playwright').Page} */ page) => withoutUndoMarks(await allPenEntries(page), textAnywhere.UNDO_MARK_PEN)
   const penBoxes = () => p.evaluate((pen) => [...document.querySelectorAll('#cell-pen .cell-pen')].filter((g) => !g.classList.contains(`pen-${pen}`)).map((g) => Object.values(g.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10) / 10)), textAnywhere.UNDO_MARK_PEN)
-  // Two steps, about 1.3 px a ms, past Text Anywhere's SNAP_MAX_SPEED: a pull to a grid line depends on the board's size and would keep the note from coming back.
+  // The page's clock stands still, so the drag is past Text Anywhere's SNAP_MAX_SPEED: a pull to a grid line depends on the board's size and would keep the note from coming back.
   const dragBetween = async (/** @type {number[]} */ [x0, y0], /** @type {number[]} */ [x1, y1]) => {
     await p.mouse.move(x0, y0)
-    await p.mouse.down()
-    await p.mouse.move(x1, y1, { steps: 2 })
-    await p.mouse.up()
+    await withClockStopped(p, async () => {
+      await p.mouse.down()
+      await p.mouse.move(x1, y1, { steps: 2 })
+      await p.mouse.up()
+    })
     await textAnywhere.frames(p)
   }
   const offGrid = () => p.evaluate((selector) => {

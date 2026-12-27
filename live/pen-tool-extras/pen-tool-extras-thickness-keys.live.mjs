@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import * as extras from './pen-tool-extras-fixtures.mjs'
-import { HELD_REPEAT_MS } from '../../lib/panel.js'
+import { HELD_REPEAT_MS, HELD_TICK_MS } from '../../lib/panel.js'
 import { withClockStopped } from '../clock.mjs'
 import { setInputValue } from '../input.mjs'
 import { readUntil } from '../settle.mjs'
@@ -49,13 +49,14 @@ describe('Pen Tool Extras\' + and - keys step Thickness', { concurrency: false }
       await p.keyboard.down('Minus')
       await pass(HELD_REPEAT_MS - 1)
       assert.equal(await slider(), 12 - RANGE.step, 'one step until the pause is over')
+      await pass(1 + HELD_TICK_MS)
+      const stopped = 12 - 3 * RANGE.step
+      assert.equal(await slider(), stopped, 'a step at the end of the pause and one a tick later')
+      await p.keyboard.up('Minus')
+      assert.equal(await saved(), stopped)
+      await pass(HELD_REPEAT_MS) // a let-go key leaves the slider where it was
+      assert.equal(await slider(), stopped)
     })
-    await readUntil(slider, (v) => v <= 12 - 3 * RANGE.step)
-    await p.keyboard.up('Minus')
-    const stopped = await slider()
-    assert.equal(await saved(), stopped)
-    await p.waitForTimeout(300) // nothing happened: a let-go key leaves the slider where it was
-    assert.equal(await slider(), stopped)
   })
 
   it('pressing the other key while one is held takes the hold over: the slider ramps the new way, and the release of the new key stops it', async () => {
