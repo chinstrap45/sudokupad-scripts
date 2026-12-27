@@ -1,13 +1,11 @@
 // What a run of the large puzzle timing does not pass, and what each row keeps to say why. Pure, and Node's own modules only: it also runs beside the browser.
 
-// Opening the made-up board freezes the page for up to 1.7 s by SudokuPad's own work, with all scripts too (2026-12-27), so a lower limit would name every run.
+// Opening the made-up board froze the visible Chrome for 1.4 to 1.7 s with all scripts (2026-12-27), so a lower limit would name every run. Headless on a loaded machine it can pass 2 s.
 export const FREEZE_LIMIT_MS = 2000
 // Two times are apart when one is over this many times the other and over this much longer: under it, the machine's own noise.
 const APART_TIMES = 2
 const APART_MS = 2000
 const EXTRA_ROUNDS = 3
-// How many openings must agree before one that is apart counts as a stray.
-const AGREEING = 3
 const KEPT_FREEZES = 3
 const KEPT_FUNCTIONS = 10
 
@@ -57,7 +55,7 @@ export function watchedOf ({ freezes, parts, profile, stoppedAt }, playable) {
   const busy = (/** @type {number} */ from, /** @type {number} */ to) => busyOf(profile, stoppedAt - start, from, to)
   return {
     freezes: all.slice(0, KEPT_FREEZES),
-    longest: [...new Set(parts.map(({ name }) => name))].flatMap((name) => all.find(({ part }) => part === name) ?? [])
+    longest: parts.flatMap(({ name }) => all.find(({ part }) => part === name) ?? [])
       .map((freeze) => profile && freeze.ms > FREEZE_LIMIT_MS ? { ...freeze, busy: busy(freeze.at, freeze.at + freeze.ms) } : freeze),
     ...(profile ? { busy: busy(0, playable ?? stoppedAt - start) } : {})
   }
@@ -66,27 +64,26 @@ export function watchedOf ({ freezes, parts, profile, stoppedAt }, playable) {
 /** @param {number[]} times */
 const apart = (times) => Math.max(...times) > APART_TIMES * Math.min(...times) && Math.max(...times) - Math.min(...times) > APART_MS
 
-// The freezes over the limit in a set with scripts. The set with no scripts has one too when its own in the same part is over the limit and the two are not apart:
-// without Large Puzzle Tools the opening freezes for minutes, by some 20 s more or less each time.
+// The freezes over the limit in a set with scripts. The set with no scripts has one too when its own in the same part is over the limit and the two are not apart, whichever is longer:
+// its opening freezes for minutes, which says nothing about a freeze of 47 s in a set that opens in 3.
 /** @param {Row[]} rows */
 export function freezesOver (rows) {
   /** @param {string} stage @param {string} name */
   const withNone = (stage, name) => Math.max(0, ...rows.filter((row) => row.set === 'none' && row.stage === stage).flatMap((row) => (row.longest ?? []).filter(({ part }) => part === name).map(({ ms }) => ms)))
   return rows.filter(({ set }) => set !== 'none').flatMap((row) => (row.longest ?? []).filter(({ part, ms }) => {
     const none = withNone(row.stage, part)
-    return ms > FREEZE_LIMIT_MS && !(none > FREEZE_LIMIT_MS && (ms <= none || !apart([none, ms])))
+    return ms > FREEZE_LIMIT_MS && !(none > FREEZE_LIMIT_MS && !apart([none, ms]))
   }).map((freeze) => ({ row, freeze })))
 }
 
 /** @param {Pick<Run, 'stage' | 'set' | 'compared'>} run */
 const seriesOf = ({ stage, set, compared = false }) => [stage, set, compared].join()
 
-// Each series of rounds (one stage, set and checkout) whose openings disagree. Extra rounds settle it when they leave one opening alone against three or more that agree.
+// Each series of rounds (one stage, set and checkout) whose openings disagree. Extra rounds never settle it: they show how often it is slow, and an opening that is slow only now and then is a fault too.
 /** @param {Row[]} rows @returns {Row[][]} */
 export const disagreeing = (rows) => Object.values(Object.groupBy(rows, seriesOf)).filter((series) => {
   const openings = series.flatMap(({ playable }) => playable ?? [])
-  const settled = series.some(({ extra }) => extra) && openings.length > AGREEING && openings.some((_, i) => !apart(openings.toSpliced(i, 1)))
-  return openings.length > 1 && apart(openings) && !settled
+  return openings.length > 1 && apart(openings)
 })
 
 // One more round for each series that disagrees and has extra rounds left. With no scripts an opening takes over 5 minutes, so that set gets none.

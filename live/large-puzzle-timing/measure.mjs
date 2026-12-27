@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { sleep, startChrome } from './chrome.mjs'
+import { FREEZE_BINDING, sleep, startChrome } from './chrome.mjs'
 import { extraRuns, watchedOf } from './limits.mjs'
 import { playStage, preparePage } from './progress.mjs'
 import { emptyCells, timeSteps } from './steps.mjs'
@@ -21,7 +21,7 @@ import { emptyCells, timeSteps } from './steps.mjs'
  */
 
 const FOLDER = import.meta.dirname
-// A set of scripts that takes longer than this is hung: the slowest that ended took 8 minutes.
+// A set of scripts that takes longer than this is hung: the slowest that ended took about 10 minutes.
 const GIVE_UP_MINUTES = 45
 const HALF_SOLVED_MARKS = 1500
 // After the opening or a change of tab, so what the scripts still do for it is not counted to what comes next.
@@ -61,7 +61,7 @@ const startScreen = (tab) => tab.run((source) => {
 /** @param {Tab} tab @param {string[]} files @param {Saved} saved @param {() => void} [onNavigate] */
 async function openPuzzle (tab, files, saved, onNavigate) {
   if (plan.answers) await tab.answer('*/api/puzzle/*', plan.answers)
-  await tab.atStart(`(${preparePage})(${JSON.stringify(saved)})`)
+  await tab.atStart(`(${preparePage})(${JSON.stringify({ ...saved, freezeBinding: FREEZE_BINDING })})`)
   for (const file of files) await tab.atStart(plan.scripts[file])
   onNavigate?.()
   await tab.goto(plan.url)
@@ -119,25 +119,28 @@ const seed = (stage) => inTab(async (tab) => {
   return { ...saved, store: { ...saved.store, ...plan.settings } }
 })
 
+/** @param {Tab} tab @param {() => boolean} holds run in the page @param {number} limitMs @param {string} otherwise */
+async function until (tab, holds, limitMs, otherwise) {
+  for (const start = Date.now(); !await tab.run(holds); await sleep(50)) {
+    if (Date.now() - start > limitMs) throw new Error(`${otherwise} in ${limitMs / 1000} s`)
+  }
+}
+
 // One press on an empty cell, waited for until the board shows it selected two frames later: a page that shows its board may still not take a press.
 /** @param {Tab} tab */
 async function pressBoard (tab) {
   const [cell] = await tab.run(emptyCells, 1)
   if (!cell) throw new Error('no empty cell in sight to press')
   await tab.click(cell.x, cell.y)
-  for (const start = Date.now(); !await tab.run(() => Framework.app.puzzle.selectedCells.length > 0); await sleep(50)) {
-    if (Date.now() - start > PRESS_ANSWER_MS) throw new Error(`the board did not answer a press in ${PRESS_ANSWER_MS / 1000} s`)
-  }
-  await tab.run(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve(true)))))
+  await until(tab, () => Framework.app.puzzle.selectedCells.length > 0, PRESS_ANSWER_MS, 'the board did not answer a press')
+  await tab.run(() => window.__twoFrames())
 }
 
 // What a script does when its tab is hidden, and when it is shown again.
 /** @param {Tab} tab */
 async function hideOnce (tab) {
   await tab.hidden(async () => {
-    for (const start = Date.now(); await tab.run(() => document.visibilityState) !== 'hidden'; await sleep(50)) {
-      if (Date.now() - start > HIDE_MS) throw new Error('the tab did not hide behind another one')
-    }
+    await until(tab, () => document.hidden, HIDE_MS, 'the tab did not hide behind another one')
     await sleep(HIDDEN_MS)
   })
   await sleep(SETTLE_MS)
@@ -173,12 +176,12 @@ const measure = ({ files, extra }, saved, row, watched) => inTab(async (tab) => 
     await hideOnce(tab)
     if (!plan.openOnly) await timeSteps(tab, row.waits, enter)
   } finally {
-    // Also after a failed step, which a freeze may have caused. The last beat tells of a freeze still going on.
+    // Also after a failed step, which a freeze may have caused, and whose own message then stands. The last beat tells of a freeze still going on.
     try {
       await tab.run(() => window.__beat())
       watched.stoppedAt = Date.now()
       watched.profile = await tab.stopProfile()
-    } catch (error) { row.errors.push(`no profile: ${error.message}`) }
+    } catch (error) { row.failed = `not watched to its end: ${error.message}` }
   }
 })
 

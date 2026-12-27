@@ -13,11 +13,11 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const FLAGS = ['--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-sync',
   '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=CalculateNativeWinOcclusion',
   '--window-position=0,0', '--window-size=2048,1112']
-// What a script logs when it turns a feature off (lib/sudokupad.js). Such a script does less, so its times are not its own.
-// The function of the page that hands over a freeze (progress.mjs).
-const FREEZE_BINDING = '__froze'
+// The function of the page that hands over a freeze.
+export const FREEZE_BINDING = '__froze'
 // How often the page's functions are sampled, in microseconds: fine enough for a freeze of 2 s, and light over the minutes a set takes.
 const SAMPLE_US = 5000
+// What a script logs when it turns a feature off (lib/sudokupad.js). Such a script does less, so its times are not its own.
 const SKIP_LINE = / skipped because SudokuPad (?:has no|changed)/
 
 /** @param {string} profile */

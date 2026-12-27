@@ -1,19 +1,19 @@
 // `node live/large-puzzle-timing/run.mjs --screen-is-free` times SudokuPad on a very large puzzle with four sets of this checkout's scripts, in a visible Chrome on Windows, and
 // prints a Markdown table and what does not pass. When to run it and how to read it: docs/agents/large-puzzle-timing.md. A measurement tool, not a check: `npm test` runs only its pure parts.
 import { execFileSync, spawn } from 'node:child_process'
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { cacheHome, START } from '../cache.mjs'
-import { COMBINED_SCRIPTS, HANDOVERS, OTHER_SITE_SCRIPTS } from '../../script-registry.js'
+import { scriptFiles } from '../../script-registry.js'
 import { WELCOME_BAR_KEYS } from '../page.mjs'
 import { SCRIPT_FILES, scriptSource, withGmStorage } from '../session.mjs'
 import { madeUpBoard } from './board.mjs'
 import { labelOf, optionsFrom, runsFor, SETS, STAGES, USAGE } from './options.mjs'
-import { leftOut, problemsOf, summaryOf } from './summary.mjs'
+import { comparedNotes, leftOut, problemsOf, summaryOf } from './summary.mjs'
 
 /** @typedef {import('./options.mjs').Options} Options */
 
@@ -42,11 +42,9 @@ function pageSource (file, source) {
   return `if (window.top === window && window.location.hostname === 'sudokupad.app') {\n${run}\n}`
 }
 
-const NOT_TIMED = [...COMBINED_SCRIPTS, ...OTHER_SITE_SCRIPTS, ...Object.keys(HANDOVERS)]
-// The folder's own list, not this checkout's: an older one has fewer scripts.
 /** @param {string} folder */
 function comparedFiles (folder) {
-  const files = readdirSync(folder).filter((file) => file.endsWith('.user.js') && !NOT_TIMED.includes(file)).sort()
+  const files = scriptFiles(folder)
   if (files.length === 0) throw new Error(`--compare: ${folder} holds no *.user.js of a SudokuPad script`)
   return files
 }
@@ -148,7 +146,7 @@ async function main (options) {
   const missing = leftOut(plan.runs, rows)
   const problems = problemsOf(rows)
   if (rows.length === 0) console.error('nothing was timed')
-  else console.log([summaryOf(rows), ...missing, ...(problems.length > 0 ? ['### Not passed: find the cause', '', ...problems, ''] : []), `The rows: ${kept}`].join('\n'))
+  else console.log([summaryOf(rows), ...missing, ...(options.compare === undefined ? [] : comparedNotes(SCRIPT_FILES, comparedFiles(options.compare))), ...(problems.length > 0 ? ['### Not passed: find the cause', '', ...problems, ''] : []), `The rows: ${kept}`].join('\n'))
   if (missing.length > 0 || problems.length > 0 || rows.some((row) => row.failed)) process.exitCode = 1
 }
 

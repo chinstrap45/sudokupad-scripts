@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { madeUpBoard } from './board.mjs'
 import { busyOf, disagreeing, extraRuns, freezesOver, watchedOf } from './limits.mjs'
 import { optionsFrom, runsFor, SETS } from './options.mjs'
-import { leftOut, problemsOf, summaryOf } from './summary.mjs'
+import { comparedNotes, leftOut, problemsOf, summaryOf } from './summary.mjs'
 
 describe('optionsFrom', () => {
   it('starts only when told the screen is free or to run headless, and never on both', () => {
@@ -92,7 +92,7 @@ describe('watchedOf', () => {
   })
 })
 
-// One sample every 100 ms from 0 to 1000, each of the function named in turn.
+// One sample every 100 ms, each of the function named in turn.
 const profileOf = (names) => ({
   startTime: 5e6,
   endTime: 5e6 + names.length * 1e5,
@@ -147,15 +147,18 @@ describe('freezesOver', () => {
     assert.deepEqual(over(row('none', 0), row('all', 0, frozen(2000)), row('all', 1, frozen(2001))), ['all 1 quiet wait 2001'])
   })
 
-  it('leaves out a freeze the set with no scripts has too, in any round of the stage', () => {
-    assert.deepEqual(over(row('none', 0), row('none', 1, frozen(300000, 'opening')), row('all', 0, frozen(200000, 'opening'))), [])
+  it('leaves out a freeze about as long as one the set with no scripts has in the same part, in any round of the stage', () => {
+    assert.deepEqual(over(row('none', 0), row('none', 1, frozen(149000, 'opening')), row('all', 0, frozen(140000, 'opening')), row('all', 1, frozen(167300, 'opening'))), [])
   })
 
-  it('keeps one over twice as long as with no scripts, or in another part, or in another stage', () => {
+  it('keeps one far shorter or longer than with no scripts', () => {
+    assert.deepEqual(over(row('none', 0, frozen(149000)), row('all', 0, frozen(47000))), ['all 0 quiet wait 47000'])
     assert.deepEqual(over(row('none', 0, frozen(3000)), row('all', 0, frozen(6001))), ['all 0 quiet wait 6001'])
-    assert.deepEqual(over(row('none', 0, frozen(149000)), row('all', 0, frozen(167300))), [])
-    assert.deepEqual(over(row('none', 0, frozen(9000, 'opening')), row('all', 0, frozen(5000))), ['all 0 quiet wait 5000'])
-    assert.deepEqual(over(row('none', 0, { stage: 'nearly-finished', ...frozen(9000) }), row('all', 0, frozen(5000))), ['all 0 quiet wait 5000'])
+  })
+
+  it('keeps one that the set with no scripts has only in another part or another stage', () => {
+    assert.deepEqual(over(row('none', 0, frozen(5000, 'opening')), row('all', 0, frozen(5000))), ['all 0 quiet wait 5000'])
+    assert.deepEqual(over(row('none', 0, { stage: 'nearly-finished', ...frozen(5000) }), row('all', 0, frozen(5000))), ['all 0 quiet wait 5000'])
   })
 
   it('does not excuse a freeze by one under the limit', () => {
@@ -180,14 +183,9 @@ describe('disagreeing', () => {
     assert.equal(says([2000, 4000]), false)
   })
 
-  it('settles in the extra rounds once three rounds agree and one alone is apart', () => {
-    assert.equal(says([3000, 47000], [3100]), true)
-    assert.equal(says([3000, 47000], [3100, 3200]), false)
-    assert.equal(says([3000, 47000], [3100, 20000, 3000]), true)
-  })
-
-  it('does not let first rounds settle themselves', () => {
-    assert.equal(says([3000, 47000, 3100, 3200]), true)
+  it('is not settled by extra rounds that agree with either one', () => {
+    assert.equal(says([3000, 47000], [3100, 3200, 3000]), true)
+    assert.equal(says([3000, 47000], [46000, 45000, 47000]), true)
   })
 
   it('keeps stages, sets and checkouts apart', () => {
@@ -203,8 +201,8 @@ describe('extraRuns', () => {
     assert.deepEqual(extraRuns(runs, openings('all', [3000, 47000])), [{ stage: 'half', round: 2, set: 'all', files: ['all'], extra: true }])
   })
 
-  it('stops when the rounds agree, and after three', () => {
-    assert.deepEqual(extraRuns(runs, openings('all', [3000, 47000], [3100, 3000])), [])
+  it('times none when the rounds agree, and stops after three', () => {
+    assert.deepEqual(extraRuns(runs, openings('all', [3000, 3100])), [])
     assert.equal(extraRuns(runs, openings('all', [3000, 47000], [3100, 20000])).length, 1)
     assert.deepEqual(extraRuns(runs, openings('all', [3000, 47000], [3100, 20000, 30000])), [])
   })
@@ -240,7 +238,7 @@ describe('summaryOf', () => {
       row('none', 1, { opening: 95163, waits: { 'whole mark': [60, 70, 400] } }),
       row('none', 0, { opening: 84498, waits: { 'whole mark': [50, 60, 40, 70] } })
     ])
-    assert.equal(lineOf(text, 'opening, until Start'), '| opening, until Start could be pressed, s | 84.5 / 95.2 |')
+    assert.equal(lineOf(text, 'opening, until Start'), '| opening, until Start could be pressed and the marks were in, s | 84.5 / 95.2 |')
     assert.equal(lineOf(text, 'mark, whole board'), '| mark, whole board, ms | 55 / 70 |')
   })
 
@@ -252,7 +250,7 @@ describe('summaryOf', () => {
 
   it('keeps what a failed run did time, marks the rest as not timed and says why', () => {
     const text = summaryOf([row('none', 0, { opening: 1000 }), row('all', 0, { opening: 2000, waits: { 'whole select': [5] } }), row('all', 1, { failed: 'given up after 45 minutes' })])
-    assert.equal(lineOf(text, 'opening, until Start'), '| opening, until Start could be pressed, s | 1.0 / – | 2.0 / – |')
+    assert.equal(lineOf(text, 'opening, until Start'), '| opening, until Start could be pressed and the marks were in, s | 1.0 / – | 2.0 / – |')
     assert.equal(lineOf(text, 'select, whole board'), '| select, whole board, ms | – / – | 5 / – |')
     assert.match(text, /^- All, round 2, failed: given up after 45 minutes$/m)
   })
@@ -269,10 +267,14 @@ describe('summaryOf', () => {
     assert.equal(lineOf(text, 'longest freeze'), '| longest freeze, s | 65.9 at 60.9 |')
   })
 
+  it('tells a page that never froze from one that was not watched', () => {
+    assert.equal(lineOf(summaryOf([row('all', 0, { freezes: [] }), row('all', 1, { failed: 'x' })]), 'longest freeze'), '| longest freeze, s | none / – |')
+  })
+
   it('gives a compared checkout its own column', () => {
     const text = summaryOf([row('all', 0, { opening: 2000, compared: true }), row('all', 0, { opening: 1000 })])
     assert.equal(lineOf(text, 'Step'), '| Step | All | All, compared |')
-    assert.equal(lineOf(text, 'opening, until Start'), '| opening, until Start could be pressed, s | 1.0 | 2.0 |')
+    assert.equal(lineOf(text, 'opening, until Start'), '| opening, until Start could be pressed and the marks were in, s | 1.0 | 2.0 |')
   })
 
   it('shows an extra round in the opening of its own set and nowhere else', () => {
@@ -299,6 +301,13 @@ describe('summaryOf', () => {
   it('has a table for each stage timed, the emptier board first', () => {
     const text = summaryOf([row('none', 0, { stage: 'nearly-finished', digits: 2430 }), row('none', 0)])
     assert.deepEqual(text.match(/^### .*$/gm), ['### Half solved: 5103 cells, 1500 marked, 0 digits', '### Nearly finished: 5103 cells, 1500 marked, 2430 digits'])
+  })
+})
+
+describe('comparedNotes', () => {
+  it('names each script only one of the two checkouts has', () => {
+    assert.deepEqual(comparedNotes(['a', 'b'], ['b', 'c']), ['- The compared sets ran without: a', '- The compared sets ran also with: c'])
+    assert.deepEqual(comparedNotes(['a'], ['a']), [])
   })
 })
 

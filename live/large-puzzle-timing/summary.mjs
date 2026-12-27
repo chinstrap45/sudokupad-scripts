@@ -43,8 +43,8 @@ function table (rows) {
     line(['Step', ...columns.map(labelOf)]),
     line(['---', ...columns.map(() => '---')]),
     tableLine('opening, until the player can play, s', (row) => row.playable, seconds, true),
-    tableLine('opening, until Start could be pressed, s', (row) => row.opening, seconds, true),
-    tableLine('longest freeze, s', (row) => row.freezes?.[0], ({ ms, at }) => `${seconds(ms)} at ${seconds(at)}`, true),
+    tableLine('opening, until Start could be pressed and the marks were in, s', (row) => row.opening, seconds, true),
+    tableLine('longest freeze, s', (row) => row.freezes && (row.freezes[0] ?? { ms: 0, at: 0 }), ({ ms, at }) => ms === 0 ? 'none' : `${seconds(ms)} at ${seconds(at)}`, true),
     ...LINES.filter(({ step }) => rows.some((row) => row.waits[step])).map(({ label, step, of }) => tableLine(`${label}, ms`, (row) => row.waits[step] && of(row.waits[step]), (ms) => String(Math.round(ms))))
   ]
 }
@@ -63,6 +63,13 @@ export const problemsOf = (rows) => [
     return `- ${STAGES[slowest.stage]}, ${labelOf(slowest)}: openings disagree, ${timed.map(({ playable }) => seconds(playable)).join(' / ')} s.${slowest.busy ? ` The slowest, round ${slowest.round + 1}, was busy with: ${busyText(slowest.busy)}` : ''}`
   })
 ]
+
+// What the --compare folder holds more or less than this checkout: its sets keep their names, so a script it lacks would read as a slow or a fast one.
+/** @param {string[]} files @param {string[]} compared */
+export const comparedNotes = (files, compared) => [
+  { found: files.filter((file) => !compared.includes(file)), text: 'without' },
+  { found: compared.filter((file) => !files.includes(file)), text: 'also with' }
+].filter(({ found }) => found.length > 0).map(({ found, text }) => `- The compared sets ran ${text}: ${found.join(', ')}`)
 
 // The measurements a stop left out, one line each.
 /** @param {import('./options.mjs').Run[]} runs @param {Row[]} rows */
