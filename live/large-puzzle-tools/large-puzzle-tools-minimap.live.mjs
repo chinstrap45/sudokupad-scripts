@@ -351,7 +351,7 @@ for (const [title, saved] of /** @type {[string, Record<string, string>][]} */ (
       await countDraws(p)
       await selectCell(p, 6, 6)
       assert.equal(await p.locator('#adjustable-grid-labels .adjustable-grid-labels-band').count() > 0, true, 'the labels show a highlight')
-      assert.equal(await p.locator('#adjustable-grid-labels .adjustable-grid-labels-name').count(), 'AdjustableGridLabels_nameSelected' in saved ? 1 : 0)
+      assert.equal(await p.locator('#adjustable-grid-labels-numbers .adjustable-grid-labels-name').count(), 'AdjustableGridLabels_nameSelected' in saved ? 1 : 0)
       await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
       assert.equal((await draws(p)).calls, 0)
     })
@@ -881,7 +881,7 @@ it('a press at the map\'s corner keeps Adjustable Grid Labels\' row and column l
     await zoomToMap(p)
     await pictureDrawn(p)
     await pressCorner(p, [0, 0])
-    assert.equal(await settle(() => textsInRoom(p, '#adjustable-grid-labels text'), true), true)
+    assert.equal(await settle(() => textsInRoom(p, '#adjustable-grid-labels-numbers text'), true), true)
   } finally {
     await context.close()
   }

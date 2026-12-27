@@ -6,7 +6,7 @@ import { rem } from '../../lib/basics.js'
 import { DIALOG_BUTTON_FACE, dialogShellCss } from '../../lib/settings-dialog.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
-import { SCRIPT_NAME, CLASS_PREFIX, GROUP_ID, SUDOKUPAD_LABELS_ID } from './names.js'
+import { SCRIPT_NAME, CLASS_PREFIX, GROUP_ID, NUMBERS_ID, SUDOKUPAD_LABELS_ID } from './names.js'
 import { PENPA_LABEL_REM, SIZE_RANGE, DEFAULT_SIZE, QUIET_COLOR, QUIET_GRAY, SIDE_CHOICES, FRAME_CHOICES } from './saved.js'
 
 // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, as SudokuPad's labels compute to, when that color is chosen.
@@ -65,7 +65,7 @@ export const buildCss = (settings, darkPageOn = false) => {
   const { size, color, bold, band } = settings
   const onDarkFrame = darkFrame(settings, darkPageOn)
   return [
-    `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${savedHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
+    `#${NUMBERS_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${savedHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
     `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
@@ -158,6 +158,8 @@ export const iconHtml = () => {
     arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1') + '</div>'
 }
 
+// On a dialog row whose setting has no effect for now.
+export const ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 // The shared dialog's footer buttons (lib/settings-dialog.js), whose rules the Color row's button takes, so a restyle of the footer reaches them.
 const FOOTER_BUTTON = `.dialog:has(#${DIALOG_ID}) .dialog-options button`
@@ -171,6 +173,7 @@ export const DIALOG_CSS = [
   `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 2px 0; }`,
   `#${DIALOG_ID} .${ROW_CLASS} { display: flex; align-items: center; gap: 18px; margin: 2px 0; }`,
   `#${DIALOG_ID} .${ROW_CLASS} + small { margin: -2px 0 4px; }`,
+  `#${DIALOG_ID} .${ROW_HIDDEN}, #${DIALOG_ID} .${ROW_HIDDEN} + small { visibility: hidden; }`,
   // One width for the rows' names, so the slider and the color input start in one column.
   `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 11em; }`,
   `#${DIALOG_ID} .${ROW_CLASS} input[type=range] { flex: none; width: 180px; }`,

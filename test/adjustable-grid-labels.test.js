@@ -150,7 +150,7 @@ test('frameHole: the grid and the art drawn past it, on every side, whether or n
 })
 
 test('buildCss: the label numbers take no stroke, whatever SudokuPad\'s rule for board text says, on a light page and a Dark Page', () => {
-  for (const dark of [false, true]) assert.match(buildCss(DEFAULT_SETTINGS, dark), /#adjustable-grid-labels text \{[^}]*stroke: none !important; stroke-width: 0 !important; paint-order: normal !important;/)
+  for (const dark of [false, true]) assert.match(buildCss(DEFAULT_SETTINGS, dark), /#adjustable-grid-labels-numbers text \{[^}]*stroke: none !important; stroke-width: 0 !important; paint-order: normal !important;/)
 })
 
 test('buildCss: on a new install the band is the page\'s white and the numbers gray, or Dark Page\'s own page color and white on a Dark Page; a chosen color wins on both', () => {
@@ -552,7 +552,7 @@ function withDomPoint (work) {
 
 test('drawnBoxes: a child with no screen matrix adds no box, and one with a matrix adds its own', () => {
   withDomPoint(() => {
-    const child = (id, ctm) => ({ id, getBBox: () => ({ x: 0, y: 0, width: 10, height: 20 }), getScreenCTM: () => ctm })
+    const child = (id, ctm) => ({ id, getBBox: () => ({ x: 0, y: 0, width: 10, height: 20 }), getScreenCTM: () => ctm, querySelectorAll: () => [] })
     const svg = (children) => ({ children, getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
     assert.deepEqual(drawnBoxes(svg([child('a', null)]), { rows: 9, cols: 9 }, 64), [])
     assert.deepEqual(drawnBoxes(svg([child('a', null), child('b', {})]), { rows: 9, cols: 9 }, 64), [{ x: 0, y: 0, width: 10, height: 20 }])
@@ -561,7 +561,7 @@ test('drawnBoxes: a child with no screen matrix adds no box, and one with a matr
 
 test('drawnBoxes: in the givens layer a text counts only when its middle is past the grid, and a group, a tspan or an element with no getBBox adds nothing of its own (#2078)', () => {
   withDomPoint(() => {
-    const member = (tagName, box, { inText = false, noBox = false } = {}) => ({ tagName, parentElement: { closest: () => inText ? {} : null }, getBBox: noBox ? undefined : () => box, getScreenCTM: () => ({}) })
+    const member = (tagName, box, { inText = false, noBox = false } = {}) => ({ tagName, ...writtenOn(), parentElement: { closest: () => inText ? {} : null }, getBBox: noBox ? undefined : () => box, getScreenCTM: () => ({}) })
     const inside = { x: 20, y: -2, width: 24, height: 40 } // the top row's given: a box past the edge, the middle inside
     const outside = { x: 20, y: -60, width: 24, height: 40 }
     const layer = { id: 'cell-givens', getBBox: () => ({ x: 0, y: -60, width: 100, height: 100 }), getScreenCTM: () => ({}), querySelectorAll: () => [member('g', inside), member('text', inside), member('tspan', inside, { inText: true }), member('title', inside, { noBox: true }), member('text', outside)] }
@@ -570,6 +570,7 @@ test('drawnBoxes: in the givens layer a text counts only when its middle is past
   })
 })
 
+const grown = ({ x, y, width, height }, half) => ({ x: x - half, y: y - half, width: width + 2 * half, height: height + 2 * half })
 // What is written on a shape: its attributes, and its inline style under `style`.
 function writtenOn (written = {}) {
   const inline = written.style ?? {}
@@ -581,8 +582,8 @@ function layerOf (id, shapes, written) {
   const ys = shapes.map((s) => s.box.y)
   const whole = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...shapes.map((s) => s.box.x + s.box.width)) - Math.min(...xs), height: Math.max(...shapes.map((s) => s.box.y + s.box.height)) - Math.min(...ys) }
   const layer = { id, tagName: 'g', ...writtenOn(written), getBBox: () => whole, getScreenCTM: () => ({}) }
-  const members = shapes.map((s) => ({ tagName: s.tag ?? 'rect', ...writtenOn(s.written), computed: s.computed, parentElement: s.inDefs ? { closest: (selector) => (selector.includes('defs') ? {} : null) } : Object.assign(layer, { closest: () => null }), getBBox: () => s.box, getScreenCTM: () => ({}) }))
-  return Object.assign(layer, { querySelectorAll: () => members })
+  const members = shapes.map((s) => ({ tagName: s.tag ?? 'rect', ...writtenOn(s.written), computed: s.computed, querySelectorAll: () => [], parentElement: s.inDefs ? { closest: (selector) => (selector.includes('defs') ? {} : null) } : Object.assign(layer, { closest: () => null }), getBBox: () => s.box, getScreenCTM: () => ({}) }))
+  return Object.assign(layer, { querySelectorAll: (selector) => (selector === '[stroke-width]' ? members.filter((m) => m.getAttribute('stroke-width') !== null) : members) })
 }
 
 test('drawnBoxes: a shape written to show nothing adds no box, and a visible one beside it still does (#2170)', () => {
@@ -601,8 +602,8 @@ test('drawnBoxes: a shape written to show nothing adds no box, and a visible one
   }
   assert.deepEqual(boxes([{ box: wide, written: invisible[0] }, { box: art }]), [art], 'a visible shape beside the invisible one still moves the labels out')
   assert.deepEqual(boxes([{ box: grid }, { box: wide }]), [grid, wide], 'a shape with nothing written on it counts')
-  assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: 'none', stroke: '#000000' } }]), [grid, wide], 'a stroke alone counts')
-  assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: 'none' }, computed: { stroke: 'rgb(255, 0, 0)' } }]), [grid, wide], 'a stroke from the group around it counts')
+  assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: 'none', stroke: '#000000' } }]), [grid, grown(wide, 0.5)], 'a stroke alone counts')
+  assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: 'none' }, computed: { stroke: 'rgb(255, 0, 0)' } }]), [grid, grown(wide, 0.5)], 'a stroke from the group around it counts')
   assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: 'none' }, computed: { stroke: 'rgba(0, 0, 0, 0)' } }]), [grid], 'a transparent stroke from the group does not')
   assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: '#00000000' }, computed: { stroke: 'rgba(255, 255, 255, 0.7)', 'stroke-width': '0px' } }]), [grid], "nor the page's stroke of no width, which every text has")
   assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: '#ff8080' }, computed: { fill: 'rgba(0, 0, 0, 0)', 'fill-opacity': '0', opacity: '0' } }]), [grid, wide], 'what the page hides for a while counts')
@@ -616,6 +617,24 @@ test('drawnBoxes: a shape written to show nothing adds no box, and a visible one
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(bare)), { rows: 9, cols: 9 }, 64), [wide], 'a layer with no shape in it is judged itself, and shown')
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(Object.assign(bare, writtenOn({ fill: 'none', stroke: 'none' })))), { rows: 9, cols: 9 }, 64), [], 'and left out when it is written to show nothing')
   })
+})
+
+test('drawnBoxes: a shape takes half its stroke on every side, except a text, the grid\'s own lines and a stroke that does not show (#2230)', () => {
+  const svgOf = (layer) => ({ children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
+  const boxes = (shapes, id = 'underlay') => { let out; withDomPoint(() => { out = drawnBoxes(/** @type {any} */ (svgOf(layerOf(id, shapes))), { rows: 9, cols: 9 }, 64) }); return out }
+  const outside = { x: 100, y: -90, width: 50, height: 50 }
+  const thick = { fill: 'none', stroke: '#000000', 'stroke-width': '10' }
+  assert.deepEqual(boxes([{ box: outside, written: thick }]), [{ x: 95, y: -95, width: 60, height: 60 }])
+  assert.deepEqual(boxes([{ box: outside, written: { ...thick, style: { 'stroke-width': '4px' } } }]), [grown(outside, 2)], 'the width in the shape\'s style wins')
+  assert.deepEqual(boxes([{ box: outside, written: { stroke: 'none', 'stroke-width': '10' } }]), [outside], 'no stroke')
+  assert.deepEqual(boxes([{ box: outside, written: { stroke: '#00000000', 'stroke-width': '10' } }]), [outside], 'a transparent stroke')
+  assert.deepEqual(boxes([{ box: outside, tag: 'text', written: thick }]), [outside], 'a text')
+  assert.deepEqual(boxes([{ box: outside, written: thick }], 'cell-grids'), [outside], 'the grid\'s own lines')
+  const onEdge = { x: 64, y: 0, width: 200, height: 0 }
+  assert.deepEqual(boxes([{ box: onEdge, written: thick }]), [onEdge, grown(onEdge, 5)], 'a line on the grid\'s edge reaches past it by its stroke alone')
+  const near = { x: 64, y: 6, width: 200, height: 20 }
+  assert.deepEqual(boxes([{ box: near, written: thick }]), [near], 'a stroke that ends inside the grid adds nothing')
+  assert.deepEqual(boxes([{ box: onEdge, written: { stroke: 'none', 'stroke-width': '10' } }]), [onEdge, onEdge], 'nor does one that does not show')
 })
 
 test('drawnBoxes: UI Tweaks\' digit halo layer, which holds copies of the puzzle\'s texts, adds no box (#2104)', async () => {

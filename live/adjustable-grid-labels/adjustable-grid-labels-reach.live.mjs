@@ -152,6 +152,46 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.deepEqual(await settle(() => placed(p), outside), outside)
   })
 
+  // #2230: a stroke is drawn half outside its shape's box.
+  const outerEdge = (selector) => p.evaluate((shape) => { const element = document.querySelector(shape); return element.getBBox().y - Number(element.getAttribute('stroke-width')) / 2 }, selector)
+  for (const [name, art, selector] of /** @type {[string, Record<string, unknown>, string][]} */ ([
+    ['a circle with a thick border outside the grid', { underlays: [{ center: [-1, 4.5], width: 1, height: 1, rounded: true, borderColor: '#000000', borderSize: 10, backgroundColor: '#ffffff' }] }, '#underlay rect[rx]'],
+    ['a thick line on the grid\'s own edge', { lines: [{ wayPoints: [[0, 1.5], [0, 6.5]], color: '#dd0000', thickness: 12 }] }, '#arrows path[stroke-width="12"]']
+  ])) {
+    it(`${name} is whole: the top band starts where its stroke ends`, async () => {
+      await openWith('labels-reach-stroke', art)
+      const want = await outerEdge(selector)
+      assert.equal(await settle(topBandFoot, want), want)
+    })
+  }
+
+  // #2230: SudokuPad fetches a background picture and adds it after the labels are drawn, as big as the board is with no labels.
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==', 'base64')
+  for (const target of ['background', 'underlay']) {
+    it(`the labels stand outside a picture in the ${target} layer from the opening, and move in when SudokuPad hides it`, async () => {
+      let served
+      const asked = new Promise((resolve) => { served = resolve })
+      await p.route(/made-up\.test/, async (route) => {
+        // Held until the labels are drawn, as a slow picture is.
+        await asked
+        await route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG })
+      })
+      await openWith('labels-reach-picture', { metadata: { title: 'labels reach picture', bgimage: 'https://made-up.test/a.png', ...(target === 'underlay' && { bgimagetarget: target }) } })
+      const flush = await settle(topBandFoot, -1.5)
+      assert.equal(flush, -1.5, 'no picture yet: against the border')
+      served()
+      const picture = p.locator(`#${target} image`)
+      await picture.waitFor({ state: 'attached' })
+      const top = Number(await picture.getAttribute('y'))
+      assert.ok(top < flush, `the picture has a margin: ${top}`)
+      assert.equal(await settle(topBandFoot, top), top, 'the band ends where the picture starts')
+      assert.equal(await settle(() => clipped(p), 0), 0, 'the board was fitted again')
+      await p.evaluate(() => Framework.setSetting('hidebgimage', true))
+      await picture.waitFor({ state: 'detached' })
+      assert.equal(await settle(topBandFoot, flush), flush, 'back against the border')
+    })
+  }
+
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
   // copies are there when the labels are first drawn. The tall box is in place as the page loads, so the copies are made from it.
   const haloOn = async () => {

@@ -49,6 +49,7 @@ var __exports = (() => {
     GROUP_ID: () => GROUP_ID,
     ICON_INK_ON_DARK: () => ICON_INK_ON_DARK,
     LOOK_KEY: () => LOOK_KEY,
+    NUMBERS_ID: () => NUMBERS_ID,
     OPTION_NAMES: () => OPTION_NAMES,
     PICK_INDEX_KEY: () => PICK_INDEX_KEY,
     PICK_PREFIX: () => PICK_PREFIX,
@@ -1453,10 +1454,10 @@ ${stack}`;
     return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0"><svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`;
   }
   function showButtonSwitch(button, on) {
-    const drawn = button.querySelector('[data-role="switch"]');
-    if (!drawn) return;
-    drawn.parentElement?.setAttribute("data-on", String(on));
-    drawn.outerHTML = buttonSwitchHtml(on);
+    const drawn2 = button.querySelector('[data-role="switch"]');
+    if (!drawn2) return;
+    drawn2.parentElement?.setAttribute("data-on", String(on));
+    drawn2.outerHTML = buttonSwitchHtml(on);
   }
 
   // src/adjustable-grid-labels/ink.js
@@ -1690,6 +1691,7 @@ ${stack}`;
 
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_NUMBERS_ID = `${GRID_LABELS_GROUP_ID}-numbers`;
   var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
   var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
   var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;
@@ -1826,9 +1828,9 @@ ${stack}`;
     return touching(r, rows).flatMap((row) => touching(c, cols).map((col) => ({ row, col })));
   }
   function pairedReach(boxes, { rows, cols }, cellSize) {
-    const drawn = boxes.filter((box) => box.width > 0 || box.height > 0);
-    if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 };
-    const past = (at, size, length) => Math.max(-Math.min(...drawn.map((box) => box[at])), Math.max(...drawn.map((box) => box[at] + box[size])) - length);
+    const drawn2 = boxes.filter((box) => box.width > 0 || box.height > 0);
+    if (drawn2.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 };
+    const past = (at, size, length) => Math.max(-Math.min(...drawn2.map((box) => box[at])), Math.max(...drawn2.map((box) => box[at] + box[size])) - length);
     const upDown = past("y", "height", rows * cellSize);
     const across = past("x", "width", cols * cellSize);
     return { top: upDown, bottom: upDown, left: across, right: across };
@@ -1865,11 +1867,14 @@ ${stack}`;
   var CLASS_PREFIX = GRID_LABELS_CLASS_PREFIX;
   var STYLE_ID = `${CLASS_PREFIX}style`;
   var GROUP_ID = GRID_LABELS_GROUP_ID;
+  var NUMBERS_ID = GRID_LABELS_NUMBERS_ID;
   var R1C1_ROW_ATTR = "data-r1c1-row";
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
-  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var PEN_LAYER_ID = "cell-pen";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", PEN_LAYER_ID, "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
+  var GRID_LAYER_ID = "cell-grids";
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   // src/adjustable-grid-labels/board.js
@@ -1877,26 +1882,32 @@ ${stack}`;
     const color = darkPageColor();
     return color !== "" && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT;
   }
-  function labelGroup(svg) {
-    let group = document.getElementById(GROUP_ID);
+  function ownGroup(svg, id, before) {
+    let group = document.getElementById(id);
     if (!group || group.parentNode !== svg) {
       group?.remove();
       group = document.createElementNS(SVG_NS, "g");
-      group.id = GROUP_ID;
-      svg.appendChild(group);
+      group.id = id;
+      svg.insertBefore(group, before);
     }
     return (
       /** @type {SVGGraphicsElement} */
       group
     );
   }
-  var PAINTED_TAGS = ["rect", "circle", "ellipse", "path", "polygon", "polyline", "line", "text"];
+  var labelGroup = (svg) => ownGroup(svg, GROUP_ID, svg.querySelector(`#${PEN_LAYER_ID}`));
+  var numberGroup = (svg) => ownGroup(svg, NUMBERS_ID, null);
+  var STROKED_TAGS = ["rect", "circle", "ellipse", "path", "polygon", "polyline", "line"];
+  var PAINTED_TAGS = [...STROKED_TAGS, "text"];
+  var written = (at, name) => (
+    /** @type {SVGElement} */
+    at.style.getPropertyValue(name) || at.getAttribute(name)
+  );
+  var isZero = (at, name) => Number.parseFloat(written(at, name) ?? "") === 0;
+  var drawn = (at, name) => written(at, name) || window.getComputedStyle(at).getPropertyValue(name);
+  var shows = (at, paint) => drawn(at, paint) !== "none" && !isTransparent(drawn(at, paint)) && !isZero(at, paint + "-opacity");
+  var shownStroke = (at) => shows(at, "stroke") ? Number.parseFloat(drawn(at, "stroke-width")) || 0 : 0;
   function drawnToBeSeen(element, topmost) {
-    const written = (at, name) => (
-      /** @type {SVGElement} */
-      at.style.getPropertyValue(name) || at.getAttribute(name)
-    );
-    const isZero = (at, name) => Number.parseFloat(written(at, name) ?? "") === 0;
     for (let at = (
       /** @type {Element | null} */
       element
@@ -1904,22 +1915,21 @@ ${stack}`;
       if (written(at, "display") === "none" || written(at, "visibility") === "hidden" || isZero(at, "opacity")) return false;
     }
     if (!PAINTED_TAGS.includes(element.tagName)) return true;
-    const drawn = (name) => written(element, name) || window.getComputedStyle(element).getPropertyValue(name);
-    const shows = (paint) => drawn(paint) !== "none" && !isTransparent(drawn(paint)) && !isZero(element, paint + "-opacity");
-    return shows("fill") || shows("stroke") && Number.parseFloat(drawn("stroke-width")) !== 0;
+    return shows(element, "fill") || shownStroke(element) !== 0;
   }
-  function membersOf(root, hidden = "") {
+  function membersOf(elements, hidden = "") {
     return (
       /** @type {SVGGraphicsElement[]} */
-      [...root.querySelectorAll("*")].filter((member) => !["g", "svg", "a", "switch"].includes(member.tagName) && !member.parentElement?.closest("text" + hidden) && typeof member.getBBox === "function")
+      elements.filter((member) => !["g", "svg", "a", "switch"].includes(member.tagName) && !member.parentElement?.closest("text" + hidden) && typeof member.getBBox === "function")
     );
   }
   function drawnBoxes(svg, { rows, cols }, cellSize) {
     const toBoard = svg.getScreenCTM()?.inverse();
     if (!toBoard) return [];
-    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, HALO_LAYER_ID, ...SOLVER_LAYER_IDS];
-    const boxOf = (element) => {
-      const { x, y, width, height } = element.getBBox();
+    const skipped = [GROUP_ID, NUMBERS_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, HALO_LAYER_ID, ...SOLVER_LAYER_IDS];
+    const boxOf = (element, half = 0) => {
+      const bare = element.getBBox();
+      const [x, y, width, height] = [bare.x - half, bare.y - half, bare.width + 2 * half, bare.height + 2 * half];
       const own = element.getScreenCTM();
       if (!own) return [];
       const matrix = toBoard.multiply(own);
@@ -1929,26 +1939,33 @@ ${stack}`;
       return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
     };
     const inGrid = (box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize;
-    const pastGrid = (box) => box.x < 0 || box.y < 0 || box.x + box.width > cols * cellSize || box.y + box.height > rows * cellSize;
+    const gapOf = (box) => Math.min(box.x, box.y, cols * cellSize - box.x - box.width, rows * cellSize - box.y - box.height);
+    const strokedBox = (shape) => boxOf(shape, STROKED_TAGS.includes(shape.tagName) ? shownStroke(shape) / 2 : 0);
     const shapesOf = (layer) => {
-      const whole = boxOf(layer);
-      if (!whole.some(pastGrid)) return whole;
-      const members = membersOf(layer, ", defs, clipPath, mask, pattern, symbol, marker");
-      return (members.length === 0 ? [layer] : members).filter((member) => drawnToBeSeen(member, layer)).flatMap(boxOf);
+      const [whole] = boxOf(layer);
+      if (!whole) return [];
+      const gap = gapOf(whole);
+      const isGrid = layer.id === GRID_LAYER_ID;
+      if (gap >= 0 && isGrid) return [whole];
+      const members = membersOf(gap < 0 ? allIn(layer) : writtenStrokes(layer).filter(({ half }) => half > gap).flatMap(({ element }) => [element, ...allIn(element)]), ", defs, clipPath, mask, pattern, symbol, marker");
+      const seen = (gap < 0 && members.length === 0 ? [layer] : members).filter((member) => drawnToBeSeen(member, layer)).flatMap((member) => isGrid ? boxOf(member) : strokedBox(member));
+      return gap < 0 ? seen : [whole, ...seen];
     };
     return (
       /** @type {SVGGraphicsElement[]} */
       [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === "function").flatMap((child) => {
         if (child.id !== GIVENS_LAYER_ID) return shapesOf(child);
-        return membersOf(child).flatMap((member) => boxOf(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
+        return membersOf(allIn(child)).flatMap((member) => strokedBox(member).filter((box) => member.tagName !== "text" || !inGrid(box)));
       })
     );
   }
+  var allIn = (root) => [...root.querySelectorAll("*")];
+  var writtenStrokes = (root) => [...root.querySelectorAll("[stroke-width]")].map((element) => ({ element, half: (Number.parseFloat(element.getAttribute("stroke-width") ?? "") || 0) / 2 }));
   function halfOuterBorder(svg) {
-    const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element) => Number.parseFloat(element.getAttribute("stroke-width") ?? ""));
-    return Math.max(0, ...widths.filter(Number.isFinite)) / 2;
+    const layer = svg.querySelector(`#${GRID_LAYER_ID}`);
+    return Math.max(0, ...layer ? writtenStrokes(layer).map(({ half }) => half) : []);
   }
-  var SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`;
+  var SCREENSHOT_CSS = `${[GROUP_ID, NUMBERS_ID, FRAME_ID].map((id) => `svg:not(${BOARD_SELECTOR}) #${id}`).join(", ")} { display: none; }`;
   function screenshotRule() {
     const style = document.createElementNS(SVG_NS, "style");
     style.textContent = SCREENSHOT_CSS;
@@ -2202,7 +2219,7 @@ ${stack}`;
     const { size, color, bold, band } = settings;
     const onDarkFrame = darkFrame(settings, darkPageOn);
     return [
-      `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${savedHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
+      `#${NUMBERS_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${savedHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
@@ -2245,6 +2262,7 @@ ${stack}`;
     const down = [0, 1].map((i) => `<text x="15.5" y="${37.5 + i * 15}">${i + 1}</text>`).join("");
     return `<div class="icon" style="position:relative"><svg viewBox="0 0 64 64" overflow="visible" xmlns="http://www.w3.org/2000/svg"><g fill="currentColor">${band}</g><g fill="none" stroke="currentColor" stroke-width="2" opacity=".55">${cells}</g><g style="fill:var(${ICON_INK_VAR},${ICON_INK});font:900 12px sans-serif" text-anchor="middle">${across}${down}</g></svg>` + buttonSwitchHtml(false) + arrowBoxHtml(`${SCRIPT_NAME} menu`, "Sides and row 1, column 1") + "</div>";
   };
+  var ROW_HIDDEN = `${CLASS_PREFIX}row-hidden`;
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
   var FOOTER_BUTTON = `.dialog:has(#${DIALOG_ID}) .dialog-options button`;
   var ROW_BUTTON = `#${DIALOG_ID} .${ROW_CLASS} button`;
@@ -2254,6 +2272,7 @@ ${stack}`;
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 2px 0; }`,
     `#${DIALOG_ID} .${ROW_CLASS} { display: flex; align-items: center; gap: 18px; margin: 2px 0; }`,
     `#${DIALOG_ID} .${ROW_CLASS} + small { margin: -2px 0 4px; }`,
+    `#${DIALOG_ID} .${ROW_HIDDEN}, #${DIALOG_ID} .${ROW_HIDDEN} + small { visibility: hidden; }`,
     // One width for the rows' names, so the slider and the color input start in one column.
     `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 11em; }`,
     `#${DIALOG_ID} .${ROW_CLASS} input[type=range] { flex: none; width: 180px; }`,
@@ -2360,7 +2379,11 @@ ${stack}`;
           drawDraft.highlightColor();
         }
       };
-      for (const name of ["bold", "highlight", "nameSelected", "letters"]) drawDraft[name] = () => drawBox(name, () => draft[name]);
+      for (const name of ["bold", "nameSelected", "letters"]) drawDraft[name] = () => drawBox(name, () => draft[name]);
+      drawDraft.highlight = () => {
+        drawBox("highlight", () => draft.highlight);
+        body.querySelector('[data-setting="highlightColor"]').closest(`.${ROW_CLASS}`).classList.toggle(ROW_HIDDEN, !draft.highlight);
+      };
       SETTING_ROWS.forEach((row) => drawDraft[row.name]?.());
       body.addEventListener("click", settingsEntry.bind((event) => {
         const name = event.target.closest('[data-act^="default-"]')?.dataset.act.slice("default-".length);
@@ -2533,7 +2556,7 @@ ${stack}`;
       if (selectedCells.length > 0) return selectedCells;
       return last.pressed ? cellsTouching(last.pressed, app().puzzle) : [];
     }
-    function paintName(group, cells, label) {
+    function paintName(numbers, cells, label) {
       const box = cornerBox(bands());
       if (!box) return;
       const fontSize = Number.parseFloat(window.getComputedStyle(label).fontSize);
@@ -2553,19 +2576,20 @@ ${stack}`;
       name.style.fontWeight = "bold";
       name.style.pointerEvents = "none";
       name.textContent = placed.text;
-      group.append(name);
+      numbers.append(name);
     }
     function paint() {
       const group = document.getElementById(GROUP_ID);
-      if (!group) return;
-      group.querySelectorAll(`.${GRID_LABELS_BAND_CLASS}, .${GRID_LABELS_NAME_CLASS}`).forEach((painted) => painted.remove());
-      const firstNumber = group.querySelector("text");
+      const numbers = document.getElementById(NUMBERS_ID);
+      if (!group || !numbers) return;
+      for (const painted of [...group.querySelectorAll(`.${GRID_LABELS_BAND_CLASS}`), ...numbers.querySelectorAll(`.${GRID_LABELS_NAME_CLASS}`)]) painted.remove();
+      const firstNumber = numbers.querySelector("text");
       if (!following || !firstNumber) return;
       const cells = highlightedCells();
       const shown = settings();
       if (shown.highlight) {
         const fill = highlightFill(shown, isDark());
-        firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, bands(), drawnLabels()).map(({ x, y, width, height }) => {
+        group.append(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, bands(), drawnLabels()).map(({ x, y, width, height }) => {
           const band = document.createElementNS(SVG_NS, "rect");
           band.setAttribute("class", GRID_LABELS_BAND_CLASS);
           for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(
@@ -2578,7 +2602,7 @@ ${stack}`;
           return band;
         }));
       }
-      if (shown.nameSelected) paintName(group, cells, firstNumber);
+      if (shown.nameSelected) paintName(numbers, cells, firstNumber);
     }
     const ownTool = () => app().prevTool ?? app().tool;
     function step(event) {
@@ -2672,7 +2696,7 @@ ${stack}`;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
     const removeLabels = () => {
-      document.getElementById(GROUP_ID)?.remove();
+      for (const id of [GROUP_ID, NUMBERS_ID]) document.getElementById(id)?.remove();
       document.getElementById(FRAME_ID)?.remove();
       document.querySelector(BOARD_SELECTOR)?.classList.remove(FRAMED_CLASS);
       document.getElementById(STYLE_ID)?.remove();
@@ -2704,11 +2728,13 @@ ${stack}`;
       const labelling = { letters: settings.letters, range: labelledRangeIn(pick.run(() => loadLabelledRange(pickStore, currentPuzzleKey())), { rows, cols }) };
       drawnLabels = sideLabels({ rows, cols }, counted, labelling);
       const svg = renderer.getElem();
+      watchForPicture();
       const group = labelGroup(svg);
+      const numbers = numberGroup(svg);
       if (group.childElementCount === 0) drawnExtent = void 0;
       const reach = pairedReach(drawnBoxes(svg, { rows, cols }, renderer.constructor.CellSize), { rows, cols }, renderer.constructor.CellSize);
       const probe = document.createElementNS(SVG_NS, "text");
-      group.replaceChildren(probe);
+      numbers.replaceChildren(probe);
       const inkOf = inkReader(probe);
       const cellSize = renderer.constructor.CellSize;
       const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize);
@@ -2742,7 +2768,8 @@ ${stack}`;
       });
       const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, "defs")] : [];
       defs.forEach((element) => element.append(...runs.map(({ filter }) => filter)));
-      group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
+      group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands);
+      numbers.replaceChildren(...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
         const label = document.createElementNS(SVG_NS, "text");
         label.setAttribute(
           "x",
@@ -2761,6 +2788,14 @@ ${stack}`;
       fitIfReaching(svg, group);
       highlight.run(selection.paint);
       pick.run(pickMode.paint);
+    }
+    const isPicture = (node) => node.nodeName === "image";
+    const pictures = new window.MutationObserver(labels.bind((records) => {
+      if (records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(isPicture)) && document.getElementById(GROUP_ID)?.childElementCount > 0) draw();
+    }));
+    function watchForPicture() {
+      const layer = document.getElementById(app.puzzle.currentPuzzle?.metadata?.bgimagetarget || "background");
+      if (layer) pictures.observe(layer, { childList: true });
     }
     let drawnExtent;
     function fitIfReaching(svg, group) {
