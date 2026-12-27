@@ -14,7 +14,7 @@ import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
 import { closeDialogWith, openScriptDialog, openSettings, dialogButton, paste, actButton, STATUS } from '../settings.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
-import { GROUP_ID as LABELS_GROUP_ID } from '../../src/adjustable-grid-labels/names.js'
+import { NUMBERS_ID as LABELS_NUMBERS_ID } from '../../src/adjustable-grid-labels/names.js'
 import { headerVersion } from '../../userscript-header.js'
 import { MENU_LABEL, SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 import { ANSWERED_KEY, CHOSEN_KEY, HISTORY_STEPS_URL } from '../../src/puzzle-megapack/first-run.js'
@@ -402,7 +402,7 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       assert.match(await paste(p, JSON.stringify({ megapack_switches: { 'adjustable-grid-labels': true }, AdjustableGridLabels_fontSize: 90 })), /^Pasted the switches and the settings of 1 script\./)
       await dialogButton(p, 'Cancel').click()
       await reloadWith(p, [MEGAPACK])
-      const label = p.locator(`#${LABELS_GROUP_ID} text`).first()
+      const label = p.locator(`#${LABELS_NUMBERS_ID} text`).first()
       await label.waitFor({ state: 'attached' })
       assert.equal(await label.evaluate((el) => window.getComputedStyle(el).fontWeight), '400', 'not the bold look of an older install')
       assert.deepEqual(await p.evaluate(() => [Framework.getData('AdjustableGridLabels_fontSize').data, Framework.getData('AdjustableGridLabels_bold')]), [90, null])
