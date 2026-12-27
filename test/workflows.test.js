@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
 // Each workflow's filing steps, by title: a step swapped for something else must fail here.
 const WORKFLOWS = {
-  // One matrix job files both browsers' issues: its titles name the browser by `matrix.name`, and the watch.yml tests below expand them for Chrome and Firefox.
+  // A matrix job files both browsers' issues: its titles name the browser by `matrix.name`, and the watch.yml tests below expand them for Chrome and Firefox.
   'watch.yml': [
     'Watch did not run in ${{ matrix.name }}: the live suite could not be checked', 'Tampermonkey test fails in ${{ matrix.name }}: a script does not install or run in real Tampermonkey' // eslint-disable-line no-template-curly-in-string
   ],
@@ -173,9 +173,9 @@ describe('the setup action', () => {
     for (const key of keys) assert.ok(/\$\{\{ inputs\.firefox == 'true' && '-firefox' \|\| '' \}\}$/.test(key), key)
   })
 
-  it('only the watch and the repeat job of a pull request ask for Firefox', () => {
+  it('only the jobs of the watch that open a browser and the repeat job of a pull request ask for Firefox', () => {
     const asking = workflowFiles.flatMap((name) => jobs(read(name)).filter((j) => /^ +firefox: /m.test(j.block)).map((j) => `${name} ${j.name}`))
-    assert.deepEqual(asking, ['ci.yml repeat', 'watch.yml watch'])
+    assert.deepEqual(asking, ['ci.yml repeat', 'watch.yml live', 'watch.yml tampermonkey'])
   })
 
   const USERS = [['ci.yml', 'unit', false], ['ci.yml', 'live', true], ['ci.yml', 'repeat-plan', false], ['ci.yml', 'repeat', true], ['fuzz.yml', 'fuzz', true]]
@@ -420,63 +420,73 @@ describe('watch.yml (#1026)', () => {
     return found[0]
   }
 
-  // The matrix entries, `include: - { browser: chromium, name: Chrome, ... }`, read off the file.
-  const entries = [...yml.matchAll(/^ +- \{ (browser: .*) \}$/gm)].map(([, line]) => Object.fromEntries([...line.matchAll(/(\w+): ('[^']*'|"[^"]*"|\w+)/g)].map(([, key, value]) => [key, value.replace(/^(['"])(.*)\1$/, '$2')])))
-  // A step of the watch job as one browser runs it: its `${{ matrix.* }}` filled in.
+  // A job's matrix entries, `include: - { browser: chromium, name: Chrome, ... }`, read off the file.
+  const entriesOf = (name) => [...job(name).matchAll(/^ +- \{ (browser: .*) \}$/gm)].map(([, line]) => Object.fromEntries([...line.matchAll(/(\w+): ('[^']*'|"[^"]*"|[\w/]+)/g)].map(([, key, value]) => [key, value.replace(/^(['"])(.*)\1$/, '$2')])))
+  // A step as one browser runs it: its `${{ matrix.* }}` filled in.
   const asRun = (entry, text) => text.replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, key) => entry[key])
 
-  it('runs one job with a matrix of Chrome and Firefox, neither waiting on the other (#1795, #2180)', () => {
-    assert.deepEqual(all.map((j) => j.name), ['watch'])
-    assert.deepEqual(entries.map((e) => [e.browser, e.name, e.firefox]), [['chromium', 'Chrome', 'false'], ['firefox', 'Firefox', 'true']])
-    assert.match(job('watch'), /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}include:\n/m)
-    assert.match(job('watch'), /^ {4}env:\n {6}LIVE_BROWSER: \$\{\{ matrix\.browser \}\}$/m)
-    assert.doesNotMatch(yml, /^ +needs:/m)
+  it('runs the live files of each browser in parts, the Tampermonkey test beside them and one report a browser after them (#2268)', () => {
+    assert.deepEqual(all.map((j) => j.name), ['live', 'tampermonkey', 'watch'])
+    for (const { name, block } of all) {
+      assert.match(block, /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}include:\n/m, name)
+      assert.match(block, /^ {4}env:\n {6}LIVE_BROWSER: \$\{\{ matrix\.browser \}\}$/m, name)
+    }
+    for (const name of ['tampermonkey', 'watch']) assert.deepEqual(entriesOf(name).map((e) => [e.browser, e.name]), [['chromium', 'Chrome'], ['firefox', 'Firefox']])
+    assert.deepEqual(all.filter((j) => /^ {4}needs:/m.test(j.block)).map((j) => j.name), ['watch'])
+    assert.match(job('watch'), /^ {4}needs: live\n {4}if: \$\{\{ !cancelled\(\) \}\}$/m, 'a red part is still reported')
+  })
+
+  it('runs every part the report of its browser waits for, each once (#2268)', () => {
+    for (const { browser, parts } of entriesOf('watch')) {
+      const ran = entriesOf('live').filter((e) => e.browser === browser).map((e) => e.part)
+      assert.deepEqual(ran, Array.from({ length: Number(parts) }, (_, i) => `${i + 1}/${parts}`))
+    }
   })
 
   it('neither browser repeats what the setup action does', () => {
     assert.doesNotMatch(yml, /^\s*(- )?(uses|run): .*(setup-node|npm ci|playwright install)/m)
   })
 
-  it('sets up through the action after its checkout of dev (#1531), asking for Firefox only in the Firefox entry', () => {
-    const setup = inJob('watch', `uses: ${SETUP_ACTION}`)
-    assert.match(setup, /^ +playwright: true$/m)
-    assert.match(setup, /^ +firefox: \$\{\{ matrix\.firefox \}\}$/m)
-    assert.deepEqual(entries.map((e) => asRun(e, setup).includes('firefox: true')), [false, true])
-    assert.match(inJob('watch', 'actions/checkout@'), /ref: dev$/m)
-    const list = steps(job('watch'))
-    assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
+  it('every job checks out the same commit, the one a run by hand names or else the newest on dev when the run started, and then sets up through the action (#1531, #2268)', () => {
+    assert.match(section(yml, 'on'), /^ {2}workflow_dispatch:\n {4}inputs:\n {6}ref:$/m)
+    for (const { name } of all) {
+      assert.match(inJob(name, 'actions/checkout@'), /ref: \$\{\{ inputs\.ref \|\| github\.sha \}\}$/m)
+      const list = steps(job(name))
+      assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
+    }
+    for (const name of ['live', 'tampermonkey']) assert.match(inJob(name, `uses: ${SETUP_ACTION}`), /playwright: true\n +firefox: \$\{\{ matrix\.browser == 'firefox' \}\}$/m)
   })
 
-  it('runs the full live suite through watch:live, which files the issue and exits 1 when the night is not green', () => {
-    assert.match(inJob('watch', 'run: npm run watch:live'), /id: watch/)
-  })
-
-  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main.
-  it('runs the Tampermonkey test unless the watch never ran, fetching origin/main before it, and files its issue', () => {
-    const step = inJob('watch', 'npm run test:tampermonkey\n')
-    assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
-    assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.watch\.outcome != 'skipped' \}\}/)
-    assert.match(inJob('watch', "title: 'Tampermonkey test fails"), /if: \$\{\{ failure\(\) && steps\.tampermonkey\.outcome == 'failure' \}\}/)
+  it('hands the result of each part, red or green, to the report of its browser, which files the issues and exits 1 when the night is not green (#2268)', () => {
+    assert.match(inJob('live', 'npm run watch:live'), /run: npm run watch:live -- --part \$\{\{ matrix\.part \}\}$/m)
+    const upload = inJob('live', 'actions/upload-artifact@')
+    assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
+    assert.match(upload, /name: live-\$\{\{ matrix\.browser \}\}-\$\{\{ strategy\.job-index \}\}\n +path: live-results$/m)
+    assert.match(inJob('watch', 'actions/download-artifact@'), /pattern: live-\$\{\{ matrix\.browser \}\}-\*\n +path: live-results\n +merge-multiple: true$/m)
+    assert.match(inJob('watch', 'npm run watch:live -- '), /id: watch\n +run: npm run watch:live -- --parts \$\{\{ matrix\.parts \}\}$/m)
     assert.match(inJob('watch', "title: 'Watch did not run"), /if: \$\{\{ failure\(\) && steps\.watch\.outcome == 'skipped' \}\}/)
+  })
+
+  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout brings no origin/main.
+  it('runs the Tampermonkey test, fetching origin/main before it, and files its issue when the test or a step before it fails', () => {
+    assert.match(inJob('tampermonkey', 'git fetch '), /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
+    assert.match(inJob('tampermonkey', "title: 'Tampermonkey test fails"), /if: \$\{\{ failure\(\) \}\}/)
   })
 
   it('files each issue of each browser under the title the watch itself files, so the open-issue check matches (#1795)', async () => {
     const { didNotRunIssue } = await import('../live/watch.mjs')
     const titleOf = (step) => /title: '([^']+)'/.exec(step)[1]
-    const [didNotRun, tampermonkey] = [titleOf(inJob('watch', "title: 'Watch did not run")), titleOf(inJob('watch', "title: 'Tampermonkey test fails"))]
-    for (const entry of entries) {
+    const [didNotRun, tampermonkey] = [titleOf(inJob('watch', "title: 'Watch did not run")), titleOf(inJob('tampermonkey', "title: 'Tampermonkey test fails"))]
+    for (const entry of entriesOf('watch')) {
       assert.equal(asRun(entry, didNotRun), didNotRunIssue('x', 'y', { browser: /** @type {'chromium' | 'firefox'} */ (entry.browser) }).title)
       assert.match(asRun(entry, tampermonkey), new RegExp(`^Tampermonkey test fails in ${entry.name}: `))
     }
   })
 
-  it('says in each browser\'s issues what its own setup and outage can be', () => {
-    const [didNotRun, tampermonkey] = [inJob('watch', "title: 'Watch did not run"), inJob('watch', "title: 'Tampermonkey test fails")]
-    const [chrome, firefox] = entries
-    assert.match(asRun(chrome, didNotRun), /npm ci or the Chromium install\)/)
-    assert.match(asRun(firefox, didNotRun), /npm ci or a browser install\)/)
-    assert.match(asRun(chrome, tampermonkey), /raw\.githubusercontent\.com or Google's CRX endpoint, fails it too/)
-    assert.match(asRun(firefox, tampermonkey), /addons\.mozilla\.org, fails it too/)
+  it('says in each browser\'s Tampermonkey issue what its own outage can be', () => {
+    const [chrome, firefox] = entriesOf('tampermonkey').map((entry) => asRun(entry, inJob('tampermonkey', "title: 'Tampermonkey test fails")))
+    assert.match(chrome, /raw\.githubusercontent\.com or Google's CRX endpoint, fails it too/)
+    assert.match(firefox, /addons\.mozilla\.org, fails it too/)
   })
 
   it('runs no timing script in the watch (#2119)', () => {

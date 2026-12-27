@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileIssue } from './issues.mjs'
-import { didNotRunIssue, exitCodeFor, failedNames, issueFor, loaded, MISSED_NIGHT_MS, previousRunAt, skipSummary, slippedIssue, slipSummary, suiteEnv, suiteRunEnv, watch } from './watch.mjs'
+import { didNotRunIssue, exitCodeFor, failedNames, issueFor, loaded, MISSED_NIGHT_MS, previousRunAt, readParts, skipSummary, slippedIssue, slipSummary, suiteEnv, suiteRunEnv, watch, writePart } from './watch.mjs'
 
 describe('suiteEnv', () => {
   it('pins Playwright to its default browser folder when XDG_CACHE_HOME moves the harness cache', () => {
@@ -76,8 +79,8 @@ describe('issueFor', () => {
 
 describe('watch', () => {
   const NOW = Date.UTC(2026, 10, 7, 6, 17)
-  // What `runPart` returns: `failed` by file, `slipped` with each one's file, `skipped` and `tests` of the first run.
-  const suite = ({ failed = {}, slipped = [], skipped = [], tests = ['suite the check'] } = {}) => ({ first: { failed: new Map(), seconds: {}, tests, skipped }, failed: new Map(Object.entries(failed)), slipped })
+  // What `readParts` returns: `failed` by file, `slipped` with each one's file, `skipped` and `tests` of the first run.
+  const suite = ({ failed = {}, slipped = [], skipped = [], tests = ['suite the check'] } = {}) => ({ tests, skipped, failed: new Map(Object.entries(failed)), slipped })
   const GREEN = suite()
   const RED = suite({ failed: { 'live/a.live.mjs': [failure('the check')] } })
   const SLIPPED = suite({ slipped: [{ ...failure('slow check', 'check', 'Expected `1` to be 2'), file: 'live/b.live.mjs' }] })
@@ -179,16 +182,14 @@ describe('watch', () => {
     }
   })
 
-  it('files the did-not-run issue when the suite process itself could not start', async () => {
-    const { calls, deps } = harness({ runSuite: async () => { throw new Error('spawn npm ENOENT') } })
+  it('files the did-not-run issue when the version cannot be read, and still files what the parts found', async () => {
+    const offline = { liveVersion: async () => { throw new Error('offline') } }
+    const { calls, deps } = harness(offline)
     assert.equal(await watch(deps), 'did-not-run')
-    assert.deepEqual(calls, [`file:${didNotRunIssue('0.612.0', 'x').title}`])
-  })
-
-  it('files the did-not-run issue when the version cannot be read, and runs nothing', async () => {
-    const { calls, deps } = harness({ liveVersion: async () => { throw new Error('offline') } })
-    assert.equal(await watch(deps), 'did-not-run')
-    assert.deepEqual(calls, [`file:${didNotRunIssue('unknown', 'x').title}`])
+    assert.deepEqual(calls, [`file:${didNotRunIssue('unknown', 'x').title}`, 'run'])
+    const red = harness({ ...offline, runSuite: async () => RED })
+    assert.equal(await watch(red.deps), 'red')
+    assert.match(red.issues[1].body, /- the check/)
   })
 
   it('files a red Firefox night as its own issue while the Chrome issue of the same checks is open (#1795)', async () => {
@@ -207,7 +208,6 @@ describe('watch', () => {
   it('names Firefox in the did-not-run issue of every cause', async () => {
     for (const over of [
       { liveVersion: async () => { throw new Error('offline') } },
-      { runSuite: async () => { throw new Error('spawn npm ENOENT') } },
       { runSuite: async () => suite({ tests: [] }) },
       { previousRunAt: async () => 0 },
       { previousRunAt: async () => { throw new Error('gh run list failed') } }
@@ -262,11 +262,11 @@ describe('watch', () => {
     })
 
     it('carries a second failure of the same night as a comment on the issue the gap filed, so its cause is not lost (C3)', async () => {
-      const { issues, deps } = harness({ previousRunAt: async () => 0, runSuite: async () => { throw new Error('spawn npm ENOENT') } })
+      const { issues, deps } = harness({ previousRunAt: async () => 0, runSuite: async () => suite({ failed: { 'part 1 of 2': [failure('part 1 of 2 gave no result', 'unrun')] } }) })
       assert.equal(await watch(deps), 'did-not-run')
       assert.equal(issues.length, 2)
       assert.equal(issues[0].title, issues[1].title)
-      assert.match(issues[1].comment, /spawn npm ENOENT/)
+      assert.match(issues[1].comment, /part 1 of 2 gave no result/)
     })
 
     it('still runs the suite when the earlier run cannot be read, files the did-not-run issue and is not green (C5)', async () => {
@@ -276,6 +276,29 @@ describe('watch', () => {
       assert.match(issues[0].body, /gh run list failed/)
     })
   })
+})
+
+describe('readParts', () => {
+  const partOne = { first: { failed: new Map(), seconds: {}, tests: ['suite a'], skipped: [{ name: 's', suite: false, reason: 'why' }] }, failed: new Map([['live/a.live.mjs', [failure('a')]]]), slipped: [] }
+  const partTwo = { first: { failed: new Map(), seconds: {}, tests: ['suite b'], skipped: [] }, failed: new Map(), slipped: [{ ...failure('b'), file: 'live/b.live.mjs' }] }
+  const inDir = async (check) => {
+    const dir = await mkdtemp(join(tmpdir(), 'watch-parts-'))
+    try { await check(join(dir, 'results')) } finally { await rm(dir, { recursive: true }) }
+  }
+
+  it('joins what each part wrote into one result of the browser (#2268)', () => inDir(async (dir) => {
+    await writePart(dir, '1/2', partOne)
+    await writePart(dir, '2/2', partTwo)
+    assert.deepEqual(await readParts(dir, 2), { tests: ['suite a', 'suite b'], skipped: partOne.first.skipped, failed: partOne.failed, slipped: partTwo.slipped })
+  }))
+
+  it('names a part that wrote nothing as not run, beside what the others found, so the night is never green (#2268)', () => inDir(async (dir) => {
+    await writePart(dir, '1/2', partOne)
+    const { checks, unrun } = failedNames((await readParts(dir, 2)).failed.values())
+    assert.deepEqual(checks, ['a'])
+    assert.equal(unrun.length, 1)
+    assert.match(unrun[0], /^part 2 of 2 gave no result/)
+  }))
 })
 
 describe('exitCodeFor', () => {

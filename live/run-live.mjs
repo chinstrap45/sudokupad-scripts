@@ -32,6 +32,15 @@ export function partOf (files, seconds, k, n) {
   return parts[k - 1].files
 }
 
+/** @param {string} part `<k>/<n>` */
+export function filesOfPart (part) {
+  const [k, n] = part.split('/').map(Number)
+  if (!(Number.isInteger(k) && Number.isInteger(n) && k >= 1 && k <= n)) throw new Error(`--part takes <k>/<n>, 1 <= k <= n: ${part}`)
+  const files = partOf(liveFilesIn(), readJson('live/file-seconds.json'), k, n)
+  console.log(`part ${k} of ${n}: ${files.length} live files`)
+  return files
+}
+
 // Throws when git cannot answer: an empty list would read as nothing changed.
 /** @param {string} ref @param {string} [cwd] */
 export function changedLiveFiles (ref, cwd = ROOT) {
@@ -146,11 +155,7 @@ export async function runPart (files, { runOnce = runFiles, log = console.log, a
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { values } = parseArgs({ options: { part: { type: 'string' }, changed: { type: 'string', default: landingRef(ROOT) }, list: { type: 'boolean' } } })
   if (values.part !== undefined) {
-    const [k, n] = values.part.split('/').map(Number)
-    if (!(Number.isInteger(k) && Number.isInteger(n) && k >= 1 && k <= n)) throw new Error(`--part takes <k>/<n>, 1 <= k <= n: ${values.part}`)
-    const files = partOf(liveFilesIn(), readJson('live/file-seconds.json'), k, n)
-    console.log(`part ${k} of ${n}: ${files.length} live files`)
-    process.exitCode = (await runPart(files)).failed.size === 0 ? 0 : 1
+    process.exitCode = (await runPart(filesOfPart(values.part))).failed.size === 0 ? 0 : 1
   } else {
     const files = changedLiveFiles(values.changed)
     if (values.list) files.forEach((file) => console.log(file))

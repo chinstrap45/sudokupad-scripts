@@ -1,15 +1,18 @@
-// `npm run watch:live`: the nightly full live suite. A file with a failed check runs once more, as on a pull request (`runPart` of live/run-live.mjs). What fails twice files a `bug`
+//   npm run watch:live -- --part <k>/<n>  runs one of n parts of the nightly full live suite and writes its result to live-results/
+//   npm run watch:live -- --parts <n>     reads the results of all n parts there and reports them as one night
+// A file with a failed check runs once more, as on a pull request (`runPart` of live/run-live.mjs). What fails twice files a `bug`
 // and `needs-info` issue naming the tests; what passed the second time leaves the night green and files an issue of its own. A night that cannot be called green files a "did not run" issue and exits 1.
 // SudokuPad is recorded again for every run (LIVE_REFRESH=1), since `?v=` may not move when its assets do (docs/research/sudokupad-version-signal.md).
-// `watch.yml` runs it once per browser (`LIVE_BROWSER`), and every title names the browser, so a red Firefox night files its own issue.
+// `watch.yml` runs the parts of each browser (`LIVE_BROWSER`) on machines of their own and then one report a browser, and every title names the browser, so a red Firefox night files its own issue.
 
-import { appendFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
 import { cacheHome, liveVersion } from './cache.mjs'
 import { fileIssue, issueTrailer, REPO, run, runUrlOf } from './issues.mjs'
-import { liveFilesIn, runPart } from './run-live.mjs'
+import { filesOfPart, runPart } from './run-live.mjs'
 import { browserFrom } from './session.mjs'
 
 // Playwright looks for its browsers in `<cache home>/ms-playwright` on Linux, so moving the harness cache with
@@ -22,6 +25,38 @@ export const suiteEnv = (env, home, platform = process.platform) => platform ===
 // LIVE_TIMING=1 makes attack 78's time budget count (live/attacks-display.live.mjs).
 /** @param {NodeJS.ProcessEnv} env @param {string} home @param {NodeJS.Platform} [platform] */
 export const suiteRunEnv = (env, home, platform) => ({ ...suiteEnv(env, home, platform), LIVE_REFRESH: '1', LIVE_TIMING: '1' })
+
+const RESULTS = fileURLToPath(new URL('../live-results', import.meta.url))
+
+/** @typedef {{ tests: string[], skipped: import('./run-live.mjs').Skip[], failed: Map<string, Failure[]>, slipped: Slip[] }} Suite */
+
+/** @param {string} dir @param {string} k */
+const resultFile = (dir, k) => join(dir, `${k}.json`)
+
+/** @param {string} dir @param {string} part `<k>/<n>` @param {Awaited<ReturnType<typeof runPart>>} result */
+export async function writePart (dir, part, { first: { tests, skipped }, failed, slipped }) {
+  await mkdir(dir, { recursive: true })
+  await writeFile(resultFile(dir, part.split('/')[0]), JSON.stringify({ tests, skipped, failed: [...failed], slipped }))
+}
+
+// A part with no result (its machine was lost, or a step before the suite failed) did not run: it stands beside what the other parts found.
+/** @param {string} dir @param {number} count @returns {Promise<Suite>} */
+export async function readParts (dir, count) {
+  const suite = /** @type {Suite} */ ({ tests: [], skipped: [], failed: new Map(), slipped: [] })
+  for (let k = 1; k <= count; k++) {
+    try {
+      const { tests, skipped, failed, slipped } = JSON.parse(await readFile(resultFile(dir, String(k)), 'utf8'))
+      suite.tests.push(...tests)
+      suite.skipped.push(...skipped)
+      suite.slipped.push(...slipped)
+      for (const [file, failures] of failed) suite.failed.set(file, failures)
+    } catch (e) {
+      const path = `part ${k} of ${count}`
+      suite.failed.set(path, [{ kind: 'unrun', name: `${path} gave no result (its job says why)`, path, error: e.message }])
+    }
+  }
+  return suite
+}
 
 // GitHub starts a scheduled run late, sometimes by hours: 36 hours between two runs of a nightly schedule means one was skipped.
 export const MISSED_NIGHT_MS = 36 * 60 * 60 * 1000
@@ -131,7 +166,7 @@ export const didNotRunIssue = (version, why, { now = Date.now(), browser = 'chro
 // A suite that never reached its checks, or a version that could not be read, files the did-not-run issue: a bug would blame SudokuPad, which may not be at
 // fault. A suite that passed having run no tests is the same, never a green night. A missed night files the same issue and still runs the suite.
 /**
- * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => ReturnType<typeof runPart>, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
+ * @param {{ browser?: BrowserName, liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => Promise<Suite>, writeSummary?: (text: string) => Promise<unknown>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
  * @returns {Promise<string>} 'green', 'red', 'did-not-run' or 'missed-night'
  */
 export async function watch ({ browser = 'chromium', liveVersion, now, previousRunAt, runSuite, writeSummary = async () => {}, fileIssue }) {
@@ -140,9 +175,9 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
     await fileIssue(didNotRunIssue(version, why, { now: now(), browser }))
     return 'did-not-run'
   }
-  try { version = await liveVersion() } catch (e) { return didNotRun(`the version could not be read: ${e.message}`) }
-  // The suite runs whatever this finds: it is the only full run, and a failed lookup must not cost the night its checks. Not green either way.
+  // The suite is reported whatever these two find: it is the only full run, and a failed lookup must not cost the night its checks. Not green either way.
   let flagged = null
+  try { version = await liveVersion() } catch (e) { flagged = await didNotRun(`the version could not be read: ${e.message}`) }
   try {
     const previous = await previousRunAt()
     if (previous !== null && now() - previous > MISSED_NIGHT_MS) {
@@ -153,11 +188,9 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
     flagged = 'did-not-run'
     await fileIssue(didNotRunIssue(version, `the run before this one could not be read, so a skipped night cannot be ruled out: ${e.message}`, { now: now(), browser }))
   }
-  let result
-  try { result = await runSuite() } catch (e) { return didNotRun(`the suite could not be started: ${e.message}`) }
-  const { first, failed, slipped } = result
+  const { tests, skipped, failed, slipped } = await runSuite()
   // The summary is extra: failing to write it must not keep a red night from being filed.
-  try { await writeSummary(skipSummary(first.skipped, browser) + slipSummary(slipped, browser)) } catch (e) { console.error(`watch:live: the job summary was not written: ${e.message}`) }
+  try { await writeSummary(skipSummary(skipped, browser) + slipSummary(slipped, browser)) } catch (e) { console.error(`watch:live: the job summary was not written: ${e.message}`) }
   const outcome = await (async () => {
     if (failed.size > 0) {
       const names = failedNames(failed.values())
@@ -165,7 +198,7 @@ export async function watch ({ browser = 'chromium', liveVersion, now, previousR
       await fileIssue(issueFor(version, names, { now: now(), browser }))
       return 'red'
     }
-    if (first.tests.length === 0) return didNotRun('the suite passed but ran no tests')
+    if (tests.length === 0) return didNotRun('the suite passed but ran no tests')
     return flagged ?? 'green'
   })()
   if (slipped.length > 0) await fileIssue(slippedIssue(version, slipped, { now: now(), browser }))
@@ -190,19 +223,25 @@ export async function previousRunAt (env, runGh = run) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const outcome = await watch({
-    browser: browserFrom(process.env),
-    // Off Actions there is no summary file, and the run's output is on the screen.
-    writeSummary: async (text) => { if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, text) },
-    liveVersion,
-    now: () => Date.now(),
-    previousRunAt: () => previousRunAt(process.env),
-    runSuite: () => {
-      Object.assign(process.env, suiteRunEnv(process.env, homedir()))
-      return runPart(liveFilesIn(), { again: loaded })
-    },
-    fileIssue
-  })
-  console.error(`watch:live: ${outcome}`)
-  process.exitCode = exitCodeFor(outcome)
+  const { values: { part, parts } } = parseArgs({ options: { part: { type: 'string' }, parts: { type: 'string' } } })
+  if (part !== undefined) {
+    Object.assign(process.env, suiteRunEnv(process.env, homedir()))
+    const result = await runPart(filesOfPart(part), { again: loaded })
+    await writePart(RESULTS, part, result)
+    process.exitCode = result.failed.size === 0 ? 0 : 1
+  } else {
+    if (!(Number(parts) >= 1)) throw new Error('watch:live takes --part <k>/<n> or --parts <n>')
+    const outcome = await watch({
+      browser: browserFrom(process.env),
+      // Off Actions there is no summary file, and the run's output is on the screen.
+      writeSummary: async (text) => { if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, text) },
+      liveVersion,
+      now: () => Date.now(),
+      previousRunAt: () => previousRunAt(process.env),
+      runSuite: () => readParts(RESULTS, Number(parts)),
+      fileIssue
+    })
+    console.error(`watch:live: ${outcome}`)
+    process.exitCode = exitCodeFor(outcome)
+  }
 }

@@ -13,7 +13,8 @@ prod, promotion; spec #1529). The push to `main` starts the Pages deploy.
 - **Only a new problem holds it**: a problem the released version has too gets a ticket for the next promotion, whoever finds it. A new one that loses a player's work
   stops the promotion; any other new one is Chris's call.
 
-**A green full run, before the walk-through** (Chris, 2026-12-27, #2253): a green run of `.github/workflows/watch.yml` on the commit to promote is enough. Name to Chris the checks that needed a second run
+**A green full run, before the walk-through** (Chris, 2026-12-27, #2253): a green run of `.github/workflows/watch.yml` on the commit to promote is enough. Start it as soon as
+that commit is named, even before it is on `dev`: `gh workflow run watch.yml --ref dev -f ref=<full sha>`. Name to Chris the checks that needed a second run
 in it: the run's page lists them under "Passed the second time".
 
 **The changelog, before the push** (Chris, 2026-12-24, #1994): draft what `changelog-history.json` does not say yet of the commits this
