@@ -208,14 +208,16 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     await p.evaluate(() => Framework.setSetting('hidebgimage', false))
     await picture.waitFor({ state: 'attached' })
     assert.equal(await settle(topBandFoot, -16), -16, 'shown for the first time')
-    // A puzzle with art far out, loaded in the tab: its board without labels is bigger.
+    // Loaded in the tab, the first with art far out: its board without labels is bigger, and the second's is not.
     const far = { ...withPicture('labels-reach-far'), underlays: [{ center: [-1.5, 4.5], width: 1, height: 1, backgroundColor: '#ff8080' }] }
-    await loadInPlace(p, 'labels-reach-far', { source: await puzzleIdFor(p, far) })
-    await p.evaluate(() => Framework.setSetting('hidebgimage', true))
-    await picture.waitFor({ state: 'detached' })
-    await p.evaluate(() => Framework.setSetting('hidebgimage', false))
-    await picture.waitFor({ state: 'attached' })
-    assert.equal(await settle(topBandFoot, -144), -144, 'after a load in the tab')
+    for (const { puzzle, foot } of [{ puzzle: far, foot: -144 }, { puzzle: withPicture('labels-reach-near'), foot: -16 }]) {
+      await loadInPlace(p, puzzle.id, { source: await puzzleIdFor(p, puzzle) })
+      await p.evaluate(() => Framework.setSetting('hidebgimage', true))
+      await picture.waitFor({ state: 'detached' })
+      await p.evaluate(() => Framework.setSetting('hidebgimage', false))
+      await picture.waitFor({ state: 'attached' })
+      assert.equal(await settle(topBandFoot, foot), foot, `after a load of ${puzzle.id} in the tab`)
+    }
   })
 
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
