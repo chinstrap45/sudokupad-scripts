@@ -48,16 +48,14 @@ export function offerRestore (guard, { held }) {
     // Anywhere its notes with it.
     window.addEventListener('pagehide', feature.bind(() => {
       const left = savedText(key)
-      if (left === null || hasNoMoves(left)) {
-        const last = elsewhere.last()
-        if (last) writeSaved([...last])
-        return
-      }
-      // Moves made here under the bar stay the puzzle's save, and what the other page has played becomes the copy the bar offers at the next visit. A copy
-      // that waits for an answer is replaced only by what was played on from it.
+      const last = elsewhere.last()
+      const isBare = left === null || hasNoMoves(left)
+      if (isBare && last) writeSaved([...last])
+      // Moves made under a bar, this one or a third page's, stay the puzzle's save, and what was played from the copy becomes the backup, which the bar offers
+      // at the next visit. One that waits for an answer is replaced only by what was played on from it.
       const played = elsewhere.played()
       const copy = backupOf(key)
-      if (!played || !copy) return
+      if (!played || !copy || (isBare && (!last || last.get(key) === played.saved.get(key)))) return
       const newest = /** @type {string} */ (played.saved.get(key))
       if (pendingTime(puzzleId) !== undefined && !holdsMoves(newest, copy.text)) return
       backUp(played.saved)

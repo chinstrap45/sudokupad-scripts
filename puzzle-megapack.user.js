@@ -11730,7 +11730,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     let last = null;
     let isLast = false;
     let at = 0;
-    let emptied = false;
+    let emptiedAt = null;
     window.addEventListener("storage", feature.bind(({ key, newValue, timeStamp }) => {
       if (key === null || !keys.includes(key)) return;
       if (key !== progressName) {
@@ -11740,18 +11740,19 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       if (newValue === null || hasNoMoves(newValue)) {
         last = null;
-        emptied ||= isLast;
+        if (isLast) emptiedAt = timeStamp;
         isLast = false;
         return;
       }
       last = new Map(keys.map((each) => [each, each === progressName ? newValue : savedText(each)]));
       const fromCopy = holdsMoves(newValue, copy);
-      const goesOn = played !== null && (emptied || holdsMoves(
+      const restarted = emptiedAt !== null && timeStamp - emptiedAt >= ONE_SAVE_MS;
+      const goesOn = played !== null && (restarted || holdsMoves(
         newValue,
         /** @type {string} */
         played.saved.get(progressName)
       ));
-      emptied = false;
+      emptiedAt = null;
       isLast = fromCopy || goesOn || !played && wasDismissed();
       if (!isLast) return;
       at = timeStamp;
@@ -11793,14 +11794,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const elsewhere = watchOtherPages(feature, { keys, copy: progress.text, wasDismissed, signal });
       window.addEventListener("pagehide", feature.bind(() => {
         const left = savedText(key);
-        if (left === null || hasNoMoves(left)) {
-          const last = elsewhere.last();
-          if (last) writeSaved([...last]);
-          return;
-        }
+        const last = elsewhere.last();
+        const isBare = left === null || hasNoMoves(left);
+        if (isBare && last) writeSaved([...last]);
         const played = elsewhere.played();
         const copy = backupOf(key);
-        if (!played || !copy) return;
+        if (!played || !copy || isBare && (!last || last.get(key) === played.saved.get(key))) return;
         const newest = (
           /** @type {string} */
           played.saved.get(key)

@@ -82,6 +82,13 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
       // Every other value a page saves is heard too.
       fire('storage', { key: 'progress_def', newValue: ONE, timeStamp: clock })
     },
+    // Another page is left with nothing on its board: the save goes, and is back a moment later.
+    emptiesAndPutsBack: (text) => {
+      clock += 1000
+      writesElsewhere(KEY, null)
+      clock += 5
+      writesElsewhere(KEY, text)
+    },
     // A finished note is saved a second before the progress it goes with.
     notesElsewhere: (notes) => {
       clock += 1000
@@ -294,6 +301,28 @@ test('a page left after another one typed under its bar keeps the newer play fro
   p.leave(ONE)
   assert.deepEqual(p.now(), { site: one, backup: played })
   assert.equal(p.offeredAgain(), true)
+})
+
+test('a page left with nothing on its board puts back what a third page typed under its bar, and the play from the copy becomes the backup', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE, 'N')
+  p.savesElsewhere(ONE)
+  p.leave()
+  p.copiesElsewhere()
+  assert.deepEqual(p.now(), { site: one, backup: nine })
+  assert.deepEqual([p.notes().site, p.notes().backup], [undefined, 'N'])
+  assert.equal(p.offeredAgain(), true)
+})
+
+test('a third page that is left with nothing on its board, and puts back digits typed here, is not taken for a new start', async (t) => {
+  const p = await pageWithBar(t)
+  p.answeredElsewhere()
+  p.savesElsewhere(NINE)
+  site.set(KEY, ONE)
+  p.emptiesAndPutsBack(ONE)
+  p.leave(ONE)
+  assert.deepEqual(p.now(), { site: one, backup: nine })
 })
 
 test('no bar for a copy the saved progress was played on from, and that progress is backed up again', async (t) => {

@@ -20,10 +20,12 @@ export function watchOtherPages (feature, { keys, copy, wasDismissed, signal }) 
   let played = null
   /** @type {Map<string, string | null> | null} */
   let last = null
-  // Whether `last` is of `played`, and not of a page that types under its own bar; when it was; and whether it was then emptied, by a Restart.
+  // Whether `last` is of `played`, and not of a page that types under its own bar; when it was saved; and when it was then emptied. A Restart empties it for a
+  // second or more, and a page that is left with nothing on its board for the moment until it puts back what was there.
   let isLast = false
   let at = 0
-  let emptied = false
+  /** @type {number | null} */
+  let emptiedAt = null
   window.addEventListener('storage', feature.bind((/** @type {StorageEvent} */ { key, newValue, timeStamp }) => {
     if (key === null || !keys.includes(key)) return
     if (key !== progressName) {
@@ -33,15 +35,16 @@ export function watchOtherPages (feature, { keys, copy, wasDismissed, signal }) 
     }
     if (newValue === null || hasNoMoves(newValue)) {
       last = null
-      emptied ||= isLast
+      if (isLast) emptiedAt = timeStamp
       isLast = false
       return
     }
     // Notes that did not change are not written again and fire no event, so they are read here.
     last = new Map(keys.map((each) => [each, each === progressName ? newValue : savedText(each)]))
     const fromCopy = holdsMoves(newValue, copy)
-    const goesOn = played !== null && (emptied || holdsMoves(newValue, /** @type {string} */ (played.saved.get(progressName))))
-    emptied = false
+    const restarted = emptiedAt !== null && timeStamp - emptiedAt >= ONE_SAVE_MS
+    const goesOn = played !== null && (restarted || holdsMoves(newValue, /** @type {string} */ (played.saved.get(progressName))))
+    emptiedAt = null
     isLast = fromCopy || goesOn || (!played && wasDismissed())
     if (!isLast) return
     at = timeStamp
