@@ -6,8 +6,8 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 (spec #1681, ADR 0013). The handover `color-by-digit.user.js` is the one file not built.
 
 - **Prod and dev** (#1529): work lands on `dev`, the default branch: every PR, spec branch and auto-shipped doc. `main` is prod,
-  which every installed copy and the homepage read, and moves only on a promotion, on Chris's word: read
-  `docs/agents/promotion.md`.
+  which every installed copy and the homepage read, and moves only on a promotion, on Chris's word. When script changes wait on `dev` and
+  `main` last moved 3 days ago or more, start preparing one: read `docs/agents/promotion.md`, also before you merge into `dev` while a promotion is being prepared.
   **Prod branch**: `main`
 - **Site and hosting**: before you change `site/`, a picture, a slideshow or the hosting: read `docs/agents/site.md`. `site/` is
   the static homepage and one details page per script, with one side menu.
