@@ -127,6 +127,16 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.ok(after[0][2] < before[0][2], 'the top labels moved out for the visible shape')
   })
 
+  it('labels drawn while SudokuPad\'s Hide Colours is on stay outside the colored cells past the grid (#2170)', async () => {
+    const cell = { width: 1, height: 1, backgroundColor: '#ff8080' }
+    await openPuzzleId(p, await puzzleIdFor(p, puzzleData({ id: 'labels-reach-hide-colours', underlays: [{ ...cell, center: [-0.5, 4.5] }, { ...cell, center: [4.5, -0.5] }], metadata: { title: 'labels reach hide colours' } })))
+    const before = await settle(() => placed(p), await placed(p))
+    await p.evaluate(() => Framework.setSetting('hidecolours', true))
+    await p.waitForFunction(() => window.getComputedStyle(document.querySelector('#underlay rect[width="64"]')).fillOpacity === '0')
+    await p.evaluate(() => Framework.app.puzzle.trigger('progressloaded'))
+    assert.deepEqual(await settle(() => placed(p), before), before)
+  })
+
   // #2104: UI Tweaks' halo keeps copies of the digits in a layer of its own. The settings are saved before the load, and UI Tweaks is installed first, so its
   // copies are there when the labels are first drawn. The tall box is in place as the page loads, so the copies are made from it.
   const haloOn = async () => {

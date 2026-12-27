@@ -544,7 +544,7 @@ test('upgradeSaved: 2 sides from the old keys survive a refused mark, and the ne
 // Stands in for the page's DOMPoint, under a matrix that moves nothing.
 function withDomPoint (work) {
   const was = globalThis.window
-  Object.assign(globalThis, { window: { getComputedStyle: (el) => ({ fill: 'rgb(0, 0, 0)', stroke: 'none', fillOpacity: '1', strokeOpacity: '1', strokeWidth: '1px', opacity: '1', display: 'inline', visibility: 'visible', ...el.style }), DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
+  Object.assign(globalThis, { window: { DOMPoint: class { constructor (x, y) { Object.assign(this, { x, y }) } matrixTransform () { return { x: /** @type {any} */ (this).x, y: /** @type {any} */ (this).y } } } } })
   try {
     work()
   } finally { Object.assign(globalThis, { window: was }) }
@@ -571,31 +571,36 @@ test('drawnBoxes: in the givens layer a text counts only when its middle is past
 })
 
 // A layer holding shapes, as the board's SVG draws it: its own box is the union of its shapes'. A shape marked `inDefs` sits inside a definition.
-function layerOf (id, shapes, style) {
+// What is written on a shape: its attributes, and its inline style under `style`.
+function writtenOn (written = {}) {
+  const inline = written.style ?? {}
+  return { getAttribute: (name) => written[name] ?? null, style: { getPropertyValue: (name) => inline[name] ?? '' } }
+}
+function layerOf (id, shapes, written) {
   const xs = shapes.map((s) => s.box.x)
   const ys = shapes.map((s) => s.box.y)
   const whole = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...shapes.map((s) => s.box.x + s.box.width)) - Math.min(...xs), height: Math.max(...shapes.map((s) => s.box.y + s.box.height)) - Math.min(...ys) }
-  const layer = { id, tagName: 'g', style, getBBox: () => whole, getScreenCTM: () => ({}) }
-  const members = shapes.map((s) => ({ tagName: s.tag ?? 'rect', style: s.style, parentElement: s.inDefs ? { closest: (selector) => (selector.includes('defs') ? {} : null) } : Object.assign(layer, { closest: () => null }), getBBox: () => s.box, getScreenCTM: () => ({}) }))
+  const layer = { id, tagName: 'g', ...writtenOn(written), getBBox: () => whole, getScreenCTM: () => ({}) }
+  const members = shapes.map((s) => ({ tagName: s.tag ?? 'rect', ...writtenOn(s.written), parentElement: s.inDefs ? { closest: (selector) => (selector.includes('defs') ? {} : null) } : Object.assign(layer, { closest: () => null }), getBBox: () => s.box, getScreenCTM: () => ({}) }))
   return Object.assign(layer, { querySelectorAll: () => members })
 }
 
-test('drawnBoxes: a shape that paints nothing adds no box, and a visible one beside it still does (#2170)', () => {
+test('drawnBoxes: a shape written to show nothing adds no box, and a visible one beside it still does (#2170)', () => {
   const grid = { x: 0, y: 0, width: 576, height: 576 }
   const wide = { x: 0, y: -192, width: 1152, height: 1152 }
   const art = { x: 0, y: -40, width: 576, height: 30 }
   const svgOf = (layer) => ({ children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
-  const boxes = (shapes, layerStyle) => { let out; withDomPoint(() => { out = drawnBoxes(/** @type {any} */ (svgOf(layerOf('underlay', shapes, layerStyle))), { rows: 9, cols: 9 }, 64) }); return out }
+  const boxes = (shapes, layerWritten) => { let out; withDomPoint(() => { out = drawnBoxes(/** @type {any} */ (svgOf(layerOf('underlay', shapes, layerWritten))), { rows: 9, cols: 9 }, 64) }); return out }
   const invisible = [
-    { fill: 'rgba(255, 255, 255, 0)' }, { fill: 'none' }, { fill: 'rgb(0, 0, 0)', fillOpacity: '0' }, { opacity: '0' },
-    { visibility: 'hidden' }, { display: 'none' }, { fill: 'none', stroke: 'rgb(0, 0, 0)', strokeWidth: '0px' }
+    { fill: '#FFFFFF00', stroke: 'none' }, { fill: 'none', stroke: 'none' }, { fill: '#000000', 'fill-opacity': '0', stroke: 'none' }, { opacity: '0' },
+    { visibility: 'hidden' }, { display: 'none' }, { fill: 'none', stroke: '#000000', 'stroke-width': '0px' }, { fill: '#000000', stroke: 'none', style: { fill: 'none' } }
   ]
-  for (const style of invisible) {
-    assert.deepEqual(boxes([{ box: grid }, { box: wide, style }]), [grid], JSON.stringify(style))
+  for (const written of invisible) {
+    assert.deepEqual(boxes([{ box: grid }, { box: wide, written }]), [grid], JSON.stringify(written))
   }
-  assert.deepEqual(boxes([{ box: wide, style: invisible[0] }, { box: art }]), [art], 'a visible shape beside the invisible one still moves the labels out')
-  assert.deepEqual(boxes([{ box: grid }, { box: wide }]), [grid, wide], 'a filled shape counts')
-  assert.deepEqual(boxes([{ box: grid }, { box: wide, style: { fill: 'none', stroke: 'rgb(0, 0, 0)' } }]), [grid, wide], 'a stroke alone counts')
+  assert.deepEqual(boxes([{ box: wide, written: invisible[0] }, { box: art }]), [art], 'a visible shape beside the invisible one still moves the labels out')
+  assert.deepEqual(boxes([{ box: grid }, { box: wide }]), [grid, wide], 'a shape with nothing written on it counts')
+  assert.deepEqual(boxes([{ box: grid }, { box: wide, written: { fill: 'none', stroke: '#000000' } }]), [grid, wide], 'a stroke alone counts')
   assert.deepEqual(boxes([{ box: grid }, { box: wide }], { opacity: '0' }), [], 'a hidden layer hides what is in it')
   withDomPoint(() => {
     const svg = (layer) => ({ children: [layer], getScreenCTM: () => ({ inverse: () => ({ multiply: (m) => m }) }) })
@@ -604,7 +609,7 @@ test('drawnBoxes: a shape that paints nothing adds no box, and a visible one bes
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(layerOf('underlay', [{ box: grid }, { box: wide, tag: 'a' }]))), { rows: 9, cols: 9 }, 64), [grid], 'a link, switch or nested svg adds no box of its own: its shapes do')
     const bare = Object.assign(layerOf('underlay', [{ box: wide }]), { tagName: 'rect', querySelectorAll: () => [] })
     assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(bare)), { rows: 9, cols: 9 }, 64), [wide], 'a layer with no shape in it is judged itself, and shown')
-    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(Object.assign(bare, { style: { fill: 'none' } }))), { rows: 9, cols: 9 }, 64), [], 'and left out when it paints nothing')
+    assert.deepEqual(drawnBoxes(/** @type {any} */ (svg(Object.assign(bare, writtenOn({ fill: 'none', stroke: 'none' })))), { rows: 9, cols: 9 }, 64), [], 'and left out when it is written to show nothing')
   })
 })
 

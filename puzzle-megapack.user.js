@@ -1871,18 +1871,21 @@ ${stack}`;
     );
   }
   var PAINTED_TAGS = ["rect", "circle", "ellipse", "path", "polygon", "polyline", "line", "text"];
-  function paints(element2, topmost) {
+  function drawnToBeSeen(element2, topmost) {
+    const written = (at, name) => (
+      /** @type {SVGElement} */
+      at.style.getPropertyValue(name) || at.getAttribute(name) || ""
+    );
+    const isZero = (at, name) => Number.parseFloat(written(at, name)) === 0;
     for (let at = (
       /** @type {Element | null} */
       element2
     ); at; at = at === topmost ? null : at.parentElement) {
-      const css = window.getComputedStyle(at);
-      if (css.display === "none" || css.visibility === "hidden" || css.visibility === "collapse" || Number.parseFloat(css.opacity) === 0) return false;
+      if (written(at, "display") === "none" || ["hidden", "collapse"].includes(written(at, "visibility")) || isZero(at, "opacity")) return false;
     }
     if (!PAINTED_TAGS.includes(element2.tagName)) return true;
-    const own = window.getComputedStyle(element2);
-    const shows = (paint, opacity) => paint !== "none" && !isTransparent(paint) && Number.parseFloat(opacity) !== 0;
-    return shows(own.fill, own.fillOpacity) || shows(own.stroke, own.strokeOpacity) && Number.parseFloat(own.strokeWidth) !== 0;
+    const shows = (paint) => written(element2, paint) !== "none" && !isTransparent(written(element2, paint)) && !isZero(element2, paint + "-opacity");
+    return shows("fill") || shows("stroke") && !isZero(element2, "stroke-width");
   }
   function membersOf(root, hidden = "") {
     return (
@@ -1910,7 +1913,7 @@ ${stack}`;
       const whole = boxOf2(layer);
       if (!whole.some(pastGrid)) return whole;
       const members = membersOf(layer, ", defs, clipPath, mask, pattern, symbol, marker");
-      return (members.length === 0 ? [layer] : members).filter((member) => paints(member, layer)).flatMap(boxOf2);
+      return (members.length === 0 ? [layer] : members).filter((member) => drawnToBeSeen(member, layer)).flatMap(boxOf2);
     };
     return (
       /** @type {SVGGraphicsElement[]} */

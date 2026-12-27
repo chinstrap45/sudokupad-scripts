@@ -8,7 +8,9 @@
 
 **Fix.** `drawnBoxes` judges a layer shape by shape, by computed style, only when the layer reaches past the grid.
 
-**Cost, measured.** Headless Chromium on the recording, a made-up 70 by 70 puzzle (4,900 cells) with 5,000 extra shapes in `#underlay` reaching past the grid, the time of one `progressloaded` redraw (the labels' draw, not a page open), 5 runs each, two repeats:
+**Changed 2026-12-27.** Computed style also carries SudokuPad's own settings: Hide Colours sets the `fill-opacity` of colored cells in `#underlay` to 0 (`.setting-hidecolours` in `style.css`), so labels drawn while it was on moved in and were over the cells once the colors came back. A shape is now judged by what the puzzle wrote on it and on the groups around it, its attributes and inline style. SudokuPad writes `stroke="none"` itself on a shape with no border.
+
+**Cost, measured** (for the computed style; the written values were not measured). Headless Chromium on the recording, a made-up 70 by 70 puzzle (4,900 cells) with 5,000 extra shapes in `#underlay` reaching past the grid, the time of one `progressloaded` redraw (the labels' draw, not a page open), 5 runs each, two repeats:
 
 | | redraw |
 | --- | --- |
