@@ -5,6 +5,7 @@ import { WELCOME_BAR_SUFFIX } from '../lib/welcome-bar.js'
 import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardIds, welcomeBarScripts } from '../script-registry.js'
 import { BROWSER } from './run-browser.mjs'
+import { withClockStopped } from './clock.mjs'
 import { settle } from './settle.mjs'
 
 export { START }
@@ -289,7 +290,7 @@ export const toTenth = (px) => `${Math.round(parseFloat(px) * 10) / 10}px`
 /** @param {Page} page @param {string} selector */
 const scaleNow = async (page, selector) => scaleOf(await page.evaluate((s) => window.getComputedStyle(document.querySelector(s)).transform, selector))
 
-// How long a held button gets to show its press before the read gives up: far inside the 1000 ms hold that opens edit mode on a color button.
+// How long a held button gets to show its press before the read gives up.
 const PRESS_READ_MS = 500
 
 /** @param {Page} page @param {string} selector @param {number} expected */
@@ -315,9 +316,10 @@ async function scaleWhilePressed (page, selector, expected) {
 }
 
 // The panel button's press state: held, it is at `expected` (0.97, or 1 under reduced motion), and let go it is full size again.
+// The clock stands still while it is held, so the 1000 ms hold that opens edit mode on a color button does not end.
 /** @param {Page} page @param {string} selector @param {number} expected */
 export async function assertPressState (page, selector, expected) {
-  assert.equal(await scaleWhilePressed(page, selector, expected), expected, `${selector} held`)
+  assert.equal(await withClockStopped(page, () => scaleWhilePressed(page, selector, expected)), expected, `${selector} held`)
   assert.equal(await settle(() => scaleNow(page, selector), 1), 1, `${selector} let go`)
 }
 

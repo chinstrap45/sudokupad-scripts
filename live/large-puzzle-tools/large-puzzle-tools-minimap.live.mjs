@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { withClockStopped } from '../clock.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { plant, openPuzzleStarted } from './large-puzzle-tools-fixtures.mjs'
@@ -409,6 +410,9 @@ describe('with a digit halo set', { concurrency: false }, () => {
 
 // The wait of the case that tells a picture that waited from one that did not.
 const LONG_WAIT_MS = 3000
+// SudokuPad draws a zoom or a pan on the page's next frame, and the wait before a picture starts there.
+const FRAME_PASSED_MS = 50
+const pan = (p) => p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
 
 describe('the first picture', { concurrency: false }, () => {
   // The first picture of a very large board costs the page 0.3 s: it must not land inside a zoom or a pan.
@@ -416,13 +420,17 @@ describe('the first picture', { concurrency: false }, () => {
     const { context, p } = await open({ largePuzzle: true })
     try {
       await countDraws(p)
-      await zoomIn(p)
-      await p.locator(MAP).waitFor()
-      assert.equal((await draws(p)).calls, 0, 'no picture is asked for during the zoom')
-      await p.waitForTimeout(REDRAW_WAIT_MS / 2) // part of the wait passes with nothing to draw
-      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
-      await p.waitForTimeout(REDRAW_WAIT_MS / 2 + 100) // the wait from the first notch has run out; the pan's own has not
-      assert.equal((await draws(p)).calls, 0, 'a pan puts the picture off again')
+      await withClockStopped(p, async (pass) => {
+        await zoomIn(p)
+        await pass(REDRAW_WAIT_MS / 2) // part of the wait
+        assert.equal(await mapShown(p), true, 'the zoom opens the map')
+        assert.equal((await draws(p)).calls, 0, 'no picture is asked for during the zoom')
+        await pan(p)
+        await pass(REDRAW_WAIT_MS) // the wait from the zoom has run out; the pan's own has not
+        assert.equal((await draws(p)).calls, 0, 'a pan puts the picture off again')
+        await pass(FRAME_PASSED_MS)
+        assert.equal((await draws(p)).calls, 1, 'the picture is asked for once the wait after the pan is over')
+      })
       assert.equal(await pictureDrawn(p), 255, 'the picture comes')
       assert.equal((await draws(p)).calls, 1, 'one picture')
     } finally {
@@ -440,14 +448,19 @@ describe('the first picture', { concurrency: false }, () => {
       assert.equal(await settle(() => mapShown(p), false), false)
       await p.waitForTimeout(1800)
       await countDraws(p)
-      const [x, y] = await boardMiddle(p)
-      await p.mouse.move(x, y)
-      await p.mouse.wheel(0, -100) // one notch opens the map
-      await p.waitForTimeout(REDRAW_WAIT_MS * 0.6)
-      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
-      await p.waitForTimeout(REDRAW_WAIT_MS * 0.6) // past the first notch's wait, inside the pan's
-      assert.equal((await draws(p)).calls, 0, 'the picture of the map opened again waits')
-      await readUntil(() => draws(p), ({ calls }) => calls === 1)
+      await withClockStopped(p, async (pass) => {
+        const [x, y] = await boardMiddle(p)
+        await p.mouse.move(x, y)
+        await p.mouse.wheel(0, -100) // one notch opens the map
+        assert.equal(await settle(async () => (await zoomLevel(p)) > 1, true), true, 'the wheel zooms in')
+        await pass(REDRAW_WAIT_MS / 2)
+        assert.equal(await mapShown(p), true, 'the map opens again')
+        await pan(p)
+        await pass(REDRAW_WAIT_MS) // past the notch's wait, inside the pan's
+        assert.equal((await draws(p)).calls, 0, 'the picture of the map opened again waits')
+        await pass(FRAME_PASSED_MS)
+        assert.equal((await draws(p)).calls, 1, 'and comes once the wait after the pan is over')
+      })
     } finally {
       await context.close()
     }
@@ -459,7 +472,7 @@ describe('the first picture', { concurrency: false }, () => {
       await countDraws(p, 1500)
       await zoomIn(p)
       await readUntil(() => draws(p), ({ now }) => now === 1)
-      await p.evaluate(() => { const lp = Framework.features.largepuzzle; lp.panPos = [lp.panPos[0] + 20, lp.panPos[1] + 10]; lp.updateTransform() })
+      await pan(p)
       await p.waitForTimeout(REDRAW_WAIT_MS + 2500)
       assert.equal((await draws(p)).calls, 1, 'a pan during the picture asks for no second one')
     } finally {

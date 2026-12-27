@@ -31,10 +31,12 @@ const loggedOutHtml = '<!doctype html><meta charset="utf-8"><body>You are not lo
 const browser = useBrowser()
 const open = []
 
-// `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index (null for a 404), to LOGIN for the logged-out answer or to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status; `random` is what Math.random returns.
+/** @type {(index: number) => unknown} */
+const answersAtOnce = () => null
+// `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index (null for a 404), to LOGIN for the logged-out answer or to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status; `random` is what Math.random returns; a listen.php answer waits for what `holdAction` returns for the request's index.
 const LOGIN = 'login'
 const REDIRECT = 'redirect'
-async function session ({ overviews = {}, answers = {}, random = null, actionDelay = 0, overviewDelay = 0, loggedOut = false } = {}) {
+async function session ({ overviews = {}, answers = {}, random = null, holdAction = answersAtOnce, overviewDelay = 0, loggedOut = false } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -56,7 +58,7 @@ async function session ({ overviews = {}, answers = {}, random = null, actionDel
       if (!url.searchParams.has('aktion')) return html(plainHtml)
       hits.actions.push(url.search)
       hits.times.push(Date.now())
-      if (actionDelay) await sleep(actionDelay)
+      await holdAction(hits.actions.length - 1)
       if (loggedOut) return html(loggedOutHtml)
       return route.fulfill({ status: answers[url.search] || 200, contentType: 'text/html; charset=utf-8', body: 'ok' })
     }
@@ -757,9 +759,11 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a menu opened during Unobserve all solveds has its entries, and the run keeps its status and starts no second one', async () => {
+    let answer
+    const answered = new Promise((resolve) => { answer = resolve })
     const { page, hits } = await session({
       overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2'], ['solved', 'S3']] },
-      actionDelay: 300
+      holdAction: () => answered
     })
     page.once('dialog', (dialog) => dialog.accept())
     await visit(page, OBSERVATION_SEARCH)
@@ -767,6 +771,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     assert.equal(await entry(page, 'Observation list').count(), 1)
     assert.equal(await unobserveButton(page).isDisabled(), true, 'the run cannot be started again')
+    answer()
     await unobserveButton(page).filter({ hasText: 'Removed 3 solved puzzles' }).waitFor()
     assert.equal(hits.actions.length, 3)
   })
@@ -780,7 +785,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a search added during Unobserve all solveds is in the menu at once, and the run goes on', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, actionDelay: 1500 })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, holdAction: (index) => index === 0 ? null : new Promise(() => {}) })
     await visit(page, OBSERVATION_SEARCH)
     page.once('dialog', (dialog) => dialog.accept())
     await unobserveButton(page).click()

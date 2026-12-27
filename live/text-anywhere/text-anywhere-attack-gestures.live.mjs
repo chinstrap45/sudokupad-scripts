@@ -8,6 +8,7 @@ import { useBrowser } from '../session.mjs'
 import { emptyCell, finishNote, gridPoint, mouseDrag, selectCell, typeText, undoDepth } from '../board.mjs'
 import { assertSliderDragEndsOnHotkey } from '../slider.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from '../all-scripts.mjs'
+import { withClockStopped } from '../clock.mjs'
 import { middleOf } from '../input.mjs'
 
 const { HANDLES, HOLD_TO_EDIT_MS, KEYPAD, NOT_NOTES, OPACITY_KEY, OPACITY_SLIDER, PICKER, SELECTION_RECTANGLE, SIZE_SLIDER, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
@@ -238,24 +239,15 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
       await p.mouse.down()
     }
 
-    it('released at 0.9 s opens no pickers, and a full hold afterward still does', async (t) => {
-      // The page times the press itself: a stall of the box that lets the 1 s hold timer fire first makes the release late, not the script wrong.
-      await p.evaluate(() => {
-        window.__press = {}
-        window.addEventListener('pointerdown', (e) => { window.__press.down = e.timeStamp }, { capture: true, once: true })
-        window.addEventListener('pointerup', (e) => { window.__press.up = e.timeStamp }, { capture: true, once: true })
+    it('released at 0.9 s opens no pickers, and a full hold afterward still does', async () => {
+      await withClockStopped(p, async (pass) => {
+        await press()
+        await pass(HOLD_TO_EDIT_MS * 0.9)
+        await p.mouse.up()
+        // Past the hold's end, where the pickers would show if the release had not cancelled it.
+        await pass(HOLD_TO_EDIT_MS * 0.4)
+        assert.equal(await pickers(), 0, 'no pickers after an early release')
       })
-      await press()
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.9)
-      await p.mouse.up()
-      const held = await p.evaluate(() => window.__press.up - window.__press.down)
-      if (!(held < HOLD_TO_EDIT_MS)) {
-        t.skip(`the press lasted ${Math.round(held)} ms, so the release was not early`)
-        return
-      }
-      // A "nothing happened" wait: the pickers, if the early release wrongly opened them, would show well within it.
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.4)
-      assert.equal(await pickers(), 0, 'no pickers after an early release')
       await textAnywhere.holdForPickers(p, COLOR_BUTTON, 'left', 'visible')
       assert.equal(await pickers(), 9, 'a full hold opens the nine pickers')
       await p.keyboard.press(OTHER_TOOL_KEY)
@@ -264,14 +256,16 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     })
 
     it('held while a tool hotkey switches the tool opens no pickers when the hold runs out, and a later hold still does', async () => {
-      await press()
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 0.3)
-      await p.keyboard.press(OTHER_TOOL_KEY)
-      assert.equal(await tool(), OTHER_TOOL)
-      // A "nothing happened" wait: past the hold, the time at which the pickers would show.
-      await p.waitForTimeout(HOLD_TO_EDIT_MS * 1.2)
-      await p.mouse.up()
-      assert.equal(await pickers(), 0, 'no pickers over the other tool')
+      await withClockStopped(p, async (pass) => {
+        await press()
+        await pass(HOLD_TO_EDIT_MS * 0.3)
+        await p.keyboard.press(OTHER_TOOL_KEY)
+        assert.equal(await tool(), OTHER_TOOL)
+        // Past the hold, the time at which the pickers would show.
+        await pass(HOLD_TO_EDIT_MS * 1.2)
+        await p.mouse.up()
+        assert.equal(await pickers(), 0, 'no pickers over the other tool')
+      })
       await pickText()
       assert.equal(await pickers(), 0, 'no pickers when Text Anywhere comes back')
       await textAnywhere.holdForPickers(p, COLOR_BUTTON, 'left', 'visible')

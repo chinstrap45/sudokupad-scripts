@@ -1,8 +1,8 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { SETTLE_SLACK_MS } from '../../src/text-anywhere/drag.js'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
+import { withClockStopped } from '../clock.mjs'
 import { useBrowser } from '../session.mjs'
 import { cellCentre, finishNote, gridPoint } from '../board.mjs'
 
@@ -20,6 +20,8 @@ const CLEAR_PX = SNAP_PX + 2
 const OUTLINE_ON_GUIDE_PX = 0.25
 // A "nothing happened" wait: a pointer that rests this long would have been pulled by now, were the note near enough a target.
 const NOTHING_HAPPENS_MS = 300
+// Time enough for the page's next animation frame.
+const FRAME_PASSED_MS = 20
 // What an earlier version saved, planted as it wrote it.
 const OLD_STROKE = { kind: 'stroke', color: 2, width: 6, opacity: 100, points: [[100, 100], [300, 200], [500, 100]] }
 const OLD_SHAPE = { kind: 'shape', shape: 'rect', color: 3, width: 4, opacity: 60, box: [64, 320, 256, 448] }
@@ -86,21 +88,27 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     assert.equal(await p.locator(GUIDE_X).count(), 0, 'the guide goes with the release')
   })
 
-  it('a fast drag to 2 px from a cell line passes it freely: no pull and no guide', async () => {
-    const line = await lineX(COLUMN_LINE)
+  // Leaves the note 2 px past the line, the button down, one frame after moves that all came at once: far over 0.5 px/ms.
+  const fastDragPast = async (line, pass) => {
     const note = await noteBox('15')
     const [px, py] = [note.x + note.width / 2, note.y + note.height / 2]
-    const gap = line + 2 - (note.x - OUTLINE_MIDDLE_PX)
     await p.mouse.move(px, py)
     await p.mouse.down()
-    // Out 150 px and back in 4 moves a leg: tens of px a frame, well over 0.5 px/ms.
     await p.mouse.move(px - 150, py, { steps: 4 })
-    await p.mouse.move(px + gap, py, { steps: 4 })
-    // One read, so the pointer has no time to rest between the outline and the guide.
-    const { left, guides } = await p.evaluate(([selection, guide, middle]) => ({ left: document.querySelector(selection).getBoundingClientRect().x - middle, guides: document.querySelectorAll(guide).length }), [SELECTION, GUIDE_X, OUTLINE_MIDDLE_PX])
-    await p.mouse.up()
-    assert.equal(guides, 0, 'no guide while the pointer is fast')
-    assert.equal(Math.abs(left - (line + 2)) < NEAR_PX, true, `the outline's line ${left} is where the pointer put it, 2 px past ${line}`)
+    await pass(SPEED_WINDOW_MS + 1) // only the way back is in the time the speed is measured over
+    await p.mouse.move(px + line + 2 - (note.x - OUTLINE_MIDDLE_PX), py, { steps: 4 })
+    await pass(FRAME_PASSED_MS)
+  }
+
+  it('a fast drag to 2 px from a cell line passes it freely: no pull and no guide', async () => {
+    const line = await lineX(COLUMN_LINE)
+    await withClockStopped(p, async (pass) => {
+      await fastDragPast(line, pass)
+      const left = await outlineLeft()
+      assert.equal(await p.locator(GUIDE_X).count(), 0, 'no guide while the pointer is fast')
+      await p.mouse.up()
+      assert.equal(Math.abs(left - (line + 2)) < NEAR_PX, true, `the outline's line ${left} is where the pointer put it, 2 px past ${line}`)
+    })
   })
 
   it('a fast drag that stops short of the line is pulled onto it once the pointer rests, and drops there', async () => {
@@ -119,34 +127,18 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     assert.equal(Math.abs(await outlineLeft() - line) < NEAR_PX, true, 'and stays there after the release')
   })
 
-  it('a fast drag released just before the pointer would rest drops where it was drawn, with no jump onto the line', async (t) => {
+  it('a fast drag released just before the pointer would rest drops where it was drawn, with no jump onto the line', async () => {
     const line = await lineX(COLUMN_LINE)
-    const note = await noteBox('15')
-    const [px, py] = [note.x + note.width / 2, note.y + note.height / 2]
-    const gap = line + 2 - (note.x - OUTLINE_MIDDLE_PX)
-    await p.evaluate(() => {
-      window.__release = {}
-      window.addEventListener('pointermove', (e) => { window.__release.lastMove = e.timeStamp }, true)
-      window.addEventListener('pointerup', (e) => { window.__release.up = e.timeStamp }, { capture: true, once: true })
+    await withClockStopped(p, async (pass) => {
+      await fastDragPast(line, pass)
+      // Past the 100 ms the speed is measured over, short of the 120 ms redraw: the drawn move is the unpulled one, and the release is not to pull it.
+      await pass(SPEED_WINDOW_MS + 1 - FRAME_PASSED_MS)
+      const shown = await outlineLeft()
+      await p.mouse.up()
+      assert.equal(Math.abs(shown - (line + 2)) < NEAR_PX, true, `the outline was at ${shown}, not drawn unpulled at ${line + 2}`)
+      const dropped = await outlineLeft()
+      assert.equal(Math.abs(dropped - shown) < NEAR_PX, true, `dropped at ${dropped}, as drawn at ${shown}`)
     })
-    await p.mouse.move(px, py)
-    await p.mouse.down()
-    await p.mouse.move(px - 150, py, { steps: 4 })
-    await p.mouse.move(px + gap, py, { steps: 4 })
-    // Past the 100 ms the speed is measured over, short of the 120 ms redraw: the drawn move is the unpulled one, and the release is not to pull it.
-    // The wait runs from the last move's own time and the outline is read in the same step, so the release has only one round trip left to land in.
-    const shown = await p.evaluate(([ms, selection, middle]) => new Promise((resolve) => {
-      window.setTimeout(() => resolve(document.querySelector(selection).getBoundingClientRect().x - middle), window.__release.lastMove + ms - window.performance.now())
-    }), [SPEED_WINDOW_MS + 1, SELECTION, OUTLINE_MIDDLE_PX])
-    await p.mouse.up()
-    // The page times the release itself: a box too loaded to land it before the 120 ms timer has not built the case, so it skips instead of failing or passing.
-    const { lastMove, up } = await p.evaluate(() => window.__release)
-    if (up - lastMove >= SPEED_WINDOW_MS + SETTLE_SLACK_MS) {
-      t.skip(`the release came ${Math.round(up - lastMove)} ms after the last move, past the ${SPEED_WINDOW_MS + SETTLE_SLACK_MS} ms that redraws it`)
-      return
-    }
-    assert.equal(Math.abs(shown - (line + 2)) < NEAR_PX, true, `the outline was at ${shown}, not drawn unpulled at ${line + 2}`)
-    assert.equal(Math.abs(await outlineLeft() - shown) < NEAR_PX, true, `dropped at ${await outlineLeft()}, as drawn at ${shown}`)
   })
 
   it('with Shift held the locked axis is not pulled: only the free axis snaps', async () => {

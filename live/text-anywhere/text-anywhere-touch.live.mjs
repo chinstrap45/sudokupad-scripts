@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { typeText } from '../board.mjs'
+import { withClockStopped } from '../clock.mjs'
 import { middleOf } from '../input.mjs'
 
 const { HANDLES, SELECTION, TEXT_BOX, TEXTS } = textAnywhere
@@ -51,33 +52,31 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       await p.mouse.click(...middleOf(await noteBox('AA')))
       assert.deepEqual(await visible(SELECTION), ['visible'])
       assert.deepEqual(await visible(HANDLES), ['visible', 'visible', 'visible', 'visible'])
-      await p.keyboard.press('ArrowRight')
-      assert.deepEqual(await visible(SELECTION), ['hidden'], 'the outline hides')
-      assert.deepEqual(await visible(HANDLES), ['hidden', 'hidden', 'hidden', 'hidden'], 'the handles hide')
-      // A second nudge restarts the wait: still hidden after it, and back no sooner than CHROME_BACK_MS after it (a lower bound a timer cannot beat). The clock
-      // starts in the page at the nudge's keydown, as the script's timer does, so the key press's travel time cannot count against the bound.
-      await p.evaluate(() => {
-        window.addEventListener('keydown', () => { window.__lastNudgeAt = window.performance.now() }, { capture: true })
+      await withClockStopped(p, async (pass) => {
+        await p.keyboard.press('ArrowRight')
+        assert.deepEqual(await visible(SELECTION), ['hidden'], 'the outline hides')
+        assert.deepEqual(await visible(HANDLES), ['hidden', 'hidden', 'hidden', 'hidden'], 'the handles hide')
+        await pass(CHROME_BACK_MS - 1)
+        await p.keyboard.press('ArrowRight') // restarts the wait
+        await pass(CHROME_BACK_MS - 1)
+        assert.deepEqual(await visible(SELECTION), ['hidden'], 'the outline stays hidden while nudging')
+        assert.deepEqual(await visible(HANDLES), ['hidden', 'hidden', 'hidden', 'hidden'], 'and so do the handles')
+        await pass(1)
+        assert.deepEqual(await visible(SELECTION), ['visible'], `the outline comes back ${CHROME_BACK_MS} ms after the last nudge`)
+        assert.deepEqual(await visible(HANDLES), ['visible', 'visible', 'visible', 'visible'], 'and so do the handles')
       })
-      await p.keyboard.press('ArrowRight')
-      assert.deepEqual(await visible(SELECTION), ['hidden'], 'the outline stays hidden while nudging')
-      await p.waitForFunction((s) => {
-        if (![...document.querySelectorAll(s)].every((e) => window.getComputedStyle(e).visibility === 'visible')) return false
-        window.__backAt = window.performance.now()
-        return true
-      }, `${SELECTION}, ${HANDLES}`)
-      const hiddenFor = await p.evaluate(() => window.__backAt - window.__lastNudgeAt)
-      assert.equal(hiddenFor >= CHROME_BACK_MS, true, `they come back ${CHROME_BACK_MS} ms after the last nudge, not sooner: after ${hiddenFor} ms`)
       assert.equal(await selectedCount(), 1, 'the note is still selected')
     })
 
     it('come back at once on a pointer move', async () => {
       await p.mouse.click(...middleOf(await noteBox('AA')))
-      await p.keyboard.press('ArrowDown')
-      assert.deepEqual(await visible(SELECTION), ['hidden'])
-      await p.mouse.move(600, 600)
-      assert.deepEqual(await visible(SELECTION), ['visible'])
-      assert.deepEqual(await visible(HANDLES), ['visible', 'visible', 'visible', 'visible'])
+      await withClockStopped(p, async () => {
+        await p.keyboard.press('ArrowDown')
+        assert.deepEqual(await visible(SELECTION), ['hidden'])
+        await p.mouse.move(600, 600)
+        assert.deepEqual(await visible(SELECTION), ['visible'])
+        assert.deepEqual(await visible(HANDLES), ['visible', 'visible', 'visible', 'visible'])
+      })
     })
   })
 

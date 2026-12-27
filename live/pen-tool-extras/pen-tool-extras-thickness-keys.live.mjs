@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import * as extras from './pen-tool-extras-fixtures.mjs'
+import { HELD_REPEAT_MS } from '../../lib/panel.js'
+import { withClockStopped } from '../clock.mjs'
 import { setInputValue } from '../input.mjs'
 import { readUntil } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
@@ -43,8 +45,11 @@ describe('Pen Tool Extras\' + and - keys step Thickness', { concurrency: false }
 
   it('a held key steps once on the press, then repeats after the pause, and stops when it is let go', async () => {
     await setThickness(12)
-    await p.keyboard.down('Minus')
-    await readUntil(slider, (v) => v === 12 - RANGE.step)
+    await withClockStopped(p, async (pass) => {
+      await p.keyboard.down('Minus')
+      await pass(HELD_REPEAT_MS - 1)
+      assert.equal(await slider(), 12 - RANGE.step, 'one step until the pause is over')
+    })
     await readUntil(slider, (v) => v <= 12 - 3 * RANGE.step)
     await p.keyboard.up('Minus')
     const stopped = await slider()

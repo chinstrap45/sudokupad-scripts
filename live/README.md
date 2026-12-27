@@ -96,6 +96,13 @@ Three checks load a script another way, each because no time `live/session.mjs` 
 - Its `a page with no puzzle` case adds it to a blank page that never loads SudokuPad.
 - `npm run test:tampermonkey` (`live/tampermonkey/install.tampermonkey.mjs`) lets a real Tampermonkey inject each script.
 
+## The page's clock
+
+A check that something has not happened yet, or a press that must come, before one of the page's timers runs out goes inside
+`withClockStopped` (`live/clock.mjs`, #2247): the page's timers, animation frames and dates then move only by the check's own `pass(ms)`, so
+a slow machine cannot make the read late. Inside it a helper that waits on the page's frames, as `textAnywhere.frames`, never returns: `pass` a frame's
+time instead.
+
 ## Looking at SudokuPad
 
 `npm run look -- <flags>` (`live/look.mjs`) is for a one-off look that would otherwise be a scratch Playwright script: it opens the
