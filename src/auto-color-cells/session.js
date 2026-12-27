@@ -1,7 +1,7 @@
 import { saveEnveloped } from '../../lib/store.js'
 import { sameGroups } from './groups.js'
 import { ADDED_PRELOADS, PROFILES_KEY, activeGroups, setActive, stateFromStored, withAddedPreloads } from './profiles.js'
-import { DEFAULT_MODE, MODE_KEY, savedMode } from './saved-settings.js'
+import { DEFAULT_MODE, MODE_KEY, savedMode, storedMode } from './saved-settings.js'
 import { createModeHistory } from './undo-history.js'
 
 /** @typedef {import('./types.js').Mode} Mode */
@@ -67,6 +67,13 @@ export function createSession (guard, { version }) {
     holdProfile (index) {
       const state = stateFromStored(savedData)
       holdActive(setActive(state, index ?? state.active))
+    },
+    // A puzzle opens with the saved pick and mode, whatever an Undo moved this page to in the puzzle before it, and with none of that one's steps.
+    openPuzzle () {
+      restoredOn.clear()
+      made.modeHistory.forget()
+      made.holdProfile()
+      made.showModeOnPage(storedMode(savedData))
     },
     addPreloadsOnce () {
       for (const { key, names } of ADDED_PRELOADS) {

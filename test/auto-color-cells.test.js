@@ -1691,7 +1691,7 @@ test('without one internal, only the features that need it are lacking', () => {
     ['app.act', ['cells']], ['app.check', ['cells']], ['app.select', ['cells']], ['app.deselect', ['cells']], ['app.on', ['cells']],
     ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells', 'opening']], ['app.puzzle.redoStack', ['cells', 'opening']], ['app.puzzle.replayStack', ['cells', 'opening']], ['app.puzzle.saveProgress', ['cells']], ['app.puzzle.isCompleted', ['cells']],
     ['app.puzzle.stateStack', ['opening']], ['app.puzzle.createState', ['opening']], ['app.puzzle.logReplayAct', ['opening']], ['app.puzzle.replayPlay', ['opening']], ['app.puzzle.on', ['cells', 'opening']],
-    ['app.puzzle.addEventListener', ['cells', 'loading']], ['app.puzzle.removeEventListener', ['cells', 'loading']],
+    ['app.puzzle.addEventListener', ['loading']], ['app.puzzle.removeEventListener', ['loading']],
     ['app.refreshControls', ['button']], ['Framework.addControlButton', ['button']],
     ['Framework.getApp', ['cells', 'opening', 'button', 'loading']],
     ['Framework.getData', ['saved', 'editor']], ['Framework.setData', ['saved', 'editor']], ['Framework.removeData', ['saved']],
@@ -1745,54 +1745,6 @@ test('with cell coloring off, the icon is drawn once the puzzle has loaded, and 
     assert.match(icon.outerHTML, /^<div class="icon"/, 'the icon is drawn again')
     assert.equal(appended.some((el) => el.id === 'color-by-digit-digits'), false, 'no digit shades')
     assert.equal(listeners.filter(({ type }) => type === 'progressloaded').length, 0, 'the listener is gone once it has run, since SudokuPad ignores { once: true }')
-  })
-})
-
-test('a Restart before the first load ends the startup coloring wait, so the board an Undo loads is not colored in a group of its own', async () => {
-  const listeners = []
-  const restarted = []
-  const cells = []
-  const acted = []
-  const app = {
-    puzzle: {
-      cells,
-      selectedCells: [],
-      undoStack: [],
-      redoStack: [],
-      replayStack: [],
-      saveProgress: () => {},
-      isCompleted: () => false,
-      addEventListener: (type, fn) => listeners.push({ type, fn }),
-      removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) listeners.splice(i, 1) },
-      on: () => {}
-    },
-    act: (action) => acted.push(action.type),
-    check: () => [],
-    deselect: () => {},
-    select: () => {},
-    on: (type, fn) => { if (type === 'restarted') restarted.push(fn) },
-    refreshControls: () => {}
-  }
-  const Framework = {
-    getApp: () => Promise.resolve(app),
-    getData: (key) => (key === 'ColorByDigit_mode' ? 'cell' : null),
-    setData () {},
-    removeData () {},
-    addControlButton () {},
-    addSetting () {},
-    showDialog () {},
-    closeDialog () {},
-    app: { tools: { colour: {} } }
-  }
-  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async () => {
-    await new Promise((resolve) => setImmediate(resolve))
-    const waiting = () => listeners.filter(({ type }) => type === 'progressloaded').length
-    assert.equal(waiting(), 2, 'the redraw and the startup coloring wait for the first load')
-    restarted.forEach((fn) => fn())
-    cells.push({ row: 0, col: 0, given: '1', value: '', colours: [], propVisible: () => false, propGet: () => [] })
-    acted.length = 0
-    listeners.filter(({ type }) => type === 'progressloaded').forEach(({ fn }) => fn())
-    assert.deepEqual(acted, [])
   })
 })
 

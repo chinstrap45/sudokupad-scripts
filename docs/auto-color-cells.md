@@ -89,10 +89,16 @@ group's color and keeps it in step as you solve. The button turns coloring on an
 - **A puzzle you open or reload shows the current choice.** Its board is read for the saved profile whose colors its digits hold, and
   that profile's group colors come off while the active profile's go on, or just come off when coloring is Off, in one undo step (none
   for a puzzle you have not played yet). So a puzzle colored with one profile, opened after you picked another or pressed Off in another
-  puzzle, matches the button. Colors you gave by hand stay: a color in no group, and any color on a cell with no digit or center marks.
+  puzzle, matches the button. A puzzle opened in the same tab counts too: each puzzle of a puzzle pack, the first one again once the pack
+  list has drawn its pictures (which show the colors), and a replay file you load. Opening a puzzle saves nothing: its coloring is saved
+  with your next move. Colors you gave by hand stay: a color in no group, and any color on a cell with no digit or center marks.
   Two profiles that color a board alike are told apart by the active one winning, else the first in the list; a profile you have since
   deleted or edited is not found, and a board colored by hand exactly as a profile colors it is read as that profile's coloring; the board then only gets the active profile's colors, with the old ones left.
-- **A tab keeps the profile it opened with** until it is reloaded: picking another in a second tab changes that tab and what the
+- **A puzzle you open with moves left to redo keeps its board as you left it**, so Redo brings every move back: coloring it would be a new
+  move, which empties SudokuPad's Redo. The button and the next digit follow the board instead: On with the profile its colors fit, Off when
+  its digits hold no profile's colors, as after undoing everything. That is for that page only: your saved choice stays, and the next
+  puzzle opens with it.
+- **A tab keeps the profile it opened with** until it is reloaded or opens another puzzle: picking another in a second tab changes that tab and what the
   next puzzle opens with, not the first tab's board, icon or next digits.
 - After a reload, an Undo or Redo can bring back the colors of another saved profile, or group colors while the button reads Off. The
   button and the next digit then follow the board, for this page only: what is saved for the next puzzle stays.

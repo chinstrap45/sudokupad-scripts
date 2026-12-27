@@ -226,7 +226,7 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
 
   it('leaves its base board behind when another puzzle loads in the tab', () => withPage({ saved: SAVED_ON }, async (p) => {
     await loadInPlace(p, 'opening-second', { source: PUZZLE_URL.replace(/^https?:\/\/[^/]+\//, '') })
-    assert.equal(await p.evaluate(() => Framework.app.puzzle.stateStack.length), 0)
+    assert.deepEqual(await settle(() => p.evaluate(() => Framework.app.puzzle.stateStack.map(({ id }) => id)), ['opening-second']), ['opening-second'])
   }))
 })
 

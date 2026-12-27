@@ -20,6 +20,10 @@ const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
 // board, so only the last one is let through (#2151).
 const checksHeld = new WeakSet()
 
+// The apps whose board is being colored on opening. SudokuPad saves a second or more after an action, under the puzzle open by then, and one that lands before that puzzle's own progress is read deletes it:
+// opening a puzzle asks for no save, and the next opening colors it the same way.
+const savesHeld = new WeakSet()
+
 // SudokuPad undoes everything between groupstart and groupend in one step.
 /**
  * @template T
@@ -108,34 +112,22 @@ function colorOpenedBoard (session, app) {
   })
 }
 
-// SudokuPad's events ignore `{ once: true }` (docs/research/sudokupad-custom-tool.md), so the handler removes itself.
-/**
- * @param {App} app
- * @param {Feature} feature
- * @param {(...args: any[]) => unknown} fn Called with SudokuPad's own event arguments.
- */
-function onProgressLoadedOnce (app, feature, fn) {
-  const cancel = () => app.puzzle.removeEventListener('progressloaded', handler)
-  const handler = feature.bind((...args) => {
-    cancel()
-    return fn(...args)
-  })
-  app.puzzle.addEventListener('progressloaded', handler)
-  return cancel
-}
-
-// Loading progress resets the board, wiping an earlier pass. With the wait off, `fn` runs at once. Returns what cancels the wait.
+// With the wait off, `fn` runs at once. SudokuPad's events ignore `{ once: true }` (docs/research/sudokupad-custom-tool.md), so the handler removes itself.
 /**
  * @param {Session} session
  * @param {App} app
  * @param {() => void} fn
- * @returns {() => void}
  */
 export function whenProgressLoaded (session, app, fn) {
   const { loading } = session
-  const runNow = () => { fn(); return () => {} }
-  if (loading.run(() => allCells(app).length > 0, () => true)) return runNow()
-  return loading.run(() => onProgressLoadedOnce(app, loading, fn), runNow)
+  if (loading.run(() => allCells(app).length > 0, () => true)) return fn()
+  loading.run(() => {
+    const handler = loading.bind(() => {
+      app.puzzle.removeEventListener('progressloaded', handler)
+      fn()
+    })
+    app.puzzle.addEventListener('progressloaded', handler)
+  }, fn)
 }
 
 // A step that changes no cell profile still records the one in force, by name only: an Undo's board is colored by it, and its groups stay as saved, since a Save in Off mode leaves no undo step to take them back.
@@ -232,6 +224,25 @@ function followBoardProfile (session, app, before) {
   showModeOnPage({ on: true })
 }
 
+// A puzzle opened with moves to redo keeps its board, since a recoloring is an action and would empty the redo stack: the button and the next digit follow the board, on this page only.
+// A board no saved profile colored reads Off, unless it has nothing for the current choice to color.
+/**
+ * @param {Session} session
+ * @param {App} app
+ */
+function followOpenedBoard (session, app) {
+  const { loadState, holdProfile, showModeOnPage } = session
+  const state = loadState()
+  const plans = allCells(app).map(toPlanCell)
+  const found = profileOfBoard(state.profiles, state.active, plans)
+  if (found >= 0) {
+    holdProfile(found)
+    showModeOnPage({ on: true })
+  } else if (planCellColors(plans, activeGroups(state), enteredIndices(plans)).length > 0) {
+    showModeOnPage({ on: false })
+  }
+}
+
 // The restart's own coloring is an undo step too.
 /**
  * @param {Session} session
@@ -268,7 +279,7 @@ function followStrippedGivens (session, app, before) {
  * @param {Session} session
  * @param {App} app
  */
-export function createOpening (session, app) {
+function createOpening (session, app) {
   const { opening } = session
   /** @type {{ undo: unknown[], replay: string[] } | null} */
   let held = null
@@ -302,13 +313,20 @@ export function createOpening (session, app) {
     }))
   })
   return function colorOpening () {
+    session.openPuzzle()
+    if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app)
     const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false)
-    colorOpenedBoard(session, app)
+    savesHeld.add(app)
+    try {
+      colorOpenedBoard(session, app)
+    } finally {
+      savesHeld.delete(app)
+    }
     if (!unplayed) return
-    // SudokuPad saves a moment after an action (`throttleFunc`, utilities.js v0.616.0), so the save the coloring asked for reads the replay with it held off.
     opening.run(() => {
       const { puzzle } = app
-      held = { undo: puzzle.undoStack.splice(0), replay: puzzle.replayStack.splice(0) }
+      // The script can start between SudokuPad's 'loaded' and 'progressloaded', and then the second pass finds the first one's coloring in place.
+      held = { undo: [...(held?.undo ?? []), ...puzzle.undoStack.splice(0)], replay: [...(held?.replay ?? []), ...puzzle.replayStack.splice(0)] }
       puzzle.stateStack.splice(0, Infinity, puzzle.createState())
     })
   }
@@ -358,6 +376,7 @@ function mayChange (action, cell) {
  * @param {App} app
  */
 export function installCellColoring (session, app) {
+  const colorOpening = createOpening(session, app)
   const { coloring, modeHistory, loadGroups } = session
   coloring.run(() => {
     const restartUndo = trackRestartUndo(app, coloring.bind)
@@ -367,6 +386,7 @@ export function installCellColoring (session, app) {
     /** @type {number | null} */
     let cutReplayAtSave = null
     coloring.wrap(app.puzzle, 'saveProgress', function (stock, force) {
+      if (savesHeld.has(app)) return undefined
       if (force && cutReplayAtSave !== null) {
         const putBack = this.replayStack.splice(cutReplayAtSave)
         this.replayStack.push(...outsideGroups(putBack))
@@ -374,6 +394,17 @@ export function installCellColoring (session, app) {
       }
       return stock(force)
     })
+    // An Undo past a Restart loads the board from before it, which arrives after `act` returns and is no puzzle opening.
+    let restartBoardDue = false
+    // Every puzzle opened in the tab, the ones of a pack among them, and a replay file's board: loading progress resets the board, wiping an earlier pass.
+    // With or without coloring on: an Off page still takes off the colors another profile left.
+    app.puzzle.on('loaded', coloring.bind(() => { restartBoardDue = false }))
+    app.puzzle.on('progressloaded', coloring.bind(() => {
+      if (!restartBoardDue) return colorOpening()
+      restartBoardDue = false
+      cutReplayAtSave = colorLoadedBoard(session, app)
+      setTimeout(() => { cutReplayAtSave = null })
+    }))
     /**
      * @param {(action: unknown) => unknown} stock
      * @param {{ type: string, arg?: unknown }} action
@@ -401,11 +432,7 @@ export function installCellColoring (session, app) {
         // The stack the Restart left holds its coloring, so the Undo that finds only that is shown an empty stack, on which SudokuPad loads the board.
         const loadsBeforeRestart = action.type === 'undo' && restartUndo.loadsBoard()
         if (loadsBeforeRestart) {
-          // The board it loads ends in the Restart's clears, and arrives after `act` returns.
-          onProgressLoadedOnce(app, coloring, () => {
-            cutReplayAtSave = colorLoadedBoard(session, app)
-            setTimeout(() => { cutReplayAtSave = null })
-          })
+          restartBoardDue = true
           coloring.run(() => { app.puzzle.undoStack.length = 0 })
         }
         // Copied: the Undo changes SudokuPad's own array.
@@ -427,5 +454,6 @@ export function installCellColoring (session, app) {
       modeHistory.restart(restartUndo.sameBoard())
       colorAfterRestart(session, app)
     }))
+    if (allCells(app).length > 0) colorOpening()
   })
 }
