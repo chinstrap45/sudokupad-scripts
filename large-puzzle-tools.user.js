@@ -54,6 +54,7 @@ var __exports = (() => {
     TURNED_ON_KEY: () => TURNED_ON_KEY,
     VERSION: () => VERSION,
     boxOf: () => boxOf,
+    cellLinesShow: () => cellLinesShow,
     copiedSettings: () => copiedSettings,
     cornerStyle: () => cornerStyle,
     coveredBy: () => coveredBy,
@@ -1480,11 +1481,12 @@ ${stack}`;
     return bounds;
   }
   var canvasOf = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
-  async function withBoardImage(text, { viewBox, width, height }, use) {
+  async function withBoardImage(text, { viewBox, width, height, omit }, use) {
     const root = new window.DOMParser().parseFromString(text, "image/svg+xml").documentElement;
     root.setAttribute("viewBox", viewBox.join(" "));
     root.setAttribute("width", String(width));
     root.setAttribute("height", String(height));
+    if (omit) root.querySelectorAll(omit).forEach((part) => part.remove());
     const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new window.XMLSerializer().serializeToString(root))}`;
     const image = Object.assign(new window.Image(), { src });
     await image.decode();
@@ -1531,6 +1533,8 @@ ${stack}`;
     const fit = Math.min(long / Math.max(frame.width, frame.height), room.width / frame.width, room.height / frame.height);
     return { width: Math.max(1, Math.floor(frame.width * fit)), height: Math.max(1, Math.floor(frame.height * fit)) };
   }
+  var MIN_LINED_CELL_PX = 4;
+  var cellLinesShow = (frame, size, cell) => size.width / frame.width * cell >= MIN_LINED_CELL_PX;
   function cornerStyle(corner, topBarBottom) {
     const [side, edge] = corner.split("-").reverse();
     return {
@@ -1885,6 +1889,7 @@ ${stack}`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
   var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
+  var CELL_LINES = ".cell-grid";
   var MAP_Z_INDEX = 20;
   var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
   var CSS = `
@@ -1945,8 +1950,9 @@ ${stack}`;
       if (!fogReady()) return false;
       frame = await frameFor(text);
       placeMap();
-      await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height }, (image) => {
-        const context = canvas.getContext("2d");
+      const omit = cellLinesShow(frame, size, SvgRenderer.CellSize) ? void 0 : CELL_LINES;
+      await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height, omit }, (image) => {
+        const context = canvas.getContext("2d", { willReadFrequently: true });
         context.fillStyle = "#fff";
         context.fillRect(0, 0, size.width, size.height);
         context.drawImage(image, 0, 0, size.width, size.height);

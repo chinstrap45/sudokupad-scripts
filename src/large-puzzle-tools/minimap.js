@@ -9,7 +9,7 @@ import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
-import { BORDER_PX, EDGE_PX, SCAN_CELL_PX, boxOf, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, scanMargins, snapToGrid } from './minimap-geometry.js'
+import { BORDER_PX, EDGE_PX, SCAN_CELL_PX, boxOf, cellLinesShow, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, scanMargins, snapToGrid } from './minimap-geometry.js'
 /** @import { Frame, Geometry } from './minimap-geometry.js' */
 
 /** @typedef {{ type: string, attributeName?: string | null, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
@@ -20,6 +20,8 @@ const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
 export const REDRAW_WAIT_MS = 500
 // The size asked of SudokuPad's own SVG; the picture sets its own view and size, so only the call's shape needs one.
 const SVG_REQUEST_PX = 96
+// The path SudokuPad draws the lines between all cells with.
+const CELL_LINES = '.cell-grid'
 // The layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
 const MAP_Z_INDEX = 20
 // Events a press or wheel on the map keeps from the board and the tools. Not `mouseup`: SudokuPad ends a drag over its board at it, wherever the drag is let go, and a press that
@@ -114,8 +116,10 @@ export function createMinimap (guard, { options }) {
     if (!fogReady()) return false
     frame = await frameFor(text)
     placeMap()
-    await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height }, (image) => {
-      const context = canvas.getContext('2d')
+    const omit = cellLinesShow(frame, size, SvgRenderer.CellSize) ? undefined : CELL_LINES
+    await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height, omit }, (image) => {
+      // Drawn in software: the graphics card loses a line much thinner than a pixel or draws it far too dark (#2272).
+      const context = canvas.getContext('2d', { willReadFrequently: true })
       context.fillStyle = '#fff'
       context.fillRect(0, 0, size.width, size.height)
       context.drawImage(image, 0, 0, size.width, size.height)
