@@ -2481,6 +2481,14 @@ ${stack}`;
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
+      let savedElsewhere = null;
+      window.addEventListener("storage", feature.bind((event) => {
+        if (event.key === key) savedElsewhere = event.newValue;
+      }));
+      window.addEventListener("pagehide", feature.bind(() => {
+        const left = savedText(key);
+        if (savedElsewhere !== null && held.has(key) && (left === null || hasNoMoves(left))) writeSaved([[key, savedElsewhere]]);
+      }));
       writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
       const bar = (text, label) => showActionBar({
         feature,
@@ -2496,7 +2504,8 @@ ${stack}`;
         }
       });
       const restoreThis = () => {
-        const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
+        if (savedElsewhere !== null && dismissedTime(key) < progress.time && writeSaved([[key, savedElsewhere]]) === 1) copier(/* @__PURE__ */ new Set())();
+        const writes = restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over });
         if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
         answerPending(puzzleId);
         reloadWith(writes, held);

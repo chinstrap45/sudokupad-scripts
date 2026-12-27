@@ -1,7 +1,7 @@
 import { writeStyle } from '../../lib/basics.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
-import { answerPending, backupOf, dismissedTime, markPending, pendingTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
-import { progressKey, puzzleCopies, restoreWrites } from './copies.js'
+import { answerPending, backupOf, copier, dismissedTime, latestCopyOf, markPending, pendingTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
+import { hasNoMoves, progressKey, puzzleCopies, restoreWrites } from './copies.js'
 
 export const RESTORE_BAR_CLASS = 'puzzle-history-restore-bar'
 // How long SudokuPad gets to name the puzzle it is loading, and how often it is asked.
@@ -34,6 +34,15 @@ export function offerRestore (guard, { held }) {
     const copies = puzzleCopies(backupOf, puzzleId, window.location.href)
     copies.forEach(([copied]) => held.add(copied))
     const release = () => copies.forEach(([copied]) => held.delete(copied))
+    // The last progress another page saved: the browser fires `storage` only in the pages that did not write. What SudokuPad holds may be this page's own save.
+    /** @type {string | null} */
+    let savedElsewhere = null
+    window.addEventListener('storage', feature.bind((/** @type {StorageEvent} */ event) => { if (event.key === key) savedElsewhere = event.newValue }))
+    // SudokuPad's `beforeunload` puts this page's board in place of what another page saved, or removes the key for a board with nothing on it.
+    window.addEventListener('pagehide', feature.bind(() => {
+      const left = savedText(key)
+      if (savedElsewhere !== null && held.has(key) && (left === null || hasNoMoves(left))) writeSaved([[key, savedElsewhere]])
+    }))
     writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, 'restore'))
     /**
      * @param {string} text
@@ -54,8 +63,11 @@ export function offerRestore (guard, { held }) {
     })
     // Pressing Restore asks for the copy, so it replaces progress saved by a move made while the bar was up. Notes written since are kept, except over an older save.
     const restoreThis = () => {
-      // Read again, not the copies of when the bar was made: another page may have restored and played on since, and Restore brings back the newest backup.
-      const writes = restoreWrites(puzzleCopies(backupOf, puzzleId, window.location.href), savedText, { replaceNotes: over })
+      // Another page may have restored and played on since the bar was made, and the backup is up to a minute behind its saves. After a × there, what
+      // was played since is a new start, and Restore asks for what was dismissed.
+      if (savedElsewhere !== null && dismissedTime(key) < progress.time && writeSaved([[key, savedElsewhere]]) === 1) copier(new Set())()
+      // Read again, not the copies of when the bar was made. The latest, since full storage may have refused the one just made.
+      const writes = restoreWrites(puzzleCopies(latestCopyOf, puzzleId, window.location.href), savedText, { replaceNotes: over })
       if (writeSaved(writes) < writes.length) return bar('Not restored: the browser has no room. Free some space and try again.', 'Retry')
       answerPending(puzzleId)
       reloadWith(writes, held)
