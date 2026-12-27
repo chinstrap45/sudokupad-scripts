@@ -56,6 +56,7 @@ var __exports = (() => {
     boxOf: () => boxOf,
     copiedSettings: () => copiedSettings,
     cornerStyle: () => cornerStyle,
+    coveredBy: () => coveredBy,
     createQuickChecks: () => createQuickChecks,
     frameOfPixels: () => frameOfPixels,
     gridFrame: () => gridFrame,
@@ -69,6 +70,7 @@ var __exports = (() => {
     pastedOptions: () => pastedOptions,
     reachPastGrid: () => reachPastGrid,
     readOptions: () => readOptions,
+    roomOf: () => roomOf,
     screenToMap: () => screenToMap,
     sizeText: () => sizeText,
     skipsCheck: () => skipsCheck,
@@ -1370,6 +1372,7 @@ ${stack}`;
   var EDGE_PX = 8;
   var BORDER_PX = 1;
   var EDGE_SLACK = 0.1;
+  var SAME = 0.5;
   var gridFrame = ({ rows, cols, cell }) => ({ x: 0, y: 0, width: cols * cell, height: rows * cell });
   function reachPastGrid(bounds, { rows, cols, cell }) {
     const past = [-bounds.x, -bounds.y, bounds.x + bounds.width - cols * cell, bounds.y + bounds.height - rows * cell];
@@ -1414,9 +1417,41 @@ ${stack}`;
     const [y0, y1] = [within(top, height), within(bottom, height)];
     return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
   }
-  function panToCentre(geometry, area, pan, mx, my) {
+  function roomOf(area, controls) {
+    if (!controls) return area;
+    if (controls.left >= (area.left + area.right) / 2) return { ...area, right: controls.left };
+    if (controls.top >= (area.top + area.bottom) / 2) return { ...area, bottom: controls.top };
+    return area;
+  }
+  function coveredBy(room, rect) {
+    const [atLeft, atTop] = [rect.left + rect.right < room.left + room.right, rect.top + rect.bottom < room.top + room.bottom];
+    return {
+      left: atLeft ? Math.max(0, rect.right - room.left) : 0,
+      right: atLeft ? 0 : Math.max(0, room.right - rect.left),
+      top: atTop ? Math.max(0, rect.bottom - room.top) : 0,
+      bottom: atTop ? 0 : Math.max(0, room.bottom - rect.top)
+    };
+  }
+  function keepInRoom(want, [low, high], [start, end], [pastStart, pastEnd]) {
+    if (high - low <= end - start) return (start + end) / 2 - (low + high) / 2;
+    return Math.min(start + pastStart - low, Math.max(end - pastEnd - high, want));
+  }
+  function panToCentre(geometry, room, pan, mx, my, past) {
     const [sx, sy] = mapToScreen(geometry, mx, my);
-    return [pan[0] + sx - (area.left + area.right) / 2, pan[1] + sy - (area.top + area.bottom) / 2];
+    const want = [(room.left + room.right) / 2 - sx, (room.top + room.bottom) / 2 - sy];
+    const [left, top] = mapToScreen(geometry, 0, 0);
+    const [right, bottom] = mapToScreen(geometry, geometry.size.width, geometry.size.height);
+    const shiftWith = (allowed) => [
+      keepInRoom(want[0], [left, right], [room.left, room.right], [allowed.left, allowed.right]),
+      keepInRoom(want[1], [top, bottom], [room.top, room.bottom], [allowed.top, allowed.bottom])
+    ];
+    const shift = shiftWith({ left: 0, top: 0, right: 0, bottom: 0 });
+    const [corner0, corner1] = [(past.left ? left : right) + shift[0], (past.top ? top : bottom) + shift[1]];
+    const underX = past.left ? corner0 <= room.left + past.left && corner0 >= room.left - SAME : corner0 >= room.right - past.right && corner0 <= room.right + SAME;
+    const underY = past.top ? corner1 <= room.top + past.top && corner1 >= room.top - SAME : corner1 >= room.bottom - past.bottom && corner1 <= room.bottom + SAME;
+    const covered = (past.left || past.right || past.top || past.bottom) && (underX || !(past.left || past.right)) && (underY || !(past.top || past.bottom));
+    const final = covered ? shiftWith(past) : shift;
+    return [pan[0] - final[0], pan[1] - final[1]];
   }
 
   // src/large-puzzle-tools/options.js
@@ -1862,7 +1897,10 @@ ${stack}`;
       const centre = (at) => {
         const inner = root.getBoundingClientRect();
         const lp = largePuzzle();
-        lp.panPos = panToCentre(held.geometry, windowArea(), held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop);
+        const area = windowArea();
+        const controls = document.querySelector("#controls");
+        const room = roomOf(area, controls ? rectOf(controls) : null);
+        lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)));
         lp.updateTransform();
       };
       centre(event);
