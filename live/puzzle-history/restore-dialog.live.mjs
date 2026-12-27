@@ -393,7 +393,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
   // SudokuPad loads another puzzle in the same page (#2245). Three digits in each puzzle of `played`, then its data is lost.
   const PACK = ['one', 'two'].map((name, i) => ({ id: `restore-pack-${name}`, givens: [[8, 8 - i, 9 - i]], metadata: { title: `Pack ${name}` } }))
   const [ONE, TWO] = PACK.map(({ id }) => id)
-  const offers = async (p, ...ids) => assert.deepEqual(await settle(() => offered(p), ids), ids)
+  // The dialog opens a while after its puzzle on purpose, on a slow machine later than any quiet time.
+  const offers = async (p, ...ids) => assert.deepEqual(await settle(() => offered(p), ids, SETTLE_MS, Infinity), ids)
   const lostPack = (played, body) => withPage(async ({ p }) => {
     const link = await packLinkFor(p, PACK)
     await routePack(p, link)
