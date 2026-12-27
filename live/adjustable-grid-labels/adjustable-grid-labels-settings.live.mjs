@@ -54,6 +54,24 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.deepEqual(await savedKeys(p), [])
   })
 
+  it('Highlight color, which does nothing with the highlight off, is hidden then with its line of help, and keeps its room (#2230)', async () => {
+    await openDialog(p)
+    const help = p.locator(`${DIALOG} small`, { hasText: 'Band tint' })
+    const shown = async () => [await field(p, 'highlightColor').isVisible(), await help.isVisible()]
+    const height = () => p.locator(DIALOG).evaluate((body) => body.offsetHeight)
+    const tall = await height()
+    assert.deepEqual(await shown(), [true, true])
+    await field(p, 'highlight').uncheck()
+    assert.deepEqual(await shown(), [false, false])
+    assert.equal(await height(), tall)
+    await closeDialogWith(p, 'Save', DIALOG)
+    await openDialog(p)
+    assert.deepEqual(await shown(), [false, false], 'opened with the highlight off')
+    await dialogButton(p, 'Restore defaults').click()
+    assert.deepEqual(await shown(), [true, true], 'Restore defaults turns the highlight on')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
   it('changing only the Band color and saving leaves the numbers\' Color as it was, the page\'s text color included', async () => {
     // An earlier install: Color is the empty string, which the color input cannot hold, so it shows the page's text color in its place.
     await context.close()
@@ -117,7 +135,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
   })
 
   it('a Dark Page style added to <html> after the labels drew turns the bands Dark Page\'s page color and the numbers white, and removing it turns them back', async () => {
-    const fills = () => p.evaluate(() => ({ band: window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill, number: window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill }))
+    const fills = () => p.evaluate(() => ({ band: window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill, number: window.getComputedStyle(document.querySelector('#adjustable-grid-labels-numbers text')).fill }))
     const normal = await fills()
     assert.deepEqual(normal, { band: 'rgb(255, 255, 255)', number: GRAY })
     await p.evaluate(() => {
@@ -169,7 +187,7 @@ describe('Adjustable Grid Labels on an install from before the quiet look', { co
   afterEach(() => closeClean({ context, errors }))
 
   const look = async () => p.evaluate(() => {
-    const text = window.getComputedStyle(document.querySelector('#adjustable-grid-labels text'))
+    const text = window.getComputedStyle(document.querySelector('#adjustable-grid-labels-numbers text'))
     return { size: text.fontSize, weight: text.fontWeight, number: text.fill, band: window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill }
   }).then((read) => ({ ...read, size: toTenth(read.size) }))
   const EARLIER = { size: '32px', weight: '700', number: 'rgb(0, 0, 0)', band: 'rgb(228, 225, 216)' }

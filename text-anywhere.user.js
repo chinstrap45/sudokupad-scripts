@@ -2449,6 +2449,7 @@ ${stack}`;
 
   // lib/grid-labels-marks.js
   var GRID_LABELS_GROUP_ID = "adjustable-grid-labels";
+  var GRID_LABELS_NUMBERS_ID = `${GRID_LABELS_GROUP_ID}-numbers`;
   var GRID_LABELS_FRAME_ID = `${GRID_LABELS_GROUP_ID}-frame`;
   var GRID_LABELS_CLASS_PREFIX = `${GRID_LABELS_GROUP_ID}-`;
   var GRID_LABELS_BAND_CLASS = `${GRID_LABELS_CLASS_PREFIX}band`;

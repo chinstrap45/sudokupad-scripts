@@ -87,7 +87,7 @@ const add = async (name, ready) => {
 }
 await add('auto-color-cells', '#control-colorbydigit')
 await showMode(p, 'On')
-await add('adjustable-grid-labels', '#adjustable-grid-labels text')
+await add('adjustable-grid-labels', '#adjustable-grid-labels-numbers text')
 await add('dark-page', '#dark-page-style')
 await p.evaluate(() => Framework.setSetting('toolpen', true))
 await add('pen-tool-extras', 'style#pen-tool-extras-style')

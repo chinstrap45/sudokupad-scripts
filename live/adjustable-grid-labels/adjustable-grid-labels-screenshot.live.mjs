@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
 import { screenshotOf } from '../board.mjs'
-import { FILE, FRAME_ID, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
+import { FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 
@@ -20,7 +20,7 @@ const displays = (p) => p.evaluate(async ([ids]) => {
   for (const id of ids) { result.page[id] = read(document, id); result.copy[id] = read(frame.contentDocument, id) }
   frame.remove()
   return result
-}, [[GROUP_ID, FRAME_ID]])
+}, [[GROUP_ID, NUMBERS_ID, FRAME_ID]])
 
 describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: false }, () => {
   for (const [name, files, frame] of /** @type {[name: string, files: string[], frame: boolean][]} */ ([['a normal page', [FILE], false], ['Dark Page', [FILE, 'dark-page.user.js'], true]])) {
@@ -30,8 +30,10 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
         await p.locator(LABELS).first().waitFor({ state: 'attached' })
         const read = await displays(p)
         assert.equal(read.copyHasId, '', 'the copy\'s root has no id')
-        assert.equal(read.copy[GROUP_ID], 'none')
-        assert.notEqual(read.page[GROUP_ID], 'none')
+        for (const id of [GROUP_ID, NUMBERS_ID]) {
+          assert.equal(read.copy[id], 'none')
+          assert.equal(read.page[id], 'inline')
+        }
         if (frame) {
           assert.equal(read.copy[FRAME_ID], 'none')
           assert.notEqual(read.page[FRAME_ID], 'none')
