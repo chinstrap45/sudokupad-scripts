@@ -26,7 +26,7 @@ const DASH_KEY = 'PenColor_dash'
 const browser = useBrowser()
 
 describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: false }, () => {
-  let context, p, reader, errors, read, editor
+  let context, p, errors, read, editor
 
   const saved = (key) => read((k) => Framework.getData(k), key)
   const outlineBox = () => editor().locator('input[data-box="outline"]')
@@ -49,7 +49,7 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     }, row)
     const y = geometry.y - units * geometry.perUnit
     const png = await p.screenshot({ clip: { x: geometry.x, y: Math.floor(y), width: 1, height: 2 } })
-    return (await decode(reader, png)).data[0]
+    return decode(png).data[0]
   }
 
   const reload = () => extras.reload(p)
@@ -60,7 +60,6 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
   before(async () => {
     ;({ context, p, errors } = await extras.open(browser()))
     ;({ read, editor } = extras.tools(p))
-    reader = await context.newPage()
     await clearSaved()
     await drawCenterOnlyLine()
   })

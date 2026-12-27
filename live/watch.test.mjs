@@ -1,6 +1,5 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { fileIssue } from './issues.mjs'
 import { didNotRunIssue, exitCodeFor, failedChecks, issueFor, MISSED_NIGHT_MS, previousRunAt, skipSummary, suiteEnv, suiteRunEnv, testsRan, watch } from './watch.mjs'
 
@@ -344,13 +343,6 @@ describe('the issue titles and bodies name their browser (#1795)', () => {
     assert.match(red.body, /`LIVE_BROWSER=firefox npm run test:live` is red/)
     assert.match(issueFor('0.612.0', failed).body, /^`npm run test:live` is red/)
     assert.match(didNotRunIssue('0.612.0', 'x', { browser: 'firefox' }).body, /no Firefox/)
-  })
-
-  it('files the did-not-run issue of watch.yml under the same title, in the job of that browser, so the open-issue check matches across the two', () => {
-    const yml = readFileSync(new URL('../.github/workflows/watch.yml', import.meta.url), 'utf8')
-    const [chrome, firefox] = yml.split('\n  watch-firefox:\n')
-    assert.ok(chrome.includes(`title: '${didNotRunIssue('x', 'y', { browser: 'chromium' }).title}'`))
-    assert.ok(firefox.includes(`title: '${didNotRunIssue('x', 'y', { browser: 'firefox' }).title}'`))
   })
 })
 

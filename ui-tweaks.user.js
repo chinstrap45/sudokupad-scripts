@@ -2258,11 +2258,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function savePalette(steps) {
       colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
+        const stored = storedPalette(tool.palette);
+        const next = steps.reduce((palette, step) => step(palette) ?? palette, stored);
+        if (samePalette(next, stored) && samePalette(next, tool.palette)) return;
         writeOrRestore(() => {
           const was = tool.palette;
           return () => tool.setPalette(was);
         }, () => {
-          const next = steps.reduce((palette, step) => step(palette) ?? palette, storedPalette(tool.palette));
           tool.setPalette(next);
           tool.savePalette(next);
         });
@@ -2306,14 +2308,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function openDialog() {
       const draft = { ...options };
       let pages = null;
-      const pageSteps = [];
+      let pageSteps = [];
       const restored = /* @__PURE__ */ new Set();
       const draftPalette = () => pages ?? currentPalette();
-      const pagesChanged = () => {
-        if (pages === null) return false;
-        const palette = currentPalette();
-        return !palette || !samePalette(pages, palette);
-      };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -2323,14 +2320,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pagesChanged(),
+        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || restored.size > 0 || pageSteps.length > 0,
         centerOverBoard: false,
         snapshot: snapshotSave,
         feature: settingsEntry,
         save: () => {
           saveChangedOptions(savedOptionsStore, draft, options, restored);
           applyOptions({ ...draft });
-          if (pagesChanged()) savePalette(pageSteps);
+          if (pageSteps.length > 0) savePalette(pageSteps);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
@@ -2379,7 +2376,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           const palette = draftPalette();
           if (!palette) return;
           pages = withoutAddedPages(palette) ?? pages;
-          pageSteps.push(withoutAddedPages);
+          pageSteps = [withoutAddedPages];
         });
         showPageButtons();
       };
@@ -2402,9 +2399,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
           colorPages.run(() => {
             const current = draftPalette();
-            const keys = change === removeColorPage ? lastAddedPage(current) : void 0;
             pages = change(current) ?? pages;
-            pageSteps.push(keys ? (palette) => removeColorPage(palette, keys) : change);
+            if (change === addColorPage) return pageSteps.push(addColorPage);
+            if (pageSteps.at(-1) === addColorPage) return pageSteps.pop();
+            const keys = lastAddedPage(current);
+            pageSteps.push((palette) => removeColorPage(palette, keys));
           });
           showPageButtons();
         }));

@@ -1,7 +1,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 /* global Framework, Timer */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { WELCOME_BAR_SUFFIX } from '../lib/welcome-bar.js'
 import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardIds, welcomeBarScripts } from '../script-registry.js'
 import { BROWSER } from './run-browser.mjs'
@@ -14,8 +14,8 @@ export const PUZZLE_URL = puzzleUrl()
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').BrowserContext} BrowserContext */
 
-// The key the scripts' guard keeps the shared error log under, read from the shared module so a test cannot drift from it.
-export const ERROR_LOG_KEY = /const ERROR_LOG_KEY = '([^']+)'/.exec(readFileSync(new URL('../lib/sudokupad.js', import.meta.url), 'utf8'))[1]
+// The key the scripts' guard keeps the shared error log under, typed out: a storage key is, so a rename of it in `lib/sudokupad.js` fails a live test (ADR 0001).
+export const ERROR_LOG_KEY = 'sudokupad-scripts-error-log'
 
 // The injection times a check can ask for (`live/session.mjs` injects at them): a script that waits on SudokuPad's own startup behaves differently at each.
 export const MODES = ['document-idle', 'before-start', 'after-start']
@@ -111,8 +111,6 @@ export async function pictureOf (p, { path, selector, keepDialog }) {
   await (selector === undefined ? p : p.locator(selector).first()).screenshot({ path, animations: 'disabled', caret: 'hide' })
 }
 
-// The welcome bar's saved key ends so, read from the shared module so a test cannot drift from it.
-const WELCOME_BAR_SUFFIX = /const WELCOME_BAR_SUFFIX = '([^']+)'/.exec(readFileSync(new URL('../lib/welcome-bar.js', import.meta.url), 'utf8'))[1]
 // Every script that copies the bar in; a script's id is its file's name.
 export const WELCOME_BAR_KEYS = welcomeBarScripts().map((file) => `svencodes_${file.replace('.user.js', '')}${WELCOME_BAR_SUFFIX}`)
 

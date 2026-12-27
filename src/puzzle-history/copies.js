@@ -1,4 +1,5 @@
 /* global Replay */
+import { isPlainObject } from '../../lib/basics.js'
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { isNoMove, isSelectionEntry, isWaitEntry } from '../../lib/replay-entries.js'
 import { puzzleKey, isKeptSlot } from '../../lib/store.js'
@@ -17,18 +18,24 @@ export const isCopied = (key) => key === NOTES_INDEX_KEY ||
 /** @param {string} key */
 export const isProgress = (key) => key.startsWith(PROGRESS_PREFIX)
 
-// The `time` of a saved progress, or null for a text that holds none. A text that is not JSON holds none on purpose: it is warned about and
-// never replaces a copy.
-/** @param {string} text */
-export function savedTime (text) {
-  let saved
+// A saved progress as an object, or null, with one warning, for a text that is not JSON or holds no object.
+/** @param {string} text @returns {Record<string, any> | null} */
+export function readProgress (text) {
   try {
-    saved = JSON.parse(text)
+    const progress = JSON.parse(text)
+    if (isPlainObject(progress)) return progress
+    console.warn('puzzle-history: a saved progress is not an object:', text)
   } catch (error) {
     console.warn('puzzle-history: a saved progress is not JSON:', error)
-    return null
   }
-  return Number.isFinite(saved?.time) ? saved.time : null
+  return null
+}
+
+// The `time` of a saved progress, or null for a text that holds none, which never replaces a copy.
+/** @param {string} text @returns {number | null} */
+export function savedTime (text) {
+  const time = readProgress(text)?.time
+  return Number.isFinite(time) ? time : null
 }
 
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
@@ -53,25 +60,15 @@ function moveActions (replay) {
   return replayActions(replay)?.filter((action) => !isSelectionEntry(action) && !isWaitEntry(action)) ?? null
 }
 
-// A saved progress without its `time`, which SudokuPad stamps afresh on every save. Null for a text that is not JSON.
-/** @param {string} text */
-export function progressWithoutTime (text) {
-  try {
-    const { time, ...moves } = JSON.parse(text)
-    return JSON.stringify(moves)
-  } catch {
-    return null
-  }
-}
-
 // The moves of a saved progress: it without its `time` and with its replay cut to the actions that are moves, so two saves that differ in
 // neither hold the same moves. Where the replay cannot be read the whole progress stays. Applying it to its own result, or to the `moves` of a
-// marker saved before the `m:` mark (a progress without its `time`), changes nothing more. Null for a text that is not JSON.
+// marker saved before the `m:` mark (a progress without its `time`), changes nothing more. Null for a text `readProgress` cannot read.
 /** @param {string} text */
 export function savedMoves (text) {
-  const bare = progressWithoutTime(text)
-  if (bare === null) return null
-  const moves = JSON.parse(bare)
+  const progress = readProgress(text)
+  if (!progress) return null
+  // SudokuPad stamps `time` afresh on every save.
+  const { time, ...moves } = progress
   const actions = moveActions(moves.replay)
   return JSON.stringify(actions ? { ...moves, replay: actions } : moves)
 }
@@ -79,7 +76,7 @@ export function savedMoves (text) {
 // True when a saved progress's replay can be read and holds nothing but selections, their Undos and waits: SudokuPad saves a board a click or an
 // Escape has touched, and it is not a puzzle played.
 /** @param {string} text */
-export const hasNoMoves = (text) => replayActions(JSON.parse(text).replay)?.every(isNoMove) ?? false
+export const hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */
@@ -90,7 +87,7 @@ export function hashOf (text) {
 }
 
 // The short mark a removal's marker holds in place of the replay (#1944). A mark, or a marker saved before, which holds the progress without its `time`,
-// gives the mark of those moves. Null for a text that is not JSON.
+// gives the mark of those moves. Null for a text `readProgress` cannot read.
 /** @param {string} text */
 export function movesMark (text) {
   if (text.startsWith(MARK_PREFIX)) return text
@@ -193,16 +190,9 @@ export function ownerProgressKey (key) {
   return prefix === undefined ? null : PROGRESS_PREFIX + key.slice(prefix.length)
 }
 
-// The `shortid` SudokuPad saved with a progress, which a puzzle opened by a short link has; undefined for none or a text that is not JSON.
+// The `shortid` SudokuPad saved with a progress, which a puzzle opened by a short link has; undefined for none or a text `readProgress` cannot read.
 /** @param {string} text @returns {string | undefined} */
-export function shortidOf (text) {
-  try {
-    return JSON.parse(text)?.shortid
-  } catch (error) {
-    console.warn('puzzle-history: a saved progress is not JSON:', error)
-    return undefined
-  }
-}
+export const shortidOf = (text) => readProgress(text)?.shortid
 
 /** @param {string} puzzleId */
 export const progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId

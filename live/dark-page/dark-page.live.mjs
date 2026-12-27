@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { captureConsoleErrors, collectWarnings, START } from '../page.mjs'
 import { enter, markMode, pickTool, placeNote } from '../board.mjs'
-import { decode } from '../pixels.mjs'
+import { decode, pixelsDiffering } from '../pixels.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
 import { openSettings, openSettingsDialog } from '../settings.mjs'
@@ -108,19 +108,10 @@ const at = (image, x, y) => (y * image.width + x) * 4
 // An opaque svg backdrop shifts glyph and line antialiasing (up to 50 levels seen on the sample 9x9 with digits, at 1200x900). A puzzle pixel left on the black page color differs by about 255, so anything under half the range is the same pixel.
 const ANTIALIAS_LEVELS = 127
 
-async function compareBoards (p, off, on) {
-  const [a, b] = [await decode(p, off.png), await decode(p, on.png)]
-  if (a.width !== b.width || a.height !== b.height) return null
-  let changed = 0
-  for (let i = 0; i < a.data.length; i += 4) {
-    if ([0, 1, 2].some((c) => Math.abs(a.data[i + c] - b.data[i + c]) > ANTIALIAS_LEVELS)) changed++
-  }
-  return { changed }
-}
-
 async function expectKept (p, off, on) {
-  const result = await compareBoards(p, off, on)
-  assert.notEqual(result, null, 'the board region has the same size with the script on and off')
+  const [a, b] = [decode(off.png), decode(on.png)]
+  assert.deepEqual([a.width, a.height], [b.width, b.height], 'the board region has the same size with the script on and off')
+  const result = { changed: pixelsDiffering(a, b, ANTIALIAS_LEVELS) }
   assert.deepEqual(result, { changed: 0 }, 'pixels of the board region that differ from the script-off page')
   return result
 }
@@ -129,7 +120,7 @@ const RING = 4
 async function expectWhiteIsBoardBox (p, color) {
   const { inner, outer } = await boxRegions(p)
   const clip = { x: outer.x - RING, y: outer.y - RING, width: outer.width + 2 * RING, height: outer.height + 2 * RING }
-  const image = await decode(p, await settledShot(p, clip))
+  const image = decode(await settledShot(p, clip))
   const inOuter = (x, y) => x >= RING && x < RING + outer.width && y >= RING && y < RING + outer.height
   const wrong = { ring: 0, corners: 0 }
   for (let y = 0; y < image.height; y++) {
@@ -766,7 +757,7 @@ describe('with every script installed', { concurrency: false }, () => {
         const box = document.getElementById(board).getBoundingClientRect()
         return [Math.round(box.left + box.width / 2), Math.round(box.top) - 10]
       }, BOARD_ID)
-      const { data } = await decode(p, await settledShot(p, { x, y, width: 1, height: 1 }))
+      const { data } = decode(await settledShot(p, { x, y, width: 1, height: 1 }))
       assert.deepEqual([...data.subarray(0, 3)], [0, 0, 0])
     } finally {
       await p.keyboard.press('Escape')

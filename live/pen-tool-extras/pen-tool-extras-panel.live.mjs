@@ -164,7 +164,7 @@ describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: fa
     assert.deepEqual(await p.locator('.pen-tool-extras-slider').evaluateAll((els) => els.map((e) => e.title)), ['Thickness', 'Opacity'])
     // The tracks are shadow parts getComputedStyle cannot read, so the rendered pixels are: how dark the track is near each end.
     const ink = async (selector) => {
-      const { width, height, data } = await decode(p, await p.locator(selector).screenshot())
+      const { width, height, data } = decode(await p.locator(selector).screenshot())
       const dark = (x0, x1) => { let sum = 0; for (let x = x0; x < x1; x++) for (let y = 0; y < height; y++) sum += 255 - data[(y * width + x) * 4 + 1]; return sum }
       const edge = Math.floor(width * 0.08)
       return [dark(0, edge), dark(width - edge, width)]

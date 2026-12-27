@@ -4,14 +4,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pixelsDiffering } from './png.mjs'
+import { decode, pixelsDiffering } from './pixels.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'look-picture-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 
 // A slowed core renders a pixel 1 step of 255 off in some channel (about 280 pixels in all, #2119): that is no selection, whose fill is far more.
 const STEP = 1
-const assertSame = (a, b, why) => assert.equal(pixelsDiffering(a, b, STEP), 0, `${why}: pixels differing by more than ${STEP}`)
+const assertSame = (a, b, why) => assert.equal(pixelsDiffering(decode(a), decode(b), STEP), 0, `${why}: pixels differing by more than ${STEP}`)
 
 const lookAt = (name, snippet) => {
   const snippetFile = join(dir, `${name}.js`)

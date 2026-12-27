@@ -26,13 +26,14 @@ page.window = {
 // Fills the store with one value so that `left` bytes remain under `limit`.
 const fill = (backups, left, limit) => {
   // Two passes: the size of the filler's own key and JSON escaping are only known once it is set.
-  gm.delete('filler')
-  backups.budget.forget()
-  gm.set('filler', 'x'.repeat(limit - backups.budget.total() - left))
-  backups.budget.forget()
-  gm.set('filler', 'x'.repeat(limit - backups.budget.total() - left + gm.get('filler').length))
-  backups.budget.forget()
+  makeRoom(backups)
+  gm.set('filler', 'x'.repeat(limit - backups.storageState().bytes - left))
+  backups.forgetTotal()
+  gm.set('filler', 'x'.repeat(limit - backups.storageState().bytes - left + gm.get('filler').length))
+  backups.forgetTotal()
 }
-const reset = (backups) => { gm.clear(); site.clear(); writes.length = 0; backups.budget.forget() }
+// Takes that value out again.
+const makeRoom = (backups) => { gm.delete('filler'); backups.forgetTotal() }
+const reset = (backups) => { gm.clear(); site.clear(); writes.length = 0; backups.forgetTotal() }
 
-module.exports = { gm, site, writes, fill, reset }
+module.exports = { gm, site, writes, fill, makeRoom, reset }
