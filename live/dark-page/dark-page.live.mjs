@@ -449,7 +449,6 @@ describe('at document-start', { concurrency: false }, () => {
   })
 
   it('Framework\'s saved color wins over the early read', async () => {
-    void 0
     assert.equal((await samples('#336699', '#993366')).color, 'rgb(153, 51, 102)')
   })
 
