@@ -46,6 +46,18 @@ test('after a slow drawing the timer draws no picture, and after a quick one it 
   assert.equal(drawn(), 3, 'after a slow drawing the timer draws none')
 })
 
+test('a puzzle whose copy waits for an answer gets no picture of the board that is there', async (t) => {
+  const { pictures, save, drawn } = await setup(t, { current: 0 })
+  save()
+  const backups = await import('../src/puzzle-history/backups.js')
+  backups.markPending('abc', 1)
+  await pictures.draw()
+  assert.equal(drawn(), 0)
+  backups.answerPending('abc')
+  await pictures.draw()
+  assert.equal(drawn(), 1)
+})
+
 test('after a slow drawing, a draw that is not the timer’s still runs', async (t) => {
   const ms = { current: 0 }
   const { pictures, save, drawn, SLOW_DRAW_MS } = await setup(t, ms)

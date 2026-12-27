@@ -57,7 +57,7 @@ export function createPictures ({ feature, clock = () => performance.now(), rast
     const id = openId()
     const key = progressKey(id)
     const copy = backupOf(key)
-    // A copy is being offered for restore, over an empty board.
+    // A copy is being offered for restore: the board is not the one the copy holds.
     if (!copy || awaitsAnswer(id) || storageState().warn || !canDraw()) return
     const of = markOf(copy.text)
     if (pictureOf(id)?.of === of) return

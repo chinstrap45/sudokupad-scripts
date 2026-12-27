@@ -78,14 +78,15 @@ export function savedMoves (text) {
 /** @param {string} text */
 export const hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false
 
-// How many notes a saved value of Text Anywhere's holds: a list in its versioned envelope.
-/** @param {string | null} text */
+// How many notes a saved value of Text Anywhere's holds: a list in its versioned envelope. Null when it cannot be read.
+/** @param {string | null} text @returns {number | null} */
 export function noteCount (text) {
+  if (text === null) return 0
   try {
-    const notes = JSON.parse(text ?? 'null')?.data
-    return Array.isArray(notes) ? notes.length : 0
+    const notes = JSON.parse(text)?.data
+    return Array.isArray(notes) ? notes.length : null
   } catch {
-    return 0
+    return null
   }
 }
 

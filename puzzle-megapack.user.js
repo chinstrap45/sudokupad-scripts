@@ -10661,11 +10661,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   var hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false;
   function noteCount(text) {
+    if (text === null) return 0;
     try {
-      const notes = JSON.parse(text ?? "null")?.data;
-      return Array.isArray(notes) ? notes.length : 0;
+      const notes = JSON.parse(text)?.data;
+      return Array.isArray(notes) ? notes.length : null;
     } catch {
-      return 0;
+      return null;
     }
   }
   function hashOf(text) {
@@ -11156,7 +11157,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId));
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => gmStore.load(dismissedKey(key), (data) => Number.isFinite(data) ? data : void 0) ?? 0;
-  var declineNotes = (puzzleId, href) => puzzleSavedKeys(puzzleId, href).slice(1).filter((key) => savedText(key) === null).forEach((key) => gmStore.remove(key));
+  var dismissNotes = (puzzleId, href) => puzzleSavedKeys(puzzleId, href).slice(1).filter((key) => savedText(key) === null).forEach((key) => gmStore.remove(key));
   var rememberDismissed = (key, time) => gmStore.save(dismissedKey(key), time);
 
   // src/puzzle-history/titles.js
@@ -11715,6 +11716,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
   }
 
+  // lib/restore-offer.js
+  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
+  var restoreOffered = () => document.querySelector(`dialog.${RESTORE_DIALOG_CLASS}`) !== null;
+
   // src/puzzle-history/board-drawing.js
   var MAX_SIDE_PX = 900;
   var MAX_CELL_PX = 64;
@@ -11861,7 +11866,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/puzzle-history/restore-dialog.js
-  var RESTORE_DIALOG_CLASS = "puzzle-history-restore";
   var OPEN_AFTER_MS = 300;
   var ANSWERS_CHANNEL = "puzzle-history-answers";
   var NO_ROOM = "Not restored: the browser has no room. Free some space and try again.";
@@ -11900,7 +11904,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `${inDialog(`.${RESTORE_DIALOG_CLASS}-counts`)} { min-height: 1.35em; color: #222; }`,
     `${inDialog(`.${RESTORE_DIALOG_CLASS}-picture`)} { display: flex; align-items: center; justify-content: center; box-sizing: border-box; aspect-ratio: 1; margin: 8px 0 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: ${TITLE_MUTED}; font-size: 14px; }`,
     `${inDialog("canvas")} { display: block; max-width: 100%; max-height: 100%; }`,
-    `${inDialog(`.${RESTORE_DIALOG_CLASS}-problem`)} { color: #b02a1c; font-weight: 700; }`,
+    `${inDialog(`.${RESTORE_DIALOG_CLASS}-problem`)} { color: ${STATUS_ERROR_COLOR}; font-weight: 700; }`,
+    `${inDialog(".dialog")} { display: none !important; }`,
     `${inDialog("button")} { box-sizing: border-box; width: 100% !important; height: 44px !important; margin: 0; padding: 0 12px; border: 2px solid ${SUDOKUPAD_PURPLE} !important; border-radius: 8px; background: #fff; color: ${SUDOKUPAD_PURPLE}; font: 700 17px/1 Roboto, Arial, sans-serif; cursor: pointer; }`,
     `${inDialog('button[data-answer="restore"]')} { background: ${SUDOKUPAD_PURPLE}; color: #fff; }`,
     `${inDialog("button:focus-visible")} { outline: 3px solid #1a73e8; outline-offset: 2px; }`
@@ -11928,6 +11933,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return { column: element("div", { className: `${RESTORE_DIALOG_CLASS}-board` }, element("h2", { textContent: name }), date, counts, picture, button), date, counts, picture, button };
   }
   var counted = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+  var notesText = (notes) => notes === null ? "notes that cannot be read" : notes === 0 ? "" : `${counted(notes, "note", "notes")} (not pictured)`;
+  function countsText({ digits, marked, empty }, notes) {
+    if (empty && notes === 0) return "Empty board";
+    return [counted(digits, "digit", "digits"), marked > 0 && counted(marked, "cell with pencil marks", "cells with pencil marks"), notesText(notes)].filter(Boolean).join(" \xB7 ");
+  }
   function offerCopy({ feature, counting, pictures }, puzzleId) {
     const key = progressKey(puzzleId);
     const copy = latestCopyOf(key);
@@ -11947,7 +11957,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       { className: RESTORE_DIALOG_CLASS, "aria-label": "Restore your progress?", "data-puzzle": puzzleId },
       element("h1", { textContent: "Restore your progress?" }),
       element("div", { className: `${RESTORE_DIALOG_CLASS}-boards` }, now.column, backup.column),
-      problem
+      problem,
+      // SudokuPad's own dialogs have this class, and the other scripts leave their keys alone while one is on the page.
+      element("div", { className: "dialog" })
     );
     const up = new AbortController();
     const { signal } = up;
@@ -11972,7 +11984,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       },
       keep() {
         rememberDismissed(key, copy.time);
-        declineNotes(puzzleId, href);
+        dismissNotes(puzzleId, href);
         answered();
         up.abort();
       }
@@ -11995,32 +12007,31 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (answer) press(answer);
     });
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
+    const sides = [
+      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notes: noteCount(savedText(notesKey2)) },
+      { side: backup, text: copy.text, time: copy.time, notes: noteCount(latestCopyOf(notesKey2)?.text ?? null) }
+    ];
     const show = feature.bind(() => {
       if (signal.aborted) return;
       writeStyle(`${RESTORE_DIALOG_CLASS}-style`, CSS3);
-      const savedOn = (time) => time === null ? "Nothing saved" : `Saved ${new Date(time).toLocaleString()}`;
-      now.date.textContent = savedOn(saved === null ? null : savedTime(saved));
-      backup.date.textContent = savedOn(copy.time);
+      for (const { side, text, time, notes } of sides) {
+        side.date.textContent = text === null ? "Nothing saved" : time === null ? "A save that cannot be read" : `Saved ${new Date(time).toLocaleString()}`;
+        side.counts.textContent = notesText(notes);
+      }
       document.body.append(dialog);
       dialog.showModal();
       backup.button.focus();
       window.setTimeout(async () => {
-        const boards = counting.run(countBoards);
-        await pictures.run(async () => {
-          if (boards) await drawBoards(boards);
-        });
+        const boards = sides.filter(({ text, time }) => text === null || time !== null).flatMap((shown) => counting.run(() => [countBoard(shown)]) ?? []);
+        if (boards.length > 0) await pictures.run(() => drawBoards(boards));
         for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
       }, 50);
     });
-    const countBoards = () => [
-      { side: now, text: saved, notes: noteCount(savedText(notesKey2)) },
-      { side: backup, text: copy.text, notes: noteCount(latestCopyOf(notesKey2)?.text ?? null) }
-    ].map(({ side, text, notes }) => {
+    const countBoard = ({ side, text, notes }) => {
       const board = playBoard(text);
-      const { digits, marked, empty } = board;
-      side.counts.textContent = empty && notes === 0 ? "Empty board" : [counted(digits, "digit", "digits"), ...marked ? [counted(marked, "cell with pencil marks", "cells with pencil marks")] : [], ...notes ? [`${counted(notes, "note", "notes")} (not pictured)`] : []].join(" \xB7 ");
+      side.counts.textContent = countsText(board, notes);
       return { side, board };
-    });
+    };
     const drawBoards = async (boards) => {
       const svg = await boardSvgText();
       for (const { side: { picture, counts }, board } of boards) {
@@ -12109,11 +12120,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
     },
     restoreCounts: {
       label: "counts in the restore dialog",
-      needs: { "Framework.app.grid": "object", "Framework.app.puzzle.cells": "array" }
+      needs: { "Framework.app.grid": "object", "Framework.app.puzzle.cells": "array", "Replay.decode": "function", "Replay.fixReplay": "function" }
     },
     restorePictures: {
       label: "pictures in the restore dialog",
-      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.renderPart": "function" }
+      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function" }
     },
     records: {
       label: "puzzle records",
@@ -14379,7 +14390,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const texts = new Set(state.puzzleNotes.map((note) => note.text));
       for (const text of parsedTexts.keys()) if (!texts.has(text)) parsedTexts.delete(text);
     }
-    const savedNotes = noteSession({ store: savedData, report });
+    const session = noteSession({ store: savedData, report });
+    const savedNotes = {
+      ...session,
+      save(notes) {
+        if (!restoreOffered()) session.save(notes);
+      },
+      saveChanges(record) {
+        if (!restoreOffered()) session.saveChanges(record);
+      }
+    };
     function writeNotes(notes = state.puzzleNotes) {
       forgetParsedTexts();
       savedNotes.save(notes);

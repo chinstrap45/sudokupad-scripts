@@ -2,12 +2,13 @@
 /* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { clickCell, placeNote, texts } from '../board.mjs'
+import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from '../page.mjs'
 import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzleOpened, routePack } from '../puzzle-pack.mjs'
 import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
+import { EMPTY_PAGE, leaveAndClear, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 
@@ -15,7 +16,6 @@ import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 /** @typedef {import('../session.mjs').Script} Script */
 
 const DIALOG = 'dialog.puzzle-history-restore'
-const EMPTY_PAGE = 'https://sudokupad.app/puzzle-history-empty'
 const SCRIPTS = ['puzzle-history.user.js', 'text-anywhere.user.js']
 const NOTE_AT = [6.5, 2.5]
 const NO_NOTE = ' (not pictured)'
@@ -27,7 +27,7 @@ const browser = useBrowser()
 async function newWindow (context, { scripts = SCRIPTS, expectedSkips, before }) {
   const { p, errors } = await newPage(context, { expectedSkips })
   await answerTagManager(p)
-  await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
+  await serveEmptyPage(p)
   if (before) await p.addInitScript(before)
   await installAtIdle(p, scripts)
   return { p, errors }
@@ -66,11 +66,9 @@ const progressOf = (p, id = 'restore-one') => p.evaluate(([prefix, key]) => {
   return { site: window.localStorage.getItem(key), copy: held && JSON.parse(held).data.text }
 }, [GM_PREFIX, `progress_${id}`])
 const siteData = (p) => p.evaluate(() => Object.fromEntries(Object.entries(window.localStorage).filter(([key]) => /restore-one/.test(key))))
-// Leaves, which saves and copies, and then the browser loses the site's data and keeps Tampermonkey's.
 async function loseSave (p) {
   await save(p)
-  await goto(p, EMPTY_PAGE)
-  await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => /progress_|TextAnywhere/.test(key) && !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
+  await leaveAndClear(p)
 }
 // Three digits and a note, lost.
 async function playAndLose (p, url, { note = true } = {}) {
@@ -168,7 +166,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await shows(p, 3, [])
   }))
 
-  it('after Keep that copy is not offered again, and new play is backed up and offered when it is lost, without the declined note', () => withPage(async ({ p, url }) => {
+  it('after Keep that copy is not offered again, and new play is backed up and offered when it is lost, without the dismissed note', () => withPage(async ({ p, url }) => {
     await playAndLose(p, url)
     await goto(p, url)
     await pressKeep(p)
@@ -202,6 +200,9 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
         await goto(p, url)
         await drawn(p)
         assert.deepEqual(await counts(p), [`1 digit · 1 note${NO_NOTE}`, `3 digits · 1 note${NO_NOTE}`])
+        // Each picture has its own board's digits and not the other's, nor those of the board under the dialog.
+        const inked = async (picture) => Promise.all([[4, 0], [0, 1]].map(async (cell) => await inkIn(p, picture, cell, DIGIT_BLUE) > 20))
+        assert.deepEqual([await inked(0), await inked(1)], [[true, false], [false, true]])
         if (visit > 0) break
         await goto(p, EMPTY_PAGE)
         assert.deepEqual(await siteData(p), before)
@@ -268,6 +269,28 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     }
   }
 
+  // The browser gives a tab behind no frame until the player comes to it, and Text Anywhere shows and saves its notes in one.
+  const NO_FRAMES = `{
+    const frame = window.requestAnimationFrame.bind(window)
+    const waiting = []
+    document.hasFocus = () => Boolean(window.shown)
+    window.requestAnimationFrame = (run) => window.shown ? frame(run) : waiting.push(run) + 1e6
+    window.comeTo = () => { window.shown = true; window.dispatchEvent(new Event('focus')); waiting.splice(0).forEach((run) => run(performance.now())) }
+  }`
+  it('a tab opened behind loses no note of the first window\'s when the player comes to it', () => withPage(async ({ p, url, window: open }) => {
+    await playAndLose(p, url)
+    const other = await open({ before: NO_FRAMES })
+    for (const each of [p, other]) {
+      await goto(each, url)
+      await each.locator(DIALOG).waitFor()
+    }
+    await pressRestore(p)
+    await typeRow(p, 4, [0])
+    await goto(p, EMPTY_PAGE)
+    await Promise.all([other.waitForEvent('load'), other.evaluate(() => /** @type {any} */ (window).comeTo())])
+    await opensWith(p, url, 4, ['kept'])
+  }))
+
   it('with the drawing broken the dates, the counts and both answers are there', () => withPage(async ({ p, url }) => {
     await playAndLose(p, url)
     await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { new Function('PuzzleTools.getSvgCSS = () => { throw new Error("planted") }')() })) // eslint-disable-line no-new-func
@@ -307,6 +330,10 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await startPuzzle(p)
     await clickCell(p, 1, 1)
     await p.keyboard.press('7')
+    // A given the fog hides takes the solver's marks.
+    await pickTool(p, 'centre')
+    await clickCell(p, 7, 1)
+    await p.keyboard.press('5')
     await loseSave(p)
     await goto(p, url)
     await drawn(p)
@@ -314,7 +341,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     const cells = [[1, 1], [2, 2], [6, 6]]
     const seen = async (picture) => Promise.all(cells.map(async (cell) => await inkIn(p, picture, cell, RED) > 20))
     assert.deepEqual([await seen(0), await seen(1)], [[true, false, false], [true, true, false]])
-  }, { puzzle: { foglight: [[0, 0], [0, 1], [1, 0], [1, 1]], lines: [{ wayPoints: [[0.5, 0.5], [7.5, 7.5]], color: '#d22', thickness: 12 }] } }))
+    assert.deepEqual(await counts(p), ['Empty board', '1 digit · 1 cell with pencil marks'])
+  }, { puzzle: { givens: [[7, 1, 9]], foglight: [[0, 0], [0, 1], [1, 0], [1, 1]], lines: [{ wayPoints: [[0.5, 0.5], [7.5, 7.5]], color: '#d22', thickness: 12 }] } }))
 
   it('the marks Pen Tool Extras draws are in the backup\'s picture and not on the board under it', () => withPage(async ({ p, url }) => {
     await goto(p, url)
@@ -373,6 +401,9 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await offers(p, ONE)
     await followPackLink(p, 1, TWO)
     await offers(p, TWO)
+    // Text Anywhere's key, whose listener was there before this offer.
+    await p.keyboard.press('t')
+    assert.equal(await p.evaluate(() => Framework.app.tool), 'normal')
     await p.goBack()
     await puzzleOpened(p, ONE)
     await offers(p, ONE)

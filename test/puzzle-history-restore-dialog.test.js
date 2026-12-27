@@ -63,8 +63,9 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
     }
   })
   const skipped = []
+  const skips = {}
   const feature = (name) => ({
-    onSkip () {},
+    onSkip (fn) { skips[name] = fn },
     bind: (fn) => fn,
     run: (fn) => { try { return fn() } catch { skipped.push(name) } },
     wrap: (owner, method, body) => { const stock = owner[method]; owner[method] = (...args) => body(stock, ...args) }
@@ -83,6 +84,7 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
     puzzle,
     counters,
     skipped,
+    skips,
     fire,
     show: () => t.mock.timers.tick(300),
     draw: async () => { t.mock.timers.tick(300); t.mock.timers.tick(50); for (let i = 0; i < 10; i++) await Promise.resolve() },
@@ -111,7 +113,7 @@ test('a copy with no saved progress is offered, and until it is answered SudokuP
 for (const [what, options] of /** @type {[string, Parameters<typeof openPage>[1]][]} */ ([
   ['with no copy', { copy: null }],
   ['with its progress saved', { saved: OTHER }],
-  ['whose copy has been declined', { before: (backups) => backups.rememberDismissed(KEY, 100) }]
+  ['whose copy has been dismissed', { before: (backups) => backups.rememberDismissed(KEY, 100) }]
 ])) {
   test(`a puzzle ${what} is offered nothing, and SudokuPad saves it`, async (t) => {
     const { show, offered, puzzle, counters } = await openPage(t, options)
@@ -150,7 +152,7 @@ test('Keep leaves what is saved, backs new play up again, and that copy is not o
   assert.deepEqual(offered(), [])
 })
 
-test('Keep declines the copy\'s notes with it, but for notes Text Anywhere still has, and a file with that copy brings them back', async (t) => {
+test('Keep dismisses the copy\'s notes with it, but for notes Text Anywhere still has, and a file with that copy brings them back', async (t) => {
   const planted = { mark: 100, before () { gm.set(NOTES, env({ text: '[1]', time: 100 })); gm.set(CHANGES, env({ text: '[2]', time: 100 })) } }
   const { show, press, backups, offered, puzzle } = await openPage(t, planted)
   const file = backups.entryOf('abc')
@@ -163,6 +165,38 @@ test('Keep declines the copy\'s notes with it, but for notes Text Anywhere still
   puzzle.load()
   show()
   assert.deepEqual(offered(), ['abc'])
+})
+
+test('a restore part that turns itself off takes the dialog away, and SudokuPad saves again', async (t) => {
+  const { show, offered, puzzle, counters, skips } = await openPage(t)
+  show()
+  assert.deepEqual(offered(), ['abc'])
+  skips.restore()
+  puzzle.saveProgress()
+  assert.deepEqual([offered(), counters.saves], [[], 1])
+})
+
+test('a mark left for another copy than the one there holds nothing', async (t) => {
+  const { backups } = await openPage(t, { saved: OTHER, mark: 50 })
+  assert.equal(backups.awaitsAnswer('abc'), false)
+})
+
+test('the counts name what a board holds, and say what cannot be read', async () => {
+  const { countsText } = await import('../src/puzzle-history/restore-dialog.js')
+  const { noteCount } = await import('../src/puzzle-history/copies.js')
+  const board = (digits, marked) => ({ digits, marked, empty: digits + marked === 0 })
+  assert.equal(countsText(board(0, 0), 0), 'Empty board')
+  assert.equal(countsText(board(1, 1), 1), '1 digit · 1 cell with pencil marks · 1 note (not pictured)')
+  assert.equal(countsText(board(0, 2), 0), '0 digits · 2 cells with pencil marks')
+  assert.equal(countsText(board(0, 0), noteCount('{"data":')), '0 digits · notes that cannot be read')
+  assert.deepEqual([null, JSON.stringify(env([1, 2])), '{"data":7}', 'x'].map(noteCount), [0, 2, null, null])
+})
+
+test('a save that cannot be read is not called none', async (t) => {
+  const { show, texts } = await openPage(t, { saved: '{cut', mark: 100 })
+  show()
+  assert.ok(texts().includes('A save that cannot be read'))
+  assert.ok(!texts().includes('Nothing saved'))
 })
 
 test('an answer in another window loads the page again, without a save and with no answer of its own', async (t) => {
@@ -267,10 +301,11 @@ test('no key or press goes past an open dialog, and Escape and Tab do nothing of
 
 for (const counts of [true, false]) {
   test(`with a board that cannot be played or drawn${counts ? '' : ', that part being off already'}, the dates and the answers are there and it says so`, async (t) => {
-    const { draw, texts, press, siteHas, skipped } = await openPage(t, { counts })
+    const { draw, texts, press, siteHas, skipped } = await openPage(t, { counts, before () { gm.set(NOTES, env({ text: JSON.stringify(env(['a note'])), time: 100 })) } })
     await draw()
     assert.deepEqual(texts().filter((text) => /^(Nothing saved|Saved |No picture|Drawing)/.test(text)).map((text) => text.slice(0, 13)), ['Nothing saved', 'No picture of', `Saved ${new Date(100).toLocaleString()}`.slice(0, 13), 'No picture of'])
-    assert.deepEqual(skipped, counts ? ['counts'] : [])
+    assert.deepEqual(skipped, counts ? ['counts', 'counts'] : [])
+    assert.ok(texts().includes('1 note (not pictured)'), 'the notes need no board to be counted')
     press('restore')
     assert.equal(siteHas()[0], COPY)
   })

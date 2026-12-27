@@ -259,8 +259,8 @@ export const answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId))
 const dismissedKey = (key) => `dismissed_copy_${key}`
 /** @param {string} key */
 export const dismissedTime = (key) => gmStore.load(dismissedKey(key), (data) => (Number.isFinite(data) ? data : undefined)) ?? 0
-// The notes of a declined copy go with it, or a later copy of new play would hold them. Notes Text Anywhere still has stay copied.
+// The notes of a dismissed copy go with it, or a later copy of new play would hold them. Notes Text Anywhere still has stay copied.
 /** @param {string} puzzleId @param {string} href */
-export const declineNotes = (puzzleId, href) => puzzleSavedKeys(puzzleId, href).slice(1).filter((key) => savedText(key) === null).forEach((key) => gmStore.remove(key))
+export const dismissNotes = (puzzleId, href) => puzzleSavedKeys(puzzleId, href).slice(1).filter((key) => savedText(key) === null).forEach((key) => gmStore.remove(key))
 /** @param {string} key @param {number} time */
 export const rememberDismissed = (key, time) => gmStore.save(dismissedKey(key), time)

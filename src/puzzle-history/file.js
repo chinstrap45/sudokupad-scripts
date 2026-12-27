@@ -117,7 +117,7 @@ export function mergePuzzle (held, incoming) {
   const setter = firstText(a.setter, b.setter)
   const link = firstText(a.link, b.link)
   const lookup = a.lookup ?? b.lookup
-  // The same progress in both: a copy declined at the restore dialog has lost its notes, and the file brings them back.
+  // The same progress in both: a copy dismissed at the restore dialog has lost its notes, and the file brings them back.
   const same = incoming.progress.time === held.progress.time ? incoming : undefined
   const notes = winner.notes ?? held.notes ?? same?.notes
   const changes = winner.changes ?? held.changes ?? same?.changes

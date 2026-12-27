@@ -37,11 +37,11 @@ const FEATURES = {
   },
   restoreCounts: {
     label: 'counts in the restore dialog',
-    needs: { 'Framework.app.grid': 'object', 'Framework.app.puzzle.cells': 'array' }
+    needs: { 'Framework.app.grid': 'object', 'Framework.app.puzzle.cells': 'array', 'Replay.decode': 'function', 'Replay.fixReplay': 'function' }
   },
   restorePictures: {
     label: 'pictures in the restore dialog',
-    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.renderPart': 'function' }
+    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.svgRenderer.renderPart': 'function', 'Framework.app.svgRenderer.renderPen': 'function' }
   },
   records: {
     label: 'puzzle records',

@@ -541,6 +541,10 @@ test('a puzzle joining the list keeps the newer progress with its notes, whichev
   const older = mergePuzzle(incoming, held)
   assert.deepEqual([older.progress.time, older.notes.text], [20, 'file notes'])
   assert.equal(mergePuzzle(entry('a', 20), entry('a', 10, { notes: { text: 'old', time: 1 } })).notes, undefined)
+  // The same progress, whose notes went when its copy was dismissed.
+  const whole = { notes: { text: 'n', time: 1 }, changes: { text: 'c', time: 1 } }
+  const again = mergePuzzle(entry('a', 20), entry('a', 20, whole))
+  assert.deepEqual({ notes: again.notes, changes: again.changes }, whole)
   assert.equal(mergePuzzle(entry('a', 10, { notes: { text: 'held notes', time: 1 } }), entry('a', 20)).notes.text, 'held notes')
   assert.equal(mergePuzzle(undefined, incoming), incoming)
 })

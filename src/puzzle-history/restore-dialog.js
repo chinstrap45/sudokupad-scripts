@@ -1,12 +1,12 @@
 import { writeStyle } from '../../lib/basics.js'
 import { element } from '../../lib/element.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { TITLE_MUTED } from '../../lib/settings-dialog.js'
-import { answerPending, awaitsAnswer, declineNotes, dismissedTime, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
+import { RESTORE_DIALOG_CLASS } from '../../lib/restore-offer.js'
+import { STATUS_ERROR_COLOR, TITLE_MUTED } from '../../lib/settings-dialog.js'
+import { answerPending, awaitsAnswer, dismissedTime, dismissNotes, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
 import { noteCount, progressKey, puzzleCopies, puzzleSavedKeys, restoreWrites, savedTime } from './copies.js'
 
-export const RESTORE_DIALOG_CLASS = 'puzzle-history-restore'
 // SudokuPad loads puzzle after puzzle in the page to draw the pictures of a pack's or Endless Puzzles' list: the dialog waits for the one that stays.
 const OPEN_AFTER_MS = 300
 // Tells the other windows of this site which puzzle's offer has been answered.
@@ -30,7 +30,8 @@ const CSS = [
   `${inDialog(`.${RESTORE_DIALOG_CLASS}-counts`)} { min-height: 1.35em; color: #222; }`,
   `${inDialog(`.${RESTORE_DIALOG_CLASS}-picture`)} { display: flex; align-items: center; justify-content: center; box-sizing: border-box; aspect-ratio: 1; margin: 8px 0 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: ${TITLE_MUTED}; font-size: 14px; }`,
   `${inDialog('canvas')} { display: block; max-width: 100%; max-height: 100%; }`,
-  `${inDialog(`.${RESTORE_DIALOG_CLASS}-problem`)} { color: #b02a1c; font-weight: 700; }`,
+  `${inDialog(`.${RESTORE_DIALOG_CLASS}-problem`)} { color: ${STATUS_ERROR_COLOR}; font-weight: 700; }`,
+  `${inDialog('.dialog')} { display: none !important; }`,
   `${inDialog('button')} { box-sizing: border-box; width: 100% !important; height: 44px !important; margin: 0; padding: 0 12px; border: 2px solid ${SUDOKUPAD_PURPLE} !important; border-radius: 8px; background: #fff; color: ${SUDOKUPAD_PURPLE}; font: 700 17px/1 Roboto, Arial, sans-serif; cursor: pointer; }`,
   `${inDialog('button[data-answer="restore"]')} { background: ${SUDOKUPAD_PURPLE}; color: #fff; }`,
   `${inDialog('button:focus-visible')} { outline: 3px solid #1a73e8; outline-offset: 2px; }`
@@ -71,6 +72,13 @@ function boardColumn (name, answer, label) {
 
 /** @param {number} count @param {string} one @param {string} many */
 const counted = (count, one, many) => `${count} ${count === 1 ? one : many}`
+/** @param {number | null} notes `noteCount()` */
+const notesText = (notes) => notes === null ? 'notes that cannot be read' : notes === 0 ? '' : `${counted(notes, 'note', 'notes')} (not pictured)`
+/** @param {{ digits: number, marked: number, empty: boolean }} board @param {number | null} notes */
+export function countsText ({ digits, marked, empty }, notes) {
+  if (empty && notes === 0) return 'Empty board'
+  return [counted(digits, 'digit', 'digits'), marked > 0 && counted(marked, 'cell with pencil marks', 'cells with pencil marks'), notesText(notes)].filter(Boolean).join(' · ')
+}
 
 // Until it is answered, the page saves nothing and the copier leaves the puzzle's copies be (`awaitsAnswer`), so leaving the page changes nothing and the next visit asks again.
 /**
@@ -93,7 +101,9 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   const backup = boardColumn('Backup', 'restore', 'Restore backup')
   const problem = element('p', { className: `${RESTORE_DIALOG_CLASS}-problem`, role: 'alert' })
   const dialog = element('dialog', { className: RESTORE_DIALOG_CLASS, 'aria-label': 'Restore your progress?', 'data-puzzle': puzzleId },
-    element('h1', { textContent: 'Restore your progress?' }), element('div', { className: `${RESTORE_DIALOG_CLASS}-boards` }, now.column, backup.column), problem)
+    element('h1', { textContent: 'Restore your progress?' }), element('div', { className: `${RESTORE_DIALOG_CLASS}-boards` }, now.column, backup.column), problem,
+    // SudokuPad's own dialogs have this class, and the other scripts leave their keys alone while one is on the page.
+    element('div', { className: 'dialog' }))
   const up = new AbortController()
   const { signal } = up
   const channel = new window.BroadcastChannel(ANSWERS_CHANNEL)
@@ -119,7 +129,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     },
     keep () {
       rememberDismissed(key, copy.time)
-      declineNotes(puzzleId, href)
+      dismissNotes(puzzleId, href)
       answered()
       up.abort()
     }
@@ -147,34 +157,34 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   })
   for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal })
 
+  const sides = [
+    { side: now, text: saved, time: saved === null ? null : savedTime(saved), notes: noteCount(savedText(notesKey)) },
+    { side: backup, text: copy.text, time: copy.time, notes: noteCount(latestCopyOf(notesKey)?.text ?? null) }
+  ]
   const show = feature.bind(() => {
     if (signal.aborted) return
     writeStyle(`${RESTORE_DIALOG_CLASS}-style`, CSS)
-    const savedOn = (/** @type {number | null} */ time) => time === null ? 'Nothing saved' : `Saved ${new Date(time).toLocaleString()}`
-    now.date.textContent = savedOn(saved === null ? null : savedTime(saved))
-    backup.date.textContent = savedOn(copy.time)
+    for (const { side, text, time, notes } of sides) {
+      side.date.textContent = text === null ? 'Nothing saved' : time === null ? 'A save that cannot be read' : `Saved ${new Date(time).toLocaleString()}`
+      side.counts.textContent = notesText(notes)
+    }
     document.body.append(dialog)
     dialog.showModal()
     backup.button.focus()
     // After the dialog has been painted: a very large board takes a while.
     window.setTimeout(async () => {
-      const boards = counting.run(countBoards)
-      await pictures.run(async () => { if (boards) await drawBoards(boards) })
+      const boards = sides.filter(({ text, time }) => text === null || time !== null).flatMap((shown) => counting.run(() => [countBoard(shown)]) ?? [])
+      if (boards.length > 0) await pictures.run(() => drawBoards(boards))
       for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = 'No picture of this board'
     }, 50)
   })
-  const countBoards = () => [
-    { side: now, text: saved, notes: noteCount(savedText(notesKey)) },
-    { side: backup, text: copy.text, notes: noteCount(latestCopyOf(notesKey)?.text ?? null) }
-  ].map(({ side, text, notes }) => {
+  /** @param {typeof sides[number]} shown */
+  const countBoard = ({ side, text, notes }) => {
     const board = playBoard(text)
-    const { digits, marked, empty } = board
-    side.counts.textContent = empty && notes === 0
-      ? 'Empty board'
-      : [counted(digits, 'digit', 'digits'), ...(marked ? [counted(marked, 'cell with pencil marks', 'cells with pencil marks')] : []), ...(notes ? [`${counted(notes, 'note', 'notes')} (not pictured)`] : [])].join(' · ')
+    side.counts.textContent = countsText(board, notes)
     return { side, board }
-  })
-  /** @param {ReturnType<typeof countBoards>} boards */
+  }
+  /** @param {ReturnType<typeof countBoard>[]} boards */
   const drawBoards = async (boards) => {
     const svg = await boardSvgText()
     for (const { side: { picture, counts }, board } of boards) {

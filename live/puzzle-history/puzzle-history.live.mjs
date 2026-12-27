@@ -15,12 +15,12 @@ import { settle, SETTLE_MS } from '../settle.mjs'
 import { closeRouted } from '../cache.mjs'
 import { imagePixels } from '../pixels.mjs'
 import { assertNoBar, WELCOME_BAR } from '../welcome-bar.mjs'
+import { EMPTY_PAGE, leaveAndClear, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 
 const RESTORE = 'dialog.puzzle-history-restore'
 const CLASSIC_GIVENS_BUT_ONE = [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]])
-const EMPTY_PAGE = 'https://sudokupad.app/puzzle-history-empty'
 const LMD_PAGE = 'https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SYN'
 // Not a puzzle page, though served the same content.
 const LMD_OTHER_PAGE = 'https://logic-masters.de/Raetselportal/Suche/einfach.php'
@@ -31,7 +31,7 @@ const browser = useBrowser()
 /** @param {Page} p @param {import('../session.mjs').Script[]} scripts */
 async function setUp (p, scripts) {
   await answerTagManager(p)
-  await p.route(EMPTY_PAGE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html>' }))
+  await serveEmptyPage(p)
   await installAtIdle(p, scripts)
 }
 
@@ -79,12 +79,6 @@ const copiedReplay = async (p, name) => {
   return held === null ? undefined : JSON.parse(JSON.parse(held).data.text).replay
 }
 const digitAt = (p, row, col) => p.evaluate(([r, c]) => Framework.app.puzzle.cells.find((cell) => cell.row === r && cell.col === c).propGet('normal'), [row, col])
-
-// Leaves first: SudokuPad saves and Puzzle History copies on the way out.
-async function leaveAndClear (p) {
-  await p.goto(EMPTY_PAGE)
-  await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
-}
 
 async function typeDigit (p, row, col, digit) {
   await clickCell(p, row, col)
@@ -1274,7 +1268,7 @@ describe('Puzzle History: removing', { concurrency: 3 }, () => {
     assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
   }))
 
-  it('loading a file offers a copy that was declined again, and a declined copy stays declined with no load (#1949)', () => withPage(async ({ p, open }) => {
+  it('loading a file offers a copy that was dismissed again, and a dismissed copy stays dismissed with no load (#1949)', () => withPage(async ({ p, open }) => {
     await play(p, open, 'first')
     const puzzleUrl = p.url()
     await openDialog(p)
