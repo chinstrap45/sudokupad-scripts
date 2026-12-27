@@ -2,8 +2,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
-import { puzzleData, puzzleIdFor, loadInPlace, dialogWith, CLASSIC_GIVENS, CLASSIC_SOLUTION } from '../puzzles.mjs'
-import { plant, openPuzzleStarted, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
+import { openPuzzleStarted, puzzleData, puzzleIdFor, loadInPlace, dialogWith, CLASSIC_GIVENS, CLASSIC_SOLUTION } from '../puzzles.mjs'
+import { plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
 import { clickCell } from '../board.mjs'
 import { settle } from '../settle.mjs'
 
