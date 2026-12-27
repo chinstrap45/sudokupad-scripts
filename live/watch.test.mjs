@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileIssue } from './issues.mjs'
-import { didNotRunIssue, exitCodeFor, failedChecks, issueFor, MISSED_NIGHT_MS, previousRunAt, skipSummary, suiteEnv, suiteRunEnv, testsRan, watch } from './watch.mjs'
+import { didNotRunIssue, exitCodeFor, failedNames, issueFor, loaded, MISSED_NIGHT_MS, previousRunAt, skipSummary, slippedIssue, slipSummary, suiteEnv, suiteRunEnv, watch } from './watch.mjs'
 
 describe('suiteEnv', () => {
   it('pins Playwright to its default browser folder when XDG_CACHE_HOME moves the harness cache', () => {
@@ -18,9 +18,9 @@ describe('suiteEnv', () => {
     assert.deepEqual(suiteEnv(env, '/home/u', 'linux'), env)
   })
 
-  it('is what the suite runs with, beside its refresh, timing-gate and reporter settings', () => {
+  it('is what the suite runs with, beside its refresh and timing-gate settings', () => {
     assert.deepEqual(suiteRunEnv({ XDG_CACHE_HOME: '/x/cache' }, '/home/u', 'linux'), {
-      XDG_CACHE_HOME: '/x/cache', PLAYWRIGHT_BROWSERS_PATH: '/home/u/.cache/ms-playwright', LIVE_REFRESH: '1', LIVE_TIMING: '1', NODE_OPTIONS: '--test-reporter=tap'
+      XDG_CACHE_HOME: '/x/cache', PLAYWRIGHT_BROWSERS_PATH: '/home/u/.cache/ms-playwright', LIVE_REFRESH: '1', LIVE_TIMING: '1'
     })
   })
 
@@ -31,77 +31,21 @@ describe('suiteEnv', () => {
   })
 })
 
-describe('failedChecks', () => {
-  const failure = (indent, name, type) => `${indent}not ok 1 - ${name}\n${indent}  ---\n${indent}  failureType: '${type}'\n${indent}  ...`
-  // Recorded from `node --test --test-reporter=tap` on Node v24.15.0, the version watch.yml runs (stack and timing lines trimmed).
-  const NODE24_FILE_FAILED = [
-    '# Subtest: broken.live.mjs', 'not ok 1 - broken.live.mjs', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", '  exitCode: 1', '  signal: ~', "  error: 'test failed'", "  code: 'ERR_TEST_FAILURE'", '  ...'
-  ].join('\n')
-  const NODE24_TOP_LEVEL_FAILED = [
-    '# Subtest: plain top-level fail', 'not ok 3 - plain top-level fail', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", "  error: '1 == 2'", "  code: 'ERR_ASSERTION'", "  name: 'AssertionError'", '  ...'
-  ].join('\n')
-  // A `before` that throws inside a describe, as Node v24.15.0 writes it: the suite is `hookFailed`, its tests `cancelledByParent`.
-  const NODE24_HOOK_FAILED = [
-    '# Subtest: suite with bad before',
-    '    not ok 1 - a', '      ---', "      type: 'test'", "      failureType: 'cancelledByParent'", "      error: 'test did not finish before its parent and was cancelled'", "      code: 'ERR_TEST_FAILURE'", '      ...',
-    '    not ok 2 - b', '      ---', "      type: 'test'", "      failureType: 'cancelledByParent'", "      error: 'test did not finish before its parent and was cancelled'", "      code: 'ERR_TEST_FAILURE'", '      ...',
-    'not ok 1 - suite with bad before', '  ---', "  type: 'suite'", "  failureType: 'hookFailed'", "  error: 'no chromium'", "  code: 'ERR_TEST_FAILURE'", '  ...'
-  ].join('\n')
-  // A failing top-level deepEqual on an object with an exitCode key writes `exitCode:` in its own nested expected: and actual: lines.
-  const NODE24_EXITCODE_ASSERT = [
-    'not ok 1 - top-level deepEqual', '  ---', "  type: 'test'", "  failureType: 'testCodeFailure'", "  error: 'Expected values to be strictly deep-equal'", "  code: 'ERR_ASSERTION'",
-    '  expected:', '    exitCode: 1', '  actual:', '    exitCode: 0', '  ...'
-  ].join('\n')
-  const tap = [
-    'TAP version 13',
-    '    ok 1 - passes',
-    failure('    ', 'breaks "x"', 'testCodeFailure'),
-    failure('    ', 'lone failure', 'testCodeFailure'),
-    failure('', 'grp', 'subtestsFailed'),
-    'ok 2 - live/b.live.mjs'
-  ].join('\n')
+/** @param {string} name @param {import('./run-live.mjs').Failure['kind']} [kind] @param {string} [error] */
+const failure = (name, kind = 'check', error = 'red') => ({ name, path: `suite ${name}`, kind, error })
 
-  it('a test that hit the time limit is a failed check that names it, not an unrun suite', () => {
-    assert.deepEqual(failedChecks(failure('    ', 'stuck on a promise', 'testTimeoutFailure')), { checks: ['stuck on a promise'], unrun: [], other: [] })
+describe('failedNames', () => {
+  it('sorts the names of every file into failed checks, what did not run and what is not known', () => {
+    assert.deepEqual(failedNames([[failure('one'), failure('hook', 'unrun')], [failure('odd (somethingNew)', 'other'), failure('two')]]), { checks: ['one', 'two'], unrun: ['hook'], other: ['odd (somethingNew)'] })
   })
+})
 
-  it('names each test that ran and failed, not the suites that failed because of it', () => {
-    assert.deepEqual(failedChecks(tap), { checks: ['breaks "x"', 'lone failure'], unrun: [], other: [] })
-  })
-
-  it('counts a test cancelled by a failing before hook as unrun, not as a failure of SudokuPad', () => {
-    const hook = [failure('    ', 'a', 'hookFailed'), failure('    ', 'b', 'hookFailed'), failure('', 'live/c.live.mjs', 'subtestsFailed')].join('\n')
-    assert.deepEqual(failedChecks(hook), { checks: [], unrun: ['a', 'b'], other: [] })
-  })
-
-  it('counts a file that failed to load as unrun', () => {
-    assert.deepEqual(failedChecks(NODE24_FILE_FAILED), { checks: [], unrun: ['broken.live.mjs'], other: [] })
-  })
-
-  it('counts a suite whose before hook threw as unrun and does not list its cancelled tests as unknown failures', () => {
-    assert.deepEqual(failedChecks(NODE24_HOOK_FAILED), { checks: [], unrun: ['suite with bad before'], other: [] })
-  })
-
-  it('reads exitCode: only at the result block\'s own indent, not in an assertion\'s expected and actual', () => {
-    assert.deepEqual(failedChecks(NODE24_EXITCODE_ASSERT), { checks: ['top-level deepEqual'], unrun: [], other: [] })
-  })
-
-  it('names a plain failing top-level test as a failed check, not as a file that did not run', () => {
-    assert.deepEqual(failedChecks(NODE24_TOP_LEVEL_FAILED), { checks: ['plain top-level fail'], unrun: [], other: [] })
-  })
-
-  it('names a failure type it does not know, with the type, instead of dropping it', () => {
-    assert.deepEqual(failedChecks(failure('    ', 'odd one', 'somethingNew')), { checks: [], unrun: [], other: ['odd one (somethingNew)'] })
-    assert.deepEqual(failedChecks('not ok 1 - no type\n'), { checks: [], unrun: [], other: ['no type (no failure type)'] })
-  })
-
-  it('ignores a failing TODO test, and drops the escape TAP puts before a # in a name', () => {
-    const mixed = [failure('    ', 'later \\# fix # TODO', 'testCodeFailure'), failure('    ', 'issue \\#5', 'testCodeFailure')].join('\n')
-    assert.deepEqual(failedChecks(mixed), { checks: ['issue #5'], unrun: [], other: [] })
-  })
-
-  it('is empty for a green run', () => {
-    assert.deepEqual(failedChecks('ok 1 - live/b.live.mjs\n'), { checks: [], unrun: [], other: [] })
+describe('loaded', () => {
+  it('is false only for a file whose one failure is its own, so a failed check and a failed hook get a second run', () => {
+    const own = { ...failure('live/a.live.mjs', 'unrun'), path: 'live/a.live.mjs' }
+    assert.equal(loaded([own], 'live/a.live.mjs'), false)
+    assert.equal(loaded([failure('hook', 'unrun')], 'live/a.live.mjs'), true)
+    assert.equal(loaded([failure('one'), own], 'live/a.live.mjs'), true)
   })
 })
 
@@ -132,8 +76,12 @@ describe('issueFor', () => {
 
 describe('watch', () => {
   const NOW = Date.UTC(2026, 10, 7, 6, 17)
-  const REAL_FAILURE = "    not ok 1 - the check\n      ---\n      failureType: 'testCodeFailure'\n      ...\n"
-  const GREEN = '# tests 1678\n# pass 1678\n# fail 0\n'
+  // What `runPart` returns: `failed` by file, `slipped` with each one's file, `skipped` and `tests` of the first run.
+  const suite = ({ failed = {}, slipped = [], skipped = [], tests = ['suite the check'] } = {}) => ({ first: { failed: new Map(), seconds: {}, tests, skipped }, failed: new Map(Object.entries(failed)), slipped })
+  const GREEN = suite()
+  const RED = suite({ failed: { 'live/a.live.mjs': [failure('the check')] } })
+  const SLIPPED = suite({ slipped: [{ ...failure('slow check', 'check', 'Expected `1` to be 2'), file: 'live/b.live.mjs' }] })
+  const SLIP_TITLE = 'Live tests passed the second time in Chrome: checks of the nightly full suite that failed once'
   const harness = (over = {}) => {
     const calls = []
     const issues = []
@@ -144,7 +92,7 @@ describe('watch', () => {
         liveVersion: async () => '0.612.0',
         now: () => NOW,
         previousRunAt: async () => NOW - 24 * 60 * 60 * 1000,
-        runSuite: async () => { calls.push('run'); return { ok: true, output: GREEN } },
+        runSuite: async () => { calls.push('run'); return GREEN },
         fileIssue: async (i) => { calls.push(`file:${i.title}`); issues.push(i) },
         ...over
       }
@@ -159,7 +107,7 @@ describe('watch', () => {
 
   it('files one issue naming the failing checks on red, with a comment for the nights after', async () => {
     const { calls, issues, deps } = harness({
-      runSuite: async () => { calls.push('run'); return { ok: false, output: REAL_FAILURE } }
+      runSuite: async () => { calls.push('run'); return RED }
     })
     assert.equal(await watch(deps), 'red')
     assert.deepEqual(calls, ['run', 'file:Live tests fail in Chrome: the nightly full suite is red'])
@@ -168,31 +116,66 @@ describe('watch', () => {
   })
 
   it('files the red issue, not did-not-run, when the only failure is of a type the watch does not know', async () => {
-    const { issues, deps } = harness({ runSuite: async () => ({ ok: false, output: "    not ok 1 - odd one\n      ---\n      failureType: 'somethingNew'\n      ...\n" }) })
+    const { issues, deps } = harness({ runSuite: async () => suite({ failed: { 'live/a.live.mjs': [failure('odd one (somethingNew)', 'other')] } }) })
     assert.equal(await watch(deps), 'red')
     assert.match(issues[0].body, /odd one \(somethingNew\)/)
   })
 
   it('throws when the red issue could not be filed, so the night is red in Actions as well', async () => {
     const { deps } = harness({
-      runSuite: async () => ({ ok: false, output: REAL_FAILURE }),
+      runSuite: async () => RED,
       fileIssue: async () => { throw new Error('gh down') }
     })
     await assert.rejects(watch(deps), /gh down/)
   })
 
   it('files the did-not-run issue and reports it when the tests never ran', async () => {
-    const { calls, issues, deps } = harness({ runSuite: async () => { calls.push('run'); return { ok: false, output: "    not ok 1 - a\n      ---\n      failureType: 'hookFailed'\n      ...\n" } } })
+    const { calls, issues, deps } = harness({ runSuite: async () => { calls.push('run'); return suite({ failed: { 'live/a.live.mjs': [failure('a', 'unrun')] }, tests: [] }) } })
     assert.equal(await watch(deps), 'did-not-run')
     assert.equal(issues[0].once, true, 'filed once, not every night')
     assert.deepEqual(calls, ['run', `file:${didNotRunIssue('0.612.0', 'x').title}`])
   })
 
-  it('reports a suite that exited 0 having run no tests as did-not-run, never as green (#1026)', async () => {
-    for (const output of ['', '# tests 0\n# pass 0\n# fail 0\n', 'Could not find \'live/x.live.mjs\'\n']) {
-      const { calls, issues, deps } = harness({ runSuite: async () => { calls.push('run'); return { ok: true, output } } })
-      assert.equal(await watch(deps), 'did-not-run', JSON.stringify(output))
-      assert.match(issues[0].body, /ran no tests/)
+  it('reports a suite that passed having run no tests as did-not-run, never as green (#1026)', async () => {
+    const { issues, deps } = harness({ runSuite: async () => suite({ tests: [] }) })
+    assert.equal(await watch(deps), 'did-not-run')
+    assert.match(issues[0].body, /ran no tests/)
+  })
+
+  it('is green when a check passed the second time, and files it with its first error and the run (#2253)', async (t) => {
+    const { issues, deps } = harness({ runSuite: async () => SLIPPED })
+    const env = { ...process.env }
+    t.after(() => { process.env = env })
+    process.env = { ...env, GITHUB_RUN_ID: '7', GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r' }
+    assert.equal(await watch(deps), 'green')
+    assert.deepEqual(issues.map((i) => i.title), [SLIP_TITLE])
+    for (const text of [issues[0].body, issues[0].comment]) {
+      assert.match(text, /- slow check \(`live\/b\.live\.mjs`\)\n {2}First run: `Expected '1' to be 2`/)
+      assert.match(text, /https:\/\/github\.com\/o\/r\/actions\/runs\/7/)
+    }
+    assert.match(issues[0].body, /can also be a real bug in a script.*#2242/)
+    assert.match(issues[0].comment, /^Again on 2026-11-07, on SudokuPad 0\.612\.0/)
+  })
+
+  it('comments on the open issue of its browser on a later night, and files the other browser\'s apart (#2253)', async () => {
+    const calls = []
+    const gh = async (cmd, args) => {
+      if (args[1] === 'list') return { ok: true, output: `12\t${SLIP_TITLE}` }
+      calls.push(args.slice(1, 3))
+      return { ok: true }
+    }
+    for (const browser of /** @type {const} */ (['chromium', 'firefox'])) await watch(harness({ browser, runSuite: async () => SLIPPED, fileIssue: (i) => fileIssue(i, gh) }).deps)
+    assert.deepEqual(calls, [['comment', '12'], ['create', '--repo']])
+  })
+
+  it('files what failed twice, or did not run, first and the checks that passed the second time beside it (#2253)', async () => {
+    const { slipped } = SLIPPED
+    for (const [outcome, title, kind] of /** @type {const} */ ([['red', 'Live tests fail in Chrome: the nightly full suite is red', 'check'], ['did-not-run', didNotRunIssue('0.612.0', 'x').title, 'unrun']])) {
+      const { issues, deps } = harness({ runSuite: async () => suite({ failed: { 'live/a.live.mjs': [failure('broken', kind)] }, slipped }) })
+      assert.equal(await watch(deps), outcome)
+      assert.deepEqual(issues.map((i) => i.title), [title, SLIP_TITLE])
+      assert.doesNotMatch(issues[0].body, /slow check/)
+      assert.doesNotMatch(issues[1].body, /broken/)
     }
   })
 
@@ -216,7 +199,7 @@ describe('watch', () => {
       created.push([args[1], args[args.indexOf('--title') + 1]])
       return { ok: true }
     }
-    const { deps } = harness({ browser: 'firefox', runSuite: async () => ({ ok: false, output: REAL_FAILURE }), fileIssue: (i) => fileIssue(i, gh) })
+    const { deps } = harness({ browser: 'firefox', runSuite: async () => RED, fileIssue: (i) => fileIssue(i, gh) })
     assert.equal(await watch(deps), 'red')
     assert.deepEqual(created, [['create', 'Live tests fail in Firefox: the nightly full suite is red']])
   })
@@ -225,7 +208,7 @@ describe('watch', () => {
     for (const over of [
       { liveVersion: async () => { throw new Error('offline') } },
       { runSuite: async () => { throw new Error('spawn npm ENOENT') } },
-      { runSuite: async () => ({ ok: true, output: '' }) },
+      { runSuite: async () => suite({ tests: [] }) },
       { previousRunAt: async () => 0 },
       { previousRunAt: async () => { throw new Error('gh run list failed') } }
     ]) {
@@ -235,21 +218,23 @@ describe('watch', () => {
     }
   })
 
-  it('writes the skip summary of a green run and of a red one', async () => {
-    /** @type {[boolean, string][]} */
-    const nights = [[true, `ok 1 - a # SKIP why\n${GREEN}# skipped 1\n`], [false, `${REAL_FAILURE}ok 2 - a # SKIP why\n# tests 2\n# skipped 1\n`]]
-    for (const [ok, output] of nights) {
+  it('writes to the job summary what a green run and a red one skipped, and which checks passed the second time', async () => {
+    const skipped = [{ name: 'a', suite: false, reason: 'why' }]
+    const { slipped } = SLIPPED
+    for (const failed of [{}, { 'live/a.live.mjs': [failure('broken')] }]) {
       const written = []
-      const { deps } = harness({ browser: 'firefox', runSuite: async () => ({ ok, output }), writeSummary: async (t) => { written.push(t) } })
+      const { deps } = harness({ browser: 'firefox', runSuite: async () => suite({ failed, skipped, slipped }), writeSummary: async (t) => { written.push(t) } })
       await watch(deps)
-      assert.deepEqual(written, [skipSummary(output, 'firefox')])
-      assert.match(written[0], /a: why/)
+      assert.equal(written.length, 1)
+      assert.match(written[0], /### Skipped in Firefox\n\n1 test skipped\.\n\n```text\na: why\n```/)
+      assert.match(written[0], /### Passed the second time in Firefox\n\n```text\nlive\/b\.live\.mjs: slow check\n```/)
     }
+    assert.equal(slipSummary([], 'firefox'), '')
   })
 
   it('files the red night when the job summary cannot be written', async (t) => {
     t.mock.method(console, 'error', () => {})
-    const { issues, deps } = harness({ runSuite: async () => ({ ok: false, output: `${REAL_FAILURE}# tests 2\n` }), writeSummary: async () => { throw new Error('ENOSPC') } })
+    const { issues, deps } = harness({ runSuite: async () => RED, writeSummary: async () => { throw new Error('ENOSPC') } })
     assert.equal(await watch(deps), 'red')
     assert.equal(issues.length, 1)
   })
@@ -271,7 +256,7 @@ describe('watch', () => {
     })
 
     it('stays red when the suite is red as well, with both issues filed', async () => {
-      const { calls, deps } = harness({ previousRunAt: async () => 0, runSuite: async () => { calls.push('run'); return { ok: false, output: REAL_FAILURE } } })
+      const { calls, deps } = harness({ previousRunAt: async () => 0, runSuite: async () => { calls.push('run'); return RED } })
       assert.equal(await watch(deps), 'red')
       assert.deepEqual(calls, [`file:${didNotRunIssue('0.612.0', 'x').title}`, 'run', 'file:Live tests fail in Chrome: the nightly full suite is red'])
     })
@@ -297,15 +282,6 @@ describe('exitCodeFor', () => {
   it('is 0 for a green night only: a red night, a night that did not run and a skipped night all exit 1', () => {
     assert.equal(exitCodeFor('green'), 0)
     for (const outcome of ['red', 'did-not-run', 'missed-night']) assert.equal(exitCodeFor(outcome), 1, outcome)
-  })
-})
-
-describe('testsRan', () => {
-  it('reads the count of the TAP summary, and is 0 for output with none', () => {
-    assert.equal(testsRan('x\n# tests 1678\n# pass 1678\n'), 1678)
-    assert.equal(testsRan('# tests 0\n'), 0)
-    assert.equal(testsRan('Could not find x'), 0)
-    assert.equal(testsRan('    # tests 9\n'), 0, 'a nested line is not the summary')
   })
 })
 
@@ -347,46 +323,24 @@ describe('the issue titles and bodies name their browser (#1795)', () => {
 })
 
 describe('skipSummary', () => {
-  const tap = [
-    '# Subtest: suite \\# one',
-    'ok 1 - suite \\# one # SKIP Chromium only: zoom keys',
-    '  ---',
-    "  type: 'suite'",
-    '  ...',
-    '    ok 1 - a \\# it # SKIP why \\#5',
-    '      ---',
-    "      type: 'test'",
-    '      ...',
-    '    ok 2 - bare # SKIP',
-    '    ok 3 - later # TODO \\#9',
-    '    ok 4 - ran',
-    '# tests 4',
-    '# skipped 2'
-  ].join('\n')
-
-  it('gives the count of skipped tests, the whole suites skipped beside it, and each skip line with its reason', () => {
-    const summary = skipSummary(tap, 'firefox')
+  it('gives the count of skipped tests, the whole suites skipped beside it, and each skip with its reason', () => {
+    const summary = skipSummary([{ name: 'suite # one', suite: true, reason: 'Chromium only: zoom keys' }, { name: 'a # it', suite: false, reason: 'why #5' }, { name: 'bare', suite: false, reason: '' }], 'firefox')
     assert.match(summary, /^### Skipped in Firefox\n\n2 tests skipped, and 1 whole suite \(its tests are not in that count\)\./)
     assert.match(summary, /```text\nsuite # one \(whole suite\): Chromium only: zoom keys\na # it: why #5\nbare\n```/)
-    assert.doesNotMatch(summary, /later|ran/)
   })
 
   it('says 0 for a run that skipped nothing, with no list', () => {
-    const summary = skipSummary('ok 1 - a\n# tests 1\n# skipped 0\n', 'chromium')
-    assert.match(summary, /^### Skipped in Chrome\n\n0 tests skipped\.\n$/)
-  })
-
-  it('says the count is unknown for a run with no test summary', () => {
-    assert.match(skipSummary('Could not find x', 'chromium'), /unknown/)
+    assert.match(skipSummary([], 'chromium'), /^### Skipped in Chrome\n\n0 tests skipped\.\n$/)
   })
 })
 
 describe('every issue body the watch files ends with its Blocked by section (#805)', () => {
   const end = '\n\n## Blocked by\n\n- None — can start immediately.'
   const tail = (body) => body.slice(-end.length)
-  it('ends the failing-checks issue and the did-not-run issue with it', () => {
+  it('ends each of the three issues with it', () => {
     assert.equal(tail(issueFor('0.612.0', { checks: ['one'], unrun: ['a'] }).body), end)
     assert.equal(tail(didNotRunIssue('0.612.0', 'no Chromium').body), end)
+    assert.equal(tail(slippedIssue('0.612.0', [{ ...failure('one'), file: 'live/a.live.mjs' }]).body), end)
   })
 })
 

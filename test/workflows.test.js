@@ -173,12 +173,12 @@ describe('the setup action', () => {
     for (const key of keys) assert.ok(/\$\{\{ inputs\.firefox == 'true' && '-firefox' \|\| '' \}\}$/.test(key), key)
   })
 
-  it('only the watch asks for Firefox, and only for its Firefox entry, so the pull-request workflows install Chromium alone', () => {
+  it('only the watch and the repeat job of a pull request ask for Firefox', () => {
     const asking = workflowFiles.flatMap((name) => jobs(read(name)).filter((j) => /^ +firefox: /m.test(j.block)).map((j) => `${name} ${j.name}`))
-    assert.deepEqual(asking, ['watch.yml watch'])
+    assert.deepEqual(asking, ['ci.yml repeat', 'watch.yml watch'])
   })
 
-  const USERS = [['ci.yml', 'unit', false], ['ci.yml', 'live', true], ['fuzz.yml', 'fuzz', true]]
+  const USERS = [['ci.yml', 'unit', false], ['ci.yml', 'live', true], ['ci.yml', 'repeat-plan', false], ['ci.yml', 'repeat', true], ['fuzz.yml', 'fuzz', true]]
   for (const [name, job, playwright] of USERS) {
     it(`${name} ${job} sets up through the action after its checkout, and repeats none of it${playwright ? ', asking for Chromium' : ', without Chromium'}`, () => {
       const yml = read(name)
@@ -213,16 +213,24 @@ describe('ci.yml (#1027)', () => {
   const test = jobNamed(yml, 'test')
   const shellOf = (step) => step.split('run: |\n')[1].replace(/^ {10}/gm, '')
 
-  it('ends in one job named test, which runs whatever its parts did and passes only when the unit tests and the live job both did', () => {
+  it('ends in one job named test, which runs whatever its parts did and passes only when the unit tests, the live job and, on a pull request, the repeat run did', () => {
     assert.doesNotMatch(test, /^ {4}name:/m)
-    assert.match(test, /^ {4}needs: \[unit, live\]$/m)
+    assert.match(test, /^ {4}needs: \[unit, live, repeat-plan, repeat\]$/m)
     assert.match(test, /^ {4}if: \$\{\{ always\(\) \}\}$/m)
     assert.match(test, /UNIT: \$\{\{ needs\.unit\.result \}\}\n +LIVE: \$\{\{ needs\.live\.result \}\}/)
-    const passes = (UNIT, LIVE) => spawnSync('bash', ['-e', '-c', shellOf(test)], { env: { ...process.env, UNIT, LIVE } }).status === 0
+    assert.match(test, /EVENT: \$\{\{ github\.event_name \}\}\n +PLAN: \$\{\{ needs\.repeat-plan\.result \}\}\n +PARTS: \$\{\{ needs\.repeat-plan\.outputs\.parts \}\}\n +REPEAT: \$\{\{ needs\.repeat\.result \}\}/)
+    const SOME = '[{"browser":"firefox","part":"1/1"}]'
+    const passes = (UNIT, LIVE, { EVENT = 'pull_request', PLAN = 'success', PARTS = SOME, REPEAT = 'success' } = {}) =>
+      spawnSync('bash', ['-e', '-c', shellOf(test)], { env: { ...process.env, UNIT, LIVE, EVENT, PLAN, PARTS, REPEAT } }).status === 0
     assert.equal(passes('success', 'success'), true)
+    assert.equal(passes('success', 'success', { EVENT: 'push', PLAN: 'skipped', PARTS: '', REPEAT: 'skipped' }), true, 'a push to dev repeats nothing')
+    assert.equal(passes('success', 'success', { PARTS: '[]', REPEAT: 'skipped' }), true, 'no live test changed')
+    assert.equal(passes('success', 'success', { REPEAT: 'skipped' }), false, 'a plan with parts, none of them run')
     for (const bad of ['failure', 'cancelled', 'skipped']) {
       assert.equal(passes(bad, 'success'), false, `unit ${bad}`)
       assert.equal(passes('success', bad), false, `live ${bad}`)
+      assert.equal(passes('success', 'success', { PLAN: bad, PARTS: '', REPEAT: 'skipped' }), false, `repeat plan ${bad}`)
+      assert.equal(passes('success', 'success', { REPEAT: bad }), false, `repeat ${bad}`)
     }
   })
 
@@ -231,6 +239,19 @@ describe('ci.yml (#1027)', () => {
     assert.deepEqual(count, count.map((_, i) => i + 1))
     assert.match(live, /run: node live\/run-live\.mjs --part \$\{\{ matrix\.part \}\}\/\$\{\{ strategy\.job-total \}\}$/m)
     assert.match(live, /fail-fast: false/)
+  })
+
+  it('repeats the changed live tests of a pull request in the jobs the plan lists, each in its browser, one failed job not stopping the rest (#2253)', () => {
+    const [plan, repeat] = [jobNamed(yml, 'repeat-plan'), jobNamed(yml, 'repeat')]
+    assert.match(plan, /^ {4}if: \$\{\{ github\.event_name == 'pull_request' \}\}$/m)
+    assert.match(plan, /repeat-changed\.mjs --changed HEAD\^1 --plan\)$/m)
+    assert.match(repeat, /^ {4}if: \$\{\{ needs\.repeat-plan\.outputs\.parts != '\[\]' \}\}$/m)
+    assert.match(repeat, /include: \$\{\{ fromJSON\(needs\.repeat-plan\.outputs\.parts\) \}\}/)
+    assert.match(repeat, /LIVE_BROWSER: \$\{\{ matrix\.browser \}\}/)
+    assert.match(repeat, /firefox: \$\{\{ matrix\.browser == 'firefox' \}\}/)
+    assert.match(repeat, /run: node live\/repeat-changed\.mjs --changed HEAD\^1 --part \$\{\{ matrix\.part \}\}$/m)
+    assert.match(repeat, /fail-fast: false/)
+    for (const job of [plan, repeat]) assert.match(job, /fetch-depth: 2/, 'the merge commit and the base it is read against')
   })
 
   it('keeps the recording, which is SudokuPad\'s own code, nowhere: no artifact and no cache of its own', () => {
