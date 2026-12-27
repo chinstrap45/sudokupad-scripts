@@ -82,8 +82,8 @@ async function pageWithBar (t, { before: earlier = (/** @type {any} */ backups) 
     // The other page answers its own bar, which this page is told nothing of.
     answeredElsewhere: () => backups.answerPending('abc'),
     // The other page saves its progress and, with it, its notes and their history.
-    savesElsewhere: (text, notes = null) => {
-      clock += 1000
+    savesElsewhere: (text, notes = null, { after = 1000 } = {}) => {
+      clock += after
       writesElsewhere(KEY, text)
       writesElsewhere(NOTES, notes)
       writesElsewhere(CHANGES, notes && `changes of ${notes}`)
@@ -474,12 +474,12 @@ test('a page left with nothing on its board does not put back a board of clicks 
   assert.equal(p.now().site, undefined)
 })
 
-test('notes written just after a Restart in the other page do not join the play from before it', async (t) => {
+test('notes taken away by a Restart just after a save in the other page do not change the play from before it', async (t) => {
   const p = await pageWithBar(t)
   p.answeredElsewhere()
   p.savesElsewhere(NINE, 'N')
-  // The save goes, and its notes with it.
-  p.savesElsewhere(null)
+  // The save goes a moment after it was made, and its notes with it.
+  p.savesElsewhere(null, null, { after: 20 })
   p.restore()
   assert.deepEqual(p.now(), { site: nine, backup: nine })
   assert.deepEqual(p.notes(), bothNotes('N'))
