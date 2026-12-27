@@ -38,13 +38,6 @@ export function savedTime (text) {
   return Number.isFinite(time) ? time : null
 }
 
-// A saved progress with another `time`; a text `readProgress` cannot read stays as it is.
-/** @param {string} text @param {number} time */
-export function savedAt (text, time) {
-  const progress = readProgress(text)
-  return progress ? JSON.stringify({ ...progress, time }) : text
-}
-
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
 // and `wt:` entries with no move made, and a click (`sl`), an Escape (`ds`) or a highlight (`hl`) is an entry that moves nothing. Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
 /**
@@ -84,6 +77,13 @@ export function savedMoves (text) {
 // Escape has touched, and it is not a puzzle played.
 /** @param {string} text */
 export const hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false
+
+// True when the moves of a saved progress begin with all of another's: it was played on from it. An Undo is an action of its own, so it takes none away.
+/** @param {string} text @param {string} earlier */
+export function holdsMoves (text, earlier) {
+  const [moves, first] = [text, earlier].map((each) => moveActions(readProgress(each)?.replay))
+  return moves !== null && first !== null && first.every((move, i) => moves[i] === move)
+}
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */

@@ -1,7 +1,7 @@
 import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, STORE_VERSION } from '../../lib/store.js'
-import { WARN_BYTES } from './budget.js'
+import { LIMIT_BYTES, WARN_BYTES } from './budget.js'
 import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, progressKey, puzzleIdOf, puzzleSavedKeys, savedTime, shortidOf } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { gmStore } from './gm-store.js'
@@ -216,25 +216,48 @@ export function copier (held) {
   }
 }
 
-// Stops at the first write the browser refuses; returns how many were written.
-/** @param {[string, string][]} writes */
+// Makes what another page has played the puzzle's backup, its notes with it, though a newer one may hold what was typed under a bar. True when it was taken: a
+// full storage keeps the backup it has, and a puzzle with none was removed from the list.
+/** @param {Map<string, string | null>} saved the saved values, the progress first */
+export function backUp (saved) {
+  const [[progressName, progress]] = saved
+  const time = progress === null ? null : savedTime(progress)
+  if (time === null || !backupOf(progressName)) return false
+  /** @type {[string, unknown][]} */
+  const writes = [...saved].flatMap(([key, text]) => (text === null ? [] : [/** @type {[string, unknown]} */([key, { v: STORE_VERSION, data: { text, time } }])]))
+  if (!gmStore.fits(writes, LIMIT_BYTES)) return false
+  for (const [key, text] of saved) if (text === null) gmStore.remove(key)
+  writes.forEach(([key, value]) => gmStore.setData(key, value))
+  return true
+}
+
+// Writes every value, or none when the browser refuses one, so a progress never stands beside the notes of another. A null removes its key.
+/** @param {[string, string | null][]} writes @returns {boolean} */
 export function writeSaved (writes) {
-  let written = 0
+  const before = writes.map(([key]) => /** @type {[string, string | null]} */ ([key, savedText(key)]))
   try {
-    for (const [key, text] of writes) {
-      window.localStorage.setItem(key, text)
-      written++
-    }
+    putAll(writes)
+    return true
   } catch (error) {
     if (!isRefusedWrite(error)) throw error
     console.warn('puzzle-history: the browser has no room left:', error)
+    // The room they had is there again once every key is empty.
+    putAll(writes.map(([key]) => /** @type {[string, null]} */ ([key, null])))
+    putAll(before)
+    return false
   }
-  return written
+}
+/** @param {[string, string | null][]} writes */
+function putAll (writes) {
+  for (const [key, text] of writes) {
+    if (text === null) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, text)
+  }
 }
 
 // Reloads so the page reads what was just written. SudokuPad's `beforeunload` saves the page's own progress, and removes the key of a board
 // with nothing on it, so the values are written again at `pagehide`, which comes after it; until then `held` keeps the copier off them.
-/** @param {[string, string][]} writes @param {Set<string>} held */
+/** @param {[string, string | null][]} writes @param {Set<string>} held */
 export function reloadWith (writes, held) {
   writes.forEach(([key]) => held.add(key))
   window.addEventListener('pagehide', () => writeSaved(writes))
