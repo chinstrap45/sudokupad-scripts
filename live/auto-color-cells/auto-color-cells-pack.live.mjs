@@ -137,18 +137,16 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
   it('an Undo takes back no press made in the puzzle before', async () => {
     const { p } = session
     await closeList(p)
-    await pressTo(p, 'Off')
-    // Two digits, so the press lies further up the stack than the other puzzle's stack goes once its one digit is undone.
     await enter(p, ...CELL, '4')
-    await enter(p, 0, 3, '6')
-    await pressTo(p, 'On')
+    await pressTo(p, 'Off')
     await flushSave(p)
     await p.evaluate(() => { window.location.hash = '#puzzle1' })
-    await assertColored(p, 1)
+    assert.equal(await settle(() => openId(p), IDS[1]), IDS[1])
     await enter(p, ...CELL, '8')
     await p.click('#control-undo')
     assert.equal(await settle(() => digitOn(p), ''), '')
-    await assertColored(p, 1)
+    assert.equal(await labelOn(p), 'Off')
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.Off)
   })
 
   it('opens the next puzzle with the Off or On last pressed', async () => {
