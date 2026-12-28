@@ -167,13 +167,13 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal })
 
   const sides = [
-    { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesText: savedText(notesKey) },
-    { side: backup, text: copy.text, time: copy.time, notesText: latestCopyOf(notesKey)?.text ?? null }
+    { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey) },
+    { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey)?.text ?? null }
   ]
   const show = feature.bind(() => {
     if (signal.aborted) return
     writeStyle(`${RESTORE_DIALOG_CLASS}-style`, RESTORE_CSS)
-    for (const { side, text, time, notesText: stored } of sides) {
+    for (const { side, text, time, notesSaved: stored } of sides) {
       side.date.textContent = text === null ? 'Nothing saved' : time === null ? 'A save that cannot be read' : `Saved ${new Date(time).toLocaleString()}`
       side.counts.textContent = notesText(noteCount(stored))
     }
@@ -195,7 +195,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     }, 50)
   })
   /** @param {typeof sides[number]} shown */
-  const countBoard = ({ side, text, notesText: stored }) => {
+  const countBoard = ({ side, text, notesSaved: stored }) => {
     const board = playBoard(text)
     side.counts.textContent = countsText(board, noteCount(stored))
     return { side, board, notes: drawableNotes(stored) }

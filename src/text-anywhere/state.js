@@ -60,7 +60,7 @@ export function createState () {
     /** @type {import('./types.js').OpenText | null} */ textBox: null,
     // True from a press that only finished a text box until its release, so the press does nothing else on the page.
     pressFinishedText: false,
-    /** @type {import('./types.js').TextNote[]} */ puzzleNotes: [],
+    /** @type {TextNote[]} */ puzzleNotes: [],
     /** @type {number[]} */ selected: [],
     // The selection a rectangle being dragged would leave at its release, outlined in place of the selection; null with no rectangle.
     /** @type {number[] | null} */ previewed: null,
@@ -73,7 +73,7 @@ export function createState () {
     // steps the timeline and a load only asks for a read: the stack is read, and the notes saved and drawn, once in the next frame.
     /** @type {{ rebuilt: boolean } | null} */ markShow: null,
     // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
-    /** @type {{ saved: import('./types.js').TextNote[], record: import('./types.js').MarkRecord } | null} */ loadedMarks: null,
+    /** @type {{ saved: TextNote[], record: import('./types.js').MarkRecord } | null} */ loadedMarks: null,
     // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
     /** @type {string | null} */ returnTool: null,
     /** @type {HTMLElement | null} */ edgeNote: null,

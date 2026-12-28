@@ -9,7 +9,7 @@ import { BACKGROUND_KEY, COLOR_KEY } from './keys.js'
 import { lookTarget, panelLooks } from './note-changes.js'
 import { newNoteWidth, nextNoteStep, nextNoteWidth, nextWidthRange, readOpacity, readWidth, sizeStep, steppedNote, textSizeFor, widthRange } from './note-look.js'
 import { boardSize } from './page.js'
-/** @import { TextNote, NoteChange, SliderLook } from './types.js' */
+/** @import { NoteChange, SliderLook } from './types.js' */
 import { LOOKS, dialogPalette, lookRow, penColorSet, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
 import { CLASS_PREFIX, colorVar } from '../../lib/note-render.js'
 

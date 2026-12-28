@@ -197,7 +197,8 @@ test('the counts name what a board holds, and say what cannot be read', async ()
 test('the notes a saved value holds are the ones that can be drawn, and none when it cannot be read', async () => {
   const { drawableNotes } = await import('../src/puzzle-history/copies.js')
   const note = { kind: 'text', color: 2, size: 20, text: 'sum', at: [64, 128] }
-  assert.deepEqual(drawableNotes(JSON.stringify(env([note, { kind: 'stroke' }, { ...note, text: '' }]))), [note])
+  const onScreen = { ...note, at: undefined, fixed: [5, 6] }
+  assert.deepEqual(drawableNotes(JSON.stringify(env([note, { kind: 'stroke' }, { ...note, text: '' }, onScreen]))), [note], 'a note at a point of the screen has no place on a board')
   assert.deepEqual([null, '{"data":7}', 'x'].map(drawableNotes), [[], [], []])
 })
 

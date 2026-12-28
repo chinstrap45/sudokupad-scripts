@@ -10922,7 +10922,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
   }
   var noteCount = (text) => savedList(text)?.length ?? null;
-  var drawableNotes = (text) => readNotes(savedList(text)).notes;
+  var drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at);
   function hashOf(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
@@ -11989,14 +11989,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
   // src/puzzle-history/note-layer.js
   var SVG_NS3 = "http://www.w3.org/2000/svg";
   var BACKDROP = "#fff";
-  var savedData = (key) => typeof Framework.getData === "function" ? Framework.getData(key) : void 0;
+  var savedData = (key) => Framework.getData(key);
   var noteLooks = () => ({ outline: readOutline(savedData(OUTLINE_KEY)), boxColor: readBoxColor(savedData(BOX_KEY)), frame: readFrame(savedData(FRAME_KEY)), noteFont: readFont(savedData(FONT_KEY)) });
   function colorsOf(notes) {
     const saved = savedColorSet(savedData(COLORS_KEY2), []);
     return new Map([...new Set(notes.map(({ color }) => color))].map((n) => [n, saved?.colors[n] ?? hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
   }
   function noteLayer(notes, { rows, cols, cell, cellPx, hidden }, svgDocument) {
-    const shown = notes.filter((note) => note.at && !hidden(note));
+    const shown = notes.filter((note) => !hidden(note));
     if (shown.length === 0) return null;
     const look = noteLooks();
     const colors = colorsOf(shown);
@@ -12326,13 +12326,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
     const sides = [
-      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesText: savedText(notesKey2) },
-      { side: backup, text: copy.text, time: copy.time, notesText: latestCopyOf(notesKey2)?.text ?? null }
+      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey2) },
+      { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey2)?.text ?? null }
     ];
     const show = feature.bind(() => {
       if (signal.aborted) return;
       writeStyle(`${RESTORE_DIALOG_CLASS}-style`, RESTORE_CSS);
-      for (const { side, text, time, notesText: stored2 } of sides) {
+      for (const { side, text, time, notesSaved: stored2 } of sides) {
         side.date.textContent = text === null ? "Nothing saved" : time === null ? "A save that cannot be read" : `Saved ${new Date(time).toLocaleString()}`;
         side.counts.textContent = notesText(noteCount(stored2));
       }
@@ -12350,7 +12350,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
       }, 50);
     });
-    const countBoard = ({ side, text, notesText: stored2 }) => {
+    const countBoard = ({ side, text, notesSaved: stored2 }) => {
       const board = playBoard(text);
       side.counts.textContent = countsText(board, noteCount(stored2));
       return { side, board, notes: drawableNotes(stored2) };
@@ -12449,7 +12449,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     },
     restorePictures: {
       label: "pictures in the restore dialog",
-      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function" }
+      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function", "Framework.getData": "function" }
     },
     records: {
       label: "puzzle records",
@@ -13548,7 +13548,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       textBox: null,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
-      /** @type {import('./types.js').TextNote[]} */
+      /** @type {TextNote[]} */
       puzzleNotes: [],
       /** @type {number[]} */
       selected: [],
@@ -13566,7 +13566,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       /** @type {{ rebuilt: boolean } | null} */
       markShow: null,
       // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
-      /** @type {{ saved: import('./types.js').TextNote[], record: import('./types.js').MarkRecord } | null} */
+      /** @type {{ saved: TextNote[], record: import('./types.js').MarkRecord } | null} */
       loadedMarks: null,
       // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
       /** @type {string | null} */

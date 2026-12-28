@@ -6,7 +6,7 @@ import { BODY_BG_VAR, BOX_WHITE, MARGIN_COLOR, TEXT_BACKGROUND_CLASS, TEXT_CLASS
 import { noteBackdrop, offBoardInk, shadedAgainst } from './note-look.js'
 import { darkPageColor } from '../../lib/page-style-watch.js'
 import { litBox } from './page.js'
-/** @import { TextNote, BoardMap } from './types.js' */
+/** @import { BoardMap } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createNoteView ({ state }) {

@@ -12,7 +12,7 @@ import { ABOVE_NOTES, NOTE_ELEMENT, boardMap, boardSize, eventPoint, holdCursor,
 import { dropGesture, gestureOf, pressOf } from './state.js'
 import { PANEL } from './styles.js'
 import { LINE_HEIGHT } from '../../lib/note-render.js'
-/** @import { TextNote, BoardMap, OpenText, ElementEvent } from './types.js' */
+/** @import { BoardMap, OpenText, ElementEvent } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createTextBox ({ textTool, state, parts }) {

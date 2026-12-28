@@ -5,7 +5,6 @@ import { KEPT_PUZZLES, moveIndexed, readKeptIndex, saveIndexed, writeAt } from '
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { readChanges } from './undo-marks.js'
 import { changesKey, notesKey, restartedKey } from './keys.js'
-/** @import { TextNote } from './types.js' */
 /**
  * @param {number[]} point
  * @param {string} text

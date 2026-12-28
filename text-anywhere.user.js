@@ -3394,7 +3394,7 @@ ${stack}`;
       textBox: null,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
-      /** @type {import('./types.js').TextNote[]} */
+      /** @type {TextNote[]} */
       puzzleNotes: [],
       /** @type {number[]} */
       selected: [],
@@ -3412,7 +3412,7 @@ ${stack}`;
       /** @type {{ rebuilt: boolean } | null} */
       markShow: null,
       // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
-      /** @type {{ saved: import('./types.js').TextNote[], record: import('./types.js').MarkRecord } | null} */
+      /** @type {{ saved: TextNote[], record: import('./types.js').MarkRecord } | null} */
       loadedMarks: null,
       // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
       /** @type {string | null} */

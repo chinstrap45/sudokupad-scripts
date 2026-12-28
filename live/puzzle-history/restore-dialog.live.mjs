@@ -436,8 +436,10 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
   }))
 
   it('a note the fog hides is not in the picture, and one over what the fog has lifted from is', () => withPage(async ({ p, url }) => {
-    const { pictures: [, backup], inks: [ink] } = await lostNotes(p, url, [[4, [0.2, 0.2], 'seen'], [4, [6.2, 6.2], 'gone']])
+    const { pictures: [, backup], inks: [ink] } = await lostNotes(p, url, [[4, [0.2, 0.2], 'seen'], [4, [6.2, 6.2], 'gone'], [4, [0.4, 1.2], 'wide wide wide']])
     assert.deepEqual([inkNear(backup, [0, 0], ink) > 20, inkNear(backup, [6, 6], ink), inkNear(backup, [6, 7], ink)], [true, 0, 0])
+    // Its corner is over the lit cell and its middle over one that is not: the middle counts.
+    assert.equal(inkNear(backup, [0, 1], ink), 0)
   }, { puzzle: { foglight: [[0, 0], [0, 1], [1, 0], [1, 1]] } }))
 
   it('the marks Pen Tool Extras draws are in the backup\'s picture and not on the board under it', () => withPage(async ({ p, url }) => {

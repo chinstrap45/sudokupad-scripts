@@ -5,7 +5,7 @@ import { noteHold } from './note-changes.js'
 import { noteSession } from './notes-store.js'
 import { pressOf } from './state.js'
 import { readNotes } from '../../lib/note-render.js'
-/** @import { TextNote, MarkRecord } from './types.js' */
+/** @import { MarkRecord } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createSaving ({ textTool, undoMarks, savedData, state, parts }) {

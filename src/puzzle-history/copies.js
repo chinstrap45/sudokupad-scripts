@@ -70,13 +70,12 @@ function savedList (text) {
   }
 }
 
-// How many notes a saved value of Text Anywhere's holds. Null when it cannot be read.
 /** @param {string | null} text @returns {number | null} */
 export const noteCount = (text) => savedList(text)?.length ?? null
 
-// The notes of a saved value that can be drawn; none when it cannot be read.
+// A note an earlier version put at a point of the screen (`fixed`) has no place on a board.
 /** @param {string | null} text */
-export const drawableNotes = (text) => readNotes(savedList(text)).notes
+export const drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at)
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */

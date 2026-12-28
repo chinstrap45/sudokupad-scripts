@@ -1,7 +1,7 @@
 import { rem } from '../../lib/basics.js'
 import { CLICK_SLOP, GRABBABLE_EM, MIN_BOX_EM, RECTANGLE_CLICK_PX } from './constants.js'
 import { noteBox, roundToTenth } from '../../lib/note-render.js'
-/** @import { TextNote, Rect, PointMap } from './types.js' */
+/** @import { Rect, PointMap } from './types.js' */
 
 /**
  * @param {number[]} a

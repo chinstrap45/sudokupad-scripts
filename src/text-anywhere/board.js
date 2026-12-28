@@ -4,7 +4,7 @@ import { DRAWN_SIZE, LINE_HEIGHT, PIXEL_VAR, SCROLLS_CLASS, TEXT_BACKGROUND_CLAS
 import { gestureOf, pressOf } from './state.js'
 import { ABOVE_NOTES, NOTE_ELEMENT, SCROLL, boardMap, boardSvg, contentBox, cornerCursor, cornerPoint, eventPoint, noteOf, notesLayer, overControl, placeOver, scrollRoom } from './page.js'
 
-/** @import { TextNote, BoardMap, Rect } from './types.js' */
+/** @import { BoardMap, Rect } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createBoard ({ boardNotes, textTool, state, parts }) {

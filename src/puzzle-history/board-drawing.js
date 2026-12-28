@@ -4,7 +4,6 @@
 import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
 import { readProgress } from '../../lib/saved-progress.js'
 import { cellUnder, noteLayer } from './note-layer.js'
-/** @import { TextNote } from '../../src/text-anywhere/types.js' */
 
 // The longer side of a picture, in px, and the most px one cell gets.
 const MAX_SIDE_PX = 900
@@ -153,7 +152,7 @@ export function pictureOfBoard ({ app: own }, svgText, notes) {
   const { rows, cols } = own.puzzle
   const cellPx = Math.min(MAX_CELL_PX, MAX_SIDE_PX / Math.max(rows, cols))
   const cellSize = SvgRenderer.CellSize
-  // The notes lie over the board and its fog, as they do on the page, so a note over a cell the fog hides would show what is there.
+  // On the page the notes lie over the fog, but the picture shows no more than the solver sees, and a note beside a hidden given can give it away.
   const hidden = (/** @type {TextNote} */ note) => {
     const at = hasFog(own) ? cellUnder(note, cellSize, rows, cols) : null
     return at !== null && own.grid.getCell(...at).hideclue === true

@@ -5,7 +5,7 @@ import { savedSliderValue, steppedSlider } from '../../lib/panel.js'
 import { BOXES, BOX_PRESETS, BOX_SHAPE_CSS, CLASS_PREFIX, DEFAULT_OPACITY, FONTS, MARGIN_COLOR, OUTLINES, OUTLINE_LABELS, PAGE_BACKGROUND, boxFill, frameShadow, haloShadow, readFlag, savedColorNumber } from '../../lib/note-render.js'
 import { DEFAULT_COLOR, DEFAULT_INK, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, OPACITY_RANGE, WIDTH_RANGE, WIDTH_STEP } from './constants.js'
 import { inBox } from './geometry.js'
-/** @import { TextNote, Rect } from './types.js' */
+/** @import { Rect } from './types.js' */
 
 // `lit` is the part of the board's box that stays the page's light color (BoardMap.lit): all of it, or with Adjustable Grid Labels' frame under Dark Page the grid, what it draws and any light bands.
 /**

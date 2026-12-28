@@ -1,6 +1,6 @@
 import { widthFor } from './note-look.js'
 import { noteOpacityPercent } from '../../lib/note-render.js'
-/** @import { TextNote, Resizing } from './types.js' */
+/** @import { Resizing } from './types.js' */
 
 // With note undo off (the undo marks feature skipped), Clear all sends no mark and is final.
 /**

@@ -6,13 +6,12 @@ import { BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OUTLINE_KEY } from '../../lib
 import { readPenColor } from '../../lib/palette.js'
 import { SUDOKUPAD_PEN_COLORS } from '../../lib/pen-presets.js'
 import { MARGIN_CELLS } from '../../lib/board-picture.js'
-/** @import { TextNote } from '../../src/text-anywhere/types.js' */
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 // The picture's own page is white, so a note's halo and a Page box are white behind it.
 const BACKDROP = '#fff'
-// The settings Text Anywhere saved, read as it reads them; a SudokuPad with no saved data draws the defaults.
-const savedData = (/** @type {string} */ key) => typeof Framework.getData === 'function' ? Framework.getData(key) : undefined
+// The settings Text Anywhere saved, read as it reads them: one not saved reads as its default.
+const savedData = (/** @type {string} */ key) => Framework.getData(key)
 const noteLooks = () => ({ outline: readOutline(savedData(OUTLINE_KEY)), boxColor: readBoxColor(savedData(BOX_KEY)), frame: readFrame(savedData(FRAME_KEY)), noteFont: readFont(savedData(FONT_KEY)) })
 
 // The color of each note color the notes use, as Text Anywhere has them: the set it saved, or the pen colors the page has while it has saved none.
@@ -30,8 +29,7 @@ function colorsOf (notes) {
  * @returns {Element | null} the notes as a `foreignObject` for the SVG's root, or null when there is none to draw
  */
 export function noteLayer (notes, { rows, cols, cell, cellPx, hidden }, svgDocument) {
-  // A note an earlier version put at a point of the screen has no place on the board.
-  const shown = notes.filter((note) => note.at && !hidden(note))
+  const shown = notes.filter((note) => !hidden(note))
   if (shown.length === 0) return null
   const look = noteLooks()
   const colors = colorsOf(shown)
@@ -55,7 +53,6 @@ export function noteLayer (notes, { rows, cols, cell, cellPx, hidden }, svgDocum
   return layer
 }
 
-// The cell a note's middle is over, or null when it is off the grid.
 /** @param {TextNote} note @param {number} cell @param {number} rows @param {number} cols */
 export function cellUnder (note, cell, rows, cols) {
   const { left, right, top, bottom } = textRect(note)
