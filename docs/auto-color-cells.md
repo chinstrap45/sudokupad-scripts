@@ -94,4 +94,5 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   - Only progress last saved before this version first ran on your browser is touched, and each puzzle once. The script saves when it first ran
     (`ColorByDigit_layerSince`).
   - A board that fits no saved profile, as after you deleted or edited the profile that colored it, keeps every color, and so does one with
-    moves left to redo, since a new step would empty SudokuPad's Redo. The color tool takes the old colors off.
+    moves left to redo, since a new step would empty SudokuPad's Redo. It keeps them for good: SudokuPad saves it anew as you leave, and progress
+    saved since the first run is left alone. The color tool takes the old colors off.

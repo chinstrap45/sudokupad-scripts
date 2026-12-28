@@ -70,8 +70,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     assert.equal(await labelOn(p), 'On', 'Auto Color Cells kept its mode')
   }))
 
-  // Auto Color Cells' colors are part of the history, so after undoing to the start the givens are uncolored while the button reads On.
-  it('50 Undo back to the start gives the starting state', { todo: '#606' }, () => attack(browser(), async (p) => {
+  it('50 Undo back to the start gives the starting state (#606)', () => attack(browser(), async (p) => {
     const start = await cellsState(p)
     await fillBoard(p, start)
     for (let i = 0; i < 100; i++) await p.keyboard.press('Control+z')

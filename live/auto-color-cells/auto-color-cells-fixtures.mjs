@@ -182,15 +182,6 @@ export async function modeTo (p, word) {
 export const coloredCountOn = async (p) => (await shownColorsOf(p)).filter((colours) => colours.length).length
 /** @type {(p: Page) => Promise<number>} */
 export const givensColoredOn = async (p) => (await cellsStateOn(p)).filter((c) => c.given && c.colours.length).length
-/** @type {(p: Page, index: number, keys: string[]) => Promise<void>} */
-export const toggleColorsOn = (p, index, keys) => p.evaluate(({ at, list }) => {
-  const a = Framework.app
-  a.deselect()
-  a.select([[].concat(a.puzzle.cells).flat(Infinity)[at]])
-  list.forEach((key) => a.act({ type: 'colour', arg: key }))
-  a.deselect()
-}, { at: index, list: keys })
-
 // What the board shows on each cell, and of that what the player put there, which SudokuPad saves and undoes.
 export const cellColorsOn = shownColorsOf
 /** @type {(p: Page) => Promise<string[][]>} */
