@@ -94,7 +94,7 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
     assert.equal(await digitOn(p), '8')
   })
 
-  it('keeps every move for Redo in a puzzle left with all of them undone, and the button reads Off over its bare givens', async () => {
+  it('keeps every move for Redo in a puzzle left with all of them undone, colored as the rest', async () => {
     const { p } = session
     await closeList(p)
     await enter(p, ...CELL, '4')
@@ -106,9 +106,7 @@ describe('a puzzle pack with coloring on', { concurrency: false }, () => {
     await assertColored(p, 1)
     await goTo(p, 0)
     assert.equal(await settle(() => redoDepth(p), moves), moves)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-    assert.equal(await givensColoredOn(p), 0)
-    assert.deepEqual(await savedModeOn(p), SAVED_MODE.On, 'the next puzzle opens with coloring on')
+    await assertColored(p, 0)
     await redoAll(p)
     assert.equal(await digitOn(p), '4')
     await assertColored(p, 0, 1)

@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { allFillsOn, BUTTON, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, ROW_CORNER, savedProfiles, watch, openEditorOn, openMenuOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
+import { allFillsOn, BUTTON, cellColorsOn, closeMenuOn, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, ROW_CORNER, savedProfiles, watch, openEditorOn, openMenuOn, pickProfileOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
 import { enter, markMode } from '../board.mjs'
 import { closeDialogWith, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle } from '../settle.mjs'
@@ -22,29 +22,20 @@ const DIGIT_COLORING = ['#color-by-digit-digits', '#color-by-digit-circles', '[d
 const browser = useBrowser()
 
 const tools = (p) => {
-  const { read, label, getState, undo } = pageTools(p)
-  const cells = () => read(() => [[0, 0], [1, 0]].map(([r, c]) => [...(Framework.app.grid.getCell(r, c).colours || [])]))
+  const { read, label, getState } = pageTools(p)
+  const cells = async () => { const shown = await cellColorsOn(p); return [shown[0], shown[9]] }
   const icon = () => p.$$eval(`${BUTTON} svg text`, (es) => es.map((e) => e.textContent))
-  const redo = () => p.click('#control-redo')
-  const closeMenu = async () => {
-    await p.keyboard.press('Escape')
-    await p.locator(MENU).waitFor({ state: 'detached' })
-  }
   const menu = async () => {
     await openMenuOn(p)
     const rows = await p.$$eval(`${MENU} [data-act=pick]`, (es) => es.map((e) => `${e.dataset.target}${e.dataset.index}${e.getAttribute('aria-checked') === 'true' ? '*' : ''}`))
     const boxes = await p.locator(`${MENU} input[type=checkbox], ${MENU} [data-act=tick]`).count()
-    await closeMenu()
+    await closeMenuOn(p)
     return { rows, boxes }
   }
-  const pick = async (index) => {
-    await openMenuOn(p)
-    await p.click(`${MENU} [data-act=pick][data-index="${index}"]`)
-    await p.locator(MENU).waitFor({ state: 'detached' })
-  }
+  const pick = (index) => pickProfileOn(p, index)
   const save = () => closeDialogWith(p, 'Save', EDITOR)
   const digitColoring = () => read((selectors) => selectors.filter((s) => document.querySelector(s) !== null), DIGIT_COLORING)
-  return { read, label, cells, getState, icon, undo, redo, menu, pick, save, digitColoring }
+  return { read, label, cells, getState, icon, menu, pick, save, digitColoring }
 }
 
 describe('the profile picks, saved on, injected after Start Puzzle', { concurrency: false }, () => {
@@ -62,17 +53,11 @@ describe('the profile picks, saved on, injected after Start Puzzle', { concurren
     assert.deepEqual(await t.menu(), { rows: ['cells0*', 'cells1'], boxes: 0 })
   })
 
-  it('a pick recolors the cells as one undo step, and Undo and Redo move the pick with them', async () => {
-    // Opening and closing the menu first takes SudokuPad's own deselect step, so the one undo below is the pick's.
-    await t.menu()
+  it('a pick recolors the cells and moves the icon and the mark in the menu', async () => {
+    assert.deepEqual(await t.icon(), SPLIT_ICON)
     await t.pick(1)
     assert.deepEqual(await settle(t.cells, ODD_EVEN_CELLS), ODD_EVEN_CELLS)
     assert.deepEqual(await t.icon(), ODD_EVEN_ICON)
-    await t.undo()
-    assert.deepEqual(await settle(t.cells, SPLIT_CELLS), SPLIT_CELLS)
-    assert.deepEqual(await settle(t.icon, SPLIT_ICON), SPLIT_ICON)
-    await t.redo()
-    assert.deepEqual(await settle(t.cells, ODD_EVEN_CELLS), ODD_EVEN_CELLS)
     assert.deepEqual(await t.menu(), { rows: ['cells0', 'cells1*'], boxes: 0 })
   })
 

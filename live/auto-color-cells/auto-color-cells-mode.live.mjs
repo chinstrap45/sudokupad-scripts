@@ -23,12 +23,10 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
   const read = (fn, arg) => p.evaluate(fn, arg)
   const cellsState = () => cellsStateOn(p)
   const at = (s, r, c) => s.find((x) => x.r === r && x.c === c)
-  const allColors = async () => JSON.stringify((await cellsState()).map((x) => x.colours))
   const coloredCount = () => coloredCountOn(p)
   const givensColored = () => givensColoredOn(p)
   const cellAt = async (r, c) => at(await cellsState(), r, c)
   const colorsAt = async (r, c) => (await cellAt(r, c)).colours
-  const sortedColorsAt = async (r, c) => [...await colorsAt(r, c)].sort()
   const marks = (r, c) => read(([r, c]) => Framework.app.grid.getCell(r, c).propGet('centre').join(''), [r, c])
   const valueAt = async (r, c) => String((await cellAt(r, c)).value || '')
   const getMode = () => savedModeOn(p)
@@ -55,7 +53,6 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
 
   before(async () => {
     ({ context, p, errors } = await openSession(browser(), script))
-    await read(() => Framework.setSetting('multicolour', true))
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
@@ -91,39 +88,12 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.deepEqual(await watch(coloredCount), [GIVEN_COUNT + 3])
   })
 
-  it('turning coloring on is one undo step, and undo and redo do not color: an entered digit recorded without a color comes back without one', async () => {
-    await undo()
-    assert.equal(await settle(coloredCount, 0), 0)
-    await undo()
-    await undo()
-    await undo()
-    assert.equal(await settle(() => valueAt(0, 3), ''), '')
-    await redo()
-    await redo()
-    await redo()
-    assert.equal(await settle(() => valueAt(0, 3), '7'), '7')
-    assert.deepEqual(await watch(coloredCount), [0])
-    await redo()
-    assert.equal(await settle(coloredCount, GIVEN_COUNT + 3), GIVEN_COUNT + 3)
-  })
-
-  it('a press turns coloring off, showing the chips white and grey, and takes every group color off in one undo step, keeping a hand color in no group with Multi-color off', async () => {
+  it('a press turns coloring off, showing the chips white and grey, and takes every color it showed off, keeping the player\'s', async () => {
     await paint(0, 0, NO_GROUP_KEY)
-    assert.deepEqual(await settle(() => sortedColorsAt(0, 0), ['1', NO_GROUP_KEY]), ['1', NO_GROUP_KEY])
-    await read(() => Framework.setSetting('multicolour', false))
-    try {
-      await pressTo(p, 'Off')
-      await assertLook('off')
-      assert.equal(await settle(coloredCount, 1), 1)
-      assert.deepEqual(await colorsAt(0, 0), [NO_GROUP_KEY])
-    } finally {
-      await read(() => Framework.setSetting('multicolour', true))
-    }
-    // With Multi-color back on, so SudokuPad's undo, which runs the earlier steps again, can rebuild a cell of two colors.
-    await undo()
-    assert.equal(await settle(givensColored, GIVEN_COUNT), GIVEN_COUNT)
-    assert.deepEqual(await settle(() => sortedColorsAt(0, 0), ['1', NO_GROUP_KEY]), ['1', NO_GROUP_KEY])
-    await redo()
+    assert.deepEqual(await settle(() => colorsAt(0, 0), [NO_GROUP_KEY]), [NO_GROUP_KEY])
+    assert.equal(await coloredCount(), GIVEN_COUNT + 3)
+    await pressTo(p, 'Off')
+    await assertLook('off')
     assert.equal(await settle(coloredCount, 1), 1)
     assert.deepEqual(await colorsAt(0, 0), [NO_GROUP_KEY])
     await paint(0, 0, NO_GROUP_KEY)
@@ -138,7 +108,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.deepEqual(await settle(() => colorsAt(0, 5), ['1']), ['1'])
   })
 
-  it('a digit and its color are one undo step, and one redo brings both back', async () => {
+  it('an Undo takes a digit and its color, and a Redo brings both back', async () => {
     await undo()
     assert.deepEqual(await settle(async () => [await valueAt(0, 5), await colorsAt(0, 5)], ['', []]), ['', []])
     assert.equal(await givensColored(), GIVEN_COUNT)
@@ -146,7 +116,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.deepEqual(await settle(async () => [await valueAt(0, 5), await colorsAt(0, 5)], ['3', ['1']]), ['3', ['1']])
   })
 
-  it('a multi-cell entry and its colors are one undo step', async () => {
+  it('so with a multi-cell entry', async () => {
     await read(() => { const a = Framework.app; a.deselect(); a.select([a.grid.getCell(8, 1), a.grid.getCell(8, 2)]) })
     await p.keyboard.press('1')
     const both = async () => [await valueAt(8, 1), await colorsAt(8, 1), await valueAt(8, 2), await colorsAt(8, 2)]
@@ -169,7 +139,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     await undo()
   })
 
-  it('a change to a digit moves the color: 3 to 4 swaps the odd color for the even one, in one step', async () => {
+  it('a change to a digit moves the color: 3 to 4 swaps the odd color for the even one', async () => {
     await selectCell(p, 0, 5); await p.keyboard.press('4')
     assert.deepEqual(await settle(async () => [await valueAt(0, 5), await colorsAt(0, 5)], ['4', ['2']]), ['4', ['2']])
     await undo()
@@ -181,18 +151,6 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.deepEqual(await settle(async () => [await valueAt(0, 5), await colorsAt(0, 5)], ['', []]), ['', []])
     await undo()
     assert.deepEqual(await settle(async () => [await valueAt(0, 5), await colorsAt(0, 5)], ['3', ['1']]), ['3', ['1']])
-  })
-
-  it('with Multi-color off, a Delete takes the group color off a cell that holds two colors', async () => {
-    await selectCell(p, 8, 6); await p.keyboard.press('4')
-    assert.deepEqual(await settle(() => colorsAt(8, 6), ['2']), ['2'])
-    await paint(8, 6, NO_GROUP_KEY)
-    assert.deepEqual(await settle(() => sortedColorsAt(8, 6), ['2', NO_GROUP_KEY]), ['2', NO_GROUP_KEY])
-    await read(() => Framework.setSetting('multicolour', false))
-    await selectCell(p, 8, 6); await p.keyboard.press('Delete')
-    assert.equal(await settle(() => valueAt(8, 6), ''), '')
-    assert.equal((await colorsAt(8, 6)).includes('2'), false)
-    await read(() => Framework.setSetting('multicolour', true))
   })
 
   it('centre marks of one group color an empty cell, marks of two groups take it away, and corner marks are ignored', async () => {
@@ -208,11 +166,13 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.deepEqual(await watch(() => colorsAt(8, 1)), [[]])
   })
 
-  it('a hand-removed group color stays off until the cell\'s digit next changes', async () => {
-    await paint(0, 5, '1')
-    assert.deepEqual(await settle(() => colorsAt(0, 5), []), [])
-    assert.deepEqual(await watch(() => colorsAt(0, 5)), [[]])
+  it('a color given by hand to a colored cell shows in its place, through a change of digit, and taking it off shows the group\'s again', async () => {
+    await paint(0, 5, '2')
+    assert.deepEqual(await settle(() => colorsAt(0, 5), ['2']), ['2'])
     await selectCell(p, 0, 5); await p.keyboard.press('5')
+    assert.equal(await settle(() => valueAt(0, 5), '5'), '5')
+    assert.deepEqual(await watch(() => colorsAt(0, 5)), [['2']])
+    await paint(0, 5, '2')
     assert.deepEqual(await settle(() => colorsAt(0, 5), ['1']), ['1'])
   })
 
@@ -231,14 +191,13 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.deepEqual(await settle(state, ['', []]), ['', []])
   })
 
-  it('loadReplay and replay playback while on change no colors', async () => {
-    const colorsBefore = await allColors()
-    assert.notEqual(colorsBefore, JSON.stringify((await cellsState()).map(() => [])))
+  it('loadReplay and replay playback while on color the digits they bring', async () => {
+    const loaded = async () => [await valueAt(0, 2), await valueAt(0, 3), await valueAt(0, 5), await coloredCount()]
+    const want = ['4', '7', '', GIVEN_COUNT + 2]
     await read(() => Framework.app.loadReplay(window.__replay))
-    assert.deepEqual(await settle(async () => [await valueAt(0, 2), await valueAt(0, 3), await valueAt(0, 5)], ['4', '7', '']), ['4', '7', ''])
-    assert.deepEqual(await watch(coloredCount), [0])
+    assert.deepEqual(await settle(loaded, want), want)
     await read(() => Framework.app.puzzle.replayPlay(Replay.decode(window.__replay)))
-    assert.deepEqual(await watch(coloredCount), [0])
+    assert.deepEqual(await settle(loaded, want), want)
   })
 
   it('a restart colors the givens again', async () => {
@@ -294,9 +253,8 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.equal(await label(), 'Off')
   })
 
-  it('while on, Save with changed groups recolors every cell in one undo step', async () => {
+  it('while on, Save with changed groups recolors every cell', async () => {
     await pressTo(p, 'On')
-    const before = await allColors()
     await openEditorOn(p)
     await chooseProfile(0)
     await closeDialogWith(p, 'Save', EDITOR)
@@ -304,14 +262,8 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
       const digit = x.given || x.value
       return digit ? [Number(digit) % 2 ? '1' : '2'] : []
     }
-    const wrong = () => wrongColorCountOn(p, oddEven)
-    assert.equal(await settle(wrong, 0), 0)
-    await undo()
-    assert.equal(await settle(allColors, before), before)
-    assert.deepEqual(await settle(getGroups, LOW_FIVE_HIGH), LOW_FIVE_HIGH, 'the undo brings the old active profile back too')
-    await redo()
-    assert.equal(await settle(wrong, 0), 0)
-    assert.deepEqual(await settle(getGroups, ODD_EVEN), ODD_EVEN, 'and the redo the new one')
+    assert.equal(await settle(() => wrongColorCountOn(p, oddEven), 0), 0)
+    assert.deepEqual(await getGroups(), ODD_EVEN)
   })
 
   it('no uncaught page errors', () => {

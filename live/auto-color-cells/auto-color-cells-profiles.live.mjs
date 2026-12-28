@@ -261,32 +261,12 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     assert.equal(await t.menu().count(), 0)
   })
 
-  let oddEvenIcon
-
-  it('a pick while on removes the old colors and colors every pure cell by the new profile, as one undo step', async () => {
-    const before = await t.coloursOf()
-    oddEvenIcon = await t.iconShownDigits()
+  it('a pick while on removes the old colors and colors every pure cell by the new profile', async () => {
     await openMenuOn(p)
     await t.pick('Low/5/High')
     assert.equal(await settle(() => t.wrongCount(LOW_FIVE_HIGH), 0), 0)
     assert.equal((await t.getState()).active, 1)
     assert.deepEqual(await settle(t.iconShownDigits, ['1', '5', '9']), ['1', '5', '9'])
-    await t.undo()
-    assert.equal(await settle(t.coloursOf, before), before)
-  })
-
-  it('the undo took the profile back too: the saved profile and the icon are Odd/Even\'s again', async () => {
-    assert.equal((await t.getState()).active, 0)
-    assert.deepEqual(await settle(t.iconShownDigits, oddEvenIcon), oddEvenIcon)
-  })
-
-  it('redo puts the pick back with its colors: the saved profile is Low/5/High again; the undo after it takes it back', async () => {
-    await p.click('#control-redo')
-    assert.equal(await settle(() => t.wrongCount(LOW_FIVE_HIGH), 0), 0)
-    assert.equal((await t.getState()).active, 1)
-    await t.undo()
-    assert.equal(await settle(() => t.wrongCount(ODD_EVEN), 0), 0)
-    assert.equal((await t.getState()).active, 0)
   })
 
   it('turning coloring off takes off the active profile\'s colors, and a pick while off changes no cell\'s color', async () => {
@@ -294,35 +274,14 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     assert.equal(await settle(t.coloredCount, 0), 0)
     const before = await t.coloursOf()
     await openMenuOn(p)
-    await t.pick('Low/5/High')
-    assert.equal((await t.getState()).active, 1)
+    await t.pick('Four')
+    assert.equal((await t.getState()).active, 2)
     assert.deepEqual(await watch(t.coloursOf), [before])
     await openMenuOn(p)
     await t.pick('Odd/Even')
     assert.equal((await t.getState()).active, 0)
     await modeTo(p, 'On')
     assert.equal(await settle(() => t.wrongCount(ODD_EVEN), 0), 0)
-  })
-
-  it('with Multi-color off, a pick that takes one color off a cell holding two leaves it its group color', async () => {
-    // r2c4 is a given 1.
-    const colours = () => t.read(() => [...Framework.app.grid.getCell(1, 3).colours].sort())
-    await t.read(() => {
-      Framework.setSetting('multicolour', true)
-      const a = Framework.app
-      const cell = a.grid.getCell(1, 3)
-      ;['1', '2'].filter((key) => !cell.colours.includes(key)).forEach((key) => { a.deselect(); a.select(cell); a.act({ type: 'colour', arg: key }) })
-      a.deselect()
-    })
-    assert.deepEqual(await settle(colours, ['1', '2']), ['1', '2'])
-    await t.read(() => Framework.setSetting('multicolour', false))
-    await openMenuOn(p)
-    await t.pick('Low/5/High')
-    assert.deepEqual(await settle(colours, ['1']), ['1'])
-    // SudokuPad records each color change as a toggle, so with Multi-color off the undo cannot bring a cell's second color back: the cell is left with the toggled one.
-    await t.undo()
-    assert.deepEqual(await settle(colours, ['2']), ['2'])
-    await t.read(() => Framework.setSetting('multicolour', true))
   })
 
   it('a pick by right click works too, and a cell entered by hand keeps its digit: the keyboard stays with the puzzle', async () => {

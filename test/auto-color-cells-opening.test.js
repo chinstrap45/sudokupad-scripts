@@ -155,7 +155,7 @@ test('the first run is recorded once: now where an earlier version ran, and the 
   const before = Date.now()
   const updated = fakeSudokuPad({ ColorByDigit_addedPreloads: true })
   await updated.run(() => {})
-  const since = updated.stored.ColorByDigit_layerSince
+  const since = Number(updated.stored.ColorByDigit_layerSince)
   assert.ok(since >= before && since <= Date.now(), String(since))
   const again = fakeSudokuPad({ ...updated.stored, ColorByDigit_layerSince: 5 })
   await again.run(() => {})

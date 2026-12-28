@@ -14,9 +14,9 @@ const browser = useBrowser()
 
 const CASES = [
   {
-    internal: 'app.act',
-    owner: 'Framework.app',
-    name: 'act',
+    internal: 'app.svgRenderer.renderCellWedge',
+    owner: 'Framework.app.svgRenderer',
+    name: 'renderCellWedge',
     off: 'cell coloring',
     saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: SAVED_MODE.On },
     buttonExpected: true,

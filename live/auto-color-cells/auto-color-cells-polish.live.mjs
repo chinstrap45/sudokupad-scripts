@@ -3,7 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
+import { ARROW, BUTTON, cellColorsOn, DEFAULT_FILL, EDITOR, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
@@ -292,7 +292,7 @@ describe('a fresh install\'s Low/5/High contrast', { concurrency: false }, () =>
   }
 
   it('On: SudokuPad\'s blue entered digit on a High cell reads at 3.5:1 or more', () => withDigit('on', '7', async (p) => {
-    const key = await readUntil(() => p.evaluate(() => Framework.app.puzzle.cells[2].colours?.[0]), (v) => v !== undefined)
+    const key = await readUntil(async () => (await cellColorsOn(p))[2][0], (v) => v !== undefined)
     const ratio = contrastRatio(rgbChannels(DEFAULT_FILL), onWhite(rgbChannels(await paletteColorOn(p, key))))
     assert.equal(ratio >= 3.5, true, `key ${key}: ${ratio}`)
   }))

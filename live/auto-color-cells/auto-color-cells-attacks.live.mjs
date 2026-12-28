@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRowToEnd, EDITOR, group, labelOn, MAX_PROFILES, MENU, ODD_EVEN, openSession, paintedKeys, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, PLANTED_PROFILES, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './auto-color-cells-fixtures.mjs'
-import { enter, undoDepth } from '../board.mjs'
+import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRowToEnd, EDITOR, group, labelOn, MAX_PROFILES, MENU, ODD_EVEN, openSession, paintedKeys, pickProfileOn, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, PLANTED_PROFILES, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './auto-color-cells-fixtures.mjs'
+import { enter, redoAll } from '../board.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
@@ -81,22 +81,17 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     assert.notEqual(await coloredCount(), 0, 'coloring on colors the board')
     await pressTo(p, 'Off')
     assert.equal(await settle(coloredCount, 0), 0, 'Off takes the cell colors off')
-    await undo()
-    assert.equal(await settle(label, 'On'), 'On', 'one undo undoes the mode change')
-    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the cell colors are back, digits included')
-    assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', '4'], 'both digits are still there')
     await undoUntilGone(1)
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', ''], 'undo takes the last digit and not the first')
-    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the other cells keep their colors')
+    assert.deepEqual([await label(), await coloredCount()], ['Off', 0], 'and not the mode change')
+    await pressTo(p, 'On')
+    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0)
     await undoUntilGone(0)
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['', ''])
-    for (let i = 0; i < 6 && (await label()) !== 'Off'; i++) {
-      await p.click('#control-redo')
-      await settle(label, 'Off', 500)
-    }
-    assert.equal(await label(), 'Off', 'redo reaches the mode change again')
+    assert.equal(await label(), 'On')
+    await redoAll(p)
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', '4'])
-    assert.equal(await settle(coloredCount, 0), 0, 'Off leaves the cells bare')
+    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0)
   })
 
   it('attack 44: enter, delete and overwrite digits across a whole row with no pause', async () => {
@@ -105,7 +100,6 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     }
     await pass('123456789')
     await pass('987654321')
-    // Delete clears a given's color too (SudokuPad's own Delete), so the delete pass leaves the givens alone.
     await pass([...Array(9)].map((_, c) => (EMPTY_COLS.includes(c) ? 'Backspace' : '')))
     assert.deepEqual(await settle(valuesInRow, Array(9).fill('')), Array(9).fill(''), 'the delete pass emptied every cell that is not a given')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'and left no color on them')
@@ -125,34 +119,28 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     await p.locator(MENU).waitFor({ state: 'detached' })
     const lowFiveHigh = (await getState()).profiles.find((x) => x.name === 'Low/5/High').groups
     assert.equal(await settle(() => wrongCount(lowFiveHigh), 0), 0, 'the pick recolors the board')
-    await undo()
-    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the undo brings the old profile\'s colors back')
-    assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', '4'], 'and takes no digit')
-    assert.equal(await activeName(), 'Odd/Even', 'the pick is undone')
-    await enter(p, ROW, 2, '7')
-    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the next digit takes the old profile\'s color')
     await undoUntilGone(1)
-    assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', ''], 'undo takes the last digit and not the first')
-    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the other cells keep their colors')
+    assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', ''], 'undo takes the last digit and not the pick')
+    assert.equal(await activeName(), 'Low/5/High')
+    assert.equal(await settle(() => wrongCount(lowFiveHigh), 0), 0, 'the other cells keep their colors')
+    await enter(p, ROW, 2, '7')
+    assert.equal(await settle(() => wrongCount(lowFiveHigh), 0), 0, 'the next digit takes the picked profile\'s color')
   })
 
   it('attack 45b: pick a profile, delete the old one in the dialog and Save, then undo: the picked profile keeps its own groups', async () => {
-    await p.click(ARROW)
-    await p.locator(MENU).waitFor({ state: 'visible' })
-    await p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Low/5/High' }).click()
-    await p.locator(MENU).waitFor({ state: 'detached' })
-    const lowFiveHigh = (await getState()).profiles.find((x) => x.name === 'Low/5/High').groups
+    await enter(p, ROW, 0, '3')
+    await pickProfileOn(p, 1)
+    const lowFiveHigh = (await getState()).profiles[1].groups
     assert.equal(await settle(() => wrongCount(lowFiveHigh), 0), 0)
     await openEditorOn(p)
     await deleteProfileRow(p, 1)
     await closeEditor('Save')
     assert.deepEqual((await getState()).profiles.map((x) => x.name), ['Low/5/High'])
-    const depth = await undoDepth(p)
-    assert.equal(depth > 0, true, 'the pick left a step to undo')
-    await undo()
-    assert.equal(await settle(async () => (await undoDepth(p)) < depth, true), true, 'the Undo landed: the undo stack shrank')
+    await undoUntilGone(0)
+    assert.equal((await valuesInRow())[0], '', 'the Undo landed')
     const after = await getState()
     assert.deepEqual(after.profiles.map((x) => [x.name, x.groups]), [['Low/5/High', lowFiveHigh]])
+    assert.equal(await settle(() => wrongCount(lowFiveHigh), 0), 0)
   })
 
   it('attack 46: in the editor add, rename, copy, move and delete profiles up to twenty', async () => {

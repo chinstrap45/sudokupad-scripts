@@ -7,6 +7,7 @@ import { loadInPlace, openPuzzleStarted, PIXEL, puzzleData, puzzleIdFor } from '
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { canvasPixels } from '../pixels.mjs'
 import { openPenTool } from '../pen.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, shownColorsOf } from '../scripts.mjs'
 import { readUntil, settle, SETTLE_MS } from '../settle.mjs'
 import { MAP, MINIMAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, roomArea } from './large-puzzle-tools-fixtures.mjs'
 
@@ -335,6 +336,32 @@ describe('the fog', { concurrency: false }, () => {
     try {
       assert.equal(await p.locator('#svgrenderer defs image').count(), 1, 'the fog has its picture')
       await assertShows(p, NINE)
+    } finally {
+      await context.close()
+    }
+  })
+
+  // Its colors are drawn in the layer of the player's, whose changes ask for no scan (#2283).
+  it('Auto Color Cells\' colors show on the map, with no scan as they come and go, and hold no empty row', async () => {
+    const { context, p } = await openMap(board('auto-colors'), { scripts: ['auto-color-cells.user.js'] })
+    try {
+      await assertShows(p, NINE)
+      const before = await scans(p)
+      const drawn = async () => { const { data } = await canvasPixels(p, MINIMAP); return data.join() }
+      const bare = await drawn()
+      await p.click(AUTO_COLOR_CELLS_BUTTON)
+      assert.equal((await shownColorsOf(p)).filter((colours) => colours.length > 0).length, 1, 'the one given is colored')
+      const colored = await readUntil(drawn, (now) => now !== bare)
+      assert.notEqual(colored, bare)
+      await assertShows(p, NINE)
+      await act(p, [14, 5], { type: 'value', arg: '7' })
+      await assertShows(p, { ...NINE, bottom: 15 })
+      await undo(p)
+      await assertShows(p, NINE)
+      assert.equal(await settle(drawn, colored), colored)
+      await p.click(AUTO_COLOR_CELLS_BUTTON)
+      assert.equal(await settle(drawn, bare), bare)
+      assert.equal(await scans(p), before)
     } finally {
       await context.close()
     }
