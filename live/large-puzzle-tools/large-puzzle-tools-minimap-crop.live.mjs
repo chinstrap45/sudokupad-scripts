@@ -173,6 +173,17 @@ describe('a board with empty rows below and empty columns at the left', { concur
     await assertShows(p, NINE)
   })
 
+  it('a map that opens with a digit in an empty row shows it, and shrinks when it is taken away', async () => {
+    await wheel(p, 100)
+    assert.equal(await p.locator(MAP).isVisible(), false)
+    await act(p, [14, 5], { type: 'value', arg: '3' })
+    await wheel(p, -100)
+    await assertShows(p, GROWN)
+    await mapDrawn(p)
+    await undo(p)
+    await assertShows(p, NINE)
+  })
+
   it('a drawing added in an empty row while the map is up grows it', async () => {
     await p.evaluate(() => {
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
