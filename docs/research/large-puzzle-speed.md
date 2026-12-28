@@ -605,4 +605,37 @@ Gaps of 40 ms or more, in ms:
 - With `--force-renderer-accessibility` the pauses were no longer than without it.
 - The board moved about 33 times a second in a drag. That says nothing of a real mouse: SudokuPad moves the board 16 ms after a mouse move, and the events of this run came about 15 ms apart.
 - **#2288, the fix.** The mouseover is Auto Rules Resizer's: it toggles `rules-resizer-hovered` and `rules-resizer-shown` on `<body>`, which UI Tweaks' halo took for a change that may restyle the texts and answered with a read of every group's opacity (a layout of the whole board). A class change on `<body>` or `<html>` that adds or takes off only classes with that prefix is now no change to the halo. The minimap keeps watching the board while it is hidden and keeps its picture and crop, so a map that comes back over an unchanged board asks for no picture, and one over a changed board for one.
-  Measured as counts in headless Chromium on the live tests' small boards, not as times on a 5,000-cell board: zooming out and in asked for 1 picture before and none now; a hover toggle made 10 to 20 style reads before and none now. The figure on Chris's visible Chrome is the controller's to take.
+  Measured as counts in headless Chromium on the live tests' small boards, not as times on a 5,000-cell board: zooming out and in asked for 1 picture before and none now; a hover toggle made 10 to 20 style reads before and none now. In Chris's visible Chrome: the next section.
+
+## The minimap's pause and Chrome's accessibility work, 2026-12-28
+
+Chrome on Windows, on the main screen, nothing else running (load under 2 of 32 cores). Scripts run as separate files, not as the Megapack.
+
+**The minimap's pause (#2288) is gone.** The board of 61 by 81 cells, not played, all scripts, those before the fix (`2494e4d4`) and after it (`acc819d6`) in turns, two rounds each, three times out and in per round. Longest gap between two animation frames, in ms:
+
+| Motion | Before | After |
+|---|---|---|
+| Zooming all the way out and in | 81 to 104, in 6 of 6 | 6 to 8 |
+| Right-drag | 50 to 53 | 44 to 55 |
+| The mouse moved over the page | 47 to 53 | 63 to 70 |
+
+- The halo's style read, the other half of #2288, showed in neither version, so this run says nothing of it.
+- The pauses left in the last two rows hold no script's function. They are Chrome's own commit, most with accessibility work in it.
+
+**Opening with accessibility on (#2263).** The made-up board of 5,103 cells, nearly finished, scripts of `acc819d6`, a new Chrome for each opening and no accessibility flag: something on the machine turns accessibility on, and what does was not checked.
+"Answers a press" is the time from navigation until the board showed a cell selected. "Accessibility work" is the time Chrome's main process spent in `HandleAXEvents`, over the opening and 10 s after it.
+
+| Scripts | Rounds | Answers a press, s | Accessibility work, s |
+|---|---|---|---|
+| All | 6 | 7.5 to 8.5 | 4.4 to 5.1 |
+| All, the halo's copies `aria-hidden` | 3 | 5.3 to 5.5 | 1.7 to 1.8 |
+| All, `#svgrenderer` `aria-hidden` | 3 | 4.2 to 4.5 | 0.5 to 0.6 |
+| All but UI Tweaks | 1 | 4.3 | 1.7 |
+| All but one other script (each of 7) | 1 each | 6.6 to 7.9 | 4.3 to 5.0 |
+| Large Puzzle Tools alone | 3 | 3.2 to 3.3 | 1.9 |
+| Large Puzzle Tools alone, `#svgrenderer` `aria-hidden` | 3 | 2.4 to 3.5 | 0.6 to 0.7 |
+
+- **UI Tweaks' halo is the script part that costs.** It adds a copy of every mark, 4,242 of the 9,065 texts on the board, and Chrome describes each to Windows. No other script changes the figure by much.
+- **The fix worth having is `aria-hidden` on the halo's copies alone.** They only repeat marks that are there already, so nothing of SudokuPad's own is taken from a screen reader. Hiding the whole drawing saves about a second more, and takes the board's digits and marks from it: not done.
+- The stalls of 47 and 78 s of 2026-12-27 did not come back in 26 openings, so whether this prevents them is not known.
+- Not timed: no scripts at all, whose opening freezes for minutes for SudokuPad's own reasons. What a screen reader reads of the board was not listed either.
