@@ -38,9 +38,10 @@ export function runPage (guard, { version: scriptVersion }) {
   let darkNow = null
   const isDark = () => (darkNow ??= darkPage())
   // Kept apart from the frame: a puzzle load empties the board of its elements and leaves the text between them.
-  const frameBreak = document.createTextNode('\n')
+  /** @type {Text | undefined} */
+  let frameBreak
   const removeFrame = () => {
-    frameBreak.remove()
+    frameBreak?.remove()
     document.getElementById(FRAME_ID)?.remove()
   }
   const removeLabels = () => {
@@ -75,6 +76,7 @@ export function runPage (guard, { version: scriptVersion }) {
     const frame = document.createElementNS(SVG_NS, 'rect')
     frame.id = FRAME_ID
     for (const [name, value] of Object.entries(light)) frame.setAttribute(name, String(value))
+    frameBreak ??= document.createTextNode('\n')
     // SudokuPad's Screenshot adds the page's setting classes (No Grid's among them) to the last attribute on the first line of the copied board, which must be the root's, not the frame's.
     svg.prepend(frameBreak, frame)
   }

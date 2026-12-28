@@ -2725,9 +2725,9 @@ ${stack}`;
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
-    const frameBreak = document.createTextNode("\n");
+    let frameBreak;
     const removeFrame = () => {
-      frameBreak.remove();
+      frameBreak?.remove();
       document.getElementById(FRAME_ID)?.remove();
     };
     const removeLabels = () => {
@@ -2750,6 +2750,7 @@ ${stack}`;
       const frame = document.createElementNS(SVG_NS, "rect");
       frame.id = FRAME_ID;
       for (const [name, value] of Object.entries(light)) frame.setAttribute(name, String(value));
+      frameBreak ??= document.createTextNode("\n");
       svg.prepend(frameBreak, frame);
     }
     function draw() {
