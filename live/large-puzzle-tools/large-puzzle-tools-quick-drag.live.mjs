@@ -67,6 +67,8 @@ const drag = async ({ p, pass, x, y, cell }, { ms, button = 'right' }) => {
 const press = async ({ p, pass, x, y }, { ms, button = 'left' }) => {
   await p.mouse.move(x, y)
   await p.mouse.down({ button })
+  // A hand shakes: too little to pan the board.
+  await p.mouse.move(x + 2, y)
   await pass(ms)
   await p.mouse.up({ button })
   await pass(SOON_MS)
