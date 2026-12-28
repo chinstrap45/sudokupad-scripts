@@ -1133,7 +1133,7 @@ test('watchCornerDrag: a move with no button held, and a window blur, end the dr
   }
 })
 
-test('resetSizeIn: the success line only when the restore ran; off, throwing, or a throw its own fit caught, an error and the off note', () => {
+test('resetSizeIn: the success line only when the restore ran; the fit off, throwing, a throw its own fit caught, or the saved sizing off, an error and the off note', () => {
   const { createGuard } = require('../lib/sudokupad.js')
   const make = () => {
     const status = { textContent: '', dataset: {} }
@@ -1147,22 +1147,27 @@ test('resetSizeIn: the success line only when the restore ran; off, throwing, or
     const savedSizing = guard.features.sizing
     if (startOff) rulesFit.skip(new Error('gone'))
     const ui = make()
-    resetSizeIn(ui.dialog, { rulesFit, savedSizing, guard, restoreSizing: () => restore(rulesFit, savedSizing) })
+    resetSizeIn(ui.dialog, { rulesFit, savedSizing, guard, restoreSizing: () => restore(rulesFit, savedSizing, guard) })
     return ui
   }).result
   const ok = run(() => {})
   assert.deepEqual([ok.status.textContent, ok.status.dataset.tone, ok.note.textContent], ['This puzzle\'s size was reset.', undefined, ''])
+  // The saved size could not be removed: the sizing store's own `removeData` throws, which turns that feature off and leaves the fit on (#2213).
+  const removeThrows = (fit, sizing, guard) => {
+    const saved = globalThis.Framework
+    globalThis.Framework = { removeData: () => { throw new Error('removeData threw') } }
+    try { guard.storeFor(sizing).removeData('key') } finally { globalThis.Framework = saved }
+  }
   const failures = [
-    run(() => {}, { startOff: true }),
-    run(() => { throw new Error('no') }),
-    run((fit) => fit.run(() => { throw new Error('inner fit') })),
-    // The saved size could not be removed: the store turned its own feature off, the fit stayed on (#2213).
-    run((fit, sizing) => sizing.skip(new Error('removeData threw')))
+    [run(() => {}, { startOff: true }), /rules fit/],
+    [run(() => { throw new Error('no') }), /rules fit/],
+    [run((fit) => fit.run(() => { throw new Error('inner fit') })), /rules fit/],
+    [run(removeThrows), /saved sizing/]
   ]
-  for (const bad of failures) {
+  for (const [bad, feature] of failures) {
     assert.equal(bad.status.dataset.tone, 'error')
     assert.doesNotMatch(bad.status.textContent, /was reset/)
-    assert.match(bad.note.textContent, /rules fit|saved sizing/)
+    assert.match(bad.note.textContent, feature)
   }
 })
 
