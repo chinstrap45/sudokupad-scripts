@@ -65,7 +65,8 @@ const progressOf = (p, id = 'restore-one') => p.evaluate(([prefix, key]) => {
   const held = window.localStorage.getItem(prefix + key)
   return { site: window.localStorage.getItem(key), copy: held && JSON.parse(held).data.text }
 }, [GM_PREFIX, `progress_${id}`])
-const siteData = (p) => p.evaluate(() => Object.fromEntries(Object.entries(window.localStorage).filter(([key]) => /restore-one/.test(key))))
+// Without the blank-board mark of an offer (#2266), which a visit sets and drops with the saved board it was made over.
+const siteData = (p) => p.evaluate(() => Object.fromEntries(Object.entries(window.localStorage).filter(([key]) => /restore-one/.test(key) && !/loaded_copy_blank/.test(key))))
 async function loseSave (p) {
   await save(p)
   await leaveAndClear(p)
