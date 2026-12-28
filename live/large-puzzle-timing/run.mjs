@@ -13,7 +13,7 @@ import { WELCOME_BAR_KEYS } from '../page.mjs'
 import { SCRIPT_FILES, scriptSource, withGmStorage } from '../session.mjs'
 import { madeUpBoard } from './board.mjs'
 import { labelOf, optionsFrom, runsFor, SETS, STAGES, USAGE } from './options.mjs'
-import { comparedNotes, leftOut, problemsOf, summaryOf } from './summary.mjs'
+import { comparedNotes, leftOut, oldFreezesOf, problemsOf, summaryOf } from './summary.mjs'
 
 /** @typedef {import('./options.mjs').Options} Options */
 
@@ -146,7 +146,7 @@ async function main (options) {
   const missing = leftOut(plan.runs, rows)
   const problems = problemsOf(rows)
   if (rows.length === 0) console.error('nothing was timed')
-  else console.log([summaryOf(rows), ...missing, ...(options.compare === undefined ? [] : comparedNotes(SCRIPT_FILES, comparedFiles(options.compare))), ...(problems.length > 0 ? ['### Not passed: find the cause', '', ...problems, ''] : []), `The rows: ${kept}`].join('\n'))
+  else console.log([summaryOf(rows), ...missing, ...(options.compare === undefined ? [] : comparedNotes(SCRIPT_FILES, comparedFiles(options.compare))), ...oldFreezesOf(rows), ...(problems.length > 0 ? ['### Not passed: find the cause', '', ...problems, ''] : []), `The rows: ${kept}`].join('\n'))
   if (missing.length > 0 || problems.length > 0 || rows.some((row) => row.failed)) process.exitCode = 1
 }
 
