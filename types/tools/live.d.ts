@@ -3,6 +3,7 @@
 
 interface SudokuPadApp {
   getReplay: any
+  handleTimerUnpause: any
   loadCTCPuzzle: any
   loadReplay: any
   restartPuzzle: any

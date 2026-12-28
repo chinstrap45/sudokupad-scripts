@@ -7,7 +7,7 @@ const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, thro
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createColorSpans, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
+const { mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createColorSpans, readSavedColors, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -689,13 +689,6 @@ test('mode: a saved mode that is no mode, or old ticks that tick nothing, read a
   }
 })
 
-test('mode: planClear takes every listed group color off every cell, digit or not, and leaves colors in no group', () => {
-  assert.deepEqual(planClear([{ value: '1', colours: ['a'] }, { colours: ['a', 'z'] }, { value: '3', colours: ['b'] }, { colours: ['z'] }, {}].map(planCellOf), groupKeys(groups)), [
-    { action: 'remove', key: 'a', indices: [0, 1] },
-    { action: 'remove', key: 'b', indices: [2] }
-  ])
-})
-
 test('colorSteps clears a cell that loses a color and puts back the colors it keeps, then adds; a cell that loses nothing is only added to', () => {
   const cells = [{ colours: ['a', 'z'] }, { colours: ['a'] }, { colours: ['b', 'y', 'z'] }, { colours: [] }].map(planCellOf)
   const ops = [{ action: 'remove', key: 'a', indices: [0, 1] }, { action: 'remove', key: 'b', indices: [2] }, { action: 'add', key: 'c', indices: [1, 3] }]
@@ -854,7 +847,7 @@ const pickRow = (target, index) => {
   return fire('click', { '#color-by-digit-menu [data-act]': row })
 }
 
-const pageWindow = () => ({ getComputedStyle: () => ({ getPropertyValue: () => '#3e63dd', color: 'rgb(62, 99, 221)' }), addEventListener: () => {}, MutationObserver: class { observe () {} } })
+const pageWindow = () => ({ location: { href: 'https://sudokupad.app/test' }, getComputedStyle: () => ({ getPropertyValue: () => '#3e63dd', color: 'rgb(62, 99, 221)' }), addEventListener: () => {}, MutationObserver: class { observe () {} } })
 
 test('entry point: wires the settings entry, the button, refreshControls, saves no mode at load, and a press on the button turns coloring on and saves it', async () => {
   const calls = []
@@ -1951,7 +1944,7 @@ test('createModeHistory: forget leaves no step to undo, to redo or to bring back
   history.record(3, CELL, DIGIT, IN_FORCE)
   history.restart(false)
   history.forget()
-  history.restoreBeforeRestart()
+  history.restoreBeforeRestart(9)
   assert.equal(history.undo(0), undefined)
 })
 
@@ -1960,12 +1953,13 @@ test('createModeHistory: a restart sets the steps aside, and the Undo that loads
   history.record(6, OFF, CELL, IN_FORCE)
   history.restart(true)
   assert.equal(history.undo(0), undefined)
-  history.restoreBeforeRestart()
+  history.restoreBeforeRestart(9)
   assert.equal(history.undo(0).mode, OFF)
-  history.restart(true)
-  history.restart(true)
-  history.restoreBeforeRestart()
   assert.equal(history.redo(99).mode, CELL)
+  history.restart(true)
+  history.restart(true)
+  history.restoreBeforeRestart(9)
+  assert.equal(history.undo(0).mode, OFF, 'two Restarts with nothing between')
 })
 
 test('createModeHistory: a Restart after something was entered since the last one sets aside what the second Restart left, not the steps from before the first', () => {
@@ -1974,7 +1968,7 @@ test('createModeHistory: a Restart after something was entered since the last on
   history.restart(true)
   // Something was entered, so SudokuPad's board from before the second Restart is the one with that entry, and the Off step is not on it.
   history.restart(false)
-  history.restoreBeforeRestart()
+  history.restoreBeforeRestart(9)
   assert.equal(history.undo(0), undefined)
   assert.equal(history.redo(99), undefined)
 })
@@ -1997,7 +1991,7 @@ test('createModeHistory: turning coloring off is no step, and no step from befor
   restarted.record(12, CELL, CELL, { from: a, to: b })
   restarted.restart(false)
   restarted.turnOff()
-  restarted.restoreBeforeRestart()
+  restarted.restoreBeforeRestart(9)
   assert.deepEqual(restarted.undo(0).mode, { on: false })
 })
 
@@ -2008,6 +2002,19 @@ test('createModeHistory: a turn-on after the off is a step as any other', () => 
   history.record(12, OFF, CELL, IN_FORCE)
   assert.equal(history.undo(6).mode, OFF)
   assert.equal(history.redo(12).mode, CELL)
+})
+
+test('mode history: the Undo past a Restart keeps the steps undone since it, on top of the board it brings back', () => {
+  const history = createModeHistory()
+  history.record(4, OFF, CELL, IN_FORCE)
+  history.restart(false)
+  history.record(3, OFF, CELL, IN_FORCE)
+  history.undo(0)
+  history.restoreBeforeRestart(14)
+  assert.equal(history.redo(16), undefined)
+  assert.equal(history.redo(17).mode, CELL)
+  assert.equal(history.undo(14).mode, OFF)
+  assert.equal(history.undo(3).mode, OFF, 'the step from before the Restart')
 })
 
 test('createColorSpans: the colors at a length are those of the last span that starts at or below it', () => {
@@ -2021,6 +2028,36 @@ test('createColorSpans: the colors at a length are those of the last span that s
   assert.deepEqual([6, 7, 8, 9].map(spans.at), [['1'], ['2'], ['2'], null], 'a span set between two keeps the later one')
   spans.forgetAbove(7)
   assert.deepEqual([6, 7, 9].map(spans.at), [['1'], ['2'], ['2']])
+})
+
+test('createColorSpans: naming the board below moves to redo leaves the colors of every step above it', () => {
+  const spans = createColorSpans()
+  spans.open('unknown')
+  spans.setBelowRedo(3, ['1'])
+  assert.deepEqual([2, 3, 4, 9].map(spans.at), ['unknown', ['1'], 'unknown', 'unknown'])
+  spans.setBelowRedo(3, ['2'])
+  spans.set(6, null)
+  spans.setBelowRedo(5, ['3'])
+  assert.deepEqual([3, 4, 5, 6, 9].map(spans.at), [['2'], 'unknown', ['3'], null, null])
+})
+
+test('createColorSpans: saved spans loaded again read the same, with none from before a Restart', () => {
+  const spans = createColorSpans()
+  spans.open(['1'])
+  spans.set(4, null)
+  const other = createColorSpans()
+  other.restart(false, ['9'])
+  other.load(JSON.parse(JSON.stringify(spans.all())))
+  other.restoreBeforeRestart()
+  assert.deepEqual([0, 3, 4].map(other.at), [['1'], ['1'], null])
+})
+
+test('readSavedColors: a record of any other shape is refused', () => {
+  const good = { depth: 4, spans: [{ from: 0, colors: 'unknown' }, { from: 2, colors: ['1'] }, { from: 4, colors: null }] }
+  assert.deepEqual(readSavedColors(good), good)
+  for (const bad of [null, [], {}, { depth: '4', spans: [] }, { depth: 4 }, { depth: 4, spans: [null] }, { depth: 4, spans: [{ from: 0 }] }, { depth: 4, spans: [{ from: 0, colors: 'all' }] }, { depth: 4, spans: [{ from: 0, colors: [1] }] }]) {
+    assert.equal(readSavedColors(bad), undefined, JSON.stringify(bad))
+  }
 })
 
 test('createColorSpans: a restart starts again, the Undo past it brings the spans back, and with nothing entered between two Restarts the first ones', () => {
@@ -2129,10 +2166,9 @@ test('restoredColoring: the colors an Undo put on each given as it took a group 
   assert.deepEqual(restoredColoring([...before, fogged], [...after, fogged], groups).length, 3, 'a fogged given takes no color, so it is not compared')
 })
 
-test('planClear and planSwitch: a color named for one cell comes off that cell and no other, and once', () => {
+test('planSwitch: a color named for one cell comes off that cell and no other, and once', () => {
   const cells = [planCellOf({ given: '1', colours: ['x', 'a'] }), planCellOf({ colours: ['x'] })]
   const alsoAt = (index) => (index === 0 ? ['x', 'a'] : [])
-  assert.deepEqual(planClear(cells, ['a'], alsoAt), [{ action: 'remove', key: 'a', indices: [0] }, { action: 'remove', key: 'x', indices: [0] }])
   assert.deepEqual(planSwitch(cells, groups, [], alsoAt).filter((op) => op.key === 'x'), [{ action: 'remove', key: 'x', indices: [0] }])
 })
 

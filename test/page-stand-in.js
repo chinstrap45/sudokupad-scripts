@@ -16,7 +16,7 @@ function pageStandIn () {
     querySelectorAll: () => [],
     addEventListener () {}
   }
-  const window = { addEventListener () {}, MutationObserver: class { observe () {} }, getComputedStyle: () => ({}), WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 } }
+  const window = { location: { href: 'https://sudokupad.app/test' }, addEventListener () {}, MutationObserver: class { observe () {} }, getComputedStyle: () => ({}), WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 } }
   return { document, window }
 }
 

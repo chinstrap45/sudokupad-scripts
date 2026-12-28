@@ -83,9 +83,11 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   earlier turn-on turn it on. Digits, marks, pen lines, colors in no group and every color you put on by hand while coloring is off undo and redo as before. An Undo or Redo of an earlier profile pick still moves the profile.
   A turn-on after it is an undo step of its own.
   - Until your next move the saved progress still holds the group colors, so SudokuPad without the script, or a replay you share, shows them. The next move takes them off there too, inside its own undo step.
-  - After a reload the script no longer knows which color was whose on the boards you undo to, and reads each one as it reads a puzzle you open (below). So with coloring off, an Undo to a board from before the reload can show the
-    colors of a profile you have since deleted or edited, and hides a color you put by hand on a digit or center marks where the board's digits hold that profile's colors.
-    A group color you had put by hand on a cell with no digit and no center marks, which turning coloring off took off, is back after a reload that comes before your next move.
+  - Which colors on the undo stack are coloring's is saved for the puzzle while coloring is off (`ColorByDigit_hidden_<puzzle>`, for the 50 newest puzzles, listed in `ColorByDigit_hiddenIndex`), so a reload changes none of
+    this, even when you have since edited or deleted the profile.
+  - Without that record (you turned coloring off in another puzzle, played this one without the script, or last played it with a version from before this rule) each board you undo to is read as a puzzle you open is (below). An Undo can then
+    show the colors of a profile you have since deleted or edited, and hides a color you put by hand on a digit or center marks where the board's digits hold that profile's colors.
+    The same goes for the boards from before a reload you made with coloring on.
 - Turning on, loading a puzzle with coloring on and no moves to redo, and a restart with it on color the grid: every cell with a digit or center
   marks gets its colors, not only the givens, in one undo step (none when you load a puzzle you have not played yet). A cell
   with no digit and no center marks keeps whatever color it has. Saving changed groups while on recolors the whole grid in one

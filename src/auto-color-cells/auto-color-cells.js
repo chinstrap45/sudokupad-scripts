@@ -6,7 +6,7 @@ import { writeStyle } from '../../lib/basics.js'
 import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, followMode, redraw, redrawMenu } from './button.js'
 import { installCellColoring, whenProgressLoaded } from './cell-coloring.js'
 import { buttonLabel, iconHtml, renderChips } from './chips.js'
-import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, planCellColors, planClear, planSwitch, profileOfBoard, readCentreMarks, replayFromOpening, toPlanCell } from './color-plan.js'
+import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, planCellColors, planSwitch, profileOfBoard, readCentreMarks, replayFromOpening, toPlanCell } from './color-plan.js'
 import { STYLE_CSS } from './editor-css.js'
 import { asideOf, dropIndex, gridTarget, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
 import { renderEditor, renderMenu, renderProfiles, renderPulldowns, swatchWithKey } from './editor-view.js'
@@ -17,6 +17,7 @@ import { mergeProfiles } from './merge-profiles.js'
 import { PAGE_COLUMNS, initialPage, isVisibleColor, layoutColors, layoutPages, paletteKeyColor, readPalette, startingBrush } from './palette-layout.js'
 import { MAX_NAME_LENGTH, MAX_PROFILES, PRELOADS, activeGroups, copyProfile, deleteProfile, indexAfterDelete, indexAfterMove, moveProfile, renameProfile, setActive, setProfileGroups, stateFromStored, withAddedPreloads, withCellProfile } from './profiles.js'
 import { MODE_KEY, READERS, copiedSettings, modeWord, pressedMode, savesOldMode, startingMode, storedMode, unreadableSlots } from './saved-settings.js'
+import { readSavedColors } from './saved-colors.js'
 import { createSession } from './session.js'
 import { createColorSpans, createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
@@ -93,7 +94,7 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 const pageSession = createSession(scriptGuard, { version: VERSION })
 
 // The built file's module.exports holds these names.
-export { VERSION, mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createColorSpans, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, copiedSettings, installButton, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, profileOfBoard, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH, BUTTON }
+export { VERSION, mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createColorSpans, readSavedColors, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, copiedSettings, installButton, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, colorSteps, planCellColors, planSwitch, profileOfBoard, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH, BUTTON }
 
 /** @param {import('./types.js').App} app */
 const startOnApp = (app) => {

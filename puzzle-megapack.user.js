@@ -3214,6 +3214,7 @@ ${stack}`;
     const placed = placedDigit(cell);
     return placed === "" ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed];
   }
+  var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
   var everyIndex = (cells) => cells.map((_, i) => i);
   var enteredIndices = (cells) => cells.flatMap((cell, index) => !cell.fogged && placedDigit(cell) === "" && cell.centre.length === 0 ? [] : [index]);
   function isEntryAction(action) {
@@ -3328,15 +3329,30 @@ ${stack}`;
   function createColorSpans() {
     let spans = [];
     let beforeRestart = null;
+    const at = (depth) => spans.findLast((span) => span.from <= depth)?.colors ?? null;
     return {
-      /** @param {number} depth */
-      at: (depth) => spans.reduce((colors, span) => span.from <= depth ? span.colors : colors, null),
+      at,
+      all: () => spans,
+      /** @param {ColorSpan[]} saved */
+      load(saved) {
+        spans = saved;
+        beforeRestart = null;
+      },
       /**
        * @param {number} from
        * @param {SpanColors} colors
        */
       set(from, colors) {
         spans = [...spans.filter((span) => span.from < from), { from, colors }, ...spans.filter((span) => span.from > from)];
+      },
+      // Names the colors of the board at `depth` alone: the steps above it, still there to redo, keep theirs.
+      /**
+       * @param {number} depth
+       * @param {SpanColors} colors
+       */
+      setBelowRedo(depth, colors) {
+        const above = { from: depth + 1, colors: at(depth + 1) };
+        spans = [...spans.filter((span) => span.from < depth), { from: depth, colors }, above, ...spans.filter((span) => span.from > depth + 1)];
       },
       // A new move at `depth` ends the steps that could have been redone.
       /** @param {number} depth */
@@ -3414,7 +3430,7 @@ ${stack}`;
       turnOff() {
         done.splice(0, done.length, ...withModeOff(done));
         undone = withModeOff(undone);
-        if (beforeRestart) beforeRestart = { done: withModeOff(beforeRestart.done), undone: withModeOff(beforeRestart.undone) };
+        if (beforeRestart) beforeRestart = withModeOff(beforeRestart);
       },
       forget() {
         done.length = 0;
@@ -3437,14 +3453,15 @@ ${stack}`;
       /** @param {boolean} sameBoard */
       restart(sameBoard) {
         if (!sameBoard) beforeRestart = null;
-        if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone };
+        if (done.length > 0) beforeRestart = [...done];
         done.length = 0;
         undone = [];
       },
-      restoreBeforeRestart() {
-        if (!beforeRestart) return;
-        done.splice(0, done.length, ...beforeRestart.done);
-        undone = beforeRestart.undone;
+      // `length`: how many undo entries that board has. The moves undone since the Restart are on its redo stack, and only they: the Restart's own clears emptied the one from before it.
+      /** @param {number} length */
+      restoreBeforeRestart(length) {
+        done.splice(0, done.length, ...beforeRestart ?? []);
+        undone = undone.map((step) => ({ ...step, at: step.at + length }));
         beforeRestart = null;
       }
     };
@@ -3460,10 +3477,35 @@ ${stack}`;
     });
   }
 
+  // src/auto-color-cells/saved-colors.js
+  var isSpanColors = (colors) => colors === null || colors === UNKNOWN_COLORS || Array.isArray(colors) && colors.every((key) => typeof key === "string");
+  var readSavedColors = (data) => isPlainObject(data) && Number.isInteger(data.depth) && Array.isArray(data.spans) && data.spans.every((span) => isPlainObject(span) && Number.isInteger(span.from) && isSpanColors(span.colors)) ? { depth: data.depth, spans: data.spans } : void 0;
+  var COLORS_KIND = { prefix: "ColorByDigit_hidden_", indexKey: "ColorByDigit_hiddenIndex", read: readSavedColors };
+  function savedColors(store2, app) {
+    const currentKey = () => puzzleKey(app.puzzle.puzzleId, window.location.href);
+    let opened2 = null;
+    const isOpen = () => opened2 !== null && opened2 === currentKey();
+    return {
+      open() {
+        opened2 = currentKey();
+      },
+      /** @returns {SavedColors | undefined} */
+      read: () => loadIndexed(store2, COLORS_KIND, currentKey()),
+      /** @param {SavedColors} colors */
+      write(colors) {
+        if (isOpen()) saveIndexed(store2, COLORS_KIND, currentKey(), colors);
+      },
+      forget() {
+        if (isOpen()) forgetIndexed(store2, COLORS_KIND, currentKey());
+      }
+    };
+  }
+
   // src/auto-color-cells/hidden-colors.js
   function createHiddenColors(session, app, { heldSteps, runPlan }) {
     const { loadState, restoredAt } = session;
     const spans = createColorSpans();
+    const record = savedColors(session.savedData, app);
     const hidden = /* @__PURE__ */ new Map();
     const toRender = /* @__PURE__ */ new Set();
     const setColors = (cell, colors) => {
@@ -3489,39 +3531,104 @@ ${stack}`;
       });
       hidden.clear();
     };
+    const nameBoard = (colors) => (app.puzzle.redoStack.length > 0 ? spans.setBelowRedo : spans.set)(boardDepth(), colors);
+    const activeKeys = () => groupKeys(session.loadGroups());
+    const forget = () => {
+      hidden.clear();
+      toRender.clear();
+    };
+    const refresh = () => {
+      putBack();
+      if (!session.chosenMode.on) {
+        const cells = allCells(app);
+        const toHide = keysToHide(cells.map(toPlanCell));
+        cells.forEach((cell, index) => {
+          if (cell.colours.length === 0) return;
+          const keys = toHide(index);
+          const shown = cell.colours.filter((key) => !keys.includes(key));
+          if (shown.length === cell.colours.length) return;
+          hidden.set(cell, [...cell.colours]);
+          setColors(cell, shown);
+          toRender.add(cell);
+        });
+      }
+      toRender.forEach((cell) => cell.renderContent());
+      toRender.clear();
+    };
     return {
-      spans,
-      stackDepth,
-      boardDepth,
+      // A puzzle opened: whose colors its saved board and its undo steps hold is not known, but on a puzzle not played yet, and on one last saved with coloring off here.
+      /** @param {{ unplayed: boolean }} puzzle */
+      openPuzzle({ unplayed }) {
+        record.open();
+        const saved = session.chosenMode.on ? null : record.read();
+        if (unplayed) spans.open(null);
+        else if (saved?.depth === stackDepth()) spans.load(saved.spans);
+        else spans.open(UNKNOWN_COLORS);
+        if (session.chosenMode.on) record.forget();
+      },
+      // The whole undo stack is the opening coloring's.
+      openColored: () => spans.open(activeKeys()),
+      // Whose color is whose, saved beside SudokuPad's own save of the progress: kept only while coloring is off, when the saved board still holds the hidden colors.
+      save: () => session.chosenMode.on ? record.forget() : record.write({ depth: stackDepth(), spans: spans.all() }),
+      // Runs a step that colors the board, and notes from which length of the undo stack its colors are on it.
+      /** @param {() => void} step */
+      noting(step) {
+        const before = stackDepth();
+        step();
+        if (stackDepth() > before) spans.set(before + 1, activeKeys());
+        else nameBoard(activeKeys());
+      },
+      // Coloring is off from here. `unplayed`: nothing on the undo stack holds a coloring any more.
+      /** @param {{ unplayed: boolean }} puzzle */
+      turnOff({ unplayed }) {
+        nameBoard(activeKeys());
+        refresh();
+        if (unplayed) {
+          forget();
+          spans.open(null);
+          return;
+        }
+        record.write({ depth: stackDepth(), spans: spans.all() });
+      },
+      boardHoldsColors: () => spans.at(boardDepth()) !== null,
+      // Runs a move that takes the hidden colors off, so from its undo step on the stack holds none.
+      /**
+       * @template T
+       * @param {() => T} move
+       */
+      withoutColorsFrom(move) {
+        const before = stackDepth();
+        const result = move();
+        if (stackDepth() > before) spans.set(before + 1, null);
+        return result;
+      },
+      // Runs an action, which can empty SudokuPad's redo stack: the steps that could have been redone go with it.
+      /**
+       * @template T
+       * @param {() => T} action
+       */
+      forgettingRedo(action) {
+        const hadRedo = app.puzzle.redoStack.length > 0;
+        const depth = hadRedo ? boardDepth() : 0;
+        const result = action();
+        if (hadRedo && app.puzzle.redoStack.length === 0) {
+          session.modeHistory.forgetRedo();
+          spans.forgetAbove(depth);
+        }
+        return result;
+      },
+      /** @param {boolean} sameBoard */
+      restart: (sameBoard) => spans.restart(sameBoard, session.mode.on ? activeKeys() : null),
+      // The board from before a Restart is in place, with the moves undone since the Restart behind its stack to redo.
+      loadedBeforeRestart() {
+        spans.restoreBeforeRestart();
+        spans.set(stackDepth() + 1, UNKNOWN_COLORS);
+        refresh();
+      },
       any: () => hidden.size > 0,
       putBack,
-      // The colors now on the cells are the ones to go on with.
-      forget() {
-        hidden.clear();
-        toRender.clear();
-      },
-      // Shows the board as the player's mode has it.
-      refresh() {
-        putBack();
-        if (!session.chosenMode.on) {
-          const cells = (
-            /** @type {SudokuCell[]} */
-            [].concat(app.puzzle.cells).flat(Infinity)
-          );
-          const toHide = keysToHide(cells.map(toPlanCell));
-          cells.forEach((cell, index) => {
-            if (cell.colours.length === 0) return;
-            const keys = toHide(index);
-            const shown = cell.colours.filter((key) => !keys.includes(key));
-            if (shown.length === cell.colours.length) return;
-            hidden.set(cell, [...cell.colours]);
-            setColors(cell, shown);
-            toRender.add(cell);
-          });
-        }
-        toRender.forEach((cell) => cell.renderContent());
-        toRender.clear();
-      },
+      forget,
+      refresh,
       /**
        * @template T
        * @param {() => T} fn
@@ -3539,11 +3646,7 @@ ${stack}`;
       takeOff() {
         if (hidden.size === 0) return;
         const cellsOf = /* @__PURE__ */ new Map();
-        const cells = (
-          /** @type {SudokuCell[]} */
-          [].concat(app.puzzle.cells).flat(Infinity)
-        );
-        cells.forEach((cell, index) => {
+        allCells(app).forEach((cell, index) => {
           hidden.get(cell)?.filter((key) => !cell.colours.includes(key)).forEach((key) => cellsOf.set(key, (cellsOf.get(key) ?? /* @__PURE__ */ new Set()).add(index)));
         });
         putBack();
@@ -3680,7 +3783,6 @@ ${stack}`;
   }
 
   // src/auto-color-cells/cell-coloring.js
-  var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
   var checksHeld = /* @__PURE__ */ new WeakSet();
   var savesHeld = /* @__PURE__ */ new WeakSet();
   var SELECTIONS = ["select", "deselect", "highlight"];
@@ -3747,13 +3849,10 @@ ${stack}`;
     }, fn);
   }
   var hiddenColors = /* @__PURE__ */ new WeakMap();
-  function notingColors(session, app, step) {
-    const hidden = hiddenColors.get(app);
-    if (!hidden) return step();
-    const before = hidden.stackDepth();
-    step();
-    hidden.spans.set(hidden.stackDepth() > before ? before + 1 : hidden.boardDepth(), groupKeys(session.loadGroups()));
-  }
+  var hiddenIn = (app) => (
+    /** @type {NonNullable<ReturnType<typeof hiddenColors.get>>} */
+    hiddenColors.get(app)
+  );
   function recordingModeStep(session, app, from, to, step, profiles) {
     const { coloring, loadState, modeHistory } = session;
     const inForce = cellProfile(loadState());
@@ -3768,7 +3867,7 @@ ${stack}`;
   function recolorProfileChange(session, app, oldGroups, groups, profiles) {
     const { mode, restoredAt } = session;
     if (!mode.on || sameGroups(oldGroups, groups)) return;
-    recordingModeStep(session, app, mode, mode, () => notingColors(session, app, () => {
+    recordingModeStep(session, app, mode, mode, () => hiddenIn(app).noting(() => {
       recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt));
     }), profiles);
   }
@@ -3781,9 +3880,9 @@ ${stack}`;
       coloring.run(() => turnOff(session, app));
       return;
     }
-    recordingModeStep(session, app, was, next, () => notingColors(session, app, () => {
-      const hidden = hiddenColors.get(app);
-      if (!hidden?.any()) return colorEnteredCells(session, app);
+    recordingModeStep(session, app, was, next, () => hiddenIn(app).noting(() => {
+      const hidden = hiddenIn(app);
+      if (!hidden.any()) return colorEnteredCells(session, app);
       inOneUndoStep(app, () => {
         hidden.takeOff();
         colorEnteredCells(session, app);
@@ -3791,15 +3890,10 @@ ${stack}`;
     }));
   }
   function turnOff(session, app) {
-    const hidden = hiddenColors.get(app);
-    if (!hidden) return;
+    const hidden = hiddenIn(app);
     const unplayed = hidden.dropOpening();
     session.modeHistory.turnOff();
-    hidden.spans.set(hidden.boardDepth(), groupKeys(session.loadGroups()));
-    hidden.refresh();
-    if (!unplayed) return;
-    hidden.forget();
-    hidden.spans.open(null);
+    hidden.turnOff({ unplayed });
   }
   function followUndo(session, app, type) {
     const { modeHistory, loadState, saveState, showMode, showModeOnPage, holdProfile } = session;
@@ -3891,20 +3985,20 @@ ${stack}`;
     const colorOpening = (hidden) => {
       hidden.putBack();
       session.openPuzzle();
-      hidden.spans.open(UNKNOWN_COLORS);
+      hidden.openPuzzle({ unplayed: app.puzzle.replayStack.every(isNoMove) });
       if (!session.mode.on) return hidden.refresh();
       if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app);
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
       savesHeld.add(app);
       try {
-        notingColors(session, app, () => {
+        hidden.noting(() => {
           colorOpenedBoard(session, app);
         });
       } finally {
         savesHeld.delete(app);
       }
       if (!unplayed) return;
-      hidden.spans.open(groupKeys(session.loadGroups()));
+      hidden.openColored();
       opening.run(() => {
         const { puzzle } = app;
         held = { undo: [...held?.undo ?? [], ...puzzle.undoStack.splice(0)], replay: [...held?.replay ?? [], ...puzzle.replayStack.splice(0)] };
@@ -3940,7 +4034,6 @@ ${stack}`;
   function installCellColoring(session, app) {
     const opening = createOpening(session, app);
     const hidden = createHiddenColors(session, app, { heldSteps: opening.heldSteps, runPlan: (makeOps) => recolor(session, app, makeOps) });
-    const { spans } = hidden;
     const colorOpening = () => opening.colorOpening(hidden);
     const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
@@ -3961,19 +4054,19 @@ ${stack}`;
       let restartBoardDue = false;
       app.puzzle.on("loaded", coloring.bind(() => {
         restartBoardDue = false;
-        hidden.forget();
       }));
       app.puzzle.on("reset", coloring.bind(hidden.forget));
+      app.puzzle.on("progresssaved", coloring.bind(hidden.save));
       app.puzzle.on("progressloaded", coloring.bind(() => {
         if (!restartBoardDue) return colorOpening();
         restartBoardDue = false;
         colorLoadedBoard(session, app);
+        modeHistory.restoreBeforeRestart(app.puzzle.undoStack.length);
         loadedReplay = app.puzzle.replayStack.length;
         setTimeout(() => {
           loadedReplay = null;
         });
-        spans.set(hidden.stackDepth() + 1, UNKNOWN_COLORS);
-        hidden.refresh();
+        hidden.loadedBeforeRestart();
       }));
       const coloredEntry = (stock, action) => {
         if (!isEntryAction(action)) return stock(action);
@@ -3996,25 +4089,15 @@ ${stack}`;
       const moveWhileOff = (stock, action) => {
         const { puzzle } = app;
         const changesNothing = !action || SELECTIONS.includes(action.type) || action.type === "clear" && puzzle.findHighestCellProp(puzzle.selectedCells, action.arg) === void 0;
-        if (changesNothing || spans.at(hidden.boardDepth()) === null) return stock(action);
+        if (changesNothing || !hidden.boardHoldsColors()) return stock(action);
         const startsGroup = action.type === "groupstart";
         if (hidden.any() && !startsGroup && !puzzle.inGroup) return inOneUndoStep(app, () => stock(action));
-        const before = hidden.stackDepth();
-        if (!startsGroup) hidden.takeOff();
-        const result = stock(action);
-        if (startsGroup) hidden.takeOff();
-        if (hidden.stackDepth() > before) spans.set(before + 1, null);
-        return result;
-      };
-      const forgettingRedo = (stock) => (action) => {
-        const hadRedo = app.puzzle.redoStack.length > 0;
-        const depth = hadRedo ? hidden.boardDepth() : 0;
-        const result = stock(action);
-        if (hadRedo && app.puzzle.redoStack.length === 0) {
-          modeHistory.forgetRedo();
-          spans.forgetAbove(depth);
-        }
-        return result;
+        return hidden.withoutColorsFrom(() => {
+          if (!startsGroup) hidden.takeOff();
+          const result = stock(action);
+          if (startsGroup) hidden.takeOff();
+          return result;
+        });
       };
       coloring.wrap(app, "act", function(stock, action) {
         if (action?.type === "undo" || action?.type === "redo") {
@@ -4029,24 +4112,20 @@ ${stack}`;
           hidden.putBack();
           const before = wasOn && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
           const undone = stock(action);
-          if (loadsBeforeRestart) {
-            modeHistory.restoreBeforeRestart();
-            spans.restoreBeforeRestart();
-            return undone;
-          }
+          if (loadsBeforeRestart) return undone;
           const known = followUndo(session, app, action.type);
           if (before && action.type === "undo") followStrippedGivens(session, app, before);
           if (!known && wasOn) followBoardProfile(session, app, action.type === "redo" ? before : null);
           hidden.refresh();
           return undone;
         }
-        return (session.mode.on ? coloredEntry : moveWhileOff)(forgettingRedo(stock), action);
+        return (session.mode.on ? coloredEntry : moveWhileOff)((moved) => hidden.forgettingRedo(() => stock(moved)), action);
       });
       app.on("restarted", coloring.bind(() => {
         const sameBoard = restartUndo.sameBoard();
         const start = app.puzzle.replayStack.length;
         modeHistory.restart(sameBoard);
-        spans.restart(sameBoard, session.mode.on ? groupKeys(loadGroups()) : null);
+        hidden.restart(sameBoard);
         colorAfterRestart(session, app);
         restartColoring = { start, length: app.puzzle.replayStack.length - start };
       }));

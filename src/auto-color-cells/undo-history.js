@@ -57,15 +57,31 @@ export function createColorSpans () {
   let spans = []
   /** @type {ColorSpan[] | null} */
   let beforeRestart = null
+  /** @param {number} depth */
+  const at = (depth) => spans.findLast((span) => span.from <= depth)?.colors ?? null
   return {
-    /** @param {number} depth */
-    at: (depth) => spans.reduce((/** @type {SpanColors} */ colors, span) => (span.from <= depth ? span.colors : colors), null),
+    at,
+    all: () => spans,
+    /** @param {ColorSpan[]} saved */
+    load (saved) {
+      spans = saved
+      beforeRestart = null
+    },
     /**
      * @param {number} from
      * @param {SpanColors} colors
      */
     set (from, colors) {
       spans = [...spans.filter((span) => span.from < from), { from, colors }, ...spans.filter((span) => span.from > from)]
+    },
+    // Names the colors of the board at `depth` alone: the steps above it, still there to redo, keep theirs.
+    /**
+     * @param {number} depth
+     * @param {SpanColors} colors
+     */
+    setBelowRedo (depth, colors) {
+      const above = { from: depth + 1, colors: at(depth + 1) }
+      spans = [...spans.filter((span) => span.from < depth), { from: depth, colors }, above, ...spans.filter((span) => span.from > depth + 1)]
     },
     // A new move at `depth` ends the steps that could have been redone.
     /** @param {number} depth */
@@ -105,7 +121,7 @@ export function createModeHistory () {
   const done = []
   /** @type {ModeStep[]} */
   let undone = []
-  /** @type {{ done: ModeStep[], undone: ModeStep[] } | null} */
+  /** @type {ModeStep[] | null} */
   let beforeRestart = null
   return {
     /**
@@ -148,7 +164,7 @@ export function createModeHistory () {
     turnOff () {
       done.splice(0, done.length, ...withModeOff(done))
       undone = withModeOff(undone)
-      if (beforeRestart) beforeRestart = { done: withModeOff(beforeRestart.done), undone: withModeOff(beforeRestart.undone) }
+      if (beforeRestart) beforeRestart = withModeOff(beforeRestart)
     },
     forget () {
       done.length = 0
@@ -169,14 +185,15 @@ export function createModeHistory () {
     /** @param {boolean} sameBoard */
     restart (sameBoard) {
       if (!sameBoard) beforeRestart = null
-      if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone }
+      if (done.length > 0) beforeRestart = [...done]
       done.length = 0
       undone = []
     },
-    restoreBeforeRestart () {
-      if (!beforeRestart) return
-      done.splice(0, done.length, ...beforeRestart.done)
-      undone = beforeRestart.undone
+    // `length`: how many undo entries that board has. The moves undone since the Restart are on its redo stack, and only they: the Restart's own clears emptied the one from before it.
+    /** @param {number} length */
+    restoreBeforeRestart (length) {
+      done.splice(0, done.length, ...(beforeRestart ?? []))
+      undone = undone.map((step) => ({ ...step, at: step.at + length }))
       beforeRestart = null
     }
   }

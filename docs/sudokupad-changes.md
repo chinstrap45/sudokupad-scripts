@@ -40,7 +40,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `auto-color-cells.user.js` | `app.puzzle` | `replayPlay` | replaces | Puts the held opening coloring back before SudokuPad plays a replay or saved progress. |
 | `auto-color-cells.user.js` | `app.puzzle` | `saveProgress` | replaces | Drops the save the coloring of an opened puzzle asks for, and cuts the coloring the Restart itself made back out of the replay at the forced save its undo makes. |
 | `auto-color-cells.user.js` | `app.puzzle` | `inGroup` | writes | Opens an undo group around the opening color pass, so SudokuPad records it as no step. |
-| `auto-color-cells.user.js` | `app.puzzle` | `stateStack` | writes | Makes the colored opening board the only saved state until the first move, or until another puzzle loads. |
+| `auto-color-cells.user.js` | `app.puzzle` | `stateStack` | writes | Makes the colored opening board the only saved state until the first move, or until another puzzle loads; turning coloring off before that move empties it. |
 | `auto-color-cells.user.js` | `app.puzzle` | `undoStack` | writes | Holds the opening coloring's step back until the first move, so an untouched puzzle has nothing to undo, drops it when coloring is turned off before that move, and shows Undo past a Restart its empty stack. |
 | `large-puzzle-tools.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre (the same wrap as UI Tweaks', from `lib/right-drag.js`). |
 | `large-puzzle-tools.user.js` | large puzzle feature | `handleZoomInOut` | replaces | Puts the board back at the centre when a zoom returns to 1. |

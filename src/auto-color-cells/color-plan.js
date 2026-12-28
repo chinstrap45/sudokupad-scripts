@@ -16,6 +16,13 @@ function pureKey (cell, keyOfDigit) {
   return placed === '' ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed]
 }
 
+// Every cell of the board, in SudokuPad's own order: its index names it.
+/**
+ * @param {import('./types.js').App} app
+ * @returns {SudokuCell[]}
+ */
+export const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
+
 /** @param {unknown[]} cells */
 const everyIndex = (cells) => cells.map((_, i) => i)
 
@@ -93,13 +100,6 @@ export function planCellColors (cells, groups, indices, managedKeys = groupKeys(
     ...[...additions].map(([key, list]) => ({ action: 'add', key, indices: list }))
   ]
 }
-
-/**
- * @param {PlanCell[]} cells
- * @param {string[]} keys
- * @param {(index: number) => string[]} [alsoAt]
- */
-export const planClear = (cells, keys, alsoAt) => planCellColors(cells, [], everyIndex(cells), keys, alsoAt)
 
 // With Multi-color off a color toggle first clears a cell that holds another color (SudokuPad's Cell.toggleColour), so a cell losing a color is cleared and has its kept colors put back: the same actions leave the same cell under either setting, so undo and redo do too. Removals come first, as planned.
 /**

@@ -1,10 +1,10 @@
 import { trackRestartUndo } from './restart-undo.js'
-import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, planCellColors, planSwitch, profileOfBoard, replayFromOpening, toPlanCell } from './color-plan.js'
+import { allCells, changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, planCellColors, planSwitch, profileOfBoard, replayFromOpening, toPlanCell } from './color-plan.js'
 import { isNoMove, isSelectionEntry } from '../../lib/replay-entries.js'
 import { groupKeys, sameGroups } from './groups.js'
 import { createHiddenColors } from './hidden-colors.js'
 import { activeGroups, cellProfile, withCellProfile } from './profiles.js'
-import { UNKNOWN_COLORS, outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'
+import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'
 
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').Mode} Mode */
@@ -13,9 +13,6 @@ import { UNKNOWN_COLORS, outsideGroups, restoredColoring, strippedGivens } from 
 /** @typedef {import('./types.js').StepProfiles} StepProfiles */
 /** @typedef {import('./types.js').Session} Session */
 /** @typedef {import('./types.js').App} App */
-
-/** @param {App} app */
-const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
 
 // The apps whose conflict checks are held back now. SudokuPad checks after each action inside an undo step and at its end, and each check writes the class of every conflicting mark on the
 // board, so only the last one is let through (#2151).
@@ -134,23 +131,12 @@ export function whenProgressLoaded (session, app, fn) {
   }, fn)
 }
 
-// Each app's hidden colors, made with its cell coloring.
+// Each app's hidden colors, made with its cell coloring: any step that colors the board finds them there.
 /** @type {WeakMap<App, ReturnType<typeof createHiddenColors> & { dropOpening: () => boolean }>} */
 const hiddenColors = new WeakMap()
 
-// Runs a step that colors the board, and notes from which length of the undo stack its colors are on it.
-/**
- * @param {Session} session
- * @param {App} app
- * @param {() => void} step
- */
-function notingColors (session, app, step) {
-  const hidden = hiddenColors.get(app)
-  if (!hidden) return step()
-  const before = hidden.stackDepth()
-  step()
-  hidden.spans.set(hidden.stackDepth() > before ? before + 1 : hidden.boardDepth(), groupKeys(session.loadGroups()))
-}
+/** @param {App} app */
+const hiddenIn = (app) => /** @type {NonNullable<ReturnType<typeof hiddenColors.get>>} */ (hiddenColors.get(app))
 
 // A step that changes no cell profile still records the one in force, by name only: an Undo's board is colored by it, and its groups stay as saved, since a Save in Off mode leaves no undo step to take them back.
 /**
@@ -183,7 +169,7 @@ function recordingModeStep (session, app, from, to, step, profiles) {
 export function recolorProfileChange (session, app, oldGroups, groups, profiles) {
   const { mode, restoredAt } = session
   if (!mode.on || sameGroups(oldGroups, groups)) return
-  recordingModeStep(session, app, mode, mode, () => notingColors(session, app, () => { recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)) }), profiles)
+  recordingModeStep(session, app, mode, mode, () => hiddenIn(app).noting(() => { recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)) }), profiles)
 }
 
 /**
@@ -200,9 +186,9 @@ export function setMode (session, app, next) {
     coloring.run(() => turnOff(session, app))
     return
   }
-  recordingModeStep(session, app, was, next, () => notingColors(session, app, () => {
-    const hidden = hiddenColors.get(app)
-    if (!hidden?.any()) return colorEnteredCells(session, app)
+  recordingModeStep(session, app, was, next, () => hiddenIn(app).noting(() => {
+    const hidden = hiddenIn(app)
+    if (!hidden.any()) return colorEnteredCells(session, app)
     inOneUndoStep(app, () => {
       hidden.takeOff()
       colorEnteredCells(session, app)
@@ -216,16 +202,10 @@ export function setMode (session, app, next) {
  * @param {App} app
  */
 function turnOff (session, app) {
-  const hidden = hiddenColors.get(app)
-  if (!hidden) return
+  const hidden = hiddenIn(app)
   const unplayed = hidden.dropOpening()
   session.modeHistory.turnOff()
-  hidden.spans.set(hidden.boardDepth(), groupKeys(session.loadGroups()))
-  hidden.refresh()
-  if (!unplayed) return
-  // Nothing on the undo stack holds an unplayed puzzle's coloring any more.
-  hidden.forget()
-  hidden.spans.open(null)
+  hidden.turnOff({ unplayed })
 }
 
 // A step that colored or cleared cells is an undo step, so Undo and Redo move the mode and cell profile with the board.
@@ -253,7 +233,7 @@ function followUndo (session, app, type) {
   return true
 }
 
-// An Undo or Redo the mode history knows nothing of (a step from before a reload, or the load's own) can bring back the colors of another profile, or colors while coloring is off: the button and the next digit follow the board.
+// An Undo or Redo the mode history knows nothing of (a step from before a reload, or the load's own) can bring back the colors of another profile, or colors an Undo had taken the button Off with: the button and the next digit follow the board. Called only while the player has coloring on: with it off the colors are hidden.
 // That is for this page only: what is saved for other puzzles stays, as for an Undo that takes the colors off (`followStrippedGivens`).
 /**
  * @param {Session} session
@@ -275,7 +255,7 @@ function followBoardProfile (session, app, before) {
   return found >= 0
 }
 
-// A puzzle opened with moves to redo keeps its board, since a recoloring is an action and would empty the redo stack: the button and the next digit follow the board, on this page only.
+// A puzzle opened with coloring on and moves to redo keeps its board, since a recoloring is an action and would empty the redo stack: the button and the next digit follow the board, on this page only.
 // A board no saved profile colored reads Off, unless it has nothing for the current choice to color.
 /**
  * @param {Session} session
@@ -370,19 +350,19 @@ function createOpening (session, app) {
   const colorOpening = (hidden) => {
     hidden.putBack()
     session.openPuzzle()
-    hidden.spans.open(UNKNOWN_COLORS)
+    hidden.openPuzzle({ unplayed: app.puzzle.replayStack.every(isNoMove) })
     // With coloring off nothing is an action, so a puzzle left with moves to redo keeps them.
     if (!session.mode.on) return hidden.refresh()
     if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app)
     const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false)
     savesHeld.add(app)
     try {
-      notingColors(session, app, () => { colorOpenedBoard(session, app) })
+      hidden.noting(() => { colorOpenedBoard(session, app) })
     } finally {
       savesHeld.delete(app)
     }
     if (!unplayed) return
-    hidden.spans.open(groupKeys(session.loadGroups()))
+    hidden.openColored()
     opening.run(() => {
       const { puzzle } = app
       // The script can start between SudokuPad's 'loaded' and 'progressloaded', and then the second pass finds the first one's coloring in place.
@@ -437,7 +417,6 @@ function mayChange (action, cell) {
 export function installCellColoring (session, app) {
   const opening = createOpening(session, app)
   const hidden = createHiddenColors(session, app, { heldSteps: opening.heldSteps, runPlan: (makeOps) => recolor(session, app, makeOps) })
-  const { spans } = hidden
   const colorOpening = () => opening.colorOpening(hidden)
   const { coloring, modeHistory, loadGroups } = session
   coloring.run(() => {
@@ -464,20 +443,18 @@ export function installCellColoring (session, app) {
     let restartBoardDue = false
     // Every puzzle opened in the tab, the ones of a pack among them, and a replay file's board: loading progress resets the board, wiping an earlier pass.
     // With or without coloring on: an Off page still takes off the colors another profile left.
-    app.puzzle.on('loaded', coloring.bind(() => {
-      restartBoardDue = false
-      hidden.forget()
-    }))
+    app.puzzle.on('loaded', coloring.bind(() => { restartBoardDue = false }))
+    // SudokuPad resets the board, its cells and stacks emptied, for a Restart, a puzzle coming in and a replay.
     app.puzzle.on('reset', coloring.bind(hidden.forget))
+    app.puzzle.on('progresssaved', coloring.bind(hidden.save))
     app.puzzle.on('progressloaded', coloring.bind(() => {
       if (!restartBoardDue) return colorOpening()
       restartBoardDue = false
       colorLoadedBoard(session, app)
+      modeHistory.restoreBeforeRestart(app.puzzle.undoStack.length)
       loadedReplay = app.puzzle.replayStack.length
       setTimeout(() => { loadedReplay = null })
-      // The moves undone since the Restart are put behind this board's stack to redo.
-      spans.set(hidden.stackDepth() + 1, UNKNOWN_COLORS)
-      hidden.refresh()
+      hidden.loadedBeforeRestart()
     }))
     /**
      * @param {(action: unknown) => unknown} stock
@@ -510,31 +487,16 @@ export function installCellColoring (session, app) {
       const { puzzle } = app
       // SudokuPad drops a clear that finds nothing to clear.
       const changesNothing = !action || SELECTIONS.includes(action.type) || (action.type === 'clear' && puzzle.findHighestCellProp(puzzle.selectedCells, action.arg) === undefined)
-      if (changesNothing || spans.at(hidden.boardDepth()) === null) return stock(action)
+      if (changesNothing || !hidden.boardHoldsColors()) return stock(action)
       const startsGroup = action.type === 'groupstart'
       // The group's own start comes back here and takes the colors off.
       if (hidden.any() && !startsGroup && !puzzle.inGroup) return inOneUndoStep(app, () => stock(action))
-      const before = hidden.stackDepth()
-      if (!startsGroup) hidden.takeOff()
-      const result = stock(action)
-      if (startsGroup) hidden.takeOff()
-      if (hidden.stackDepth() > before) spans.set(before + 1, null)
-      return result
-    }
-    // A new action empties SudokuPad's redo stack, and the steps that could have been redone go with it.
-    /**
-     * @param {(action: unknown) => unknown} stock
-     * @returns {(action: unknown) => unknown}
-     */
-    const forgettingRedo = (stock) => (action) => {
-      const hadRedo = app.puzzle.redoStack.length > 0
-      const depth = hadRedo ? hidden.boardDepth() : 0
-      const result = stock(action)
-      if (hadRedo && app.puzzle.redoStack.length === 0) {
-        modeHistory.forgetRedo()
-        spans.forgetAbove(depth)
-      }
-      return result
+      return hidden.withoutColorsFrom(() => {
+        if (!startsGroup) hidden.takeOff()
+        const result = stock(action)
+        if (startsGroup) hidden.takeOff()
+        return result
+      })
     }
     coloring.wrap(app, 'act', function (stock, action) {
       if (action?.type === 'undo' || action?.type === 'redo') {
@@ -549,11 +511,7 @@ export function installCellColoring (session, app) {
         // Copied: the Undo changes SudokuPad's own array.
         const before = wasOn && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null
         const undone = stock(action)
-        if (loadsBeforeRestart) {
-          modeHistory.restoreBeforeRestart()
-          spans.restoreBeforeRestart()
-          return undone
-        }
+        if (loadsBeforeRestart) return undone
         const known = followUndo(session, app, action.type)
         if (before && action.type === 'undo') followStrippedGivens(session, app, before)
         // With coloring off by the player's choice the board's colors are hidden, not followed.
@@ -561,13 +519,13 @@ export function installCellColoring (session, app) {
         hidden.refresh()
         return undone
       }
-      return (session.mode.on ? coloredEntry : moveWhileOff)(forgettingRedo(stock), action)
+      return (session.mode.on ? coloredEntry : moveWhileOff)((moved) => hidden.forgettingRedo(() => stock(moved)), action)
     })
     app.on('restarted', coloring.bind(() => {
       const sameBoard = restartUndo.sameBoard()
       const start = app.puzzle.replayStack.length
       modeHistory.restart(sameBoard)
-      spans.restart(sameBoard, session.mode.on ? groupKeys(loadGroups()) : null)
+      hidden.restart(sameBoard)
       colorAfterRestart(session, app)
       restartColoring = { start, length: app.puzzle.replayStack.length - start }
     }))
