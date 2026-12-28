@@ -106,6 +106,7 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
     const { context, p, errors } = await openWith(browser(), DARK)
     try {
       await p.locator(`#${FRAME_ID}`).waitFor({ state: 'attached' })
+      const first = await frameAndBreaks(p)
       for (let i = 0; i < 3; i++) {
         const redrawn = await p.evaluate((id) => {
           const before = document.getElementById(id)
@@ -114,11 +115,11 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
         }, FRAME_ID)
         assert.equal(redrawn, true, 'the frame is drawn again')
       }
-      const drawn = await frameAndBreaks(p)
+      assert.deepEqual(await frameAndBreaks(p), first, 'after the redraws')
       await p.locator(BUTTON).click()
       assert.equal(await settle(() => p.locator(`#${FRAME_ID}`).count(), 0), 0, 'the frame goes with the labels')
       const without = await frameAndBreaks(p)
-      assert.deepEqual(drawn, { frames: 1, breaks: without.breaks + 1 })
+      assert.deepEqual(first, { frames: 1, breaks: without.breaks + 1 })
       assert.deepEqual(errors, [])
     } finally {
       await context.close()
