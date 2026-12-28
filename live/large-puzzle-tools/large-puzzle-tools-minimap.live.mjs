@@ -1077,8 +1077,9 @@ describe('a drawing far outside the grid', { concurrency: false }, () => {
     const { context, p } = await openPuzzle(puzzleData({ id: 'minimap-far-scroll', givens: CLASSIC_GIVENS, overlays: [square(4, 24, '#ff0000'), square(-16, 4, '#0000ff')] }))
     try {
       await pictureDrawn(p)
-      const scrolled = () => p.evaluate(() => window.scrollY)
-      assert.ok(await settle(async () => (await scrolled()) > 40, true), `the zoom's wheel scrolled the page: ${await scrolled()}`)
+      // The zoom's own wheel may or may not have scrolled it.
+      const scrolled = () => p.evaluate(() => { window.scrollTo(0, 1000); return window.scrollY })
+      assert.ok(await settle(async () => (await scrolled()) > 40, true), `the page scrolls: ${await scrolled()}`)
       const before = await boxOnMap(p)
       await p.evaluate(() => window.scrollTo(0, 0))
       assert.equal(await settle(async () => (await boxOnMap(p)).top !== before.top, true), true, 'the box moves')

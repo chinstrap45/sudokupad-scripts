@@ -104,7 +104,7 @@ export function createMapFrame () {
     const margins = reach ? scanMargins(reach) : NO_MARGINS
     const seen = await scanBoard(text, { ...grid, cellPx: SCAN_CELL_PX, margins, omit: `${CELL_LINES}, ${PLAY_LAYERS}`, atLeastGrid: false },
       ({ bounds, view, scale }) => Number.isFinite(bounds[0]) ? [cellsOf(frameOfPixels(bounds, view, scale), grid.cell)] : [])
-    // A raster of the board loads no picture from an address, so the place of each is read off the board. One in the `defs`, as a fog's own picture, is drawn nowhere itself.
+    // A raster of the board can leave out a picture at an address, so the place of each is read off the board. One in the `defs`, as a fog's own picture, is drawn nowhere itself.
     const pictures = [...boardSvg().querySelectorAll('image')].filter((image) => !image.closest('defs'))
     const areas = [...regions, ...seen, ...pictures.map(areaOfElement)]
     const inner = filledCells(grid, areas)

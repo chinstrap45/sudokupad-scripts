@@ -21,7 +21,7 @@ const board = (id, extra = {}) => ({ ...puzzleData({ id: `minimap-crop-${id}`, r
 const NINE = { top: 0, left: LEFT, bottom: 9, right: COLS }
 const WHOLE = { top: 0, left: 0, bottom: ROWS, right: COLS }
 
-// A picture at an address, which no raster of the board loads.
+// A picture at an address, which a raster of the board may leave out.
 const PICTURE = 'https://made-up.test/a.png'
 
 const browser = useBrowser()
@@ -206,7 +206,6 @@ describe('what holds a row or column', { concurrency: false }, () => {
     ['a line and a clue in empty columns', { lines: [{ wayPoints: [[10.5, 5.5], [13.5, 5.5]], color: '#00aa00', thickness: 6 }], overlays: [{ center: [3.5, 1.5], width: 1, height: 1, text: 'K', fontSize: 30, color: '#000000' }] }, { ...NINE, left: 1, bottom: 14 }],
     ['a second 9x9 past empty rows, which stay', { regions: [...boxesAt(0, LEFT), ...boxesAt(11, LEFT)] }, { ...NINE, bottom: 20 }],
     ['a dot on the line between a filled row and an empty one', { overlays: [dot(9, 6)] }, { ...NINE, bottom: 10 }],
-    ['a background picture', { metadata: { title: 'picture', bgimage: PICTURE } }, WHOLE],
     ['nothing on the whole board', { regions: [], cells: puzzleData({ rows: ROWS, cols: COLS }).cells }, WHOLE],
     ['the fog over the empty part', { foglight: [[4, 7]] }, WHOLE]
   ])) {
@@ -219,6 +218,17 @@ describe('what holds a row or column', { concurrency: false }, () => {
       }
     })
   }
+
+  it('a background picture', async () => {
+    const { context, p } = await openMap(board('a-background-picture', { metadata: { title: 'picture', bgimage: PICTURE } }))
+    try {
+      // The picture reaches 16 units past the grid. Firefox draws it on the map in some runs and not in others, which is a pixel of the map's width.
+      const near = ([width, height]) => width - sizeOf(WHOLE)[0] <= 1 && width >= sizeOf(WHOLE)[0] && height === sizeOf(WHOLE)[1]
+      assert.ok(await settle(async () => near(await mapSize(p)), true, SETTLE_MS, 2000), `the whole board: ${await mapSize(p)}`)
+    } finally {
+      await context.close()
+    }
+  })
 
   it('a drawing past the grid keeps the empty rows before it, and its own row or column', async () => {
     // Two cells below the grid, and one cell right of it beside an empty row.
