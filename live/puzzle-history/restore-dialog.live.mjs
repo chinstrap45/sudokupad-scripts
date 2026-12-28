@@ -401,7 +401,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     return window.getComputedStyle(note).color.match(/\d+/g).slice(0, 3).map(Number)
   }, text)
   // Two notes in two colors are lost with the board, and the pictures are taken before they are restored: the colors they show on the restored board are the ones the pictures must hold.
-  const lostNotes = async (p, url, notes) => {
+  // `kept`: storage entries that outlast the loss, as a setting a player saved.
+  const lostNotes = async (p, url, notes, kept = {}) => {
     await goto(p, url)
     await startPuzzle(p)
     await pickTool(p, 'textanywhere')
@@ -411,6 +412,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     }
     await p.click('#control-normal')
     await loseSave(p)
+    await p.evaluate((entries) => Object.entries(entries).forEach(([key, value]) => window.localStorage.setItem(`svencodes_${key}`, JSON.stringify(value))), kept)
     await goto(p, url)
     await drawn(p)
     const pictures = [await pixelsOf(p, 0), await pixelsOf(p, 1)]
@@ -424,6 +426,13 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     const sum = (pixels, row, color) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [row, col], color), 0)
     assert.deepEqual(rows.map((row, i) => sum(empty, row, inks[i])), [0, 0], 'no note in the empty board\'s picture')
     assert.deepEqual(rows.map((row, i) => sum(backup, row, inks[i]) > 20), [true, true], 'each note is in the backup\'s picture, in its color')
+  }))
+
+  it('a note is drawn in the color Text Anywhere has saved for it', () => withPage(async ({ p, url }) => {
+    const purple = '#aa22cc'
+    const { pictures: [empty, backup] } = await lostNotes(p, url, [[4, [1.2, 0.2], 'plain']], { TextAnywhere_colors: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, purple])) })
+    const sum = (pixels) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [1, col], [170, 34, 204]), 0)
+    assert.deepEqual([sum(empty), sum(backup) > 20], [0, true])
   }))
 
   it('a note the fog hides is not in the picture, and one over what the fog has lifted from is', () => withPage(async ({ p, url }) => {
