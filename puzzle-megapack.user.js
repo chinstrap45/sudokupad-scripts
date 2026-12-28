@@ -1678,7 +1678,7 @@ ${stack}`;
     cornerBottomRight: { values: ["u", "x"] },
     cornerFar: { values: ["v", "y"] },
     cellDot: { values: ["z"] },
-    // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    // Text Anywhere's undo mark (`UNDO_MARK` in lib/note-record.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
 
@@ -3140,6 +3140,58 @@ ${stack}`;
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
   var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
   var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
+  var kindOf = (entry) => entry.slice(0, 2);
+  function undoStackOf(actions) {
+    const stack = [];
+    let redo = [];
+    let selectionsSinceUndo = 0;
+    let inGroup = false;
+    const play = (entry) => {
+      if (/^g[se]/.test(entry)) inGroup = kindOf(entry) === "gs";
+    };
+    const stepBack = () => {
+      let first = true;
+      while (stack.length > 0) {
+        const entry = (
+          /** @type {string} */
+          stack.pop()
+        );
+        if (/^g[se]/.test(entry)) inGroup = kindOf(entry) === "ge";
+        if (selectionsSinceUndo === 0) redo.push(entry);
+        else if (--selectionsSinceUndo === 0) break;
+        if (first && kindOf(entry) === "ds") break;
+        first = false;
+        if (!inGroup && !isSelectionEntry(entry)) break;
+      }
+    };
+    const stepForward = () => {
+      if (redo.length === 0) return;
+      if (selectionsSinceUndo > 0) stepBack();
+      while (redo.length > 0) {
+        const entry = (
+          /** @type {string} */
+          redo.pop()
+        );
+        play(entry);
+        stack.push(entry);
+        if (!inGroup && !isSelectionEntry(entry)) return;
+      }
+    };
+    for (const action of actions) {
+      if (kindOf(action) === "ud") stepBack();
+      else if (kindOf(action) === "rd") stepForward();
+      else {
+        play(action);
+        if (redo.length > 0 && isSelectionEntry(action)) selectionsSinceUndo++;
+        else {
+          redo = [];
+          selectionsSinceUndo = 0;
+        }
+        stack.push(action);
+      }
+    }
+    return stack;
+  }
 
   // lib/element.js
   var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -6974,7 +7026,7 @@ ${stack}`;
     width: Math.min(TILE_CELLS, cols - col * TILE_CELLS) * cell,
     height: Math.min(TILE_CELLS, rows - row * TILE_CELLS) * cell
   });
-  var kindOf = (element2) => {
+  var kindOf2 = (element2) => {
     const own = `${element2.tagName}|${element2.getAttribute("class") ?? ""}|${element2.getAttribute("data-count") ?? ""}|${element2.getAttribute("data-val") ?? ""}`;
     const mark = element2.parentElement;
     return mark?.tagName === "text" ? `${own}|${mark.getAttribute("data-count") ?? ""}` : own;
@@ -7014,7 +7066,7 @@ ${stack}`;
       return read;
     }
     function styleOf(element2) {
-      const key = kindOf(element2);
+      const key = kindOf2(element2);
       const known = styles.get(key);
       if (known !== void 0) return known;
       const read = readStyle(element2);
@@ -7266,7 +7318,7 @@ ${stack}`;
     }
     const elementsByKind = () => {
       const found = /* @__PURE__ */ new Map();
-      for (const group of groups) for (const element2 of group.querySelectorAll("*")) if (!found.has(kindOf(element2))) found.set(kindOf(element2), element2);
+      for (const group of groups) for (const element2 of group.querySelectorAll("*")) if (!found.has(kindOf2(element2))) found.set(kindOf2(element2), element2);
       return found;
     };
     function pageStyleChanged() {
@@ -7277,7 +7329,7 @@ ${stack}`;
         let differs = false;
         let onBoard2 = null;
         for (const [key, held] of [...samples]) {
-          const sample = held.isConnected && kindOf(held) === key ? held : (onBoard2 ??= elementsByKind()).get(key);
+          const sample = held.isConnected && kindOf2(held) === key ? held : (onBoard2 ??= elementsByKind()).get(key);
           if (!sample) {
             samples.delete(key);
             styles.delete(key);
@@ -10502,6 +10554,40 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var FRAME_KEY = KEY_PREFIX2 + "frame";
   var FONT_KEY = KEY_PREFIX2 + "font";
 
+  // lib/note-record.js
+  var UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col };
+  var plainItem = (item) => JSON.parse(JSON.stringify(item));
+  var sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  var placeOf = (items, { at, removed }) => {
+    if (removed.length === 0) return Math.min(at, items.length);
+    const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item));
+    if (here(at)) return at;
+    for (let i = 0; i < items.length; i++) if (here(i)) return i;
+    return -1;
+  };
+  function applyChange(items, change) {
+    const next = items.slice();
+    for (const splice of change) {
+      const place2 = placeOf(next, splice);
+      if (place2 !== -1) next.splice(place2, splice.removed.length, ...splice.added.map(plainItem));
+    }
+    return next;
+  }
+  var isUndoMark = (entry, pen) => typeof entry === "string" && entry.startsWith(`pe:${pen}`);
+  function recordStates({ start, changes }) {
+    const states = [start];
+    for (const change of changes) states.push(applyChange(states[states.length - 1], change));
+    return states;
+  }
+  var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
+  function readChanges(saved) {
+    if (saved === null || saved === void 0) return null;
+    if (typeof saved !== "object" || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
+      throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`);
+    }
+    return saved;
+  }
+
   // lib/note-markdown.js
   var CHAR_WIDTH = 0.6;
   var FLAGS = ["bold", "italic", "strike", "underline", "code"];
@@ -10938,6 +11024,26 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return null;
     }
   }
+  function recordStatesIfNoNotes(progress, changes) {
+    const actions = replayActions(readProgress(progress)?.replay);
+    let record;
+    try {
+      record = readSaved(JSON.parse(changes), readChanges);
+    } catch {
+      return null;
+    }
+    if (!actions || !record) return null;
+    const states = recordStates(record);
+    const marks = undoStackOf(actions).filter((entry) => isUndoMark(entry, UNDO_MARK.pen)).length;
+    return states[marks]?.length === 0 ? states : null;
+  }
+  var notesAreDeleted = (progress, changes) => recordStatesIfNoNotes(progress, changes) !== null;
+  function withoutDeletedNotes(copies) {
+    const { progress, notes, changes } = copies;
+    if (!progress || !notes || !changes) return copies;
+    const list = savedList(notes.text);
+    return recordStatesIfNoNotes(progress.text, changes.text)?.some((state) => sameItems(state, list)) ? { ...copies, notes: void 0 } : copies;
+  }
   var noteCount = (text) => savedList(text)?.length ?? null;
   var drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at);
   function hashOf(text) {
@@ -10989,13 +11095,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   function puzzleCopies(lookUp, puzzleId, href) {
     const notesKey2 = puzzleKey(puzzleId, href);
-    const held = puzzleSavedKeys(puzzleId, href).flatMap((key) => {
-      const copy = lookUp(key);
-      return copy ? [
-        /** @type {[string, Copy]} */
-        [key, copy]
-      ] : [];
-    });
+    const keys = puzzleSavedKeys(puzzleId, href);
+    const [progress, savedNotes, changes] = keys.map(lookUp);
+    const held = [progress, withoutDeletedNotes({ progress, notes: savedNotes, changes }).notes, changes].flatMap((copy, i) => copy ? [
+      /** @type {[string, Copy]} */
+      [keys[i], copy]
+    ] : []);
     const notes = held.find(([key]) => !isProgress(key));
     return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey2]), time: notes[1].time }]] : held;
   }
@@ -11156,7 +11261,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const link = firstText(a.link, b.link);
     const lookup = a.lookup ?? b.lookup;
     const same = incoming.progress.time === held.progress.time ? incoming : void 0;
-    const notes = winner.notes ?? held.notes ?? same?.notes;
+    const deleted = winner === incoming && incoming.changes !== void 0 && notesAreDeleted(incoming.progress.text, incoming.changes.text);
+    const notes = winner.notes ?? (deleted ? void 0 : held.notes ?? same?.notes);
     const changes = winner.changes ?? held.changes ?? same?.changes;
     const difficulty = winner.difficulty ?? other.difficulty;
     return {
@@ -11329,9 +11435,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function loadPuzzles(puzzles2) {
     let loaded = 0;
     for (const puzzle of [...puzzles2].sort((a, b) => b.progress.time - a.progress.time)) {
-      const held = entryOf(puzzle.id);
-      const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle));
+      const copied = entryOf(puzzle.id);
+      const held = copied && withoutDeletedNotes(copied);
+      const merged = mergePuzzle(held, withoutDeletedNotes(puzzle));
+      const writes = writesFor(puzzle.id, held, merged);
       if (!gmStore.fits(writes, WARN_BYTES)) break;
+      if (copied?.notes && !merged.notes) gmStore.remove(puzzleSavedKeys(puzzle.id, "")[1]);
       writes.forEach(([key, value]) => gmStore.setData(key, value));
       gmStore.remove(removedKey(puzzle.id));
       loaded++;
@@ -11379,13 +11488,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
+      const copied = new Set(gmStore.keys());
       let dropped = false;
       for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
         if (!isCopied(key)) continue;
         const text = storage.getItem(key);
         const removal = covered.get(key);
-        if (!removal && seen2.get(key) === text) continue;
+        if (!removal && seen2.get(key) === text && (isProgress(key) || copied.has(key))) continue;
         if (isHeld(key)) continue;
         const dismissed = isProgress(key) ? dismissedTime(key) : 0;
         const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, dismissed);
@@ -11399,10 +11509,21 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       return dropped;
     };
+    const dropDeletedNotes = () => {
+      for (const key of gmStore.keys()) {
+        if (!isProgress(key) || isKeptSlot(key)) continue;
+        const [, notesKey2, changesKey2] = puzzleSavedKeys(puzzleIdOf(key), "");
+        const [progress, changes] = [savedText(key), savedText(changesKey2)];
+        if (savedText(notesKey2) !== null || progress === null || changes === null || !latestCopyOf(notesKey2) || isHeld(key)) continue;
+        if (progress !== latestCopyOf(key)?.text || !notesAreDeleted(progress, changes)) continue;
+        gmStore.remove(notesKey2);
+      }
+    };
     return () => {
       const covered = coveredKeys();
       gmStore.retryWaiting(/* @__PURE__ */ new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]));
       if (pass(covered)) pass();
+      dropDeletedNotes();
     };
   }
   function writeSaved(writes) {
@@ -12274,6 +12395,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const href = window.location.href;
     const [, ...noteKeys] = puzzleSavedKeys(puzzleId, href);
     const [notesKey2] = noteKeys;
+    const copies = puzzleCopies(latestCopyOf, puzzleId, href);
     const now = boardColumn("Now", "keep", "Keep current");
     const backup = boardColumn("Backup", "restore", "Restore backup");
     const problem = element("p", { className: `${RESTORE_DIALOG_CLASS}-problem`, role: "alert" });
@@ -12344,7 +12466,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
     const sides = [
       { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey2) },
-      { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey2)?.text ?? null }
+      { side: backup, text: copy.text, time: copy.time, notesSaved: new Map(copies).get(notesKey2)?.text ?? null }
     ];
     const show = feature.bind(() => {
       if (signal.aborted) return;
@@ -13993,9 +14115,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/undo-marks.js
-  var UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col };
-  var plainItem = (item) => JSON.parse(JSON.stringify(item));
-  var sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function diffItems(before, after) {
     if (before.length === after.length) {
       return before.flatMap((item, at) => sameItems(item, after[at]) ? [] : [{ at, removed: [plainItem(item)], added: [plainItem(after[at])] }]);
@@ -14006,23 +14125,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     while (tail < before.length - head && tail < after.length - head && sameItems(before[before.length - 1 - tail], after[after.length - 1 - tail])) tail++;
     return [{ at: head, removed: before.slice(head, before.length - tail).map(plainItem), added: after.slice(head, after.length - tail).map(plainItem) }];
   }
-  var placeOf = (items, { at, removed }) => {
-    if (removed.length === 0) return Math.min(at, items.length);
-    const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item));
-    if (here(at)) return at;
-    for (let i = 0; i < items.length; i++) if (here(i)) return i;
-    return -1;
-  };
-  function applyChange(items, change) {
-    const next = items.slice();
-    for (const splice of change) {
-      const place2 = placeOf(next, splice);
-      if (place2 !== -1) next.splice(place2, splice.removed.length, ...splice.added.map(plainItem));
-    }
-    return next;
-  }
   var unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse());
-  var isUndoMark = (entry, pen) => typeof entry === "string" && entry.startsWith(`pe:${pen}`);
   var markEntries = ({ pen, cell, selected }) => [
     { type: "groupstart" },
     { type: "deselect" },
@@ -14132,14 +14235,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       items = loaded.slice();
       expected = null;
     }
-    const someState = (test) => {
-      let shown = startSet;
-      for (let j = 0; ; j++) {
-        if (test(shown)) return true;
-        if (j >= markChanges.length) return false;
-        shown = applyChange(shown, markChanges[j]);
-      }
-    };
+    const someState = (test) => recordStates({ start: startSet, changes: markChanges }).some(test);
     return {
       shown: () => items,
       rebuild,
@@ -14192,14 +14288,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const change = diffItems(a, b);
     return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
   };
-  var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
-  function readChanges(saved) {
-    if (saved === null || saved === void 0) return null;
-    if (typeof saved !== "object" || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
-      throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`);
-    }
-    return saved;
-  }
 
   // src/text-anywhere/notes-store.js
   var textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...background ? { bg: true } : {}, text, at: [roundToTenth(x), roundToTenth(y)] });
@@ -14432,7 +14520,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function saveWithProgress() {
       if (state.markShow) parts.board.flushFrame();
       if (state.markShow || gestureHold.active() || pressOf(state)) return;
-      if (!state.textBox) writeNotes();
+      if (state.textBox) parts.textBox.saveOpenNote();
+      if (!state.textBox?.saved) writeNotes();
       undoMarks.run(() => {
         if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
       });
@@ -15851,7 +15940,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     return names.map((name) => computed.getPropertyValue(name));
   }
   var madeWith = /* @__PURE__ */ new Map();
-  var kindOf2 = (part, group) => part === group ? "" : `${kindOf2(
+  var kindOf3 = (part, group) => part === group ? "" : `${kindOf3(
     /** @type {Element} */
     part.parentElement,
     group
@@ -15890,14 +15979,14 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
        * @returns {PartLook[] | null}
        */
       text(group, text, byKind = false) {
-        const key = `${kindOf2(text, group)} shown`;
+        const key = `${kindOf3(text, group)} shown`;
         let shown;
         if (byKind) shown = reading.note(group, key, () => isShown(text));
         else {
           shown = isShown(text);
           reading.note(group, key, () => shown);
         }
-        return shown ? partsOf(text).map((part) => reading.note(group, kindOf2(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
+        return shown ? partsOf(text).map((part) => reading.note(group, kindOf3(part, group), () => ({ paint: stylesOf(part, PAINT_STYLES), shape: stylesOf(part, SHAPE_STYLES) }))) : null;
       },
       /**
        * The shapes of a mixed group that can hide a text under them.

@@ -1,22 +1,7 @@
 // Undo marks: a change to a script's state sends one invisible pen stroke (a pen value SudokuPad stores and never draws, on one cell) in a group of its own, so SudokuPad undoes,
 // redoes, saves and replays it. Nothing wraps Undo: the state shown is the starting state plus the changes of the marks still on the stack (docs/research/text-anywhere/undo-marker.md).
-// A change is a list of splices, `{ at, removed, added }`.
-import { PEN_CLAIMS } from '../../lib/pen-claims.js'
-/** @import { Entry } from './types.js' */
-
-export const UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col }
-
-/**
- * @template T
- * @param {T} item
- * @returns {T}
- */
-const plainItem = (item) => JSON.parse(JSON.stringify(item))
-/**
- * @param {unknown} a
- * @param {unknown} b
- */
-export const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+import { applyChange, isUndoMark, plainItem, recordStates, sameItems } from '../../lib/note-record.js'
+/** @import { Entry } from '../../lib/note-record.js' */
 
 // One splice per differing item when the lists are as long, else one splice between their common start and end.
 /**
@@ -35,46 +20,11 @@ export function diffItems (before, after) {
   return [{ at: head, removed: before.slice(head, before.length - tail).map(plainItem), added: after.slice(head, after.length - tail).map(plainItem) }]
 }
 
-// Where `removed` sits in `items`: at `at` when it is there, else the first place it is found; -1 when it is gone.
-/**
- * @param {Entry[]} items
- * @param {UndoChange[number]} splice
- */
-const placeOf = (items, { at, removed }) => {
-  if (removed.length === 0) return Math.min(at, items.length)
-  /** @param {number} i */
-  const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item))
-  if (here(at)) return at
-  for (let i = 0; i < items.length; i++) if (here(i)) return i
-  return -1
-}
-
-// A splice whose items are gone is skipped, and every item it does not touch stays the same object.
-/**
- * @param {Entry[]} items
- * @param {UndoChange} change
- */
-export function applyChange (items, change) {
-  const next = items.slice()
-  for (const splice of change) {
-    const place = placeOf(next, splice)
-    if (place !== -1) next.splice(place, splice.removed.length, ...splice.added.map(plainItem))
-  }
-  return next
-}
-
 /**
  * @param {Entry[]} items
  * @param {UndoChange} change
  */
 export const unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse())
-
-// An entry is a mark by its prefix and its place on the stack, never by comparing a whole stack: a reload writes `ds` as `ds:r1c1`.
-/**
- * @param {unknown} entry
- * @param {string} pen
- */
-export const isUndoMark = (entry, pen) => typeof entry === 'string' && entry.startsWith(`pe:${pen}`)
 
 // What the pen tool sends for one stroke, in a group of its own, with the player's selection put back inside it.
 /**
@@ -220,14 +170,7 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   }
 
   /** @param {(shown: Entry[]) => boolean} test */
-  const someState = (test) => {
-    let shown = startSet
-    for (let j = 0; ; j++) {
-      if (test(shown)) return true
-      if (j >= markChanges.length) return false
-      shown = applyChange(shown, markChanges[j])
-    }
-  }
+  const someState = (test) => recordStates({ start: startSet, changes: markChanges }).some(test)
 
   return {
     shown: () => items,
@@ -283,19 +226,4 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
 const oneNoteApart = (a, b) => {
   const change = diffItems(a, b)
   return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1
-}
-
-/** @param {any} splice saved data, checked here */
-const isSplice = (splice) => splice !== null && typeof splice === 'object' && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added)
-
-// The saved record of a puzzle's starting set and changes; saved data that is not that throws, so `loadEnveloped` sets it aside.
-/**
- * @param {any} saved
- */
-export function readChanges (saved) {
-  if (saved === null || saved === undefined) return null
-  if (typeof saved !== 'object' || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((/** @type {any} */ change) => Array.isArray(change) && change.every(isSplice))) {
-    throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`)
-  }
-  return saved
 }

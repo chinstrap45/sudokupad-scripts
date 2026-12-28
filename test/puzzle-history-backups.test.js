@@ -13,6 +13,16 @@ const NOTES = 'svencodes_TextAnywhere_notes_abc'
 const INDEX = 'svencodes_TextAnywhere_index'
 const progress = (time, replay = 'r', extra = {}) => JSON.stringify({ puzzleId: 'abc', time, replay, ...extra })
 const env = (data) => ({ v: 0, data })
+const CHANGES = 'svencodes_TextAnywhere_changes_abc'
+const MARK = 'gs/0,ds/0,sl:r1c1/0,pe:ß1/0,ds/0,ge/0'
+const saved = (/** @type {unknown} */ data) => JSON.stringify(env(data))
+const added = (/** @type {string} */ note, at = 0) => [{ at, removed: [], added: [note] }]
+/** @param {import('node:test').TestContext} t */
+function readableReplays (t) {
+  const page = /** @type {any} */ (globalThis)
+  page.Replay = { decode: (/** @type {string} */ text) => { if (text === 'bad') throw new Error('no'); return { actions: text.split(',') } } }
+  t.after(() => { delete page.Replay })
+}
 const entry = (time, extra = {}) => ({ id: 'abc', progress: { text: progress(time), time }, record: {}, ...extra })
 const load = () => import('../src/puzzle-history/backups.js')
 const fill = (backups, left, limit = LIMIT_BYTES) => fillTo(backups, left, limit)
@@ -201,9 +211,7 @@ test('a load over newer progress keeps that progress as the copy, with a copier 
 test('an offer another window left unanswered stops guarding once play is saved there: the play is copied (#2266)', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const page = /** @type {any} */ (globalThis)
-  page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
-  t.after(() => { delete page.Replay })
+  readableReplays(t)
   gm.set('progress_abc', env({ text: progress(100), time: 100 }))
   backups.markPending('abc', 100, true)
   const run = backups.copier()
@@ -233,9 +241,7 @@ test('after Keep, play saved with a time before the dated-ahead copy replaces it
 test('a file is offered over a newer save of SudokuPad\'s that holds only a clicked cell (#2155)', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const page = /** @type {any} */ (globalThis)
-  page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
-  t.after(() => { delete page.Replay })
+  readableReplays(t)
   site.set('progress_abc', progress(300, 'sl:r1c1/0'))
   backups.loadPuzzles([entry(200)])
   assert.deepEqual([backups.awaitsAnswer('abc'), backups.backupOf('progress_abc')?.time], [true, 200])
@@ -431,4 +437,110 @@ test('an undo also brings back what the full storage had refused before the remo
   makeRoom(backups)
   run()
   assert.deepEqual([backups.backupOf('progress_abc')?.time, gm.get('record_abc')], [200, env({ title: 'T', setter: 'S'.repeat(400) })])
+})
+
+// A note is a word here: the copier only compares notes. Two notes, their two undo marks on the stack, all copied.
+const TWO_NOTES = { start: [], changes: [added('a'), added('b', 1)] }
+async function copiedNotes (/** @type {import('node:test').TestContext} */ t) {
+  const backups = await load()
+  t.after(() => reset(backups))
+  readableReplays(t)
+  const run = backups.copier()
+  site.set('progress_abc', progress(10, `vl:5/0,${MARK},${MARK}`))
+  site.set(NOTES, saved(['a', 'b']))
+  site.set(CHANGES, saved(TWO_NOTES))
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']))
+  site.delete(NOTES)
+  return { backups, run }
+}
+
+test('notes undone or restarted away go from the backup, and are copied again when they come back (#2261)', async (t) => {
+  const { backups, run } = await copiedNotes(t)
+  site.set('progress_abc', progress(20, `vl:5/0,${MARK},${MARK},ud/0,ud/0`))
+  run()
+  assert.equal(backups.backupOf(NOTES), undefined, 'undone')
+  site.set('progress_abc', progress(25, `vl:5/0,${MARK},${MARK},ud/0,ud/0,rd/0,rd/0`))
+  site.set(NOTES, saved(['a', 'b']))
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']), 'the same notes after Redo')
+  // Another window's copier drops the copy.
+  site.delete(NOTES)
+  site.set('progress_abc', progress(27, `vl:5/0,${MARK},${MARK},ud/0,ud/0`))
+  backups.copier()()
+  assert.equal(backups.backupOf(NOTES), undefined, 'undone, and seen by another window alone')
+  site.set('progress_abc', progress(30, `vl:5/0,${MARK},${MARK},ud/0,ud/0,rd/0,rd/0`))
+  site.set(NOTES, saved(['a', 'b']))
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']), 'the same notes after Redo')
+  site.delete(NOTES)
+  site.set('progress_abc', progress(40, 'vl:6/0'))
+  run()
+  assert.equal(backups.backupOf(NOTES), undefined, 'restarted')
+})
+
+// Each says less than "the notes were deleted".
+for (const [what, replay, changes] of /** @type {[string, string | null, string | null][]} */ ([
+  ['the record still has them, as when a save came between two writes', `${MARK},${MARK}`, saved(TWO_NOTES)],
+  ['the stack has more marks than the record has changes', `${MARK},${MARK},${MARK}`, saved({ start: [], changes: [added('a'), [{ at: 0, removed: ['a'], added: [] }]] })],
+  ['the replay cannot be read', 'bad', saved(TWO_NOTES)],
+  ['the record cannot be read', 'vl:6/0', saved({ start: 7 })],
+  ['the record is gone', 'vl:6/0', null],
+  ['the progress is gone', null, saved(TWO_NOTES)]
+])) {
+  test(`notes gone from the browser stay in the backup when ${what} (#2261)`, async (t) => {
+    const { backups, run } = await copiedNotes(t)
+    if (replay === null) site.delete('progress_abc')
+    else site.set('progress_abc', progress(20, replay))
+    if (changes === null) site.delete(CHANGES)
+    else site.set(CHANGES, changes)
+    run()
+    assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']))
+  })
+}
+
+test('notes kept because the copier looked before the record was written go at its next run (#2261)', async (t) => {
+  const { backups, run } = await copiedNotes(t)
+  site.set('progress_abc', progress(20, `vl:5/0,${MARK},${MARK},${MARK}`))
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']))
+  site.set(CHANGES, saved({ start: [], changes: [...TWO_NOTES.changes, [{ at: 0, removed: ['a', 'b'], added: [] }]] }))
+  run()
+  assert.equal(backups.backupOf(NOTES), undefined)
+})
+
+test('a file with newer progress whose record comes to no notes takes the notes of the older copy away, whether or not it knew them (#2261)', async (t) => {
+  const { backups } = await copiedNotes(t)
+  backups.loadPuzzles([entry(20, { progress: { text: progress(20, `${MARK},${MARK}`), time: 20 }, changes: { text: saved({ start: [], changes: [added('c'), [{ at: 0, removed: ['c'], added: [] }]] }), time: 20 } })])
+  assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)], [20, undefined])
+})
+
+test('the notes of a backup newer than what is saved, or offered and not answered, stay in it whatever the browser has (#2261)', async (t) => {
+  const { backups, run } = await copiedNotes(t)
+  site.set('progress_abc', progress(5, 'vl:6/0'))
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']), 'an older save')
+  site.set('progress_abc', progress(20, 'vl:6/0'))
+  run()
+  assert.equal(backups.backupOf(NOTES), undefined)
+  gm.set(NOTES, env({ text: saved(['typed']), time: 20 }))
+  backups.markPending('abc', 20)
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['typed']), 'an unanswered offer')
+})
+
+test('a file whose notes its own record says were deleted loads without them, and one with any other notes keeps them (#2261)', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  readableReplays(t)
+  const text = progress(200, `vl:5/0,${MARK},${MARK},ud/0,ud/0`)
+  const file = (/** @type {string[]} */ notes) => entry(200, { progress: { text, time: 200 }, notes: { text: saved(notes), time: 100 }, changes: { text: saved(TWO_NOTES), time: 100 } })
+  backups.loadPuzzles([file(['a', 'b'])])
+  assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)], [200, undefined])
+  backups.loadPuzzles([file(['typed'])])
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['typed']))
+  // An earlier version's copy with deleted notes, and a file with newer progress whose record does not know them.
+  gm.set(NOTES, env({ text: saved(['a', 'b']), time: 100 }))
+  backups.loadPuzzles([entry(300, { progress: { text: progress(300, 'vl:6/0'), time: 300 }, changes: { text: saved({ start: [], changes: [added('c')] }), time: 300 } })])
+  assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)], [300, undefined])
 })

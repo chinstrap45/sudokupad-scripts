@@ -182,7 +182,7 @@ export function createTextBox ({ textTool, state, parts }) {
   const isPanelControl = (target) => Boolean(target?.closest?.(`${PANEL} button.digit[data-key], ${PANEL} .${SLIDERS_CLASS}, ${PANEL} .${BACKGROUND_CLASS}`))
   /** @param {HTMLElement} element */
   const typedText = (element) => element.textContent.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '')
-  // The open note is saved with the rest of the notes, as typed so far, once typing pauses and when the page is hidden or unloaded, so a reload or a crashed tab
+  // The open note is saved with the rest of the notes, as typed so far, once typing pauses, when SudokuPad saves its progress and when the page is hidden or unloaded, so a reload or a crashed tab
   // keeps it. The notes in memory are not changed: finishing the note decides them.
   const OPEN_NOTE_SAVE_MS = 500
   /** @type {number | ReturnType<typeof setTimeout> | undefined} */

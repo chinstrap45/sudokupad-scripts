@@ -1,9 +1,9 @@
 import { isPlainObject } from '../../lib/basics.js'
 import { DEFAULT_OPACITY, OLD_KINDS, TEXT_KIND, readNotes, roundToTenth } from '../../lib/note-render.js'
 import { INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
+import { readChanges } from '../../lib/note-record.js'
 import { KEPT_PUZZLES, moveIndexed, readKeptIndex, saveIndexed, writeAt } from '../../lib/puzzle-index.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
-import { readChanges } from './undo-marks.js'
 import { changesKey, notesKey, restartedKey } from './keys.js'
 /**
  * @param {number[]} point

@@ -120,7 +120,7 @@ interface SettingsDialog {
 
 type PageWindow = Window & typeof globalThis
 
-// One change an undo mark carries (src/text-anywhere/undo-marks.js): the splices over a list of items, each with what it removed and what it added.
+// One change an undo mark carries (lib/note-record.js): the splices over a list of items, each with what it removed and what it added.
 interface UndoChange extends Array<{ at: number, removed: any[], added: any[] }> {}
 
 // What `createGuard` (lib/sudokupad.js) returns: every script's guard.

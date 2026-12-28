@@ -1,4 +1,3 @@
-/** One entry of a saved or shown note list: a note, or an entry of an earlier version that is kept and saved back as it is, so its shape is anything. @typedef {any} Entry */
 /** @typedef {{ left: number, right: number, top: number, bottom: number }} Rect */
 /** @typedef {(point: number[]) => number[]} PointMap */
 /** @typedef {(note: TextNote) => TextNote} NoteChange */
