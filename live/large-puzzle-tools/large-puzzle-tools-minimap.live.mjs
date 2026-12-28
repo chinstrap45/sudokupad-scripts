@@ -723,13 +723,16 @@ describe('a fog that starts to lift while the picture is made', { concurrency: f
       await p.evaluate(() => {
         const holder = /** @type {any} */ (window)
         holder.__mapDraws = 0
+        // A picture already being made when this starts is drawn with the fog in place, and does not count.
+        let lifting = false
         const stockDraw = window.CanvasRenderingContext2D.prototype.drawImage
         window.CanvasRenderingContext2D.prototype.drawImage = function (...args) {
-          if (this.canvas.closest('#large-puzzle-tools-minimap')) holder.__mapDraws++
+          if (lifting && this.canvas.closest('#large-puzzle-tools-minimap')) holder.__mapDraws++
           return stockDraw.apply(this, args)
         }
         const stock = PuzzleTools.puzzleToSvg
         PuzzleTools.puzzleToSvg = async (...args) => {
+          lifting = true
           const text = await stock(...args)
           document.querySelector('#svgrenderer #cages').removeAttribute('mask')
           return text
@@ -1078,11 +1081,13 @@ describe('a drawing far outside the grid', { concurrency: false }, () => {
     try {
       await pictureDrawn(p)
       // The zoom's own wheel may or may not have scrolled it.
-      const scrolled = () => p.evaluate(() => { window.scrollTo(0, 1000); return window.scrollY })
-      assert.ok(await settle(async () => (await scrolled()) > 40, true), `the page scrolls: ${await scrolled()}`)
-      const before = await boxOnMap(p)
-      await p.evaluate(() => window.scrollTo(0, 0))
-      assert.equal(await settle(async () => (await boxOnMap(p)).top !== before.top, true), true, 'the box moves')
+      const scrollTo = (y) => p.evaluate((y) => { window.scrollTo(0, y); return window.scrollY }, y)
+      const boxTop = async () => (await boxOnMap(p)).top
+      const topmost = async () => { await scrollTo(0); return boxTop() }
+      const atTop = await stable(topmost)
+      assert.ok(await settle(async () => (await scrollTo(1000)) > 40, true), `the page scrolls: ${await scrollTo(1000)}`)
+      assert.equal(await settle(async () => await boxTop() !== atTop, true), true, 'the box moves')
+      assert.equal(await settle(topmost, atTop), atTop, 'the box moves back')
       await pressCorner(p, [1, 0])
       const top = () => p.evaluate(() => Math.min(...[...document.querySelectorAll('#svgrenderer #overlay > *')].map((element) => element.getBoundingClientRect().top)))
       const room = await roomArea(p)
