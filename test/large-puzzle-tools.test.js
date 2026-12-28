@@ -20,7 +20,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 // A SudokuPad that keeps its data and settings in plain objects and has the Large Puzzle feature's methods; its moves and transforms are counted.
 function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
   const calls = { setSetting: [], saved: 0, moves: 0, transforms: 0, added: [], checks: 0 }
-  const feature = { zoomLevel: 1, panPos: [0, 0], handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ }, rawUpdateTransform () {} }
+  const feature = { zoomLevel: 1, panPos: [0, 0], hasPanned: false, handleMousemove () { calls.moves++ }, handleZoomInOut () {}, updateTransform () { calls.transforms++ }, rawUpdateTransform () {} }
   // SudokuPad's Conflict Checker feature, whose `checkConflicts` runs the full check, and the app's two states the replay sets.
   const conflictchecker = { checkConflicts () { calls.checks++ } }
   return {
@@ -46,7 +46,7 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
       showDialog () {},
       closeDialog () {},
       features: { largepuzzle: feature, conflictchecker },
-      app: { cellRendering: true, disableRendering () {}, svgRenderer: { getElem: () => ({ querySelector: () => null }) }, puzzle: { rows: 9, cols: 9, cells: [], replayPlaying: false, execUndo () {}, on () {}, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
+      app: { handleInputdown () {}, handleSpecialInput () {}, cellRendering: true, disableRendering () {}, svgRenderer: { getElem: () => ({ querySelector: () => null }) }, puzzle: { rows: 9, cols: 9, cells: [], replayPlaying: false, execUndo () {}, on () {}, isCompleted () {}, hasSolution () {}, getMinMaxRC () {} } }
     }
   }
 }
@@ -54,13 +54,14 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
 const checkerStandIn = () => ({ check () {}, checkPencilmarks () {}, checkCellConflicts () {}, getPuzzleInfo () {}, GetCellGroups () {} })
 
 /** @returns {Promise<string[]>} the script's warnings */
-async function run (page, { board = true } = {}) {
+async function run (page, { board = true, act = () => {} } = {}) {
   const stand = pageStandIn()
   // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
   if (board) stand.document.querySelector = () => stand.document.body
   stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
   return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64, prototype: { renderText () {}, renderPart () {} } } }, async ({ warnings }) => {
     await tick()
+    act()
     return warnings
   }))
 }
@@ -174,6 +175,9 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
     ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['markTiles', 'minimap', 'boardWheel']],
     ['SvgRenderer.prototype.renderText', (r) => { delete r.SvgRenderer.prototype.renderText }, ['quickText']],
     ['SvgRenderer.prototype.renderPart', (r) => { delete r.SvgRenderer.prototype.renderPart }, ['quickText']],
+    ['Framework.features.largepuzzle.handleMousemove', (r) => { delete r.Framework.features.largepuzzle.handleMousemove }, ['boardLock', 'quickDrag']],
+    ['Framework.app.handleInputdown', (r) => { delete r.Framework.app.handleInputdown }, ['quickDrag']],
+    ['Framework.app.handleSpecialInput', (r) => { delete r.Framework.app.handleSpecialInput }, ['quickDrag']],
     ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
     ['Framework.app.puzzle.execUndo', (r) => { delete r.Framework.app.puzzle.execUndo }, ['fastReopen']],
     ['PuzzleTools.injectSvgStyles', (r) => { delete r.PuzzleTools.injectSvgStyles }, ['markTiles']],
@@ -192,8 +196,34 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
   assert.equal(script.FEATURES.fastReopen.late, true)
   assert.equal(script.FEATURES.quickChecks.late, true)
   assert.equal(script.FEATURES.quickText.late, true)
+  assert.equal(script.FEATURES.quickDrag.late, true)
   assert.equal(script.FEATURES.markTiles.late, true)
   assert.equal(script.FEATURES.boardWheel.late, true)
+})
+
+// A page whose board pans at the next right-button move, after a press unless `app` leaves the press's members out.
+async function pan ({ app = {}, keepsPan = true } = {}) {
+  const page = sudokupad()
+  const { feature, Framework } = page
+  feature.zoomLevel = 2
+  feature.handleMousemove = () => { page.calls.moves++; feature.hasPanned = keepsPan ? true : undefined }
+  Object.assign(Framework.app, app)
+  const warnings = await run(page, { act: () => feature.handleMousemove() })
+  assert.equal(page.calls.moves, 1, 'the board pans')
+  return { app: Framework.app, skips: warnings.filter((warning) => warning.startsWith('large-puzzle-tools: quick drag skipped')).length }
+}
+const PRESS = { specialInputPos: { x: 1, y: 1 }, longInputTimoutId: 1, waitingForDoubleInput: true }
+
+test('a pan ends the wait for a double press, and one before SudokuPad\'s first press leaves the quick drag on', async () => {
+  const pressed = await pan({ app: PRESS })
+  assert.equal(pressed.skips, 0)
+  assert.equal(pressed.app.waitingForDoubleInput, false)
+  assert.equal((await pan()).skips, 0)
+})
+
+test('a SudokuPad without one of the members of a press, or of a pan, turns the quick drag off at the first pan', async () => {
+  for (const member of Object.keys(PRESS)) assert.equal((await pan({ app: { ...PRESS, [member]: undefined } })).skips, 1, member)
+  assert.equal((await pan({ app: PRESS, keepsPan: false })).skips, 1, 'hasPanned')
 })
 
 test('a board that fits in one tile gets no tiles, and a bigger one does', () => {
