@@ -11,7 +11,9 @@ const progress = (n) => JSON.stringify({ puzzleId: 'abc', time: n, replay: `r${n
 async function setup (t, drawMs /* { current }: the milliseconds the next raster takes */) {
   const backups = await import('../src/puzzle-history/backups.js')
   const { createPictures, SLOW_DRAW_MS } = await import('../src/puzzle-history/pictures.js')
-  t.after(() => { reset(backups); delete page.Framework; delete page.PuzzleTools })
+  t.after(() => { reset(backups); delete page.Framework; delete page.PuzzleTools; delete page.document })
+  const colors = { innerHTML: '' }
+  page.document = { getElementById: () => colors }
   page.Framework = { app: { puzzle: { puzzleId: 'abc', replayPlaying: false, replayStack: [1, 2], rows: 9, cols: 9 } } }
   page.PuzzleTools = { puzzleToSvg: async () => '<svg/>' }
   let time = 0
@@ -24,7 +26,7 @@ async function setup (t, drawMs /* { current }: the milliseconds the next raster
   // A save of the progress, copied the way the timer copies it.
   let n = 0
   const save = () => { site.set('progress_abc', progress(++n)); backups.copier()() }
-  return { pictures, save, drawn: () => drawn, SLOW_DRAW_MS }
+  return { pictures, save, colors, drawn: () => drawn, SLOW_DRAW_MS }
 }
 
 test('after a slow drawing the timer draws no picture, and after a quick one it draws', async (t) => {
@@ -44,6 +46,17 @@ test('after a slow drawing the timer draws no picture, and after a quick one it 
   save()
   await pictures.draw({ timer: true })
   assert.equal(drawn(), 3, 'after a slow drawing the timer draws none')
+})
+
+test('a change of the colors shown draws again with no move made, and the same colors do not', async (t) => {
+  const { pictures, save, colors, drawn } = await setup(t, { current: 0 })
+  save()
+  await pictures.draw()
+  await pictures.draw()
+  assert.equal(drawn(), 1)
+  colors.innerHTML = '<g id="auto-color-cells-layer"><path/></g>'
+  await pictures.draw()
+  assert.equal(drawn(), 2)
 })
 
 test('a puzzle whose copy waits for an answer gets no picture of the board that is there', async (t) => {

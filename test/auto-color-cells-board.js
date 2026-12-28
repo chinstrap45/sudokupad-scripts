@@ -12,7 +12,7 @@ function mockApp (cellDefs, { single = false } = {}) {
     return cell
   })
   const handlers = {}
-  const puzzle = { puzzleId: 'made-up', cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => { calls.push('save') }, addEventListener: () => {}, removeEventListener: () => {}, on: (name, fn) => { (handlers[name] ||= []).push(fn) } }
+  const puzzle = { puzzleId: 'made-up', cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: (force) => { calls.push(force ? 'save at once' : 'save soon') }, addEventListener: () => {}, removeEventListener: () => {}, on: (name, fn) => { (handlers[name] ||= []).push(fn) } }
   let layer = null
   const wedges = new Set()
   const app = {

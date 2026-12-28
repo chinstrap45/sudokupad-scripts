@@ -2411,7 +2411,7 @@ ${stack}`;
   function markOf(text) {
     const progress = readProgress(text);
     const replay = progress ? String(progress.replay) : text;
-    return `2:${replay.length}.${hashOf(replay)}`;
+    return `2:${replay.length}.${hashOf(replay)}.${hashOf(document.getElementById("cell-colors").innerHTML)}`;
   }
   function createPictures({ feature, clock = () => performance.now(), raster = rasterOf }) {
     let drawing = Promise.resolve();

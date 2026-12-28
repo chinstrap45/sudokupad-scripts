@@ -55,7 +55,7 @@ export function profileOfBoard (profiles, active, cells) {
 }
 
 // SudokuPad's actions that take the colors an earlier version of the script put on the cells off a board it colored; none when no profile fits the board.
-// A cell is cleared and its other colors put back, and not toggled: with Multi-color off a toggle first clears a cell that holds two (SudokuPad's Cell.toggleColour), and an Undo or a reload plays the actions again under whatever the setting is by then.
+// A cell is cleared and its other color put back, and not toggled: with Multi-color off a toggle first clears a cell that holds two (SudokuPad's Cell.toggleColour), and an Undo or a reload plays the actions again under whatever the setting is by then.
 /**
  * @param {Array<{ groups: Group[] }>} profiles
  * @param {number} active

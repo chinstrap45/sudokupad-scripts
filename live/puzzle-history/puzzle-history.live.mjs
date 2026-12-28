@@ -1630,6 +1630,18 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
   }))
 })
 
+describe('Puzzle History: pictures beside Auto Color Cells', { concurrency: 3 }, () => {
+  it('a press of the coloring button, which is no move, shows in the next picture', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 4, 4, '7')
+    const plain = await drawn(p, 'first')
+    await p.locator('#control-colorbydigit').click()
+    const colored = await drawn(p, 'first', plain)
+    await p.locator('#control-colorbydigit').click()
+    assert.equal(await drawn(p, 'first', colored), plain)
+  }, { scripts: ['puzzle-history.user.js', 'auto-color-cells.user.js'] }))
+})
+
 // SudokuPad's puzzleToSvg copies only the color variables a `:root` rule names, and UI Tweaks' added pages set theirs inline.
 describe('Puzzle History: pictures of cells colored from a UI Tweaks color page', { concurrency: 3 }, () => {
   const scripts = ['puzzle-history.user.js', 'ui-tweaks.user.js']

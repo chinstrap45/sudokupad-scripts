@@ -70,7 +70,7 @@ function fakeSudokuPad (saved = RAN_BEFORE) {
 }
 
 const OLD_BOARD = [{ given: '1', colours: [LOW] }, { given: '9', colours: [HIGH] }, { colours: [LOW] }, { value: '2', colours: [LOW, '3'] }]
-const TAKEN_OFF = ['groupstart', 'clear:colour', 'colour:3', 'groupend', 'save']
+const TAKEN_OFF = ['groupstart', 'clear:colour', 'colour:3', 'groupend', 'save at once']
 
 test('every puzzle opened in the tab shows its colors, the first one again after the others, and SudokuPad is asked for nothing', async () => {
   const page = fakeSudokuPad()
@@ -153,11 +153,15 @@ test('a board that comes later into a puzzle already open, a replay file\'s or a
 
 test('the first run is recorded once: now where an earlier version ran, and the start of time on a fresh install, whose saved colors are all the player\'s', async () => {
   const before = Date.now()
-  const updated = fakeSudokuPad({ ColorByDigit_addedPreloads: true })
-  await updated.run(() => {})
-  const since = Number(updated.stored.ColorByDigit_layerSince)
-  assert.ok(since >= before && since <= Date.now(), String(since))
-  const again = fakeSudokuPad({ ...updated.stored, ColorByDigit_layerSince: 5 })
+  // Each alone, as the oldest versions left them.
+  const signs = { ColorByDigit_profiles: { v: 1, data: {} }, ColorByDigit_groups: [], ColorByDigit_ticks: { on: true }, ColorByDigit_mode: 'cell', ColorByDigit_auto: false, ColorByDigit_addedPreloads: true }
+  for (const [key, value] of Object.entries(signs)) {
+    const updated = fakeSudokuPad({ [key]: value })
+    await updated.run(() => {})
+    const since = Number(updated.stored.ColorByDigit_layerSince)
+    assert.ok(since >= before && since <= Date.now(), `${key}: ${since}`)
+  }
+  const again = fakeSudokuPad({ ...RAN_BEFORE, ColorByDigit_layerSince: 5 })
   await again.run(() => {})
   assert.equal(again.stored.ColorByDigit_layerSince, 5)
   const fresh = fakeSudokuPad({})

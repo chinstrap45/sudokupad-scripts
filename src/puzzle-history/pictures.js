@@ -41,13 +41,13 @@ async function rasterOf (text) {
   })
 }
 
-// A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
+// A short mark of a saved progress's replay and of the colors shown, which Auto Color Cells changes with no move, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
 // drawn again.
 /** @param {string} text */
 function markOf (text) {
   const progress = readProgress(text)
   const replay = progress ? String(progress.replay) : text
-  return `2:${replay.length}.${hashOf(replay)}`
+  return `2:${replay.length}.${hashOf(replay)}.${hashOf(document.getElementById('cell-colors').innerHTML)}`
 }
 
 /** @param {{ feature: Guard['features'][string], clock?: () => number, raster?: (text: string) => Promise<string> }} context `clock` and `raster` are for a test. */

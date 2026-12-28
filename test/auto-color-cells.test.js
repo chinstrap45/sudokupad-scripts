@@ -514,7 +514,7 @@ test('oldColorSteps leaves out a cell that lacks the color its digit asks for', 
   assert.deepEqual(rest.map(({ indices }) => indices), [])
 })
 
-test('oldColorSteps clears the cells and puts their other colors back, so the steps leave the same cells with Multi-color on or off', () => {
+test('oldColorSteps clears the cells and puts their other color back, with no toggle of the one that goes', () => {
   assert.deepEqual(oldColorSteps(boardProfiles, 0, boardOf(['1', 'a', 'z'], ['3', 'a'], ['2', 'b', 'z'])), [
     { type: 'clear', arg: 'colour', indices: [0, 1, 2] },
     { type: 'colour', arg: 'z', indices: [0, 2] }
