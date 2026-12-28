@@ -622,7 +622,7 @@ Chrome on Windows, on the main screen, nothing else running (load under 2 of 32 
 - The halo's style read, the other half of #2288, showed in neither version, so this run says nothing of it.
 - The pauses left in the last two rows hold no script's function. They are Chrome's own commit, most with accessibility work in it.
 
-**Opening with accessibility on (#2263).** The made-up board of 5,103 cells, nearly finished, scripts of `acc819d6`, a new Chrome for each opening and no accessibility flag: something on the machine turns accessibility on, and what does was not checked.
+**Opening with accessibility on (#2263).** The made-up board of 5,103 cells, nearly finished, scripts of `acc819d6`, a new Chrome for each opening and no accessibility flag: another program turned accessibility on (the next section).
 "Answers a press" is the time from navigation until the board showed a cell selected. "Accessibility work" is the time Chrome's main process spent in `HandleAXEvents`, over the opening and 10 s after it.
 
 | Scripts | Rounds | Answers a press, s | Accessibility work, s |
@@ -637,5 +637,23 @@ Chrome on Windows, on the main screen, nothing else running (load under 2 of 32 
 
 - **UI Tweaks' halo is the script part that costs.** It adds a copy of every mark, 4,242 of the 9,065 texts on the board, and Chrome describes each to Windows. No other script changes the figure by much.
 - **The fix worth having is `aria-hidden` on the halo's copies alone.** They only repeat marks that are there already, so nothing of SudokuPad's own is taken from a screen reader. Hiding the whole drawing saves about a second more, and takes the board's digits and marks from it: not done.
-- The stalls of 47 and 78 s of 2026-12-27 did not come back in 26 openings, so whether this prevents them is not known.
+- The openings of 20 to 47 s of 2026-12-27 did not come back in 26 openings. The next section says what turns the accessibility work on.
 - Not timed: no scripts at all, whose opening freezes for minutes for SudokuPad's own reasons. What a screen reader reads of the board was not listed either.
+
+## What turned Chrome's accessibility on: Windows-MCP's focus listener, 2026-12-28
+
+Verdict: it was this machine's own tooling. Each open Claude session ran a copy of Windows-MCP, the tool that lets it control the desktop. By default each copy listens for every focus change in Windows and reads the element in focus (`watchdog/service.py`, `on_focus_change`),
+and Chrome answers such a program by describing its pages.
+
+All scripts of `acc819d6`, the made-up board of 5,103 cells, nearly finished, visible Chrome, four openings each, the two halves three minutes apart. WSL was busy in both (load 7 to 15 of 32 cores).
+
+| | Answers a press, s | Accessibility work, s |
+|---|---|---|
+| 16 copies running | 14.2 / 13.2 / 14.2 / 13.4 | 10.6 / 9.1 / 10.7 / 9.8 |
+| Every copy stopped | 3.9 / 4.9 / 4.0 / 3.8 | none |
+
+- An hour earlier, on a quieter machine and with 17 copies, the same opening took 7.5 to 8.5 s. The cost follows what else the machine does.
+- **The openings of 20 to 47 s** were ten of the 21 with all scripts from 17:50 to 18:31 UTC on 2026-12-27; the other eleven took 3 to 10 s. The copies ran then as well, so they are the likely cause, but why those ten were so slow was not found.
+- `WINDOWS_MCP_WATCHDOG=off` turns the listener off. A copy started so still took a snapshot of the desktop. It is set in this machine's Claude setup since this day.
+- **Large puzzle figures taken before this in the visible Chrome hold this cost** where the scripts draw many marks. Before a timing, check that no program holds Chrome's accessibility on: a trace with `HandleAXEvents` in it says one does.
+- A player with a screen reader, or another program that reads the screen, still pays it, so hiding the halo's copies (#2296) stays worth having.
