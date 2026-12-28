@@ -22,13 +22,13 @@ const refused = (status) => status === 429 || status >= 500
 /**
  * @param {string} url
  * @param {RequestInit} [init]
- * @param {{ fetch?: (url: string, init?: RequestInit) => Promise<Pick<Response, 'status' | 'ok' | 'text'>>, sleep?: (ms: number) => Promise<unknown>, pauses?: number[] }} [seams] a test's answers and clock
+ * @param {{ fetch?: (url: string, init?: RequestInit) => Promise<Pick<Response, 'status' | 'ok' | 'text'>>, sleep?: (ms: number) => Promise<unknown> }} [seams] a test's answers and clock
  * @returns {Promise<Pick<Response, 'status' | 'ok' | 'text'>>}
  */
-export async function fetchRetrying (url, init, { fetch = globalThis.fetch, sleep = wait, pauses = RETRY_PAUSES_MS } = {}) {
+export async function fetchRetrying (url, init, { fetch = globalThis.fetch, sleep = wait } = {}) {
   let last = ''
-  for (let i = 0; i <= pauses.length; i++) {
-    if (i > 0) await sleep(pauses[i - 1])
+  for (let i = 0; i <= RETRY_PAUSES_MS.length; i++) {
+    if (i > 0) await sleep(RETRY_PAUSES_MS[i - 1])
     try {
       const response = await fetch(url, init)
       if (!refused(response.status)) return response
@@ -37,5 +37,5 @@ export async function fetchRetrying (url, init, { fetch = globalThis.fetch, slee
       last = `connection failed (${e instanceof Error ? e.message : e})`
     }
   }
-  throw new Outage(new URL(url).host, last, pauses.length + 1)
+  throw new Outage(new URL(url).host, last, RETRY_PAUSES_MS.length + 1)
 }

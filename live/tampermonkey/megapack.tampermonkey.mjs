@@ -14,6 +14,7 @@ import { SCRIPTS, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { middleOf } from '../input.mjs'
 import { settle } from '../settle.mjs'
 import { lmdPage } from '../../test/lmd-page.js'
+import { fetchRetrying } from './fetch-retry.mjs'
 import { installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const FILE = 'puzzle-megapack.user.js'
@@ -192,7 +193,7 @@ describe('an older separate copy of each SudokuPad script, in Tampermonkey', { c
     tm = await launchTampermonkey()
     const copies = {}
     for (const script of SCRIPTS) {
-      const main = await fetch(RAW + script.file)
+      const main = await fetchRetrying(RAW + script.file)
       copies[script.file] = main.ok ? await main.text() : readFileSync(new URL(`../../${script.file}`, import.meta.url), 'utf8')
     }
     served = await serveFiles(copies)
