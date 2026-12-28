@@ -145,9 +145,8 @@ async function main (options) {
   }
   const missing = leftOut(plan.runs, rows)
   const problems = problemsOf(rows)
-  const old = oldFreezesOf(rows)
   if (rows.length === 0) console.error('nothing was timed')
-  else console.log([summaryOf(rows), ...missing, ...(options.compare === undefined ? [] : comparedNotes(SCRIPT_FILES, comparedFiles(options.compare))), ...(old.length > 0 ? ['### Freezes the compared scripts have too', '', ...old, ''] : []), ...(problems.length > 0 ? ['### Not passed: find the cause', '', ...problems, ''] : []), `The rows: ${kept}`].join('\n'))
+  else console.log([summaryOf(rows), ...missing, ...(options.compare === undefined ? [] : comparedNotes(SCRIPT_FILES, comparedFiles(options.compare))), ...oldFreezesOf(rows), ...(problems.length > 0 ? ['### Not passed: find the cause', '', ...problems, ''] : []), `The rows: ${kept}`].join('\n'))
   if (missing.length > 0 || problems.length > 0 || rows.some((row) => row.failed)) process.exitCode = 1
 }
 

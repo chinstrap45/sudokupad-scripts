@@ -170,7 +170,7 @@ describe('freezesOver', () => {
   })
 
   describe('with --compare', () => {
-    const old = (...rows) => freezesOver(rows).map(({ row, freeze, old }) => `${row.compared ? 'compared' : 'checkout'} ${freeze.ms} ${old}`)
+    const old = (...rows) => freezesOver(rows).map(({ row, freeze, comparedHasToo }) => `${row.compared ? 'compared' : 'checkout'} ${freeze.ms} ${comparedHasToo}`)
 
     it('calls a freeze old when the same set of the compared scripts has one in the same part, neither over twice the other', () => {
       assert.deepEqual(old(row('all', 0, frozen(2300)), row('all', 0, { compared: true, ...frozen(2000.5) })), ['checkout 2300 true', 'compared 2000.5 true'])
@@ -182,6 +182,11 @@ describe('freezesOver', () => {
       assert.deepEqual(old(row('all', 0, frozen(2300, 'opening')), row('all', 0, { compared: true, ...frozen(2300) })), ['checkout 2300 false', 'compared 2300 false'])
     })
 
+    it('looks only at the same set and the same stage of the compared scripts', () => {
+      assert.deepEqual(old(row('all', 0, frozen(2300)), row('all-but-large-puzzle-tools', 0, { compared: true, ...frozen(2300) })), ['checkout 2300 false', 'compared 2300 false'])
+      assert.deepEqual(old(row('all', 0, frozen(2300)), row('all', 0, { compared: true, stage: 'nearly-finished', ...frozen(2300) })), ['checkout 2300 false', 'compared 2300 false'])
+    })
+
     it('keeps the 2 s limit', () => {
       assert.deepEqual(old(row('all', 0, frozen(2000)), row('all', 0, { compared: true, ...frozen(2000) })), [])
     })
@@ -189,8 +194,14 @@ describe('freezesOver', () => {
     it('does not fail the run for an old freeze, and prints it on its own', () => {
       const rows = [row('all', 0, frozen(2300)), row('all', 0, { compared: true, ...frozen(2400) })]
       assert.deepEqual(problemsOf(rows), [])
-      assert.deepEqual(oldFreezesOf(rows).length, 2)
-      assert.match(oldFreezesOf(rows)[0], /a freeze of 2\.3 s/)
+      assert.equal(oldFreezesOf(rows)[0], '### Freezes the compared scripts have too')
+      assert.match(oldFreezesOf(rows).join('\n'), /a freeze of 2\.3 s[^]*a freeze of 2\.4 s/)
+      assert.deepEqual(oldFreezesOf([row('all', 0, frozen(2300))]), [])
+    })
+
+    it('leaves a freeze the compared scripts lack out of the old list', () => {
+      const text = oldFreezesOf([row('all', 0, frozen(2300)), row('all', 0, { compared: true, ...frozen(2400) }), row('all', 1, frozen(9000, 'opening'))]).join('\n')
+      assert.doesNotMatch(text, /9\.0 s/)
     })
 
     it('still fails the run for a freeze only the checkout has', () => {

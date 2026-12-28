@@ -37,7 +37,7 @@ It is done when it prints a table for each stage and exits 0. Exit 1 means it di
 
 **A run that exits 1 is not a result yet: find the cause, or take it to Chris. Never "read it as about".** The two openings of 12.6 and 6.7 s noted as "about 10 s" on 2026-12-26 were left at that, and a day later openings took up to 47 s.
 
-- **A freeze**: the page's main thread did not answer for over 2 s, in a set with scripts, where the set with no scripts has no such freeze in the same part of the run, or one over twice or under half as long. With `--skip none` nothing is excused.
+- **A freeze**: the page's main thread did not answer for over 2 s, in a set with scripts, where the set with no scripts has no such freeze in the same part of the run, or one over twice or under half as long. With `--skip none` the set with no scripts excuses nothing.
   With `--compare`, a freeze of a set is also excused when the same set of the other checkout has one over the limit in the same part, neither over twice the other (the compared scripts have it too). It is printed under "Freezes the compared scripts have too" and does not fail the run; a freeze only this checkout's scripts have still does.
   Each round is watched from navigation to its last step, through 90 seconds in which the page is left alone and a tab opened over it once.
 - **Openings disagree**: the slowest round took over twice the fastest and over 2 s more. Up to three extra openings are then timed, which show how often it is slow and never clear the run: an opening that is slow now and then is a fault too.
