@@ -93,6 +93,7 @@ var __exports = (() => {
   var rem = (value) => Math.round(value * 100) / 100;
   var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
   var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var RULES_RESIZER_CLASS_PREFIX = "rules-resizer-";
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
@@ -1821,6 +1822,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @returns {[string, null]} */
     (id) => [id, null]
   ));
+  function onlyPrefixedClasses(before, now, prefix) {
+    const [was, is] = [before, now].map((value) => new Set((value ?? "").split(/\s+/).filter(Boolean)));
+    return [...was, ...is].filter((name) => was.has(name) !== is.has(name)).every((name) => name.startsWith(prefix));
+  }
   var wholeChange = (ids) => ({ kind: "whole", ids });
   var textChange = (id, text) => ({ kind: "text", id, text });
   function changesOf(facts) {
@@ -2170,6 +2175,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       return facts;
     }
     if (!element || element.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) return { ...facts, ignored: true };
+    if (attributeName === "class" && (element === document.body || element === document.documentElement) && onlyPrefixedClasses(record.oldValue, element.getAttribute("class"), RULES_RESIZER_CLASS_PREFIX)) return { ...facts, ignored: true };
     const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
     if (type === "childList" && changed.length === 0) return { ...facts, noChange: true };
     const group = element.closest(HALO_GROUP_SELECTOR);
@@ -2229,8 +2235,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const page = new window.MutationObserver(keepInStep);
     const roots = new window.MutationObserver(keepInStep);
     haloWatches = [board, page, roots];
-    roots.observe(document.documentElement, { attributes: true });
-    if (document.body) roots.observe(document.body, { attributes: true });
+    roots.observe(document.documentElement, { attributes: true, attributeOldValue: true });
+    if (document.body) roots.observe(document.body, { attributes: true, attributeOldValue: true });
     page.observe(document.documentElement, { subtree: true, childList: true });
     page.observe(document.head, { subtree: true, childList: true, attributes: true, characterData: true });
     const watchBoard = () => {

@@ -28,6 +28,17 @@ import { HALO_GROUPS, HALO_MIXED_GROUPS } from './board-css.js'
 /** @returns {HaloPlan} */
 export const wholeBoard = () => new Map(HALO_GROUPS.map(/** @returns {[string, null]} */ (id) => [id, null]))
 
+/**
+ * Whether a change of an element's class attribute, from `before` to `now`, added and took off only classes that start with `prefix`.
+ * @param {string | null} before
+ * @param {string | null} now
+ * @param {string} prefix
+ */
+export function onlyPrefixedClasses (before, now, prefix) {
+  const [was, is] = [before, now].map((value) => new Set((value ?? '').split(/\s+/).filter(Boolean)))
+  return [...was, ...is].filter((name) => was.has(name) !== is.has(name)).every((name) => name.startsWith(prefix))
+}
+
 /** @type {(ids: string[]) => Change} */
 const wholeChange = (ids) => ({ kind: 'whole', ids })
 /** @type {(id: string, text: Element) => Change} */

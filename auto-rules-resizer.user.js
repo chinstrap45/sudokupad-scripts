@@ -90,6 +90,7 @@ var __exports = (() => {
   // lib/basics.js
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var rem = (value) => Math.round(value * 100) / 100;
+  var RULES_RESIZER_CLASS_PREFIX = "rules-resizer-";
   var PRIMARY_BUTTON = 0;
   var PRIMARY_HELD = 1;
   var DIALOG_PURPLE = "#6b3fa0";
@@ -1309,7 +1310,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/ids.js
-  var CLASS_PREFIX = "rules-resizer-";
+  var CLASS_PREFIX = RULES_RESIZER_CLASS_PREFIX;
   var ID = "auto-rules-resizer";
   var FONT_BAR_ID = `${ID}-font`;
 

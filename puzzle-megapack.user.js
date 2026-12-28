@@ -33,6 +33,7 @@ var __exports = (() => {
   var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
   var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
   var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var RULES_RESIZER_CLASS_PREFIX = "rules-resizer-";
   var PRIMARY_BUTTON = 0;
   var SECONDARY_BUTTON = 2;
   var PRIMARY_HELD = 1;
@@ -4872,7 +4873,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/ids.js
-  var CLASS_PREFIX3 = "rules-resizer-";
+  var CLASS_PREFIX3 = RULES_RESIZER_CLASS_PREFIX;
   var ID = "auto-rules-resizer";
   var FONT_BAR_ID = `${ID}-font`;
 
@@ -6638,8 +6639,10 @@ ${stack}`;
     let atOnce = false;
     let pictured = false;
     let looked2 = false;
+    let stale = true;
     let held = null;
     let warned = false;
+    let watched = null;
     let pictureStyle = "";
     const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1;
     async function drawPicture() {
@@ -6680,6 +6683,7 @@ ${stack}`;
       try {
         if (!shown) return;
         atOnce = false;
+        stale = false;
         let drawn = false;
         try {
           drawn = await drawPicture();
@@ -6688,6 +6692,7 @@ ${stack}`;
           warned = true;
         }
         looked2 = true;
+        if (!drawn) stale = true;
         canvas.style.display = drawn ? "block" : "none";
         if (drawn && shown) pictured = true;
         moveBox();
@@ -6720,13 +6725,18 @@ ${stack}`;
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
+    const markStale = () => {
+      stale = true;
+      if (shown) schedule();
+    };
     const watcher = new window.MutationObserver(feature.bind((records) => {
+      if (!shown && stale) return;
       const changes = records.filter(matters);
       mapFrame.drawingsChanged(changes);
-      if (changes.length || styleChanged()) schedule();
+      if (changes.length || styleChanged()) markStale();
     }));
     const headWatcher = new window.MutationObserver(feature.bind(() => {
-      if (shown && styleChanged()) schedule();
+      if (styleChanged()) markStale();
     }));
     function build() {
       writeStyle(MINIMAP_STYLE_ID, CSS);
@@ -6753,11 +6763,8 @@ ${stack}`;
         if (!wanted()) {
           if (shown) {
             shown = false;
-            pictured = false;
-            watcher.disconnect();
             clearTimeout(timer);
             root.hidden = true;
-            canvas.style.display = "none";
           }
           return;
         }
@@ -6765,9 +6772,17 @@ ${stack}`;
         if (!shown) {
           shown = true;
           root.hidden = false;
-          mapFrame.drawingsChanged();
-          watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
-          schedule();
+          const board = boardSvg();
+          if (watched !== board) {
+            watcher.disconnect();
+            watched = board;
+            watcher.observe(board, { subtree: true, attributes: true, childList: true, characterData: true });
+            stale = true;
+          }
+          if (!pictured || stale || styleChanged()) {
+            mapFrame.drawingsChanged();
+            schedule();
+          }
         } else if (!pictured && !running) {
           schedule();
         }
@@ -6829,6 +6844,7 @@ ${stack}`;
     }
     function remove() {
       watcher.disconnect();
+      watched = null;
       headWatcher.disconnect();
       clearTimeout(timer);
       root?.remove();
@@ -15786,6 +15802,10 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     /** @returns {[string, null]} */
     (id) => [id, null]
   ));
+  function onlyPrefixedClasses(before, now, prefix) {
+    const [was, is] = [before, now].map((value) => new Set((value ?? "").split(/\s+/).filter(Boolean)));
+    return [...was, ...is].filter((name) => was.has(name) !== is.has(name)).every((name) => name.startsWith(prefix));
+  }
   var wholeChange = (ids) => ({ kind: "whole", ids });
   var textChange = (id, text) => ({ kind: "text", id, text });
   function changesOf(facts) {
@@ -16135,6 +16155,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       return facts;
     }
     if (!element2 || element2.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) return { ...facts, ignored: true };
+    if (attributeName === "class" && (element2 === document.body || element2 === document.documentElement) && onlyPrefixedClasses(record.oldValue, element2.getAttribute("class"), RULES_RESIZER_CLASS_PREFIX)) return { ...facts, ignored: true };
     const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
     if (type === "childList" && changed.length === 0) return { ...facts, noChange: true };
     const group = element2.closest(HALO_GROUP_SELECTOR);
@@ -16194,8 +16215,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const page = new window.MutationObserver(keepInStep);
     const roots = new window.MutationObserver(keepInStep);
     haloWatches = [board, page, roots];
-    roots.observe(document.documentElement, { attributes: true });
-    if (document.body) roots.observe(document.body, { attributes: true });
+    roots.observe(document.documentElement, { attributes: true, attributeOldValue: true });
+    if (document.body) roots.observe(document.body, { attributes: true, attributeOldValue: true });
     page.observe(document.documentElement, { subtree: true, childList: true });
     page.observe(document.head, { subtree: true, childList: true, attributes: true, characterData: true });
     const watchBoard = () => {

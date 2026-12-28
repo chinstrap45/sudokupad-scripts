@@ -296,6 +296,27 @@ describe('the picture follows the board', { concurrency: false }, () => {
     const ink = await settle(async () => (await inkOver(p, [row, col])) > empty + 20, true)
     assert.equal(ink, true, 'the digit entered while hidden is on the picture')
   })
+
+  // A map that comes back over a board nothing changed on shows the picture it had, drawn anew by nobody (#2288).
+  it('a map that opens again over an unchanged board draws no new picture, and one over a changed board does', async () => {
+    await zoomIn(p)
+    await pictureDrawn(p)
+    await wheel(p, 100)
+    assert.equal(await settle(() => mapShown(p), false), false)
+    await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
+    await countDraws(p)
+    await zoomIn(p)
+    assert.equal(await settle(() => mapShown(p), true), true)
+    await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
+    assert.equal((await draws(p)).calls, 0, 'the picture it had is shown again')
+    assert.equal(await pictureDrawn(p), 255, 'and it is on the canvas')
+    await wheel(p, 100)
+    assert.equal(await settle(() => mapShown(p), false), false)
+    const [row, col] = await lastEmptyCell(p)
+    await enter(p, row, col, '8')
+    await zoomIn(p)
+    assert.equal(await settle(async () => (await draws(p)).calls, 1, SETTLE_MS, Infinity), 1, 'a change made while it was hidden draws once on its return')
+  })
 })
 
 describe('with Adjustable Grid Labels marking a selection with its highlight and the corner name', { concurrency: false }, () => {

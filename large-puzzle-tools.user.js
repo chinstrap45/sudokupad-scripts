@@ -2074,8 +2074,10 @@ ${stack}`;
     let atOnce = false;
     let pictured = false;
     let looked = false;
+    let stale = true;
     let held = null;
     let warned = false;
+    let watched = null;
     let pictureStyle = "";
     const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1;
     async function drawPicture() {
@@ -2116,6 +2118,7 @@ ${stack}`;
       try {
         if (!shown) return;
         atOnce = false;
+        stale = false;
         let drawn = false;
         try {
           drawn = await drawPicture();
@@ -2124,6 +2127,7 @@ ${stack}`;
           warned = true;
         }
         looked = true;
+        if (!drawn) stale = true;
         canvas.style.display = drawn ? "block" : "none";
         if (drawn && shown) pictured = true;
         moveBox();
@@ -2156,13 +2160,18 @@ ${stack}`;
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
+    const markStale = () => {
+      stale = true;
+      if (shown) schedule();
+    };
     const watcher = new window.MutationObserver(feature.bind((records) => {
+      if (!shown && stale) return;
       const changes = records.filter(matters);
       mapFrame.drawingsChanged(changes);
-      if (changes.length || styleChanged()) schedule();
+      if (changes.length || styleChanged()) markStale();
     }));
     const headWatcher = new window.MutationObserver(feature.bind(() => {
-      if (shown && styleChanged()) schedule();
+      if (styleChanged()) markStale();
     }));
     function build() {
       writeStyle(MINIMAP_STYLE_ID, CSS);
@@ -2189,11 +2198,8 @@ ${stack}`;
         if (!wanted()) {
           if (shown) {
             shown = false;
-            pictured = false;
-            watcher.disconnect();
             clearTimeout(timer);
             root.hidden = true;
-            canvas.style.display = "none";
           }
           return;
         }
@@ -2201,9 +2207,17 @@ ${stack}`;
         if (!shown) {
           shown = true;
           root.hidden = false;
-          mapFrame.drawingsChanged();
-          watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
-          schedule();
+          const board = boardSvg();
+          if (watched !== board) {
+            watcher.disconnect();
+            watched = board;
+            watcher.observe(board, { subtree: true, attributes: true, childList: true, characterData: true });
+            stale = true;
+          }
+          if (!pictured || stale || styleChanged()) {
+            mapFrame.drawingsChanged();
+            schedule();
+          }
         } else if (!pictured && !running) {
           schedule();
         }
@@ -2265,6 +2279,7 @@ ${stack}`;
     }
     function remove() {
       watcher.disconnect();
+      watched = null;
       headWatcher.disconnect();
       clearTimeout(timer);
       root?.remove();
