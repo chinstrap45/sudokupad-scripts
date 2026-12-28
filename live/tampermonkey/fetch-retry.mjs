@@ -22,8 +22,8 @@ const refused = (status) => status === 429 || status >= 500
 /**
  * @param {string} url
  * @param {RequestInit} [init]
- * @param {{ fetch?: (url: string, init?: RequestInit) => Promise<Response>, sleep?: (ms: number) => Promise<unknown>, pauses?: number[] }} [seams] a test's answers and clock
- * @returns {Promise<Response>}
+ * @param {{ fetch?: (url: string, init?: RequestInit) => Promise<Pick<Response, 'status' | 'ok' | 'text'>>, sleep?: (ms: number) => Promise<unknown>, pauses?: number[] }} [seams] a test's answers and clock
+ * @returns {Promise<Pick<Response, 'status' | 'ok' | 'text'>>}
  */
 export async function fetchRetrying (url, init, { fetch = globalThis.fetch, sleep = wait, pauses = RETRY_PAUSES_MS } = {}) {
   let last = ''

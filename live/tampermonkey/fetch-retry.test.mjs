@@ -17,7 +17,7 @@ const seams = (...answers) => {
         calls.push(url)
         const a = answers[Math.min(calls.length - 1, answers.length - 1)]
         if (a instanceof Error) throw a
-        return { status: a, ok: a < 400 }
+        return { status: a, ok: a < 400, text: async () => '' }
       }
     }
   }
