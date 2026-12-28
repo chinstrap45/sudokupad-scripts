@@ -6,7 +6,7 @@ import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCas
 import { chromiumOnly, addScripts, openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { installShapeBox } from '../shape-box.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
-import { startPuzzle } from '../page.mjs'
+import { lateHides, startPuzzle } from '../page.mjs'
 import { decode } from '../pixels.mjs'
 import { settle } from '../settle.mjs'
 import { draw } from '../pen.mjs'
@@ -216,15 +216,10 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
   it('the halo\'s layer is hidden from accessibility tools from the moment it is added, and the board\'s own texts are not (#2296)', async () => {
     await choose(p, 'Off')
     assert.equal(await p.locator('#ui-tweaks-halo-layer').count(), 0)
-    // A layer hidden only after it is added makes a record here.
-    const late = await p.evaluateHandle(() => {
-      const seen = []
-      new window.MutationObserver((records) => seen.push(...records)).observe(document.querySelector('#svgrenderer'), { subtree: true, attributes: true, attributeFilter: ['aria-hidden'] })
-      return seen
-    })
+    const late = await lateHides(p, '#svgrenderer')
     await choose(p, '8 px')
     assert.equal(await p.locator('#ui-tweaks-halo-layer').getAttribute('aria-hidden'), 'true')
-    assert.equal(await late.evaluate((seen) => seen.length), 0)
+    assert.equal(await late(), 0)
     const own = await p.evaluate(() => [...document.querySelectorAll('#svgrenderer text')].filter((text) => !text.closest('#ui-tweaks-halo-layer')).map((text) => text.closest('[aria-hidden="true"]') !== null))
     assert.ok(own.length > 0)
     assert.ok(!own.includes(true), 'no text of the board is hidden')

@@ -330,3 +330,15 @@ export async function assertPressState (page, selector, expected) {
 /** @param {import('playwright').Page} p */
 export const saveSettings = (p) => p.evaluate(() => Framework.saveSettings())
 export const restartPuzzle = (page) => page.evaluate(() => Framework.app.restartPuzzle())
+
+// Counts, from now on, each `aria-hidden` set on an element already under `selector`: one set before its element is added makes no record.
+/** @param {import('playwright').Page} p @param {string} selector @returns {Promise<() => Promise<number>>} */
+export async function lateHides (p, selector) {
+  const seen = await p.evaluateHandle((selector) => {
+    /** @type {MutationRecord[]} */
+    const records = []
+    new window.MutationObserver((list) => records.push(...list)).observe(/** @type {Element} */ (document.querySelector(selector)), { subtree: true, attributes: true, attributeFilter: ['aria-hidden'] })
+    return records
+  }, selector)
+  return () => seen.evaluate((records) => records.length)
+}
