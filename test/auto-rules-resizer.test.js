@@ -1154,10 +1154,12 @@ test('resetSizeIn: the success line only when the restore ran; the fit off, thro
   assert.deepEqual([ok.status.textContent, ok.status.dataset.tone, ok.note.textContent], ['This puzzle\'s size was reset.', undefined, ''])
   // The saved size could not be removed: the sizing store's own `removeData` throws, which turns that feature off and leaves the fit on (#2213).
   const removeThrows = (fit, sizing, guard) => {
-    const saved = globalThis.Framework
-    globalThis.Framework = { removeData: () => { throw new Error('removeData threw') } }
-    try { guard.storeFor(sizing).removeData('key') } finally { globalThis.Framework = saved }
+    const global = /** @type {any} */ (globalThis)
+    const saved = global.Framework
+    global.Framework = { removeData: () => { throw new Error('removeData threw') } }
+    try { guard.storeFor(sizing).removeData('key') } finally { global.Framework = saved }
   }
+  /** @type {[ReturnType<typeof run>, RegExp][]} */
   const failures = [
     [run(() => {}, { startOff: true }), /rules fit/],
     [run(() => { throw new Error('no') }), /rules fit/],
