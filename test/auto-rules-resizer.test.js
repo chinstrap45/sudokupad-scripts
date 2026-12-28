@@ -1142,11 +1142,12 @@ test('resetSizeIn: the success line only when the restore ran; off, throwing, or
     return { dialog, status, note }
   }
   const run = (restore, { startOff = false } = {}) => quietly(() => {
-    const guard = createGuard({ script: 'arr', name: 'ARR', version: '1', features: { fit: { label: 'rules fit', needs: {} } } })
+    const guard = createGuard({ script: 'arr', name: 'ARR', version: '1', features: { fit: { label: 'rules fit', needs: {} }, sizing: { label: 'saved sizing', needs: {} } } })
     const rulesFit = guard.features.fit
+    const savedSizing = guard.features.sizing
     if (startOff) rulesFit.skip(new Error('gone'))
     const ui = make()
-    resetSizeIn(ui.dialog, { rulesFit, guard, restoreSizing: () => restore(rulesFit) })
+    resetSizeIn(ui.dialog, { rulesFit, savedSizing, guard, restoreSizing: () => restore(rulesFit, savedSizing) })
     return ui
   }).result
   const ok = run(() => {})
@@ -1154,12 +1155,14 @@ test('resetSizeIn: the success line only when the restore ran; off, throwing, or
   const failures = [
     run(() => {}, { startOff: true }),
     run(() => { throw new Error('no') }),
-    run((fit) => fit.run(() => { throw new Error('inner fit') }))
+    run((fit) => fit.run(() => { throw new Error('inner fit') })),
+    // The saved size could not be removed: the store turned its own feature off, the fit stayed on (#2213).
+    run((fit, sizing) => sizing.skip(new Error('removeData threw')))
   ]
   for (const bad of failures) {
     assert.equal(bad.status.dataset.tone, 'error')
     assert.doesNotMatch(bad.status.textContent, /was reset/)
-    assert.match(bad.note.textContent, /rules fit/)
+    assert.match(bad.note.textContent, /rules fit|saved sizing/)
   }
 })
 
