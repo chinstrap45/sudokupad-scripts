@@ -4,7 +4,7 @@ import { showButtonSwitch } from '../../lib/button-switch.js'
 import { nameToolButton } from '../../lib/off-button.js'
 import { PRESS_LAYER } from '../../lib/settings-dialog.js'
 import { writeStyle } from '../../lib/basics.js'
-import { paint, setMode } from './cell-coloring.js'
+import { paintBoard, setMode } from './cell-coloring.js'
 import { buttonLabel, iconHtml } from './chips.js'
 import { CLASS_PREFIX, MENU, MENU_FADE_MS, STYLE_CSS, STYLE_ID } from './editor-css.js'
 import { drawMenu, renderMenu } from './editor-view.js'
@@ -120,7 +120,7 @@ function switchProfile (session, app, index, pickedRow) {
   fadeMenu(pickedRow)
   if (index === state.active) return
   saveState(setActive(state, index))
-  paint(session, app)
+  paintBoard(session, app)
   redraw(session)
 }
 

@@ -4,7 +4,7 @@ import { SVG_NAMESPACE } from '../../lib/element.js'
 const LAYER_ID = 'auto-color-cells-layer'
 
 /** @type {Map<number, { key: string, element: Element }>} */
-const painted = new Map()
+const wedges = new Map()
 
 function layer () {
   const found = document.getElementById(LAYER_ID)
@@ -24,17 +24,17 @@ function layer () {
 export function showColors (app, cells, keys) {
   const target = layer()
   // A new board empties SudokuPad's layers, this one with them.
-  for (const [index, { key, element }] of painted) {
+  for (const [index, { key, element }] of wedges) {
     if (element.parentNode === target && keys[index] === key) continue
     element.remove()
-    painted.delete(index)
+    wedges.delete(index)
   }
   keys.forEach((key, index) => {
-    if (key === undefined || painted.has(index)) return
+    if (key === undefined || wedges.has(index)) return
     const { row, col } = cells[index]
     // The one-color wedge of SudokuPad's Cell.renderPropColor.
     const element = app.svgRenderer.renderCellWedge({ target: LAYER_ID, className: `cell-color color-${key}`, a1: 25, a2: 385, center: [row + 0.5, col + 0.5] })
-    painted.set(index, { key, element })
+    wedges.set(index, { key, element })
   })
 }
 

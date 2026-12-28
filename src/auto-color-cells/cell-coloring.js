@@ -12,7 +12,7 @@ import { takeOffOldColors } from './old-colors.js'
  * @param {Session} session
  * @param {App} app
  */
-export function paint (session, app) {
+export function paintBoard (session, app) {
   session.coloring.run(() => {
     const { cells } = app.puzzle
     showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups()) : [])
@@ -44,7 +44,7 @@ export function whenProgressLoaded (session, app, fn) {
  */
 export function setMode (session, app, next) {
   session.showMode(next)
-  paint(session, app)
+  paintBoard(session, app)
 }
 
 /**
@@ -58,7 +58,7 @@ export function installCellColoring (session, app) {
   const repaint = () => {
     if (due) return
     due = true
-    queueMicrotask(() => { due = false; paint(session, app) })
+    queueMicrotask(() => { due = false; paintBoard(session, app) })
   }
   // The board of a replay file, or of an Undo past a Restart, comes with a 'progressloaded' of its own that is no puzzle opening.
   let opening = true
@@ -80,6 +80,6 @@ export function installCellColoring (session, app) {
     if (puzzle.cells.length === 0) return
     session.openPuzzle()
     takeOffOldColors(session, app)
-    paint(session, app)
+    paintBoard(session, app)
   })
 }

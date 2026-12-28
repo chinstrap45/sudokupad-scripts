@@ -1966,20 +1966,20 @@ ${stack}`;
     const inGrid = (box) => box.x + box.width / 2 >= 0 && box.x + box.width / 2 <= cols * cellSize && box.y + box.height / 2 >= 0 && box.y + box.height / 2 <= rows * cellSize;
     const gapOf = (box) => Math.min(box.x, box.y, cols * cellSize - box.x - box.width, rows * cellSize - box.y - box.height);
     const strokedBox = (shape) => boxOf2(shape, STROKED_TAGS.includes(shape.tagName) ? shownStroke(shape) / 2 : 0);
-    const shapesOf = (layer) => {
-      const [whole] = boxOf2(layer);
+    const shapesOf = (layer2) => {
+      const [whole] = boxOf2(layer2);
       if (!whole) return [];
       const gap = gapOf(whole);
-      const isGrid = layer.id === GRID_LAYER_ID;
+      const isGrid = layer2.id === GRID_LAYER_ID;
       if (gap >= 0 && isGrid) return [whole];
-      const stroked = strokedIn(layer);
-      const elements = gap < 0 ? allIn(layer) : stroked.filter((element2) => writtenHalf(element2) > gap).flatMap((element2) => [element2, ...allIn(element2)]);
+      const stroked = strokedIn(layer2);
+      const elements = gap < 0 ? allIn(layer2) : stroked.filter((element2) => writtenHalf(element2) > gap).flatMap((element2) => [element2, ...allIn(element2)]);
       const members = membersOf(elements, ", defs, clipPath, mask, pattern, symbol, marker");
       const widest = widestHalf(stroked);
-      const boxes = (gap < 0 && members.length === 0 ? [layer] : members).flatMap((member) => {
+      const boxes = (gap < 0 && members.length === 0 ? [layer2] : members).flatMap((member) => {
         const bare = boxOf2(member);
         if (bare.every((box) => gapOf(box) >= widest)) return bare;
-        if (!drawnToBeSeen(member, layer)) return [];
+        if (!drawnToBeSeen(member, layer2)) return [];
         return isGrid ? bare : strokedBox(member);
       });
       return gap < 0 ? boxes : [whole, ...boxes];
@@ -1997,8 +1997,8 @@ ${stack}`;
   var writtenHalf = (element2) => (Number.parseFloat(element2.getAttribute("stroke-width") ?? "") || 0) / 2;
   var widestHalf = (elements) => elements.reduce((widest, element2) => Math.max(widest, writtenHalf(element2)), 0);
   function halfOuterBorder(svg) {
-    const layer = svg.querySelector(`#${GRID_LAYER_ID}`);
-    return layer ? widestHalf(strokedIn(layer)) : 0;
+    const layer2 = svg.querySelector(`#${GRID_LAYER_ID}`);
+    return layer2 ? widestHalf(strokedIn(layer2)) : 0;
   }
   var SCREENSHOT_CSS = `${[GROUP_ID, NUMBERS_ID, FRAME_ID].map((id) => `svg:not(${BOARD_SELECTOR2}) #${id}`).join(", ")} { display: none; }`;
   function screenshotRule() {
@@ -2851,8 +2851,8 @@ ${stack}`;
       }
     }
     function watchForPicture() {
-      const layer = document.getElementById(app.puzzle.currentPuzzle?.metadata?.bgimagetarget || "background");
-      if (layer) pictures.observe(layer, { childList: true });
+      const layer2 = document.getElementById(app.puzzle.currentPuzzle?.metadata?.bgimagetarget || "background");
+      if (layer2) pictures.observe(layer2, { childList: true });
     }
     let bareView;
     let drawnExtent;
@@ -3135,25 +3135,58 @@ ${stack}`;
   var SETTING_KEYS = tableKeys(SETTING_ROWS);
   launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { version: VERSION })));
 
-  // src/auto-color-cells/restart-undo.js
-  function trackRestartUndo(app, wrap) {
-    let restartLength = 0;
-    const atRestart = () => app.puzzle.undoStack.length <= restartLength;
-    let keptBoard = app.preRestartSavedProgress;
-    let sameBoard = true;
-    app.on("restarted", wrap(() => {
-      sameBoard = app.preRestartSavedProgress === keptBoard;
-      keptBoard = app.preRestartSavedProgress;
-      queueMicrotask(wrap(() => {
-        restartLength = app.puzzle.undoStack.length;
-      }));
-    }));
-    const forgetRestart = wrap(() => {
-      restartLength = 0;
-    });
-    for (const event of ["reset", "progressloaded"]) app.puzzle.on(event, forgetRestart);
-    return { loadsBoard: () => atRestart() && app.preRestartSavedProgress !== void 0, sameBoard: () => sameBoard };
+  // lib/replay-entries.js
+  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
+  var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
+
+  // lib/element.js
+  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var SVG_TAGS = /* @__PURE__ */ new Set(["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "tspan", "use", "clipPath", "mask", "pattern", "linearGradient", "radialGradient", "stop", "filter", "marker", "symbol", "image"]);
+  var isSvg = (tag) => SVG_TAGS.has(tag) || /^fe[A-Z]/.test(tag) || tag.startsWith("svg:");
+  var ATTRIBUTE_NAME = /^(data-|aria-)|^role$/;
+  function element(tag, properties = {}, ...children) {
+    const svg = isSvg(tag);
+    const made = (
+      /** @type {any} */
+      svg ? document.createElementNS(SVG_NAMESPACE, tag.replace(/^svg:/, "")) : document.createElement(tag)
+    );
+    for (const [name, value] of Object.entries(properties)) {
+      if (value === void 0) continue;
+      if (name === "style" && typeof value === "object") Object.assign(made.style, value);
+      else if (svg && name !== "textContent" || ATTRIBUTE_NAME.test(name)) made.setAttribute(name === "className" ? "class" : name, String(value));
+      else made[name] = value;
+    }
+    made.append(...children);
+    return made;
   }
+
+  // src/auto-color-cells/color-layer.js
+  var LAYER_ID = "auto-color-cells-layer";
+  var wedges = /* @__PURE__ */ new Map();
+  function layer() {
+    const found = document.getElementById(LAYER_ID);
+    if (found) return found;
+    const made = document.createElementNS(SVG_NAMESPACE, "g");
+    made.id = LAYER_ID;
+    document.getElementById("cell-colors").prepend(made);
+    return made;
+  }
+  function showColors(app, cells, keys) {
+    const target = layer();
+    for (const [index, { key, element: element2 }] of wedges) {
+      if (element2.parentNode === target && keys[index] === key) continue;
+      element2.remove();
+      wedges.delete(index);
+    }
+    keys.forEach((key, index) => {
+      if (key === void 0 || wedges.has(index)) return;
+      const { row, col } = cells[index];
+      const element2 = app.svgRenderer.renderCellWedge({ target: LAYER_ID, className: `cell-color color-${key}`, a1: 25, a2: 385, center: [row + 0.5, col + 0.5] });
+      wedges.set(index, { key, element: element2 });
+    });
+  }
+  var removeLayer = () => document.getElementById(LAYER_ID)?.remove();
 
   // src/auto-color-cells/groups.js
   var NUMPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -3170,7 +3203,6 @@ ${stack}`;
     }));
     return keyOfDigit;
   };
-  var groupKeys = (groups) => [...new Set(groups.map((g) => g.key))];
   var digitRank = (digit) => digit === "0" ? 10 : Number(digit);
   var lowestRank = (group) => Math.min(...group.digits.map(digitRank));
   function canonicalGroups(groups) {
@@ -3210,79 +3242,22 @@ ${stack}`;
   var cellChips = (groups) => groups.slice(0, CHIP_MAX_GROUPS).map((g) => ({ digit: shownDigit(g.digits), cellKey: g.key }));
 
   // src/auto-color-cells/color-plan.js
-  var placedDigit = (cell) => cell.given || cell.value;
-  function pureKey(cell, keyOfDigit) {
-    const placed = placedDigit(cell);
-    return placed === "" ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed];
-  }
-  var everyIndex = (cells) => cells.map((_, i) => i);
-  var enteredIndices = (cells) => cells.flatMap((cell, index) => !cell.fogged && placedDigit(cell) === "" && cell.centre.length === 0 ? [] : [index]);
-  function isEntryAction(action) {
-    if (!action) return false;
-    if (action.type === "value" || action.type === "candidates") return true;
-    return action.type === "clear" && action.arg !== "colour" && action.arg !== "pen";
-  }
-  var entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()]);
-  var changedIndices = (before, after) => before.flatMap((sig, i) => sig === after[i] ? [] : [i]);
-  var isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry);
-  var isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry);
-  var elapsedOf = (entry) => Number(entry.split("/")[1]);
-  function replayFromOpening(coloring, replay, undoStack) {
-    if (coloring.length === 0 || !replay.some(isUndoOrRedoEntry)) return [...coloring, ...replay];
-    const [first, ...rest] = coloring;
-    const time = [first, ...replay.filter((entry) => !isPause(entry))].reduce((sum, entry) => sum + elapsedOf(entry), 0);
-    const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`);
-    return [`${first.split("/")[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing];
-  }
-  function planCellColors(cells, groups, indices, managedKeys = groupKeys(groups), alsoAt = () => []) {
-    const keyOfDigit = keyOfDigitMap(groups);
-    const removals = /* @__PURE__ */ new Map();
-    const additions = /* @__PURE__ */ new Map();
-    const push = (map, key, index) => map.set(key, [...map.get(key) || [], index]);
-    indices.forEach((index) => {
-      const cell = cells[index];
-      const want = pureKey(cell, keyOfDigit);
-      const held = cell.colours;
-      new Set([...managedKeys, ...alsoAt(index)].filter((key) => key !== want && held.includes(key))).forEach((key) => push(removals, key, index));
-      if (want !== void 0 && !held.includes(want)) push(additions, want, index);
-    });
-    return [
-      ...[...removals].map(([key, list]) => ({ action: "remove", key, indices: list })),
-      ...[...additions].map(([key, list]) => ({ action: "add", key, indices: list }))
-    ];
-  }
-  var planClear = (cells, keys, alsoAt) => planCellColors(cells, [], everyIndex(cells), keys, alsoAt);
-  function colorSteps(cells, ops) {
-    const removed = /* @__PURE__ */ new Map();
-    ops.filter((op) => op.action === "remove").forEach(({ key, indices }) => indices.forEach((i) => removed.set(i, [...removed.get(i) || [], key])));
-    const cleared = [...removed.keys()];
-    const putBack = /* @__PURE__ */ new Map();
-    cleared.forEach((i) => cells[i].colours.filter((key) => !removed.get(i).includes(key)).forEach((key) => putBack.set(key, [...putBack.get(key) || [], i])));
-    return [
-      ...cleared.length > 0 ? [{ type: "clear", arg: "colour", indices: cleared }] : [],
-      ...[...putBack].map(([key, indices]) => ({ type: "colour", arg: key, indices })),
-      ...ops.filter((op) => op.action === "add").map(({ key, indices }) => ({ type: "colour", arg: key, indices }))
-    ];
-  }
-  function readCentreMarks(cell) {
-    return cell.propVisible("centre") ? cell.propGet("centre") : [];
-  }
-  var isFogged = (cell) => cell.hideclue === true;
   function toPlanCell(cell) {
-    const fogged = isFogged(cell);
-    return { fogged, given: fogged ? "" : String(cell.given || ""), value: String(cell.value || ""), colours: cell.colours || [], centre: readCentreMarks(cell) };
+    const given = cell.hideclue === true ? "" : String(cell.given || "");
+    return { digit: given || String(cell.value || ""), colours: cell.colours || [], centre: cell.propVisible("centre") ? cell.propGet("centre") : [] };
   }
-  function planSwitch(cells, oldGroups, newGroups, alsoAt) {
-    return planCellColors(cells, newGroups, everyIndex(cells), [.../* @__PURE__ */ new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt);
+  var groupColor = ({ digit, centre }, keyOfDigit) => digit === "" ? sharedKey(centre, keyOfDigit) : keyOfDigit[digit];
+  function shownColors(cells, groups) {
+    const keyOfDigit = keyOfDigitMap(groups);
+    return cells.map((cell) => cell.colours.length > 0 ? void 0 : groupColor(cell, keyOfDigit));
   }
   function profileOfBoard(profiles, active, cells) {
-    const entered = enteredIndices(cells);
     const margin = (groups) => {
       const keyOfDigit = keyOfDigitMap(groups);
       let total = 0;
-      for (const index of entered) {
-        const want = pureKey(cells[index], keyOfDigit);
-        if (want !== void 0) total += cells[index].colours.includes(want) ? 1 : -1;
+      for (const cell of cells) {
+        const want = groupColor(cell, keyOfDigit);
+        if (want !== void 0) total += cell.colours.includes(want) ? 1 : -1;
       }
       return total;
     };
@@ -3297,11 +3272,200 @@ ${stack}`;
     });
     return found;
   }
+  function oldColorSteps(profiles, active, cells) {
+    const found = profileOfBoard(profiles, active, cells);
+    if (found < 0) return [];
+    const keyOfDigit = keyOfDigitMap(profiles[found].groups);
+    const cleared = cells.flatMap((cell, index) => {
+      const key = groupColor(cell, keyOfDigit);
+      return key !== void 0 && cell.colours.includes(key) ? [{ index, others: cell.colours.filter((other) => other !== key) }] : [];
+    });
+    const putBack = /* @__PURE__ */ new Map();
+    cleared.forEach(({ index, others }) => others.forEach((key) => putBack.set(key, [...putBack.get(key) || [], index])));
+    return [
+      { type: "clear", arg: "colour", indices: cleared.map(({ index }) => index) },
+      ...[...putBack].map(([key, indices]) => ({ type: "colour", arg: key, indices }))
+    ];
+  }
 
-  // lib/replay-entries.js
-  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
-  var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
-  var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
+  // lib/saved-progress.js
+  var PROGRESS_PREFIX = "progress_";
+  var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
+  function readProgress(text) {
+    try {
+      const progress = JSON.parse(text);
+      if (isPlainObject(progress)) return progress;
+      console.warn("sudokupad-scripts: a saved progress is not an object:", text);
+    } catch (error) {
+      console.warn("sudokupad-scripts: a saved progress is not JSON:", error);
+    }
+    return null;
+  }
+  function savedTime(text) {
+    const time = readProgress(text)?.time;
+    return Number.isFinite(time) ? time : null;
+  }
+
+  // src/auto-color-cells/old-colors.js
+  function savedBeforeLayer(session, app) {
+    const since = session.layerSince();
+    const saved = globalThis.localStorage.getItem(progressKey(app.puzzle.puzzleId));
+    const time = saved === null ? null : savedTime(saved);
+    return since !== null && time !== null && time < since;
+  }
+  function takeOffOldColors(session, app) {
+    session.oldColors.run(() => {
+      const { puzzle } = app;
+      if (!savedBeforeLayer(session, app) || !puzzle.redoStack.map(String).every(isNoMove)) return;
+      const { cells } = puzzle;
+      const { profiles, active } = session.loadState();
+      const steps = oldColorSteps(profiles, active, cells.map(toPlanCell));
+      if (steps.length === 0) return;
+      const selection = [...puzzle.selectedCells];
+      app.act({ type: "groupstart" });
+      try {
+        steps.forEach(({ type, arg, indices }) => {
+          app.deselect();
+          app.select(indices.map((i) => cells[i]));
+          app.act({ type, arg });
+        });
+      } finally {
+        app.deselect();
+        if (selection.length > 0) app.select(selection);
+        app.act({ type: "groupend" });
+      }
+      puzzle.saveProgress(true);
+    });
+  }
+
+  // src/auto-color-cells/cell-coloring.js
+  function paintBoard(session, app) {
+    session.coloring.run(() => {
+      const { cells } = app.puzzle;
+      showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups()) : []);
+    });
+  }
+  function whenProgressLoaded(session, app, fn) {
+    const { loading: loading2 } = session;
+    if (loading2.run(() => app.puzzle.cells.length > 0, () => true)) return fn();
+    loading2.run(() => {
+      const handler = loading2.bind(() => {
+        app.puzzle.removeEventListener("progressloaded", handler);
+        fn();
+      });
+      app.puzzle.addEventListener("progressloaded", handler);
+    }, fn);
+  }
+  function setMode(session, app, next) {
+    session.showMode(next);
+    paintBoard(session, app);
+  }
+  function installCellColoring(session, app) {
+    const { coloring } = session;
+    let due = false;
+    const repaint = () => {
+      if (due) return;
+      due = true;
+      queueMicrotask(() => {
+        due = false;
+        paintBoard(session, app);
+      });
+    };
+    let opening = true;
+    coloring.run(() => {
+      const { puzzle } = app;
+      puzzle.on("act", coloring.bind((entry) => {
+        if (!isSelectionEntry(entry)) repaint();
+      }));
+      for (const event of ["start", "replaydone"]) puzzle.on(event, coloring.bind(repaint));
+      puzzle.on("loaded", coloring.bind(() => {
+        opening = true;
+        session.openPuzzle();
+        repaint();
+      }));
+      puzzle.on("progressloaded", coloring.bind(() => {
+        if (opening) takeOffOldColors(session, app);
+        opening = false;
+        repaint();
+      }));
+      if (puzzle.cells.length === 0) return;
+      session.openPuzzle();
+      takeOffOldColors(session, app);
+      paintBoard(session, app);
+    });
+  }
+
+  // lib/oklab.js
+  var LIGHTNESS_FACTOR = 0.75;
+  var GAMUT_EDGE = 1e-6;
+  var toLinear = (c) => {
+    const x = c / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  var fromLinear = (x) => 255 * (x <= 31308e-7 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
+  function toOklab([r, g, b]) {
+    const [lr, lg, lb] = [r, g, b].map(toLinear);
+    const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+    const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+    const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+    ];
+  }
+  function fromOklabLinear([L, a, b]) {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+    ];
+  }
+  var inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE);
+  function atLightness([, a, b], target) {
+    let low = 1;
+    if (!inGamut(fromOklabLinear([target, a, b]))) {
+      low = 0;
+      let high = 1;
+      for (let i = 0; i < 30; i++) {
+        const mid = (low + high) / 2;
+        if (inGamut(fromOklabLinear([target, a * mid, b * mid]))) low = mid;
+        else high = mid;
+      }
+    }
+    const out = fromOklabLinear([target, a * low, b * low]);
+    return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))));
+  }
+  function darkenColor(rgb) {
+    const lab = toOklab(rgb.map(clamp255));
+    return atLightness(lab, lab[0] * LIGHTNESS_FACTOR);
+  }
+  var SHADE_STEPS = 30;
+  function shadeToContrast(rgb, ground, minContrast, preferDarker) {
+    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= minContrast;
+    if (contrastRatio(rgb, ground) >= minContrast) return toHex(rgb);
+    const lab = toOklab(rgb);
+    const lighterFirst = !preferDarker && contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground);
+    for (const end of lighterFirst ? [1, 0] : [0, 1]) {
+      const shade = (share) => atLightness(lab, lab[0] + (end - lab[0]) * share);
+      if (!reads(shade(1))) continue;
+      let [short, enough] = [0, 1];
+      for (let i = 0; i < SHADE_STEPS; i++) {
+        const middle = (short + enough) / 2;
+        if (reads(shade(middle))) enough = middle;
+        else short = middle;
+      }
+      return shade(enough);
+    }
+    throw new RangeError(`oklab: no shade of ${toHex(rgb)} reads on rgb(${ground.join(", ")})`);
+  }
+
+  // src/auto-color-cells/identity.js
+  var SCRIPT_ID2 = "color-by-digit";
+  var SCRIPT_NAME2 = "Auto Color Cells";
 
   // src/auto-color-cells/profiles.js
   var LEGACY_GROUPS_KEY = "ColorByDigit_groups";
@@ -3421,488 +3585,12 @@ ${stack}`;
   function setProfileGroups(state, index, groups) {
     return editState(state, { profiles: state.profiles.map((p, i) => i === index ? { name: p.name, groups: cloneGroups(groups) } : cloneProfile(p)) });
   }
-  var cellProfile = (state, withGroups) => ({ name: state.profiles[state.active].name, ...withGroups && { groups: activeGroups(state) } });
-  function withCellProfile(state, { name, groups }) {
-    const named = state.profiles.map((p, i) => i).filter((i) => state.profiles[i].name === name);
-    if (named.length === 0) return state;
-    const index = (groups && named.find((i) => sameGroups(state.profiles[i].groups, groups))) ?? named[0];
-    const active = setActive(state, index);
-    return groups ? setProfileGroups(active, index, groups) : active;
-  }
-
-  // src/auto-color-cells/undo-history.js
-  function restoredColoring(before, after, groups) {
-    const keys = groupKeys(groups);
-    const givens = after.flatMap((cell, index) => cell.given === "" || cell.fogged ? [] : [{ index, digit: cell.given, was: before[index].colours, now: cell.colours }]);
-    if (!givens.some(({ was, now }) => was.some((key) => keys.includes(key) && !now.includes(key)))) return [];
-    const looks = /* @__PURE__ */ new Map();
-    const alike = givens.every(({ digit, now }) => {
-      const look = [...now].sort().join();
-      if (!looks.has(digit)) looks.set(digit, look);
-      return looks.get(digit) === look;
-    });
-    if (!alike) return [];
-    return givens.flatMap(({ index, was, now }) => {
-      const putOn = now.filter((key) => !was.includes(key));
-      return putOn.length > 0 ? [{ index, keys: putOn }] : [];
-    });
-  }
-  function strippedGivens(before, after, groups) {
-    const keyOfDigit = keyOfDigitMap(groups);
-    const wanted = after.flatMap((cell, index) => cell.given !== "" && keyOfDigit[cell.given] !== void 0 ? [{ index, key: keyOfDigit[cell.given] }] : []);
-    const colored = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length;
-    return colored(before) > 0 && colored(after) === 0;
-  }
-  function createModeHistory() {
-    const done = [];
-    let undone = [];
-    let beforeRestart = null;
-    return {
-      /**
-       * @param {number} at
-       * @param {Mode} from
-       * @param {Mode} to
-       * @param {StepProfiles} profiles
-       */
-      record(at, from, to, profiles) {
-        done.push({ at, from, to, profiles });
-        undone = [];
-      },
-      // The mode and the cell profile before the earliest step an Undo down to `stackLength` took back.
-      // `now` is the cell profile in force: a pick that left no undo step since the latest step taken back is the one a Redo of that step puts back.
-      // A step's own profile, groups and all, stays when `now` bears its name, so a Redo of a Save still puts the saved groups back.
-      /**
-       * @param {number} stackLength
-       * @param {CellProfile} [now]
-       */
-      undo(stackLength, now) {
-        const first = done.findIndex((step) => step.at > stackLength);
-        if (first < 0) return void 0;
-        const taken = done.splice(first).reverse();
-        if (now && now.name !== taken[0].profiles.to.name) taken[0].profiles = { ...taken[0].profiles, to: now };
-        undone.push(...taken);
-        const earliest = taken[taken.length - 1];
-        return { mode: earliest.from, profile: earliest.profiles.from, pageOnly: earliest.pageOnly === true };
-      },
-      /** @param {number} stackLength */
-      redo(stackLength) {
-        const put = [];
-        while (undone.length > 0 && undone[undone.length - 1].at <= stackLength) put.push(undone.pop());
-        if (put.length === 0) return void 0;
-        done.push(...put);
-        const latest = put[put.length - 1];
-        return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true };
-      },
-      forgetRedo() {
-        undone = [];
-      },
-      forget() {
-        done.length = 0;
-        undone = [];
-        beforeRestart = null;
-      },
-      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
-      /**
-       * @param {number} at
-       * @param {Mode} from
-       * @param {Mode} to
-       * @param {StepProfiles} profiles
-       */
-      tookBack(at, from, to, profiles) {
-        undone.push({ at, from, to, profiles, pageOnly: true });
-      },
-      // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
-      // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
-      // which holds none of the steps set aside before, and they are dropped.
-      /** @param {boolean} sameBoard */
-      restart(sameBoard) {
-        if (!sameBoard) beforeRestart = null;
-        if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone };
-        done.length = 0;
-        undone = [];
-      },
-      restoreBeforeRestart() {
-        if (!beforeRestart) return;
-        done.splice(0, done.length, ...beforeRestart.done);
-        undone = beforeRestart.undone;
-        beforeRestart = null;
-      }
-    };
-  }
-  function outsideGroups(entries) {
-    let inside = false;
-    return entries.filter((entry) => {
-      const act = entry.split("/")[0];
-      if (act === "gs") inside = true;
-      const keep = !inside && act !== "ge";
-      if (act === "ge") inside = false;
-      return keep;
-    });
-  }
-
-  // src/auto-color-cells/cell-coloring.js
-  var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
-  var checksHeld = /* @__PURE__ */ new WeakSet();
-  var savesHeld = /* @__PURE__ */ new WeakSet();
-  function inOneUndoStep(app, fn) {
-    app.act({ type: "groupstart" });
-    checksHeld.add(app);
-    try {
-      return fn();
-    } finally {
-      checksHeld.delete(app);
-      app.act({ type: "groupend" });
-    }
-  }
-  function runColorOps(app, cells, ops) {
-    const savedSelection = [...app.puzzle.selectedCells];
-    try {
-      colorSteps(cells, ops).forEach(({ type, arg, indices }) => {
-        app.deselect();
-        app.select(indices.map((i) => cells[i]));
-        app.act({ type, arg });
-      });
-    } finally {
-      app.deselect();
-      if (savedSelection.length > 0) app.select(savedSelection);
-    }
-  }
-  function recolor(session, app, makeOps) {
-    const { coloring } = session;
-    return coloring.run(() => {
-      const first = allCells(app);
-      const ops = makeOps(first.map(toPlanCell));
-      if (ops.length === 0) return false;
-      const run = () => {
-        runColorOps(app, first, ops);
-        const second = allCells(app);
-        runColorOps(app, second, makeOps(second.map(toPlanCell)));
-      };
-      if (app.puzzle.inGroup) run();
-      else inOneUndoStep(app, run);
-      return true;
-    }, () => false);
-  }
-  var colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)));
-  function colorOpenedBoard(session, app) {
-    const { loadState, restoredAt, mode } = session;
-    let boardKeys;
-    return recolor(session, app, (plans) => {
-      const state = loadState();
-      const found = profileOfBoard(state.profiles, state.active, plans);
-      boardKeys ??= found < 0 ? [] : groupKeys(state.profiles[found].groups);
-      const groups = mode.on ? activeGroups(state) : [];
-      return planCellColors(plans, groups, enteredIndices(plans), [.../* @__PURE__ */ new Set([...groupKeys(groups), ...boardKeys])], restoredAt);
-    });
-  }
-  function whenProgressLoaded(session, app, fn) {
-    const { loading: loading2 } = session;
-    if (loading2.run(() => allCells(app).length > 0, () => true)) return fn();
-    loading2.run(() => {
-      const handler = loading2.bind(() => {
-        app.puzzle.removeEventListener("progressloaded", handler);
-        fn();
-      });
-      app.puzzle.addEventListener("progressloaded", handler);
-    }, fn);
-  }
-  function recordingModeStep(session, app, from, to, step, profiles) {
-    const { coloring, loadState, modeHistory } = session;
-    const inForce = cellProfile(loadState());
-    profiles ??= { from: inForce, to: inForce };
-    coloring.run(() => {
-      const before = app.puzzle.undoStack.length;
-      step();
-      const after = app.puzzle.undoStack.length;
-      if (after > before) modeHistory.record(after, from, to, profiles);
-    });
-  }
-  function recolorProfileChange(session, app, oldGroups, groups, profiles) {
-    const { mode, restoredAt } = session;
-    if (!mode.on || sameGroups(oldGroups, groups)) return;
-    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles);
-  }
-  function setMode(session, app, next) {
-    const { loadGroups, restoredAt, showMode } = session;
-    const { mode } = session;
-    const was = mode;
-    showMode(next);
-    recordingModeStep(session, app, was, next, () => {
-      if (next.on && !was.on) colorEnteredCells(session, app);
-      if (!next.on && was.on) recolor(session, app, (plans) => planClear(plans, groupKeys(loadGroups()), restoredAt));
-    });
-  }
-  function followUndo(session, app, type) {
-    const { modeHistory, loadState, saveState, showMode, showModeOnPage, holdProfile } = session;
-    const stackLength = app.puzzle.undoStack.length;
-    const inForce = cellProfile(loadState());
-    const target = type === "undo" ? modeHistory.undo(stackLength, inForce) : modeHistory.redo(stackLength);
-    if (target === void 0) return false;
-    if (target.profile && (target.profile.groups || target.profile.name !== inForce.name)) {
-      const state = withCellProfile(loadState(), target.profile);
-      if (target.pageOnly) holdProfile(state.active);
-      else saveState(state);
-    }
-    if (target.pageOnly) showModeOnPage(target.mode);
-    else showMode(target.mode);
-    return true;
-  }
-  function followBoardProfile(session, app, before) {
-    const { loadState, holdProfile, showModeOnPage, mode } = session;
-    const state = loadState();
-    const after = allCells(app).map(toPlanCell);
-    const found = profileOfBoard(state.profiles, state.active, after);
-    if (found < 0 && before && mode.on && strippedGivens(before, after, activeGroups(state))) showModeOnPage({ on: false });
-    if (found >= 0 && (found !== state.active || !mode.on)) {
-      holdProfile(found);
-      showModeOnPage({ on: true });
-    }
-    return found >= 0;
-  }
-  function followOpenedBoard(session, app) {
-    if (followBoardProfile(session, app, null)) return;
-    const plans = allCells(app).map(toPlanCell);
-    if (planCellColors(plans, session.loadGroups(), enteredIndices(plans)).length > 0) session.showModeOnPage({ on: false });
-  }
-  function colorAfterRestart(session, app) {
-    const { mode } = session;
-    if (mode.on) recordingModeStep(session, app, { on: false }, mode, () => colorEnteredCells(session, app));
-  }
-  function followStrippedGivens(session, app, before) {
-    const { loadGroups, loadState, restoredOn, restoredAt, modeHistory, showModeOnPage } = session;
-    const { mode } = session;
-    const after = allCells(app).map(toPlanCell);
-    const groups = loadGroups();
-    const restored = restoredColoring(before, after, groups);
-    restored.forEach(({ index, keys }) => restoredOn.set(index, /* @__PURE__ */ new Set([...restoredAt(index), ...keys])));
-    if (restored.length > 0 || !mode.on || !strippedGivens(before, after, groups)) return;
-    const inForce = cellProfile(loadState());
-    modeHistory.tookBack(app.puzzle.undoStack.length + 1, { on: false }, mode, { from: inForce, to: inForce });
-    showModeOnPage({ on: false });
-  }
-  function createOpening(session, app) {
-    const { opening } = session;
-    let held = null;
-    const putBack = () => {
-      if (!held) return;
-      const { puzzle } = app;
-      const { undo, replay } = held;
-      held = null;
-      puzzle.replayStack.splice(0, Infinity, ...replayFromOpening(replay, puzzle.replayStack, puzzle.undoStack));
-      puzzle.undoStack.unshift(...undo);
-      puzzle.stateStack.length = 0;
-    };
-    opening.run(() => {
-      const { puzzle } = app;
-      opening.wrap(puzzle, "logReplayAct", function(stock, act, elapsed) {
-        if (!isNoMove(String(act))) putBack();
-        return stock(act, elapsed);
-      });
-      opening.wrap(puzzle, "replayPlay", function(stock, ...args) {
-        putBack();
-        return stock(...args);
-      });
-      puzzle.on("loaded", opening.bind(() => {
-        if (!held) return;
-        held = null;
-        puzzle.stateStack.length = 0;
-      }));
-    });
-    return function colorOpening() {
-      session.openPuzzle();
-      if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app);
-      const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
-      savesHeld.add(app);
-      try {
-        colorOpenedBoard(session, app);
-      } finally {
-        savesHeld.delete(app);
-      }
-      if (!unplayed) return;
-      opening.run(() => {
-        const { puzzle } = app;
-        held = { undo: [...held?.undo ?? [], ...puzzle.undoStack.splice(0)], replay: [...held?.replay ?? [], ...puzzle.replayStack.splice(0)] };
-        puzzle.stateStack.splice(0, Infinity, puzzle.createState());
-      });
-    };
-  }
-  function colorLoadedBoard(session, app) {
-    const { coloring } = session;
-    const { mode } = session;
-    if (!mode.on) return null;
-    return coloring.run(() => {
-      const { undoStack, replayStack } = app.puzzle;
-      const undoEnd = undoStack.pop();
-      const replayEnd = replayStack.pop();
-      app.puzzle.inGroup = true;
-      try {
-        colorEnteredCells(session, app);
-      } finally {
-        app.puzzle.inGroup = false;
-        undoStack.push(undoEnd);
-        if (replayEnd !== void 0) replayStack.push(replayEnd);
-      }
-      return replayStack.length;
-    }, () => null);
-  }
-  function mayChange(action, cell) {
-    if (action.type === "value") return cell.propVisible("normal");
-    if (action.type === "candidates") return cell.propVisible("centre");
-    const plan = toPlanCell(cell);
-    return plan.value !== "" || plan.centre.length > 0;
-  }
-  function installCellColoring(session, app) {
-    const colorOpening = createOpening(session, app);
-    const { coloring, modeHistory, loadGroups } = session;
-    coloring.run(() => {
-      const restartUndo = trackRestartUndo(app, coloring.bind);
-      coloring.wrap(app, "check", (stock, opts) => checksHeld.has(app) && opts?.checkConflicts && !app.puzzle.isCompleted() ? void 0 : stock(opts));
-      let cutReplayAtSave = null;
-      coloring.wrap(app.puzzle, "saveProgress", function(stock, force) {
-        if (savesHeld.has(app)) return void 0;
-        if (force && cutReplayAtSave !== null) {
-          const putBack = this.replayStack.splice(cutReplayAtSave);
-          this.replayStack.push(...outsideGroups(putBack));
-          cutReplayAtSave = null;
-        }
-        return stock(force);
-      });
-      let restartBoardDue = false;
-      app.puzzle.on("loaded", coloring.bind(() => {
-        restartBoardDue = false;
-      }));
-      app.puzzle.on("progressloaded", coloring.bind(() => {
-        if (!restartBoardDue) return colorOpening();
-        restartBoardDue = false;
-        cutReplayAtSave = colorLoadedBoard(session, app);
-        setTimeout(() => {
-          cutReplayAtSave = null;
-        });
-      }));
-      const coloredEntry = (stock, action) => {
-        if (!session.mode.on || !isEntryAction(action)) return stock(action);
-        const touched = [...app.puzzle.selectedCells];
-        if (!touched.some((cell) => mayChange(action, cell))) return stock(action);
-        const all = allCells(app);
-        const indices = touched.map((cell) => all.indexOf(cell));
-        const before = touched.map((cell) => entrySignature(toPlanCell(cell)));
-        const foggedBefore = all.map(isFogged);
-        const enter = () => {
-          const result = stock(action);
-          const entryChanged = changedIndices(before, touched.map((cell) => entrySignature(toPlanCell(cell)))).map((i) => indices[i]);
-          const fogChanged = changedIndices(foggedBefore, allCells(app).map(isFogged));
-          const changed = [.../* @__PURE__ */ new Set([...entryChanged, ...fogChanged])];
-          recolor(session, app, (plans) => planCellColors(plans, loadGroups(), changed));
-          return result;
-        };
-        return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter);
-      };
-      coloring.wrap(app, "act", function(stock, action) {
-        if (action?.type === "undo" || action?.type === "redo") {
-          const loadsBeforeRestart = action.type === "undo" && restartUndo.loadsBoard();
-          if (loadsBeforeRestart) {
-            restartBoardDue = true;
-            coloring.run(() => {
-              app.puzzle.undoStack.length = 0;
-            });
-          }
-          const before = !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
-          const undone = stock(action);
-          if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
-          const known = loadsBeforeRestart || followUndo(session, app, action.type);
-          if (before && action.type === "undo") followStrippedGivens(session, app, before);
-          if (!known) followBoardProfile(session, app, action.type === "redo" ? before : null);
-          return undone;
-        }
-        const hadRedo = app.puzzle.redoStack.length > 0;
-        const result = coloredEntry(stock, action);
-        if (hadRedo && app.puzzle.redoStack.length === 0) modeHistory.forgetRedo();
-        return result;
-      });
-      app.on("restarted", coloring.bind(() => {
-        modeHistory.restart(restartUndo.sameBoard());
-        colorAfterRestart(session, app);
-      }));
-      if (allCells(app).length > 0) colorOpening();
-    });
-  }
-
-  // lib/oklab.js
-  var LIGHTNESS_FACTOR = 0.75;
-  var GAMUT_EDGE = 1e-6;
-  var toLinear = (c) => {
-    const x = c / 255;
-    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-  };
-  var fromLinear = (x) => 255 * (x <= 31308e-7 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
-  function toOklab([r, g, b]) {
-    const [lr, lg, lb] = [r, g, b].map(toLinear);
-    const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
-    const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
-    const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-    ];
-  }
-  function fromOklabLinear([L, a, b]) {
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-    return [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
-    ];
-  }
-  var inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE);
-  function atLightness([, a, b], target) {
-    let low = 1;
-    if (!inGamut(fromOklabLinear([target, a, b]))) {
-      low = 0;
-      let high = 1;
-      for (let i = 0; i < 30; i++) {
-        const mid = (low + high) / 2;
-        if (inGamut(fromOklabLinear([target, a * mid, b * mid]))) low = mid;
-        else high = mid;
-      }
-    }
-    const out = fromOklabLinear([target, a * low, b * low]);
-    return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))));
-  }
-  function darkenColor(rgb) {
-    const lab = toOklab(rgb.map(clamp255));
-    return atLightness(lab, lab[0] * LIGHTNESS_FACTOR);
-  }
-  var SHADE_STEPS = 30;
-  function shadeToContrast(rgb, ground, minContrast, preferDarker) {
-    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= minContrast;
-    if (contrastRatio(rgb, ground) >= minContrast) return toHex(rgb);
-    const lab = toOklab(rgb);
-    const lighterFirst = !preferDarker && contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground);
-    for (const end of lighterFirst ? [1, 0] : [0, 1]) {
-      const shade = (share) => atLightness(lab, lab[0] + (end - lab[0]) * share);
-      if (!reads(shade(1))) continue;
-      let [short, enough] = [0, 1];
-      for (let i = 0; i < SHADE_STEPS; i++) {
-        const middle = (short + enough) / 2;
-        if (reads(shade(middle))) enough = middle;
-        else short = middle;
-      }
-      return shade(enough);
-    }
-    throw new RangeError(`oklab: no shade of ${toHex(rgb)} reads on rgb(${ground.join(", ")})`);
-  }
-
-  // src/auto-color-cells/identity.js
-  var SCRIPT_ID2 = "color-by-digit";
-  var SCRIPT_NAME2 = "Auto Color Cells";
 
   // src/auto-color-cells/saved-settings.js
   var MODE_KEY = "ColorByDigit_ticks";
   var MODE_WORD_KEY = "ColorByDigit_mode";
   var AUTO_KEY = "ColorByDigit_auto";
+  var LAYER_SINCE_KEY = "ColorByDigit_layerSince";
   var DEFAULT_MODE = { on: false };
   var MODE_FROM_WORD = { cell: { on: true }, both: { on: true }, digit: { on: false }, off: { on: false } };
   var MODE_NAMES = { on: "On", off: "Off" };
@@ -3937,6 +3625,7 @@ ${stack}`;
     return store2.getData(MODE_WORD_KEY) != null || store2.getData(AUTO_KEY) != null;
   }
   var hasSavedProfilesOrGroups = (store2) => store2.getData(PROFILES_KEY) != null || store2.getData(LEGACY_GROUPS_KEY) != null;
+  var hasRunBefore = (store2) => hasSavedProfilesOrGroups(store2) || [MODE_KEY, MODE_WORD_KEY, AUTO_KEY, ...PRELOAD_ROWS.map(({ key }) => key)].some((key) => store2.getData(key) != null);
   var storedMode = (store2) => startingMode(store2.getData(MODE_KEY), store2.getData(MODE_WORD_KEY), store2.getData(AUTO_KEY), { hasProfilesOrGroups: hasSavedProfilesOrGroups(store2) });
   var withLegacyMode = (store2) => (
     /** @type {Store} */
@@ -4362,9 +4051,8 @@ ${stack}`;
     const state = loadState();
     fadeMenu(pickedRow);
     if (index === state.active) return;
-    const next = setActive(state, index);
-    saveState(next);
-    recolorProfileChange(session, app, activeGroups(state), activeGroups(next), { from: cellProfile(state), to: cellProfile(next) });
+    saveState(setActive(state, index));
+    paintBoard(session, app);
     redraw(session);
   }
   function listenForButton(session, app, openEditor) {
@@ -4558,16 +4246,16 @@ ${stack}`;
     return y > rect.bottom - EDGE_SCROLL_ZONE_PX ? EDGE_SCROLL_PX : 0;
   };
   var FOCUSABLE_SLOT = "button";
-  function saveDialog(session, app, oldState, draft) {
+  function saveDialog(session, app, draft) {
     const { saveState } = session;
     saveState(draft);
-    const oldGroups = activeGroups(oldState);
-    const groups = activeGroups(draft);
-    const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) };
-    recolorProfileChange(session, app, oldGroups, groups, profiles);
+    paintBoard(session, app);
     redraw(session);
   }
-  var snapshotSave = (session) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS2)], () => () => redraw(session));
+  var snapshotSave = (session, app) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS2)], () => () => {
+    paintBoard(session, app);
+    redraw(session);
+  });
   function openDialog(session, app) {
     const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session;
     let savedState = loadState();
@@ -4585,10 +4273,10 @@ ${stack}`;
       styleId: DIALOG_STYLE_ID2,
       css: STYLE_CSS,
       changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
-      snapshot: () => snapshotSave(session),
+      snapshot: () => snapshotSave(session, app),
       feature: editor,
       // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
-      save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
+      save: () => saveDialog(session, app, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
         copied: () => storage.runInDialog(() => copiedSettings2(savedData)),
@@ -4596,7 +4284,7 @@ ${stack}`;
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values);
           if (PROFILES_KEY in values) {
-            saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick));
+            saveDialog(session, app, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick));
             savedState = loadState();
             openedPick = stateFromStored(savedData).active;
             edit({ type: "paste", state: savedState });
@@ -4864,11 +4552,10 @@ ${stack}`;
 
   // src/auto-color-cells/session.js
   function createSession(guard, { version }) {
-    const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading: loading2 } = guard.features;
+    const { saved: storage, cells: coloring, oldColors, button: modeButton, editor, palette: paletteStep, loading: loading2 } = guard.features;
     const savedData = guard.storeFor(storage);
     const dialogs = guard.dialogsFor(editor);
     const modeListeners = [];
-    const restoredOn = /* @__PURE__ */ new Map();
     let pageProfile = null;
     const holdActive = (state) => {
       pageProfile = state.profiles[state.active];
@@ -4878,7 +4565,7 @@ ${stack}`;
       scriptVersion: version,
       storage,
       coloring,
-      opening,
+      oldColors,
       modeButton,
       editor,
       paletteStep,
@@ -4886,10 +4573,6 @@ ${stack}`;
       savedData,
       dialogs,
       mode: { ...DEFAULT_MODE },
-      modeHistory: createModeHistory(),
-      restoredOn,
-      /** @param {number} index */
-      restoredAt: (index) => [...restoredOn.get(index) ?? []],
       /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
       onModeShown: (listener) => {
         modeListeners.push(listener);
@@ -4910,18 +4593,22 @@ ${stack}`;
         const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name);
         return index < 0 ? state : setActive(state, index);
       },
-      // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick as a puzzle opens, or the one the board is colored with.
-      /** @param {number} [index] */
-      holdProfile(index) {
-        const state = stateFromStored(savedData);
-        holdActive(setActive(state, index ?? state.active));
+      holdProfile() {
+        holdActive(stateFromStored(savedData));
       },
-      // A puzzle opens with the saved pick and mode, whatever an Undo moved this page to in the puzzle before it, and with none of that one's steps.
+      // A puzzle opens with the saved pick and mode, which another tab may have changed since the puzzle before it.
       openPuzzle() {
-        restoredOn.clear();
-        made.modeHistory.forget();
         made.holdProfile();
         made.showModeOnPage(storedMode(savedData));
+      },
+      // An install no earlier version ran on has no colors of the script's in any progress, so it records the start of time. Called before anything else is saved.
+      recordLayerOnce() {
+        if (savedData.getData(LAYER_SINCE_KEY) == null) savedData.setData(LAYER_SINCE_KEY, hasRunBefore(savedData) ? Date.now() : 0);
+      },
+      // When the first version with the layer first ran here, or null when that is not saved.
+      layerSince() {
+        const since = savedData.getData(LAYER_SINCE_KEY);
+        return Number.isFinite(since) ? since : null;
       },
       addPreloadsOnce() {
         for (const { key, names } of ADDED_PRELOADS) {
@@ -4953,40 +4640,30 @@ ${stack}`;
   // src/auto-color-cells/auto-color-cells.js
   var VERSION2 = "0.30.74";
   var FEATURES2 = {
-    // Without these nothing is kept: the script starts from its preloads, mode steps last until the next puzzle opens, and the editor is off.
+    // Without these nothing is kept: the script starts from its preloads, a press of the button lasts until the next puzzle opens, and the editor is off.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
     cells: {
       label: "cell coloring",
       needs: {
         "Framework.getApp": "function",
-        "app.act": "function",
-        "app.check": "function",
-        "app.select": "function",
-        "app.deselect": "function",
-        "app.on": "function",
+        "app.svgRenderer.renderCellWedge": "function",
         "app.puzzle.cells": "array",
-        "app.puzzle.selectedCells": "array",
-        "app.puzzle.undoStack": "array",
-        "app.puzzle.redoStack": "array",
-        "app.puzzle.replayStack": "array",
-        "app.puzzle.on": "function",
-        "app.puzzle.saveProgress": "function",
-        "app.puzzle.isCompleted": "function"
-      }
+        "app.puzzle.on": "function"
+      },
+      onSkip: removeLayer
     },
-    // Without these an unplayed puzzle's coloring is an undo step at once, saved with the progress.
-    opening: {
-      label: "opening coloring outside undo",
+    // Without these the colors an earlier version put on the cells stay in a puzzle's saved progress, as the player's.
+    oldColors: {
+      label: "old colors in saved puzzles",
       needs: {
         "Framework.getApp": "function",
-        "app.puzzle.undoStack": "array",
+        "app.act": "function",
+        "app.select": "function",
+        "app.deselect": "function",
+        "app.puzzle.cells": "array",
+        "app.puzzle.selectedCells": "array",
         "app.puzzle.redoStack": "array",
-        "app.puzzle.replayStack": "array",
-        "app.puzzle.stateStack": "array",
-        "app.puzzle.createState": "function",
-        "app.puzzle.logReplayAct": "function",
-        "app.puzzle.replayPlay": "function",
-        "app.puzzle.on": "function"
+        "app.puzzle.saveProgress": "function"
       }
     },
     button: {
@@ -5023,6 +4700,7 @@ ${stack}`;
       setTimeout(() => editor.run(() => openDialog(pageSession, app)), 0);
     });
     addSettingsEntry(dialogs, editor, { name: "colorbydigit", content: SCRIPT_NAME2, open: () => openDialog(pageSession, app) });
+    pageSession.recordLayerOnce();
     pageSession.mode = storedMode(savedData);
     if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode);
     pageSession.addPreloadsOnce();
@@ -7128,27 +6806,6 @@ ${stack}`;
     return { start, optionsChanged: refresh, remove };
   }
 
-  // lib/element.js
-  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-  var SVG_TAGS = /* @__PURE__ */ new Set(["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "tspan", "use", "clipPath", "mask", "pattern", "linearGradient", "radialGradient", "stop", "filter", "marker", "symbol", "image"]);
-  var isSvg = (tag) => SVG_TAGS.has(tag) || /^fe[A-Z]/.test(tag) || tag.startsWith("svg:");
-  var ATTRIBUTE_NAME = /^(data-|aria-)|^role$/;
-  function element(tag, properties = {}, ...children) {
-    const svg = isSvg(tag);
-    const made = (
-      /** @type {any} */
-      svg ? document.createElementNS(SVG_NAMESPACE, tag.replace(/^svg:/, "")) : document.createElement(tag)
-    );
-    for (const [name, value] of Object.entries(properties)) {
-      if (value === void 0) continue;
-      if (name === "style" && typeof value === "object") Object.assign(made.style, value);
-      else if (svg && name !== "textContent" || ATTRIBUTE_NAME.test(name)) made.setAttribute(name === "className" ? "class" : name, String(value));
-      else made[name] = value;
-    }
-    made.append(...children);
-    return made;
-  }
-
   // lib/one-layer.js
   function keepInOneLayer(group, { x, y, width, height }, reach = 0) {
     let rect = group.firstElementChild;
@@ -7226,7 +6883,7 @@ ${stack}`;
   function createMarkTiles(guard, source) {
     const { markTiles: feature } = guard.features;
     let active = false;
-    let layer = null;
+    let layer2 = null;
     let groups = [];
     let copies = /* @__PURE__ */ new Map();
     let tiles = /* @__PURE__ */ new Map();
@@ -7314,7 +6971,7 @@ ${stack}`;
       const box = svg.getBoundingClientRect();
       const base = (
         /** @type {HTMLElement} */
-        layer.getBoundingClientRect()
+        layer2.getBoundingClientRect()
       );
       const view = svg.viewBox.baseVal;
       const width = Number.parseFloat(window.getComputedStyle(svg).width);
@@ -7363,7 +7020,7 @@ ${stack}`;
       setHaloOpacity(tile);
       tiles.set(key, tile);
       placeTile(key, tile);
-      layer.append(tile);
+      layer2.append(tile);
       return tile;
     }
     const groupIn = (tile, mark) => (
@@ -7453,9 +7110,9 @@ ${stack}`;
         return;
       }
       writeStyle(STYLE_ID4, TILES_CSS);
-      layer = document.createElement("div");
-      layer.id = TILES_ID;
-      source.board().after(layer);
+      layer2 = document.createElement("div");
+      layer2.id = TILES_ID;
+      source.board().after(layer2);
       active = true;
       placeLayer();
       haloKey = "";
@@ -7470,8 +7127,8 @@ ${stack}`;
       watchers = [];
       for (const mark of copies.keys()) mark.removeAttribute(TILED_ATTR);
       for (const group of groups) for (const mark of group.querySelectorAll(`[${TILED_ATTR}]`)) mark.removeAttribute(TILED_ATTR);
-      layer?.remove();
-      layer = null;
+      layer2?.remove();
+      layer2 = null;
       copies = /* @__PURE__ */ new Map();
       tiles = /* @__PURE__ */ new Map();
       styles = /* @__PURE__ */ new Map();
@@ -7485,7 +7142,7 @@ ${stack}`;
       feature.run(() => {
         const board = source.board();
         const current = MARK_GROUPS.map((id) => board.querySelector(`#${id}`));
-        if (active && (!wanted() || current.some((group, i) => group !== groups[i]) || layer?.previousElementSibling !== board)) deactivate();
+        if (active && (!wanted() || current.some((group, i) => group !== groups[i]) || layer2?.previousElementSibling !== board)) deactivate();
         if (!active && wanted()) activate();
         else if (active && restyleHalo()) copyMarks([...copies.keys()].filter((mark) => mark.isConnected));
       });
@@ -9199,15 +8856,15 @@ ${stack}`;
     tool.actSend();
   }
   function layerIn(id, beside) {
-    let layer = document.getElementById(id);
+    let layer2 = document.getElementById(id);
     const penLayer = document.querySelector(PEN_LAYER);
-    if (!layer && penLayer) {
-      layer = document.createElementNS(SVG_NAMESPACE2, "g");
-      layer.id = id;
-      if (beside) penLayer.after(layer);
-      else penLayer.appendChild(layer);
+    if (!layer2 && penLayer) {
+      layer2 = document.createElementNS(SVG_NAMESPACE2, "g");
+      layer2.id = id;
+      if (beside) penLayer.after(layer2);
+      else penLayer.appendChild(layer2);
     }
-    return layer;
+    return layer2;
   }
   async function whenReady(check, { timeoutMs, what, pollMs = 100 }) {
     const deadline = Date.now() + timeoutMs;
@@ -9764,9 +9421,9 @@ ${stack}`;
     const { steps } = runtime;
     steps.dragHint.wrap(tool, "drawLineHint", function(stock, ...args) {
       stock(...args);
-      const layer = hintLayer();
-      if (layer && this.linePart && this.linePart.parentNode !== layer) layer.appendChild(this.linePart);
-      drawHintArrows(runtime, this, layer, args[0]);
+      const layer2 = hintLayer();
+      if (layer2 && this.linePart && this.linePart.parentNode !== layer2) layer2.appendChild(this.linePart);
+      drawHintArrows(runtime, this, layer2, args[0]);
     });
     PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, () => steps.dragHint.run(removeHintArrows), true));
   }
@@ -9778,13 +9435,13 @@ ${stack}`;
   function hintArrowsPath(path, spacing) {
     return path.slice(1).map((to, i) => arrowRun([path[i].c * CELL_UNITS, path[i].r * CELL_UNITS], [to.c * CELL_UNITS, to.r * CELL_UNITS], HINT_WIDTH, spacing)).join("");
   }
-  function drawHintArrows(runtime, tool, layer, path) {
+  function drawHintArrows(runtime, tool, layer2, path) {
     const pen = selectedPen();
-    if (!layer || !tool.linePart || tool.eraseMode || arrowLineWayOf(pen) === null || !Array.isArray(path) || path.length < 2) return removeHintArrows();
+    if (!layer2 || !tool.linePart || tool.eraseMode || arrowLineWayOf(pen) === null || !Array.isArray(path) || path.length < 2) return removeHintArrows();
     if (hintArrows === null) {
       hintArrows = document.createElementNS(SVG_NAMESPACE2, "path");
       hintArrows.setAttribute("class", `${HINT_ARROWS_CLASS} pencolor-${pen}`);
-      layer.appendChild(hintArrows);
+      layer2.appendChild(hintArrows);
     }
     hintArrows.setAttribute("d", hintArrowsPath(path, runtime.inForce.arrowSpacing));
   }
@@ -10095,10 +9752,10 @@ ${stack}`;
 
   // src/pen-tool-extras/marks.js
   function keepMarksAbove(part, isMark) {
-    const layer = marksLayer();
-    if (!layer) return;
-    if (isMark && part && part.parentNode !== layer) layer.appendChild(part);
-    if (layer.parentNode.lastChild !== layer) layer.parentNode.appendChild(layer);
+    const layer2 = marksLayer();
+    if (!layer2) return;
+    if (isMark && part && part.parentNode !== layer2) layer2.appendChild(part);
+    if (layer2.parentNode.lastChild !== layer2) layer2.parentNode.appendChild(layer2);
   }
   function wrapRenderPenMarks(runtime, renderer) {
     const { steps } = runtime;
@@ -10704,26 +10361,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var CHANGES_PREFIX = KEY_PREFIX2 + "changes_";
 
   // src/puzzle-history/copies.js
-  var PROGRESS_PREFIX = "progress_";
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
   var SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`;
   var NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`;
   var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key);
   var isProgress = (key) => key.startsWith(PROGRESS_PREFIX);
-  function readProgress(text) {
-    try {
-      const progress = JSON.parse(text);
-      if (isPlainObject(progress)) return progress;
-      console.warn("puzzle-history: a saved progress is not an object:", text);
-    } catch (error) {
-      console.warn("puzzle-history: a saved progress is not JSON:", error);
-    }
-    return null;
-  }
-  function savedTime(text) {
-    const time = readProgress(text)?.time;
-    return Number.isFinite(time) ? time : null;
-  }
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
@@ -10817,7 +10459,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return prefix === void 0 ? null : PROGRESS_PREFIX + key.slice(prefix.length);
   }
   var shortidOf = (text) => readProgress(text)?.shortid;
-  var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
   // src/puzzle-history/puzzle-list.js
@@ -12298,7 +11939,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SCRIPT_NAME8 = "Text Anywhere";
   var TOOL_NAME = "textanywhere";
   var CLASS_PREFIX7 = "text-anywhere-";
-  var LAYER_ID = `${CLASS_PREFIX7}layer`;
+  var LAYER_ID2 = `${CLASS_PREFIX7}layer`;
   var DIALOG_BLUR_PX = 8;
   var MIN_WIDTH = 1;
   var MAX_WIDTH = 16;
@@ -12951,13 +12592,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return document.elementsFromPoint(event.clientX, event.clientY).some((element2) => box.contains(element2) && !isLayoutOnly(element2));
   };
   function notesLayer() {
-    let layer = document.getElementById(LAYER_ID);
-    if (!layer) {
-      layer = document.createElement("div");
-      layer.id = LAYER_ID;
-      document.body.appendChild(layer);
+    let layer2 = document.getElementById(LAYER_ID2);
+    if (!layer2) {
+      layer2 = document.createElement("div");
+      layer2.id = LAYER_ID2;
+      document.body.appendChild(layer2);
     }
-    return layer;
+    return layer2;
   }
   var eventPoint = (event) => [event.clientX, event.clientY];
   var boardSize = () => Math.max(Framework.app.puzzle.rows, Framework.app.puzzle.cols);
@@ -13007,7 +12648,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function markScrolling(element2) {
     element2.classList.toggle(SCROLLS_CLASS, scrollRoom(element2) > 1);
   }
-  var noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS2}`) : null;
+  var noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID2} .${TEXT_CLASS2}`) : null;
   var dialogIsOpen = () => document.querySelector(".dialog") !== null;
 
   // src/text-anywhere/styles.js
@@ -13044,15 +12685,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `${HIDE_ALL} { flex: none; display: flex; align-items: center; justify-content: center; width: ${HIDE_BUTTON_REM}rem; height: ${HIDE_BUTTON_REM}rem; min-height: 0; margin: 0; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
     `${HIDE_ALL} svg { width: ${HIDE_ICON_REM}rem; height: ${HIDE_ICON_REM}rem; }`,
     // Hidden notes keep their layout, so they measure and come back in place; a hidden element takes no pointer, so none can be hit.
-    `#${LAYER_ID}.${HIDDEN_CLASS} { visibility: hidden; }`,
+    `#${LAYER_ID2}.${HIDDEN_CLASS} { visibility: hidden; }`,
     `.${BACKGROUND_CLASS}[aria-pressed="mixed"] { outline: 2px dashed ${SUDOKUPAD_PURPLE}; }`,
     ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
     pickerCss(CLASS_PREFIX7, TOOL_NAME),
-    `#${LAYER_ID} { position: fixed; inset: 0; z-index: ${LAYER_Z}; pointer-events: none; overflow: hidden; }`,
+    `#${LAYER_ID2} { position: fixed; inset: 0; z-index: ${LAYER_Z}; pointer-events: none; overflow: hidden; }`,
     // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), to hide the grid while paused. The notes would give the solve
     // away, so they blur with it and take no pointer.
-    `body.overlay-visible #${LAYER_ID} { filter: blur(${DIALOG_BLUR_PX}px); }`,
-    `body.overlay-visible #${LAYER_ID} * { pointer-events: none !important; }`,
+    `body.overlay-visible #${LAYER_ID2} { filter: blur(${DIALOG_BLUR_PX}px); }`,
+    `body.overlay-visible #${LAYER_ID2} * { pointer-events: none !important; }`,
     // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
     // SudokuPad sizes every box border-box; a note's sizes are its text's, as its hit box is, with the padding around them.
     `.${TEXT_CLASS2} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
@@ -13311,12 +12952,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return target === "open" ? [state.textBox.note] : target === "selected" ? parts.noteList.selectedNotes() : null;
     }
     const pickColor = (next) => applyLook((note) => ({ ...note, color: next }), () => setColor(next));
-    function showColors() {
+    function showColors2() {
       writeStyle(COLORS_STYLE_ID, state.colorSet ? colorSetCss(state.colorSet.colors, colorVar) : "");
     }
     function adoptColors2(next) {
       state.colorSet = next;
-      showColors();
+      showColors2();
       refreshPickers(CLASS_PREFIX7, (n) => state.colorSet.colors[n]);
     }
     function saveColors2(next, picked = PEN_COLOR_NUMBERS) {
@@ -13396,7 +13037,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       applyLook(stepped, () => setNextLook(SLIDER_LOOKS[SIZE_SLIDER], next), true);
       parts.panel.showPanelValues();
     }
-    return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors: saveColors2, saveFirstColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
+    return { showBoxes, showColors: showColors2, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors: saveColors2, saveFirstColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
   }
 
   // src/text-anywhere/dialog.js
@@ -13772,10 +13413,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
       for (let box = svg; box && box !== document.body; box = box.parentElement) mutations.observe(box, { attributes: true, attributeFilter: ["style", "class", "viewBox", "width", "height", "transform"] });
       window.addEventListener("scroll", placeSoon, { passive: true });
     }
-    function noteGroups(layer) {
-      if (groups?.board.parentNode !== layer) {
+    function noteGroups(layer2) {
+      if (groups?.board.parentNode !== layer2) {
         const [board, screen] = [BOARD_NOTES_CLASS, SCREEN_NOTES_CLASS].map((name) => Object.assign(document.createElement("div"), { className: name }));
-        layer.prepend(board, screen);
+        layer2.prepend(board, screen);
         groups = { board, screen, css: "" };
       }
       return groups;
@@ -13829,7 +13470,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return stale;
     }
     function renderNotes() {
-      const layer = notesLayer();
+      const layer2 = notesLayer();
       const svg = boardSvg2();
       watchBoard(svg);
       const map = boardMap();
@@ -13837,8 +13478,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       lastLayout = layoutKey(map);
       state.shadedFor = parts.noteView.shadeKey();
       const font = noteFontFamily(state.look.noteFont, window.getComputedStyle(svg).fontFamily);
-      if (font !== layerFont) layer.style.fontFamily = layerFont = font;
-      noteGroups(layer);
+      if (font !== layerFont) layer2.style.fontFamily = layerFont = font;
+      noteGroups(layer2);
       placeBoardGroup(map);
       const claimed = /* @__PURE__ */ new Set();
       const notes = state.puzzleNotes.flatMap((note, index) => {
@@ -13885,13 +13526,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function showSelection(map, offset = [0, 0]) {
       if (!map) return;
       const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, state.look.outline) }));
-      const layer = notesLayer();
-      const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)];
+      const layer2 = notesLayer();
+      const shown = [...layer2.querySelectorAll(`.${SELECTION_CLASS}`)];
       for (const element2 of shown.slice(outlines.length)) element2.remove();
       outlines.forEach(({ box, color: outline }, i) => {
         const element2 = (
           /** @type {HTMLElement} */
-          shown[i] ?? layer.appendChild(Object.assign(document.createElement("div"), { className: SELECTION_CLASS }))
+          shown[i] ?? layer2.appendChild(Object.assign(document.createElement("div"), { className: SELECTION_CLASS }))
         );
         element2.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(outline));
         element2.style.outlineColor = outline ?? "";
@@ -13940,11 +13581,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const indexOfNote = (element2) => element2 ? state.puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element2) : -1;
     const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX);
     function showHover() {
-      const layer = notesLayer();
+      const layer2 = notesLayer();
       const { lastMove } = state;
-      const beside = lastMove && layer.classList.contains(ACTIVE_CLASS) && !pressOf(state) ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
+      const beside = lastMove && layer2.classList.contains(ACTIVE_CLASS) && !pressOf(state) ? noteAt(eventPoint(lastMove), HIT_MARGIN_PX) : null;
       const near = beside && !overControl(lastMove) ? beside : null;
-      for (const element2 of layer.querySelectorAll(`.${HOVERED_CLASS}`)) if (element2 !== near) element2.classList.remove(HOVERED_CLASS);
+      for (const element2 of layer2.querySelectorAll(`.${HOVERED_CLASS}`)) if (element2 !== near) element2.classList.remove(HOVERED_CLASS);
       near?.classList.add(HOVERED_CLASS);
     }
     const WHEEL_UNITS = { [window.WheelEvent.DOM_DELTA_LINE]: (element2) => parseFloat(window.getComputedStyle(element2).fontSize) * LINE_HEIGHT, [window.WheelEvent.DOM_DELTA_PAGE]: (element2) => element2.clientHeight };
@@ -15137,14 +14778,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return { offset: offset.map((v, axis) => v + crisp[axis]), guides: snaps.map((snap, axis) => snap ? snap.guide + crisp[axis] : null) };
     }
     function showGuides(guides) {
-      const layer = notesLayer();
+      const layer2 = notesLayer();
       ["x", "y"].forEach((axis, i) => {
         let line = (
           /** @type {HTMLElement | null} */
-          layer.querySelector(`.${GUIDE_CLASS}[data-axis="${axis}"]`)
+          layer2.querySelector(`.${GUIDE_CLASS}[data-axis="${axis}"]`)
         );
         if (guides?.[i] == null) return line?.remove();
-        line ??= layer.appendChild(Object.assign(document.createElement("div"), { className: GUIDE_CLASS }));
+        line ??= layer2.appendChild(Object.assign(document.createElement("div"), { className: GUIDE_CLASS }));
         line.dataset.axis = axis;
         const at = `${roundToTenth(guides[i] - GUIDE_PX / 2)}px`;
         const thick = `${GUIDE_PX}px`;
@@ -15615,14 +15256,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
       label: "notes on the board",
       needs: BOARD,
       onSkip() {
-        document.getElementById(LAYER_ID)?.remove();
+        document.getElementById(LAYER_ID2)?.remove();
       }
     },
     tool: {
       label: "Text Anywhere tool",
       needs: { ...BOARD, "Framework.addTool": "function", "Framework.showDialog": "function", "app.getToolNames": "function", "Framework.app.grid.rows": "integer", "Framework.app.grid.cols": "integer" },
       onSkip() {
-        document.getElementById(LAYER_ID)?.classList.remove(ACTIVE_CLASS);
+        document.getElementById(LAYER_ID2)?.classList.remove(ACTIVE_CLASS);
         document.getElementById(PANEL_STYLE_ID)?.remove();
       }
     },
@@ -16148,8 +15789,8 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (!givens) throw new Error("#cell-givens is missing from the board");
     const marks = board.querySelector("#cell-pencilmarks");
     if (!marks) throw new Error("#cell-pencilmarks is missing from the board");
-    let layer = document.getElementById(HALO_LAYER_ID);
-    const rebuilt = !layer || layer.nextElementSibling !== marks;
+    let layer2 = document.getElementById(HALO_LAYER_ID);
+    const rebuilt = !layer2 || layer2.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
     for (const [id, only] of plan) if (!only) madeWith.delete(id);
     const reading = createReading();
@@ -16177,21 +15818,21 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     }
     if (reading.restyled) return drawHaloCopies(wholeBoard());
     if (rebuilt) {
-      layer?.remove();
+      layer2?.remove();
       haloCopies.clear();
-      layer = document.createElementNS(SVG_NS3, "g");
-      layer.id = HALO_LAYER_ID;
-      layer.setAttribute("pointer-events", "none");
-      marks.before(layer);
+      layer2 = document.createElementNS(SVG_NS3, "g");
+      layer2.id = HALO_LAYER_ID;
+      layer2.setAttribute("pointer-events", "none");
+      marks.before(layer2);
     }
     const halo = childGroup(
       /** @type {Element} */
-      layer,
+      layer2,
       HALO_CLASS2
     );
     const top = childGroup(
       /** @type {Element} */
-      layer,
+      layer2,
       HALO_TOP_CLASS
     );
     const made = [];

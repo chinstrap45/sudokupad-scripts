@@ -200,6 +200,24 @@ var __exports = (() => {
     else startUnlessMegapack(id, start);
   }
 
+  // lib/saved-progress.js
+  var PROGRESS_PREFIX = "progress_";
+  var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
+  function readProgress(text) {
+    try {
+      const progress = JSON.parse(text);
+      if (isPlainObject(progress)) return progress;
+      console.warn("sudokupad-scripts: a saved progress is not an object:", text);
+    } catch (error) {
+      console.warn("sudokupad-scripts: a saved progress is not JSON:", error);
+    }
+    return null;
+  }
+  function savedTime(text) {
+    const time = readProgress(text)?.time;
+    return Number.isFinite(time) ? time : null;
+  }
+
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
@@ -1306,26 +1324,11 @@ ${stack}`;
   var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
 
   // src/puzzle-history/copies.js
-  var PROGRESS_PREFIX = "progress_";
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
   var SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`;
   var NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`;
   var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key);
   var isProgress = (key) => key.startsWith(PROGRESS_PREFIX);
-  function readProgress(text) {
-    try {
-      const progress = JSON.parse(text);
-      if (isPlainObject(progress)) return progress;
-      console.warn("puzzle-history: a saved progress is not an object:", text);
-    } catch (error) {
-      console.warn("puzzle-history: a saved progress is not JSON:", error);
-    }
-    return null;
-  }
-  function savedTime(text) {
-    const time = readProgress(text)?.time;
-    return Number.isFinite(time) ? time : null;
-  }
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
     if (typeof replay !== "string" || typeof Replay === "undefined") return null;
@@ -1419,7 +1422,6 @@ ${stack}`;
     return prefix === void 0 ? null : PROGRESS_PREFIX + key.slice(prefix.length);
   }
   var shortidOf = (text) => readProgress(text)?.shortid;
-  var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
   var puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length);
 
   // src/puzzle-history/puzzle-list.js

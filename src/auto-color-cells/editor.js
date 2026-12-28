@@ -3,7 +3,7 @@ import { trackPointer } from '../../lib/pointer-session.js'
 import { redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { saveTable, tableKeys } from '../../lib/settings-table.js'
 import { redraw } from './button.js'
-import { paint } from './cell-coloring.js'
+import { paintBoard } from './cell-coloring.js'
 import { CLASS_PREFIX, DIALOG_ID, DIALOG_STYLE_ID, RING_PX, STYLE_CSS } from './editor-css.js'
 import { asideOf, dropIndex, gridTarget, madeHere, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
 import { mergeProfiles } from './merge-profiles.js'
@@ -40,7 +40,7 @@ const FOCUSABLE_SLOT = 'button'
 function saveDialog (session, app, draft) {
   const { saveState } = session
   saveState(draft)
-  paint(session, app)
+  paintBoard(session, app)
   redraw(session)
 }
 
@@ -49,7 +49,7 @@ function saveDialog (session, app, draft) {
  * @param {Session} session
  * @param {App} app
  */
-const snapshotSave = (session, app) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => { paint(session, app); redraw(session) })
+const snapshotSave = (session, app) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => { paintBoard(session, app); redraw(session) })
 
 /**
  * @param {Session} session
