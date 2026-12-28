@@ -36,11 +36,16 @@ const CSS = `
 const windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight })
 // What UI Tweaks has put on the board that the picture shows: the two styles its options write and whether its halo layer is in the SVG. A change in it is a change to the picture.
 const styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? '').join('|')}|${document.getElementById(HALO_LAYER_ID) ? 'halo' : ''}`
+// Where the board's SVG is on the screen and the part of the board it shows.
+const boardView = () => {
+  const view = boardSvg().viewBox.baseVal
+  return { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height } }
+}
 /** @param {Element} element */
 const rectOf = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
 
 // `options` reads the saved options at each call: `minimap`, `minimapCorner` and `minimapSize`. Returns `start`, which watches the board, `optionsChanged`, to call when an
-// option changes, and `remove`, for a feature that has turned off. A change to UI Tweaks' halo or sizes is seen by the map itself (`styleKey`).
+// option changes, `panBy`, which the two-finger scroll moves the view with, and `remove`, for a feature that has turned off. A change to UI Tweaks' halo or sizes is seen by the map itself (`styleKey`).
 /**
  * @param {Guard} guard
  * @param {{ options: () => Record<string, any> }} setup
@@ -147,8 +152,7 @@ export function createMinimap (guard, { options }) {
   function moveBox () {
     // A map not yet drawn has its first picture waiting; one that is drawn and has changed size draws again at once.
     if (placeMap() && pictured) { atOnce = true; schedule() }
-    const view = boardSvg().viewBox.baseVal
-    const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: mapFrame.current(), size }
+    const geometry = { ...boardView(), frame: mapFrame.current(), size }
     held = { geometry, pan: [...largePuzzle().panPos] }
     const place = boxOf(geometry, windowArea())
     Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` })
@@ -222,6 +226,30 @@ export function createMinimap (guard, { options }) {
     return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)])
   }
 
+  // The part of the window the board has room in: the page below the top bar, without the controls column.
+  function viewRoom () {
+    const controls = document.querySelector('#controls')
+    return roomOf(windowArea(), controls ? rectOf(controls) : null)
+  }
+
+  // The two-finger scroll moves the view by (dx, dy) px of the screen, by the rule of a press on the map: the board stops at the edge of the room it has (#2215). The map need not be
+  // on: the board's own frame stands in for the map, one px of it to a px of the screen, and no map covers a spot.
+  /**
+   * @param {number} dx
+   * @param {number} dy
+   */
+  function panBy (dx, dy) {
+    const lp = largePuzzle()
+    // SudokuPad draws a zoom up to a frame or two after `zoomLevel` and `panPos` change: drawn now, so the move reads the board where they put it (#2242).
+    lp.rawUpdateTransform()
+    const { svgRect, viewBox } = boardView()
+    const geometry = { svgRect, viewBox, frame: viewBox, size: { width: svgRect.right - svgRect.left, height: svgRect.bottom - svgRect.top } }
+    const room = viewRoom()
+    const spot = [(room.left + room.right) / 2 + dx - svgRect.left, (room.top + room.bottom) / 2 + dy - svgRect.top]
+    lp.panPos = panToCentre(geometry, room, [...lp.panPos], spot[0], spot[1], { left: 0, right: 0, top: 0, bottom: 0 }, boardEdges())
+    lp.updateTransform()
+  }
+
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).
   // A cancelled drag (Escape, a lost window, a move with no button held) leaves the view where it is, where Auto Rules Resizer's and Text Anywhere's put things back: a view is no change to undo.
   /** @param {PointerEvent} event */
@@ -235,9 +263,7 @@ export function createMinimap (guard, { options }) {
     const centre = (at) => {
       const inner = root.getBoundingClientRect()
       const lp = largePuzzle()
-      const area = windowArea()
-      const controls = document.querySelector('#controls')
-      const room = roomOf(area, controls ? rectOf(controls) : null)
+      const room = viewRoom()
       lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)), edges)
       lp.updateTransform()
     }
@@ -268,5 +294,5 @@ export function createMinimap (guard, { options }) {
     root?.remove()
   }
 
-  return { start, optionsChanged: refresh, remove }
+  return { start, optionsChanged: refresh, remove, panBy }
 }

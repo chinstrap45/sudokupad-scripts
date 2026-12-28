@@ -82,7 +82,10 @@ var __exports = (() => {
     tileKey: () => tileKey,
     tileOf: () => tileOf,
     tileRect: () => tileRect,
-    turnsOnNow: () => turnsOnNow
+    turnsOnNow: () => turnsOnNow,
+    wheelPixels: () => wheelPixels,
+    zoomFactor: () => zoomFactor,
+    zoomSteps: () => zoomSteps
   });
 
   // lib/basics.js
@@ -1636,6 +1639,8 @@ ${stack}`;
   var MINIMAP_SIZE = "minimapSize";
   var MINIMAP_SIZE_RANGE = { min: 120, max: 400, step: 10 };
   var MINIMAP_SIZES = Array.from({ length: (MINIMAP_SIZE_RANGE.max - MINIMAP_SIZE_RANGE.min) / MINIMAP_SIZE_RANGE.step + 1 }, (_, i) => MINIMAP_SIZE_RANGE.min + i * MINIMAP_SIZE_RANGE.step);
+  var WHEEL_MOVES = "wheelMoves";
+  var WHEEL_MOVES_DEFAULT = false;
   var MINIMAP_DEFAULT = true;
   var MINIMAP_CORNER_DEFAULT = "bottom-left";
   var MINIMAP_SIZE_DEFAULT = 200;
@@ -1644,6 +1649,7 @@ ${stack}`;
   var sizeText = (value) => `${value} px`;
   var OPTION_ROWS = [
     { name: SPEED_FIXES, key: "LargePuzzleTools_speedFixes", fallback: SPEED_FIXES_DEFAULT, read: savedBoolean },
+    { name: WHEEL_MOVES, key: "LargePuzzleTools_wheelMoves", fallback: WHEEL_MOVES_DEFAULT, read: savedBoolean },
     { name: MINIMAP, key: "LargePuzzleTools_minimap", fallback: MINIMAP_DEFAULT, read: savedBoolean },
     { name: MINIMAP_CORNER, key: "LargePuzzleTools_minimapCorner", fallback: MINIMAP_CORNER_DEFAULT, read: savedMinimapCorner },
     { name: MINIMAP_SIZE, key: "LargePuzzleTools_minimapSize", fallback: MINIMAP_SIZE_DEFAULT, read: savedMinimapSize }
@@ -1659,8 +1665,8 @@ ${stack}`;
   var MINIMAP_ROWS = [MINIMAP_CORNER, MINIMAP_SIZE];
   var DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, hiddenRowRule(`#${DIALOG_ID}`, CLASS_PREFIX), ...rowRules(`#${DIALOG_ID}`, CLASS_PREFIX)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
-  var SWITCHES = [SPEED_FIXES, MINIMAP];
-  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows a small copy of the board. Press it to move there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  var SWITCHES = [SPEED_FIXES, WHEEL_MOVES, MINIMAP];
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX, { id: WHEEL_MOVES, label: "Two-finger scroll moves the board", hint: "When zoomed in, a touchpad scroll or a mouse wheel moves the board, and a pinch or Ctrl+wheel zooms it." }) + switchRow(CLASS_PREFIX, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows a small copy of the board. Press it to move there." }) + choiceRow(CLASS_PREFIX, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog({ guard, script, dialogs, entry, saved, store, setting, largePuzzleOn, options, applyOptions }) {
     return function openDialog() {
       const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
@@ -2044,6 +2050,10 @@ ${stack}`;
 #${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
   var windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight });
   var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
+  var boardView = () => {
+    const view = boardSvg().viewBox.baseVal;
+    return { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height } };
+  };
   var rectOf = (element) => {
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { left, top, right, bottom };
@@ -2135,8 +2145,7 @@ ${stack}`;
         atOnce = true;
         schedule();
       }
-      const view = boardSvg().viewBox.baseVal;
-      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: mapFrame.current(), size };
+      const geometry = { ...boardView(), frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
       const place = boxOf(geometry, windowArea());
       Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
@@ -2209,6 +2218,20 @@ ${stack}`;
       )) : [boardSvg()];
       return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
+    function viewRoom() {
+      const controls = document.querySelector("#controls");
+      return roomOf(windowArea(), controls ? rectOf(controls) : null);
+    }
+    function panBy(dx, dy) {
+      const lp = largePuzzle();
+      lp.rawUpdateTransform();
+      const { svgRect, viewBox } = boardView();
+      const geometry = { svgRect, viewBox, frame: viewBox, size: { width: svgRect.right - svgRect.left, height: svgRect.bottom - svgRect.top } };
+      const room = viewRoom();
+      const spot = [(room.left + room.right) / 2 + dx - svgRect.left, (room.top + room.bottom) / 2 + dy - svgRect.top];
+      lp.panPos = panToCentre(geometry, room, [...lp.panPos], spot[0], spot[1], { left: 0, right: 0, top: 0, bottom: 0 }, boardEdges());
+      lp.updateTransform();
+    }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;
       largePuzzle().rawUpdateTransform();
@@ -2217,9 +2240,7 @@ ${stack}`;
       const centre = (at) => {
         const inner = root.getBoundingClientRect();
         const lp = largePuzzle();
-        const area = windowArea();
-        const controls = document.querySelector("#controls");
-        const room = roomOf(area, controls ? rectOf(controls) : null);
+        const room = viewRoom();
         lp.panPos = panToCentre(held.geometry, room, held.pan, at.clientX - inner.left - root.clientLeft, at.clientY - inner.top - root.clientTop, coveredBy(room, rectOf(root)), edges);
         lp.updateTransform();
       };
@@ -2248,7 +2269,65 @@ ${stack}`;
       clearTimeout(timer);
       root?.remove();
     }
-    return { start, optionsChanged: refresh, remove };
+    return { start, optionsChanged: refresh, remove, panBy };
+  }
+
+  // lib/board-wheel.js
+  var BOARD_WHEEL_ATTRIBUTE = "data-sudokupad-scripts-board-wheel";
+  function scrollsUnder(target, boundary) {
+    for (let element = target; element && element !== boundary; element = element.parentElement) {
+      const { overflowY } = window.getComputedStyle(element);
+      if ((overflowY === "auto" || overflowY === "scroll") && element.scrollHeight > element.clientHeight) return true;
+    }
+    return false;
+  }
+  function wheelClaimed(event, largePuzzle, doc = document) {
+    if (!doc.documentElement.hasAttribute(BOARD_WHEEL_ATTRIBUTE) || !largePuzzle?.featureEnabled || event.altKey || event.metaKey) return false;
+    const target = (
+      /** @type {Element} */
+      event.target
+    );
+    const board = target.closest?.(BOARD_SELECTOR);
+    if (!board || scrollsUnder(target, board)) return false;
+    return Boolean(event.shiftKey || event.ctrlKey || (largePuzzle.zoomLevel ?? 1) > 1);
+  }
+
+  // src/large-puzzle-tools/board-wheel.js
+  var LINE_PX = 16;
+  var ZOOM_PER_PX = 35e-4;
+  var wheelPixels = (delta, mode, page) => mode === 1 ? delta * LINE_PX : mode === 2 ? delta * page : delta;
+  var zoomFactor = (deltaPx) => Math.exp(-deltaPx * ZOOM_PER_PX);
+  var zoomSteps = (factor, zoomStep) => (factor - 1) / zoomStep;
+  function createBoardWheel(guard, { options, panBy }) {
+    const { boardWheel: feature } = guard.features;
+    const largePuzzle = () => Framework.features[LARGE_PUZZLE];
+    const sign = () => {
+      if (options()[WHEEL_MOVES]) document.documentElement.setAttribute(BOARD_WHEEL_ATTRIBUTE, "");
+      else document.documentElement.removeAttribute(BOARD_WHEEL_ATTRIBUTE);
+    };
+    const onWheel = (event) => {
+      if (!options()[WHEEL_MOVES] || !event.isTrusted || !wheelClaimed(event, largePuzzle())) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const page = window.innerHeight;
+      if (event.shiftKey || event.ctrlKey) {
+        const delta = wheelPixels(event.deltaY || event.deltaX, event.deltaMode, page);
+        const lp = largePuzzle();
+        if (!Number.isFinite(lp.zoomStep)) throw new Error("SudokuPad's Large Puzzle feature has no zoom step");
+        lp.handleZoomInOut(zoomSteps(zoomFactor(delta), lp.zoomStep), [event.clientX, event.clientY]);
+      } else {
+        panBy(wheelPixels(event.deltaX, event.deltaMode, page), wheelPixels(event.deltaY, event.deltaMode, page));
+      }
+    };
+    let started = false;
+    function start() {
+      sign();
+      if (started) return;
+      started = true;
+      window.addEventListener("wheel", feature.bind(onWheel), { capture: true, passive: false });
+    }
+    const remove = () => document.documentElement.removeAttribute(BOARD_WHEEL_ATTRIBUTE);
+    return { start, optionsChanged: sign, remove };
   }
 
   // lib/element.js
@@ -2687,7 +2766,7 @@ ${stack}`;
   var SETTINGS_POLL_MS = 100;
   var SETTINGS_WAIT_MS = 1e4;
   function runPage(guard, script) {
-    const { firstRun, boardLock, fastReopen, quickChecks, quickText, quickDrag, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, quickChecks, quickText, quickDrag, markTiles, minimap, boardWheel, saved, welcomeBar, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -2696,14 +2775,19 @@ ${stack}`;
     const minimapOf = createMinimap(guard, { options: () => options });
     let updateMinimap = () => {
     };
+    const wheelOf = createBoardWheel(guard, { options: () => options, panBy: minimapOf.panBy });
+    let updateWheel = () => {
+    };
     let updateTiles = () => {
     };
     const applyOptions = (next) => {
       options = next;
       updateMinimap();
       updateTiles();
+      updateWheel();
     };
     minimap.onSkip(minimapOf.remove);
+    boardWheel.onSkip(wheelOf.remove);
     const tiles = createMarkTiles(guard, {
       grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
       cell: () => SvgRenderer.CellSize,
@@ -2758,6 +2842,10 @@ ${stack}`;
       minimap.whenPresent(() => {
         updateMinimap = minimapOf.optionsChanged;
         minimapOf.start();
+      });
+      boardWheel.whenPresent(() => {
+        updateWheel = wheelOf.optionsChanged;
+        wheelOf.start();
       });
       addSettingsEntry(dialogs, settingsEntry, { name: "largepuzzletools", content: script.name, open: openDialog });
       onceSettingsRead();
@@ -2849,6 +2937,19 @@ ${stack}`;
         "Framework.app.svgRenderer.getElem": "function",
         "Framework.app.puzzle.cells": "array",
         "PuzzleTools.puzzleToSvg": "function",
+        "SvgRenderer.CellSize": "number"
+      }
+    },
+    boardWheel: {
+      label: "two finger scroll",
+      late: true,
+      needs: {
+        "Framework.features.largepuzzle.handleZoomInOut": "function",
+        "Framework.features.largepuzzle.rawUpdateTransform": "function",
+        "Framework.features.largepuzzle.updateTransform": "function",
+        "Framework.app.svgRenderer.getElem": "function",
+        "Framework.app.puzzle.rows": "integer",
+        "Framework.app.puzzle.cols": "integer",
         "SvgRenderer.CellSize": "number"
       }
     },

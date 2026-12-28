@@ -9,6 +9,7 @@ import { createQuickChecks, wrapChecks } from './quick-checks.js'
 import { skipMeasurements } from './quick-text.js'
 import { endPressOnPan } from './quick-drag.js'
 import { createMinimap } from './minimap.js'
+import { createBoardWheel } from './board-wheel.js'
 import { SCRIPT_ID } from './names.js'
 import { createMarkTiles } from './mark-tiles.js'
 import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
@@ -24,7 +25,7 @@ const SETTINGS_WAIT_MS = 10000
  * @param {{ name: string, version: string }} script
  */
 export function runPage (guard, script) {
-  const { firstRun, boardLock, fastReopen, quickChecks, quickText, quickDrag, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features
+  const { firstRun, boardLock, fastReopen, quickChecks, quickText, quickDrag, markTiles, minimap, boardWheel, saved, welcomeBar, settings: settingsEntry } = guard.features
   const marker = guard.storeFor(firstRun)
   const savedStore = guard.storeFor(saved)
   const dialogs = guard.dialogsFor(settingsEntry)
@@ -34,14 +35,18 @@ export function runPage (guard, script) {
   let options = DEFAULT_OPTIONS
   const minimapOf = createMinimap(guard, { options: () => options })
   let updateMinimap = () => {}
+  const wheelOf = createBoardWheel(guard, { options: () => options, panBy: minimapOf.panBy })
+  let updateWheel = () => {}
   let updateTiles = () => {}
   /** @param {Record<string, any>} next the options by name */
   const applyOptions = (next) => {
     options = next
     updateMinimap()
     updateTiles()
+    updateWheel()
   }
   minimap.onSkip(minimapOf.remove)
+  boardWheel.onSkip(wheelOf.remove)
   // UI Tweaks' halo of the marks is drawn in the tiles, under the marks (#2003).
   const tiles = createMarkTiles(guard, {
     grid: () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols }),
@@ -105,6 +110,10 @@ export function runPage (guard, script) {
     minimap.whenPresent(() => {
       updateMinimap = minimapOf.optionsChanged
       minimapOf.start()
+    })
+    boardWheel.whenPresent(() => {
+      updateWheel = wheelOf.optionsChanged
+      wheelOf.start()
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'largepuzzletools', content: script.name, open: openDialog })
     // Last, since the bar's button opens the entry's dialog.

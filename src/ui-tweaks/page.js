@@ -1,6 +1,7 @@
 /* global PuzzleTools, SvgRenderer */
 import { hasChord, writeStyle } from '../../lib/basics.js'
 import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
+import { scrollsUnder, wheelClaimed } from '../../lib/board-wheel.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { writeOrRestore, addSettingsEntry, pasteReport, showSettingsDialog, snapshotStore, undoAll } from '../../lib/settings-dialog.js'
 import { rowIsCapped } from '../../lib/bottom-row.js'
@@ -331,19 +332,6 @@ export function runPage (guard, { version: scriptVersion }) {
     button.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: left + width / 2, clientY: top + height / 2 }))
   }
 
-  // Something that scrolls under the pointer (a Text Anywhere note with text past its box) keeps the wheel, whichever script's listener runs first.
-  /**
-   * @param {Element} target
-   * @param {Element | null | undefined} boundary
-   */
-  function scrollsUnder (target, boundary) {
-    for (let element = target; element && element !== boundary; element = element.parentElement) {
-      const { overflowY } = window.getComputedStyle(element)
-      if ((overflowY === 'auto' || overflowY === 'scroll') && element.scrollHeight > element.clientHeight) return true
-    }
-    return false
-  }
-
   // SudokuPad's Large Puzzle UI zooms on `#board`'s own capture listener, which reads `deltaY` alone, so this window capture listener runs first: it keeps a
   // plain wheel from the board and passes a Shift+wheel on as its own wheel event (docs/research/large-puzzle-ui-right-drag.md).
   function listenForWheel () {
@@ -355,6 +343,8 @@ export function runPage (guard, { version: scriptVersion }) {
       if (!overBoard && !target.closest?.(TOOL_BAR)) return
       // Over the tool bar the walk stops at the bar, so a page that scrolls (a short window) does not take the wheel.
       if (scrollsUnder(target, overBoard ?? target.closest?.(TOOL_BAR))) return
+      // Over a board that Large Puzzle Tools' two-finger scroll has the wheel on, it moves or zooms the board, whichever script's listener runs first (lib/board-wheel.js).
+      if (overBoard && wheelClaimed(event, Framework.features?.largepuzzle)) return
       const delta = wheelDelta(event)
       if (delta === 0) return
       if (event.shiftKey) {

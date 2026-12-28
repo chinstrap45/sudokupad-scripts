@@ -1193,6 +1193,26 @@ ${stack}`;
     return body;
   }
 
+  // lib/board-wheel.js
+  var BOARD_WHEEL_ATTRIBUTE = "data-sudokupad-scripts-board-wheel";
+  function scrollsUnder(target, boundary) {
+    for (let element = target; element && element !== boundary; element = element.parentElement) {
+      const { overflowY } = window.getComputedStyle(element);
+      if ((overflowY === "auto" || overflowY === "scroll") && element.scrollHeight > element.clientHeight) return true;
+    }
+    return false;
+  }
+  function wheelClaimed(event, largePuzzle, doc = document) {
+    if (!doc.documentElement.hasAttribute(BOARD_WHEEL_ATTRIBUTE) || !largePuzzle?.featureEnabled || event.altKey || event.metaKey) return false;
+    const target = (
+      /** @type {Element} */
+      event.target
+    );
+    const board = target.closest?.(BOARD_SELECTOR);
+    if (!board || scrollsUnder(target, board)) return false;
+    return Boolean(event.shiftKey || event.ctrlKey || (largePuzzle.zoomLevel ?? 1) > 1);
+  }
+
   // lib/welcome-bar.js
   var WELCOME_BAR_CLASS = "sudokupad-scripts-welcome-bar";
   var WELCOME_BAR_STYLE_ID = "sudokupad-scripts-welcome-bar-style";
@@ -2610,13 +2630,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const { left, top, width, height } = button.getBoundingClientRect();
       button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: left + width / 2, clientY: top + height / 2 }));
     }
-    function scrollsUnder(target, boundary) {
-      for (let element = target; element && element !== boundary; element = element.parentElement) {
-        const { overflowY } = window.getComputedStyle(element);
-        if ((overflowY === "auto" || overflowY === "scroll") && element.scrollHeight > element.clientHeight) return true;
-      }
-      return false;
-    }
     function listenForWheel() {
       let state = { rest: 0, at: 0 };
       window.addEventListener("wheel", (event) => wheel.run(() => {
@@ -2628,6 +2641,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         const overBoard = target.closest?.(BOARD_SELECTOR);
         if (!overBoard && !target.closest?.(TOOL_BAR)) return;
         if (scrollsUnder(target, overBoard ?? target.closest?.(TOOL_BAR))) return;
+        if (overBoard && wheelClaimed(event, Framework.features?.largepuzzle)) return;
         const delta = wheelDelta(event);
         if (delta === 0) return;
         if (event.shiftKey) {
