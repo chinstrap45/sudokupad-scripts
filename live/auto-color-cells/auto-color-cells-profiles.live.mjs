@@ -305,13 +305,13 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
   })
 
   it('with Multi-color off, a pick that takes one color off a cell holding two leaves it its group color', async () => {
-    // r2c4 is a given 1.
-    const colours = () => t.read(() => [...Framework.app.grid.getCell(1, 3).colours].sort())
+    // r4c1 is a given 4: color 2 in Odd/Even, color 1 in Low/5/High. Its own color is toggled off and on again, so color 2 is the last one toggled.
+    const colours = () => t.read(() => [...Framework.app.grid.getCell(3, 0).colours].sort())
     await t.read(() => {
       Framework.setSetting('multicolour', true)
       const a = Framework.app
-      const cell = a.grid.getCell(1, 3)
-      ;['1', '2'].filter((key) => !cell.colours.includes(key)).forEach((key) => { a.deselect(); a.select(cell); a.act({ type: 'colour', arg: key }) })
+      const cell = a.grid.getCell(3, 0)
+      ;['2', '1', '2'].forEach((key) => { a.deselect(); a.select(cell); a.act({ type: 'colour', arg: key }) })
       a.deselect()
     })
     assert.deepEqual(await settle(colours, ['1', '2']), ['1', '2'])

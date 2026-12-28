@@ -475,16 +475,16 @@ test('renderChips labels a group of only 0 with 0 and a group with no digits wit
 })
 
 const manyCells = [
-  { given: '1' }, { value: '5', colours: ['a'] }, { value: '8', colours: ['b', 'z'] }, { centre: ['2'], colours: ['a'] }, { colours: ['a', 'b'] }, {}
+  { given: '1' }, { value: '1', colours: ['a'] }, { value: '5', colours: ['b', 'z'] }, { centre: ['2'], colours: ['a'] }, { colours: ['a', 'b'] }, {}
 ].map(planCellOf)
 const oldProfile = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['5'] }]
 const newProfile = [{ key: 'c', digits: ['1', '8'] }, { key: 'a', digits: ['2'] }]
 
-test('planSwitch takes the old profile\'s colors off every cell and gives every pure cell its new color, removals first', () => {
+test('planSwitch takes the old profile\'s color off each cell that asks for it and gives every pure cell its new color, removals first', () => {
   const ops = planSwitch(manyCells, oldProfile, newProfile)
   assert.deepEqual(ops.map((o) => o.action), ['remove', 'remove', 'add'])
-  assert.deepEqual(ops.filter((o) => o.action === 'remove').map((o) => [o.key, o.indices]), [['a', [1, 4]], ['b', [2, 4]]])
-  assert.deepEqual(ops.filter((o) => o.action === 'add').map((o) => [o.key, o.indices]), [['c', [0, 2]]])
+  assert.deepEqual(ops.filter((o) => o.action === 'remove').map((o) => [o.key, o.indices]), [['a', [1]], ['b', [2]]])
+  assert.deepEqual(ops.filter((o) => o.action === 'add').map((o) => [o.key, o.indices]), [['c', [0, 1]]])
 })
 
 test('planSwitch leaves a color outside both profiles alone, and plans nothing when the profiles are the same', () => {
@@ -563,7 +563,7 @@ test('normalizeGroups keeps a digit in only its first group', () => {
   )
 })
 
-const cellPlan = (cells, indices = cells.map((_, i) => i), g = groups, managed) => planCellColors(cells.map(planCellOf), g, indices, managed)
+const cellPlan = (cells, indices = cells.map((_, i) => i), g = groups, managedAt) => planCellColors(cells.map(planCellOf), g, indices, managedAt)
 
 test('cell coloring: a pure cell gets its group color', () => {
   assert.deepEqual(cellPlan([{ value: '1' }, { centre: ['3'] }]), [
@@ -598,9 +598,9 @@ test('cell coloring: only the listed cells are planned', () => {
   assert.deepEqual(cellPlan([{ value: '1' }, { value: '1' }], [1]), [{ action: 'add', key: 'a', indices: [1] }])
 })
 
-test('cell coloring: managed keys beyond the groups (an old group\'s) come off every listed cell', () => {
-  assert.deepEqual(cellPlan([{ value: '1', colours: ['old'] }, { colours: ['old', 'z'] }], undefined, groups, ['a', 'b', 'old']), [
-    { action: 'remove', key: 'old', indices: [0, 1] },
+test('cell coloring: a color managed on one cell comes off that cell alone, in a group or not', () => {
+  assert.deepEqual(cellPlan([{ value: '1', colours: ['old'] }, { colours: ['old', 'z'] }], undefined, groups, (index) => (index === 0 ? ['old'] : [])), [
+    { action: 'remove', key: 'old', indices: [0] },
     { action: 'add', key: 'a', indices: [0] }
   ])
 })
@@ -689,11 +689,22 @@ test('mode: a saved mode that is no mode, or old ticks that tick nothing, read a
   }
 })
 
-test('mode: planClear takes every listed group color off every cell, digit or not, and leaves colors in no group', () => {
-  assert.deepEqual(planClear([{ value: '1', colours: ['a'] }, { colours: ['a', 'z'] }, { value: '3', colours: ['b'] }, { colours: ['z'] }, {}].map(planCellOf), groupKeys(groups)), [
-    { action: 'remove', key: 'a', indices: [0, 1] },
-    { action: 'remove', key: 'b', indices: [2] }
+test('mode: planClear takes a group color off a cell only where its digit or center marks ask for that color', () => {
+  const asking = [{ value: '1', colours: ['a', 'z'] }, { given: '3', colours: ['a', 'b'] }, { centre: ['1', '2'], colours: ['a'] }]
+  const byHand = [{ colours: ['a', 'z'] }, { value: '3', colours: ['a'] }, { value: '9', colours: ['a'] }, { centre: ['1', '3'], colours: ['a', 'b'] }, { colours: ['z'] }, {}]
+  assert.deepEqual(planClear([...asking, ...byHand].map(planCellOf), groups), [
+    { action: 'remove', key: 'a', indices: [0, 2] },
+    { action: 'remove', key: 'b', indices: [1] }
   ])
+})
+
+test('planSwitch keeps a color of either profile on a cell with no digit and no center marks, and one of the old profile alone that the digit does not ask for', () => {
+  const cells = [{ colours: ['a', 'b', 'c'] }, { value: '1', colours: ['a', 'b'] }].map(planCellOf)
+  assert.deepEqual(planSwitch(cells, oldProfile, newProfile), [{ action: 'remove', key: 'a', indices: [1] }, { action: 'add', key: 'c', indices: [1] }])
+})
+
+test('planSwitch takes the new profile\'s other colors off a cell with a digit, as turning on does', () => {
+  assert.deepEqual(planSwitch([planCellOf({ value: '5', colours: ['a', 'c'] })], oldProfile, newProfile).map((op) => [op.action, op.key]), [['remove', 'c'], ['remove', 'a']])
 })
 
 test('colorSteps clears a cell that loses a color and puts back the colors it keeps, then adds; a cell that loses nothing is only added to', () => {
@@ -2067,7 +2078,7 @@ test('restoredColoring: the colors an Undo put on each given as it took a group 
 test('planClear and planSwitch: a color named for one cell comes off that cell and no other, and once', () => {
   const cells = [planCellOf({ given: '1', colours: ['x', 'a'] }), planCellOf({ colours: ['x'] })]
   const alsoAt = (index) => (index === 0 ? ['x', 'a'] : [])
-  assert.deepEqual(planClear(cells, ['a'], alsoAt), [{ action: 'remove', key: 'a', indices: [0] }, { action: 'remove', key: 'x', indices: [0] }])
+  assert.deepEqual(planClear(cells, groups, alsoAt), [{ action: 'remove', key: 'a', indices: [0] }, { action: 'remove', key: 'x', indices: [0] }])
   assert.deepEqual(planSwitch(cells, groups, [], alsoAt).filter((op) => op.key === 'x'), [{ action: 'remove', key: 'x', indices: [0] }])
 })
 
