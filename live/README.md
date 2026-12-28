@@ -592,6 +592,9 @@ never start. The recipe and its caveats are `docs/research/tooling/tampermonkey-
 - The Megapack (`puzzle-megapack.user.js`) is installed apart from the separate scripts, in
   `live/tampermonkey/megapack.tampermonkey.mjs`: it installs, updates over an earlier copy, and each part works under its
   header; a second Tampermonkey there holds an older separate copy of each SudokuPad script and finds its settings entry.
+- A file at `raw.githubusercontent.com` that answers 429 or 5xx, or whose connection drops, is asked for again after 1, 2, 4, 8 and 16 s
+  (`fetch-retry.mjs`, #2189); past that the first test fails naming the outage and the host, and the tests that need GitHub or an
+  installed script are skipped as "not run". A script that really does not install still fails.
 - Tampermonkey is closed-source freeware: its CRX is fetched at run time from Google's update endpoint into
   `tampermonkey/` beside the recording, again once it is a day old, and never committed.
 - It needs `tampermonkey.net`, `raw.githubusercontent.com` and Google's CRX endpoint (`clients2.google.com`), or

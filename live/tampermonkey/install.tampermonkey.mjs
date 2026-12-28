@@ -9,6 +9,7 @@ import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { SCRIPTS } from '../scripts.mjs'
 import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
 import { settle } from '../settle.mjs'
+import { fetchRetrying, Outage } from './fetch-retry.mjs'
 import { checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const readFile = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
@@ -36,6 +37,20 @@ const onMain = (file) => {
   }
 }
 const updated = []
+// Set by the first file GitHub stays out for (#2189): that test fails naming the outage, and every test after it that needs GitHub or a
+// script installed from it says it was not run for that, and does not ask again.
+let outage
+const notRun = (t) => outage ? t.skip(`not run: ${outage.message}`) : false
+// Tampermonkey fetches main's copy itself, which no retry of ours reaches: a failed install is asked again once GitHub answers (the
+// wait is fetchRetrying's), and an outage is named.
+const installFromMain = async (tm, file) => {
+  try {
+    return await installScript(tm, RAW + file)
+  } catch (e) {
+    await fetchRetrying(RAW + file, { method: 'HEAD' }).catch((o) => { if (o instanceof Outage) outage = o; throw o })
+    return installScript(tm, RAW + file)
+  }
+}
 const offers = new Map()
 
 it('every SudokuPad script has a check that it ran', () => {
@@ -55,36 +70,41 @@ describe('Tampermonkey', { concurrency: false }, () => {
   })
 
   for (const file of PUBLISHED_FILES) {
-    it(`${file}: main's copy installs, and the checkout's installs over it as an update; with no copy on main, the checkout's installs fresh`, async () => {
-      const main = await fetch(RAW + file, { method: 'HEAD' })
+    it(`${file}: main's copy installs, and the checkout's installs over it as an update; with no copy on main, the checkout's installs fresh`, async (t) => {
+      if (notRun(t)) return
+      const main = await fetchRetrying(RAW + file, { method: 'HEAD' }).catch((e) => { if (e instanceof Outage) outage = e; throw e })
       const there = main.status === 404 ? onMain(file) : undefined
       if (main.status === 404 && !there) {
         assert.equal(await installScript(tm, served.url + file), 'Install', 'Tampermonkey did not offer the checkout\'s copy as a new script')
         return
       }
       assert.equal(main.ok, true, `${RAW + file} answered ${main.status}${there ? ', and git shows the file on main' : ''}`)
-      assert.equal(await installScript(tm, RAW + file), 'Install')
+      assert.equal(await installFromMain(tm, file), 'Install')
       offers.set(file, await installScript(tm, served.url + file))
       updated.push(file)
     })
   }
 
-  it('the checkout\'s copy was offered as an update of main\'s, not as a new script', () => {
+  it('the checkout\'s copy was offered as an update of main\'s, not as a new script', (t) => {
+    if (notRun(t)) return
     assert.deepEqual([...offers].filter(([, label]) => label === 'Install').map(([file]) => file), [])
   })
 
-  it('at least one script took the update path', () => {
+  it('at least one script took the update path', (t) => {
+    if (notRun(t)) return
     assert.notEqual(updated.length, 0, 'every file answered 404 at RAW: the update path ran for none')
   })
 
-  it('the dashboard lists each script once, at the checkout\'s @version', async () => {
+  it('the dashboard lists each script once, at the checkout\'s @version', async (t) => {
+    if (notRun(t)) return
     const byName = (a, b) => a.name.localeCompare(b.name)
     const expected = PUBLISHED_FILES.map((f) => ({ name: headerField(publishedSource(f), 'name'), version: headerVersion(publishedSource(f)) })).sort(byName)
     assert.deepEqual((await installedScripts(tm)).sort(byName), expected)
   })
 
   for (const script of SCRIPTS) {
-    it(`${script.file} runs on the puzzle page`, async () => {
+    it(`${script.file} runs on the puzzle page`, async (t) => {
+      if (notRun(t)) return
       const { p, errors } = await newPage(tm.context)
       try {
         await gotoPuzzle(p)
@@ -112,8 +132,9 @@ describe(`${OLD_FILE} hands over to ${NEW_FILE}`, { concurrency: false }, () => 
     await tm?.close()
   })
 
-  it(`a copy installed from ${OLD_FILE} updates to the handover there, then to the checkout's ${NEW_FILE}, in one row`, async () => {
-    const response = await fetch(LAST_OLD_COPY)
+  it(`a copy installed from ${OLD_FILE} updates to the handover there, then to the checkout's ${NEW_FILE}, in one row`, async (t) => {
+    if (notRun(t)) return
+    const response = await fetchRetrying(LAST_OLD_COPY).catch((e) => { if (e instanceof Outage) outage = e; throw e })
     assert.equal(response.ok, true, `${LAST_OLD_COPY} answered ${response.status}`)
     const old = await response.text()
     assert.equal(headerField(old, 'updateURL'), RAW + OLD_FILE, 'the old copy updates from the old address')
