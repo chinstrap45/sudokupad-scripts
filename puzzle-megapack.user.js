@@ -6832,12 +6832,16 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/quick-drag.js
+  var PRESS_MEMBERS = ["specialInputPos", "longInputTimoutId", "waitingForDoubleInput"];
   function endPressOnPan(guarded, feature, app, isOn) {
     guarded.wrap(feature, "handleMousemove", (stock, ...args) => {
       const panned = feature.hasPanned;
       stock(...args);
-      if (panned || !feature.hasPanned || !isOn() || !app.specialInputPos) return;
-      if (app.longInputTimoutId === void 0 || app.waitingForDoubleInput === void 0) throw new Error("SudokuPad no longer keeps its press and hold in longInputTimoutId and waitingForDoubleInput");
+      if (typeof feature.hasPanned !== "boolean") throw new Error("the Large Puzzle feature has no hasPanned");
+      if (panned || !feature.hasPanned || !isOn()) return;
+      const missing = PRESS_MEMBERS.filter((member) => app[member] === void 0);
+      if (missing.length === PRESS_MEMBERS.length) return;
+      if (missing.length > 0) throw new Error(`the app has no ${missing.join(" or ")} after a press`);
       clearTimeout(app.longInputTimoutId);
       app.waitingForDoubleInput = false;
     });

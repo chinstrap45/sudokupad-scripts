@@ -198,15 +198,29 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
   assert.equal(script.FEATURES.markTiles.late, true)
 })
 
-test('a SudokuPad that keeps its press and hold elsewhere turns the quick drag off at the first pan, and the board still pans', async () => {
+// A page whose board pans at the next right-button move, after a press unless `app` leaves the press's members out.
+async function pan ({ app = {}, hasPanned = true } = {}) {
   const page = sudokupad()
   const { feature, Framework } = page
   feature.zoomLevel = 2
-  feature.handleMousemove = () => { page.calls.moves++; feature.hasPanned = true }
-  Object.assign(Framework.app, { specialInputPos: { x: 1, y: 1 } })
+  feature.handleMousemove = () => { page.calls.moves++; feature.hasPanned = hasPanned }
+  Object.assign(Framework.app, app)
   const warnings = await run(page, { act: () => feature.handleMousemove() })
-  assert.equal(page.calls.moves, 1)
-  assert.equal(warnings.filter((warning) => warning.startsWith('large-puzzle-tools: quick drag skipped')).length, 1, warnings.join('\n'))
+  assert.equal(page.calls.moves, 1, 'the board pans')
+  return { app: Framework.app, skips: warnings.filter((warning) => warning.startsWith('large-puzzle-tools: quick drag skipped')).length }
+}
+const PRESS = { specialInputPos: { x: 1, y: 1 }, longInputTimoutId: 1, waitingForDoubleInput: true }
+
+test('a pan ends the wait for a double press, and one before SudokuPad\'s first press leaves the quick drag on', async () => {
+  const pressed = await pan({ app: PRESS })
+  assert.equal(pressed.skips, 0)
+  assert.equal(pressed.app.waitingForDoubleInput, false)
+  assert.equal((await pan()).skips, 0)
+})
+
+test('a SudokuPad without one of the members of a press, or of a pan, turns the quick drag off at the first pan', async () => {
+  for (const member of Object.keys(PRESS)) assert.equal((await pan({ app: { ...PRESS, [member]: undefined } })).skips, 1, member)
+  assert.equal((await pan({ app: PRESS, hasPanned: undefined })).skips, 1, 'hasPanned')
 })
 
 test('a board that fits in one tile gets no tiles, and a bigger one does', () => {

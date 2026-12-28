@@ -74,7 +74,7 @@ const press = async ({ p, pass, x, y }, { ms, button = 'left' }) => {
   await pass(SOON_MS)
 }
 
-// Makes the gesture with nothing selected and the clock held, and reads what it selected, how often SudokuPad looked for cells like the pressed one, and whether the board moved.
+// The clock is held so that no gesture outlasts SudokuPad's 500 ms on a slow machine.
 /** @param {import('playwright').Page} p @param {(hand: Hand) => Promise<void>} gesture */
 async function after (p, gesture) {
   return withClockStopped(p, async (pass) => {
@@ -131,7 +131,7 @@ describe('Large Puzzle Tools: quick drag', { concurrency: true }, () => {
     })
   })
 
-  it('a press held still, a double click and a left drag stay as SudokuPad has them', async () => {
+  it('a press held with no pan, a double click and a left drag stay as SudokuPad has them', async () => {
     /** @type {Array<[string, (hand: Hand) => Promise<void>, number]>} */
     const gestures = [
       ['a right press held', (hand) => press(hand, { ms: HELD_MS, button: 'right' }), 1],
@@ -147,7 +147,8 @@ describe('Large Puzzle Tools: quick drag', { concurrency: true }, () => {
     }
     for (const [name, , smartSelects] of gestures) {
       assert.equal(stock[name].smartSelects, smartSelects, name)
-      assert.equal(stock[name].selected.length > 1, true, `${name} selects more than one cell`)
+      assert.notEqual(stock[name].selected.length, 1, `${name} selects more than the pressed cell`)
+      assert.notEqual(stock[name].selected.length, 0, `${name} selects cells`)
     }
     assert.deepEqual(fast, stock)
   })
