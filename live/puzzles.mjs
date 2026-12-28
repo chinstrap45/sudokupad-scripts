@@ -11,7 +11,7 @@ import { seedAutoColorCellsOn, SCRIPTS } from './scripts.mjs'
 
 const SUDOKUPAD = 'https://sudokupad.app/'
 
-const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+export const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
 // SudokuPad loads Tag Manager again on a second puzzle in a tab, and the harness's abort of it leaves an uncaught `Event` rejection no
 // script caused, so it is answered with an empty script.

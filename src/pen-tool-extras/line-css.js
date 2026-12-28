@@ -1,11 +1,10 @@
+import { PEN_HINT_LAYER_ID } from '../../lib/pen-marks.js'
 import { GROWING_MARKS } from './mark-rules.js'
 import { dashDeclarations } from './page-look.js'
 import { CELL_UNITS, FULL_WIDTH_VALUES } from './pen-lines.js'
 import { PEN_COLOR_KEYS, PEN_PAGES } from './pen-values.js'
 import { CLASS_PREFIX, PEN_LAYER } from './runtime.js'
 import { THICKNESS } from './settings.js'
-
-export const HINT_LAYER_ID = `${CLASS_PREFIX}hint`
 
 const MARK_PER_THICKNESS = 0.5
 
@@ -75,9 +74,9 @@ export function buildFeedbackCss (dash) {
   const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars)
   return [
     // The hint layer fades as one picture, so an arrowhead over the line shows the line's shade. The erase hint keeps its stock 0.5 overall.
-    `:root:root #${HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
-    `:root:root #${HINT_LAYER_ID} .penhint { opacity: 1; }`,
-    `:root:root #${HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
+    `:root:root #${PEN_HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
+    `:root:root #${PEN_HINT_LAYER_ID} .penhint { opacity: 1; }`,
+    `:root:root #${PEN_HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
     `:root:root .penhint:is(${dashed.map((char) => `.pencolor-${char}`).join(', ')}) { ${dashDeclarations(HINT_WIDTH, dash, CELL_UNITS)} }`,
     ...colorsOf(PEN_PAGES.filter((page) => page.arrowLines)).map(([char, key]) =>
       `:root:root .${HINT_ARROWS_CLASS}.pencolor-${char} { fill: var(--puzzle-pencolor-${key}); stroke: none; }`)

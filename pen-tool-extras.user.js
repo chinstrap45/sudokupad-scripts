@@ -1722,6 +1722,7 @@ ${stack}`;
   };
 
   // lib/pen-marks.js
+  var PEN_HINT_LAYER_ID = "pen-tool-extras-hint";
   var PEN_EDGE_MARKS = {
     3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
     4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },
@@ -2591,7 +2592,6 @@ ${stack}`;
   var pageSwatch = (page, dash, angle) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' ${SWATCH_PAINT}>${swatchPicture(page, dash, angle)}</svg>`;
 
   // src/pen-tool-extras/line-css.js
-  var HINT_LAYER_ID = `${CLASS_PREFIX}hint`;
   var MARK_PER_THICKNESS = 0.5;
   var MARK_GROWTH = 0.6;
   var OUTLINE_SQUARE_SHARE = 1 / 3;
@@ -2627,9 +2627,9 @@ ${stack}`;
     const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars);
     return [
       // The hint layer fades as one picture, so an arrowhead over the line shows the line's shade. The erase hint keeps its stock 0.5 overall.
-      `:root:root #${HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
-      `:root:root #${HINT_LAYER_ID} .penhint { opacity: 1; }`,
-      `:root:root #${HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
+      `:root:root #${PEN_HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
+      `:root:root #${PEN_HINT_LAYER_ID} .penhint { opacity: 1; }`,
+      `:root:root #${PEN_HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
       `:root:root .penhint:is(${dashed.map((char) => `.pencolor-${char}`).join(", ")}) { ${dashDeclarations(HINT_WIDTH, dash, CELL_UNITS)} }`,
       ...colorsOf(PEN_PAGES.filter((page) => page.arrowLines)).map(([char, key]) => `:root:root .${HINT_ARROWS_CLASS}.pencolor-${char} { fill: var(--puzzle-pencolor-${key}); stroke: none; }`)
     ].join("\n");
@@ -2796,7 +2796,7 @@ ${stack}`;
     if (inForce.outline) document.body.insertAdjacentHTML("beforeend", renderOutlineFilter(inForce.outlineWidth));
   }
   function hintLayer() {
-    return layerIn(HINT_LAYER_ID, true);
+    return layerIn(PEN_HINT_LAYER_ID, true);
   }
   function installHintLayer(runtime, tool) {
     const { steps } = runtime;

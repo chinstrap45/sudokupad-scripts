@@ -11,7 +11,7 @@ const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions } = script
+const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledCells, croppedFrame, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions } = script
 const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
@@ -452,6 +452,32 @@ test('snapToGrid puts a side within an eighth of a cell of the grid, one pixel o
   assert.deepEqual(snapToGrid({ x: -16, y: 0, width: 608, height: 576 }, GRID), { x: -16, y: 0, width: 608, height: 576 })
   assert.deepEqual(snapToGrid({ x: -3, y: -3, width: 582, height: 582 }, GRID), gridFrame(GRID))
   assert.deepEqual(snapToGrid({ x: -64, y: -3, width: 646, height: 582 }, GRID), { x: -64, y: 0, width: 640, height: 576 })
+})
+
+test('cellsOf gives the whole cells a drawing reaches into, and an eighth of a cell over a line is not into the next', () => {
+  assert.deepEqual(cellsOf({ x: 70, y: 130, width: 10, height: 200 }, 64), { left: 1, top: 2, right: 2, bottom: 6 })
+  assert.deepEqual(cellsOf({ x: 56, y: 120, width: 144, height: 80 }, 64), { left: 1, top: 2, right: 3, bottom: 3 }, 'a box of 2 cells by 1, its stroke filling 8 units on each side')
+  assert.deepEqual(cellsOf({ x: 55, y: 119, width: 146, height: 82 }, 64), { left: 0, top: 1, right: 4, bottom: 4 }, 'over an eighth')
+  assert.deepEqual(cellsOf({ x: -64, y: 96, width: 192, height: 0 }, 64), { left: -1, top: 1, right: 2, bottom: 2 }, 'a level line through the middle of row 2')
+})
+
+test('filledCells is the smallest part of the grid that holds every area, and null for a grid with nothing in it', () => {
+  assert.equal(filledCells(GRID, []), null)
+  assert.deepEqual(filledCells(GRID, [{ left: 2, top: 1, right: 4, bottom: 3 }, { left: 3, top: 5, right: 7, bottom: 6 }]), { left: 2, top: 1, right: 7, bottom: 6 }, 'the empty rows between the two stay')
+  assert.deepEqual(filledCells(GRID, [{ left: 4, top: 4, right: 5, bottom: 5 }, { left: -2, top: 6, right: -1, bottom: 7 }]), { left: 0, top: 4, right: 5, bottom: 7 }, 'a clue left of the grid holds its row and the first column')
+  assert.equal(filledCells(GRID, [{ left: -2, top: 6, right: -1, bottom: 7 }]), null, 'a clue outside the grid alone')
+})
+
+test('croppedFrame leaves out the rows and columns outside the filled part', () => {
+  const grid = gridFrame(GRID)
+  assert.deepEqual(croppedFrame(grid, GRID, { left: 0, top: 0, right: 7, bottom: 6 }), { x: 0, y: 0, width: 448, height: 384 })
+  assert.deepEqual(croppedFrame(grid, GRID, { left: 2, top: 1, right: 9, bottom: 9 }), { x: 128, y: 64, width: 448, height: 512 })
+  assert.deepEqual(croppedFrame(grid, GRID, null), grid, 'nothing on the board keeps the whole grid')
+})
+
+test('croppedFrame keeps the empty rows and columns before a drawing past the grid', () => {
+  const past = { x: -64, y: 0, width: 640, height: 704 }
+  assert.deepEqual(croppedFrame(past, GRID, { left: 3, top: 2, right: 5, bottom: 6 }), { x: -64, y: 128, width: 384, height: 576 })
 })
 
 // A board of 6x6 cells in 2x3 boxes with SudokuPad's per-cell checks, and a `check` that works every cell's seen cells out each time, as SudokuPad's does.

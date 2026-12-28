@@ -1681,6 +1681,7 @@ ${stack}`;
   };
 
   // lib/pen-marks.js
+  var PEN_HINT_LAYER_ID = "pen-tool-extras-hint";
   var PEN_EDGE_MARKS = {
     3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
     4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },
@@ -6477,16 +6478,17 @@ ${stack}`;
     await image.decode();
     return use(image);
   }
-  function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS) }, use) {
+  function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS), omit, atLeastGrid = true }, use) {
     const [left, top, right, bottom] = margins.map((cells) => cells * cell);
     const view = { x: -left, y: -top, width: left + cols * cell + right, height: top + rows * cell + bottom };
     const scale = cellPx / cell;
     const [width, height] = [view.width * scale, view.height * scale];
-    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
+    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height, omit }, (image) => {
       const canvas = canvasOf(width, height);
       const context = canvas.getContext("2d", { willReadFrequently: true });
       context.drawImage(image, 0, 0, width, height);
-      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [left * scale, top * scale, width - right * scale, height - bottom * scale]);
+      const least = atLeastGrid ? [left * scale, top * scale, width - right * scale, height - bottom * scale] : [Infinity, Infinity, -Infinity, -Infinity];
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), least);
       return use({ canvas, bounds, view, scale });
     });
   }
@@ -6514,6 +6516,28 @@ ${stack}`;
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
   var frameOfPixels = ([left, top, right, bottom], view, scale) => ({ x: view.x + left / scale, y: view.y + top / scale, width: (right - left) / scale, height: (bottom - top) / scale });
+  function cellsOf({ x, y, width, height }, cell) {
+    const slack = 1 / SCAN_CELL_PX;
+    return { left: Math.floor(x / cell + slack), top: Math.floor(y / cell + slack), right: Math.ceil((x + width) / cell - slack), bottom: Math.ceil((y + height) / cell - slack) };
+  }
+  function filledCells({ rows, cols }, areas) {
+    const hull = { left: cols, top: rows, right: 0, bottom: 0 };
+    for (const { left, top, right, bottom } of areas) {
+      hull.left = Math.min(hull.left, Math.max(0, left));
+      hull.top = Math.min(hull.top, Math.max(0, top));
+      hull.right = Math.max(hull.right, Math.min(cols, right));
+      hull.bottom = Math.max(hull.bottom, Math.min(rows, bottom));
+    }
+    return hull.left < hull.right && hull.top < hull.bottom ? hull : null;
+  }
+  function croppedFrame(frame, grid, filled) {
+    if (!filled) return frame;
+    const { width, height } = gridFrame(grid);
+    const [farX, farY] = [frame.x + frame.width, frame.y + frame.height];
+    const [left, top] = [frame.x < 0 ? frame.x : filled.left * grid.cell, frame.y < 0 ? frame.y : filled.top * grid.cell];
+    const [right, bottom] = [farX > width ? farX : filled.right * grid.cell, farY > height ? farY : filled.bottom * grid.cell];
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
   function mapSize(frame, long, room) {
     const fit = Math.min(long / Math.max(frame.width, frame.height), room.width / frame.width, room.height / frame.height);
     return { width: Math.max(1, Math.floor(frame.width * fit)), height: Math.max(1, Math.floor(frame.height * fit)) };
@@ -6618,7 +6642,7 @@ ${stack}`;
   var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, hiddenRowRule(`#${DIALOG_ID4}`, CLASS_PREFIX5), ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX5)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var SWITCHES = [SPEED_FIXES, MINIMAP];
-  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the board in small. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog2({ guard, script, dialogs, entry, saved, store: store2, setting, largePuzzleOn, options, applyOptions }) {
     return function openDialog3() {
       const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store: store2, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
@@ -6807,12 +6831,81 @@ ${stack}`;
     });
   }
 
+  // src/large-puzzle-tools/minimap-frame.js
+  var CELL_LINES = ".cell-grid";
+  var PLAY_LAYERS = `#cell-colors, #cell-highlights, #cell-errors, #cell-pen, #cell-pencilmarks, #cell-candidates, #cell-values, #${HALO_LAYER_ID}, #${PEN_HINT_LAYER_ID}`;
+  var PLAY_PROPS = ["normal", "centre", "corner", "colour"];
+  var SCANLESS_LAYERS = `${PLAY_LAYERS}, #cell-givens, #fog-fogcover`;
+  var NO_MARGINS = [0, 0, 0, 0];
+  var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
+  var boardSvg = () => Framework.app.svgRenderer.getElem();
+  var areaOfCell = ({ row, col }) => ({ left: col, top: row, right: col + 1, bottom: row + 1 });
+  var areaOfElement = (element2) => cellsOf(
+    /** @type {SVGGraphicsElement} */
+    element2.getBBox(),
+    SvgRenderer.CellSize
+  );
+  var regionAreas = () => (Framework.app.puzzle.currentPuzzle?.cages ?? []).flatMap((cage) => cage.type === "region" ? cage.parsedCells ?? [] : []).map(areaOfCell);
+  function areasOfPlay(cell) {
+    const lines = Object.entries(cell.childElems).filter(([name]) => name.startsWith("cell-pen ")).map(([, element2]) => element2).filter((element2) => {
+      const { width, height } = element2.getBBox();
+      return width || height;
+    });
+    return lines.length || PLAY_PROPS.some((prop) => cell.hasProp(prop)) ? [areaOfCell(cell), ...lines.map(areaOfElement)] : [];
+  }
+  function createMapFrame() {
+    let frame = null;
+    let past = null;
+    let pastKey = null;
+    let changes = 0;
+    let drawn = null;
+    const current = () => frame ?? gridFrame(gridOfPuzzle());
+    function drawingsChanged(records) {
+      if (!records || records.some(({ target }) => target.isConnected && !(target.closest ? target : target.parentElement)?.closest?.(SCANLESS_LAYERS))) changes++;
+    }
+    async function framePastGrid(text, reach, key) {
+      if (key === pastKey && past) return past;
+      const grid = gridOfPuzzle();
+      past = await scanBoard(text, { ...grid, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds, view, scale }) => snapToGrid(frameOfPixels(bounds, view, scale), grid));
+      pastKey = key;
+      return past;
+    }
+    async function findDrawn(text, reach) {
+      const grid = gridOfPuzzle();
+      const regions = regionAreas();
+      const covered = filledCells(grid, regions);
+      if (covered && !covered.left && !covered.top && covered.right === grid.cols && covered.bottom === grid.rows) return { areas: regions, rim: [] };
+      const margins = reach ? scanMargins(reach) : NO_MARGINS;
+      const seen2 = await scanBoard(
+        text,
+        { ...grid, cellPx: SCAN_CELL_PX, margins, omit: `${CELL_LINES}, ${PLAY_LAYERS}`, atLeastGrid: false },
+        ({ bounds, view, scale }) => Number.isFinite(bounds[0]) ? [cellsOf(frameOfPixels(bounds, view, scale), grid.cell)] : []
+      );
+      const areas = [...regions, ...seen2, ...[...boardSvg().querySelectorAll("image")].map(areaOfElement)];
+      const inner = filledCells(grid, areas);
+      const rim = Framework.app.puzzle.cells.filter(({ row, col }) => !inner || row <= inner.top || row >= inner.bottom - 1 || col <= inner.left || col >= inner.right - 1);
+      return { areas, rim };
+    }
+    async function find(text) {
+      const grid = gridOfPuzzle();
+      const { puzzle } = Framework.app;
+      const revealed = puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
+      const from = { puzzle: puzzle.currentPuzzle, changes, revealed };
+      const bounds = boardSvg().getBBox();
+      const reach = reachPastGrid(bounds, grid);
+      const outer = reach ? await framePastGrid(text, reach, `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`) : gridFrame(grid);
+      if (drawn?.from.puzzle !== from.puzzle || drawn.from.changes !== from.changes || drawn.from.revealed !== from.revealed) drawn = { from, ...await findDrawn(text, reach) };
+      frame = croppedFrame(outer, grid, filledCells(grid, [...drawn.areas, ...drawn.rim.flatMap(areasOfPlay)]));
+      return frame;
+    }
+    return { current, find, drawingsChanged };
+  }
+
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX5}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
   var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
-  var CELL_LINES = ".cell-grid";
   var MAP_Z_INDEX = 20;
   var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
   var CSS = `
@@ -6820,8 +6913,6 @@ ${stack}`;
 #${MINIMAP_ID}[hidden] { display: none; }
 #${MINIMAP_ID} canvas { display: block; }
 #${MINIMAP_ID} .${CLASS_PREFIX5}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
-  var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
-  var boardSvg = () => Framework.app.svgRenderer.getElem();
   var windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight });
   var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
   var rectOf = (element2) => {
@@ -6835,8 +6926,7 @@ ${stack}`;
     let canvas;
     let box;
     let shown = false;
-    let frame = null;
-    let cropKey = null;
+    const mapFrame = createMapFrame();
     let size = { width: 1, height: 1 };
     let drawnSize = "";
     let timer = null;
@@ -6849,29 +6939,12 @@ ${stack}`;
     let warned = false;
     let pictureStyle = "";
     const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1;
-    const currentFrame = () => frame ?? gridFrame(gridOfPuzzle());
-    async function frameFor(text) {
-      const grid = gridOfPuzzle();
-      const bounds = boardSvg().getBBox();
-      const reach = reachPastGrid(bounds, grid);
-      if (!reach) {
-        cropKey = null;
-        return gridFrame(grid);
-      }
-      const revealed = Framework.app.puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
-      const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`;
-      if (key === cropKey && frame) return frame;
-      const { cell: cellSize } = grid;
-      const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid));
-      cropKey = key;
-      return found;
-    }
     async function drawPicture() {
       if (!fogReady()) return false;
       pictureStyle = styleKey();
       const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false });
       if (!fogReady()) return false;
-      frame = await frameFor(text);
+      const frame = await mapFrame.find(text);
       placeMap();
       const omit = cellLinesShow(frame, size, SvgRenderer.CellSize) ? void 0 : CELL_LINES;
       await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height, omit }, (image) => {
@@ -6885,7 +6958,7 @@ ${stack}`;
     function placeMap() {
       const area = windowArea();
       const gap = 2 * (EDGE_PX2 + BORDER_PX);
-      size = mapSize(currentFrame(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap });
+      size = mapSize(mapFrame.current(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap });
       const sizeKey = `${size.width}x${size.height}`;
       Object.assign(root.style, { left: "", right: "", top: "", bottom: "", width: `${size.width}px`, height: `${size.height}px` }, cornerStyle(options().minimapCorner, area.top));
       if (sizeKey === drawnSize) return false;
@@ -6934,7 +7007,7 @@ ${stack}`;
         schedule();
       }
       const view = boardSvg().viewBox.baseVal;
-      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size };
+      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
       const place2 = boxOf(geometry, windowArea());
       Object.assign(box.style, { left: `${place2.left}px`, top: `${place2.top}px`, width: `${place2.width}px`, height: `${place2.height}px` });
@@ -6946,7 +7019,9 @@ ${stack}`;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
     const watcher = new window.MutationObserver(feature.bind((records) => {
-      if (records.some(matters) || styleChanged()) schedule();
+      const changes = records.filter(matters);
+      mapFrame.drawingsChanged(changes);
+      if (changes.length || styleChanged()) schedule();
     }));
     const headWatcher = new window.MutationObserver(feature.bind(() => {
       if (shown && styleChanged()) schedule();
@@ -6988,6 +7063,7 @@ ${stack}`;
         if (!shown) {
           shown = true;
           root.hidden = false;
+          mapFrame.drawingsChanged();
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
           schedule();
         } else if (!pictured && !running) {
@@ -7002,7 +7078,7 @@ ${stack}`;
         /** @type {unknown} */
         document.getElementById(id)
       )) : [boardSvg()];
-      return boxAround([currentFrame(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
+      return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;
@@ -9283,12 +9359,12 @@ ${stack}`;
         out.push(select);
         continue;
       }
-      const cellsOf = (forward) => select.arg.filter((cell) => {
+      const cellsOf2 = (forward) => select.arg.filter((cell) => {
         const way = ways.get(`${cell.row},${cell.col},${draw.arg}`);
         if (way === void 0) throw new RangeError(`pen-tool-extras: no segment of the drag draws ${draw.arg} on row ${cell.row}, col ${cell.col}`);
         return way === forward;
       });
-      [true, false].map((forward) => [forward, cellsOf(forward)]).filter(([, cells]) => cells.length).forEach(([forward, cells], k) => {
+      [true, false].map((forward) => [forward, cellsOf2(forward)]).filter(([, cells]) => cells.length).forEach(([forward, cells], k) => {
         if (k) out.push({ type: "deselect" });
         out.push({ type: "select", arg: cells }, { type: "pen", arg: draw.arg + directionCharOf(pen, forward) });
       });
@@ -9392,9 +9468,9 @@ ${stack}`;
     return [...found];
   }
   function eraseActs(segments, marks, cellAt) {
-    const cellsOf = Map.groupBy(segments, ({ value }) => value);
+    const cellsOf2 = Map.groupBy(segments, ({ value }) => value);
     const groups = [
-      ...[...cellsOf].map(([value, group]) => [{ type: "select", arg: group.map(({ row, col }) => cellAt(row, col)) }, { type: "pen", arg: value }]),
+      ...[...cellsOf2].map(([value, group]) => [{ type: "select", arg: group.map(({ row, col }) => cellAt(row, col)) }, { type: "pen", arg: value }]),
       ...marks.map(({ cell, values }) => [{ type: "select", arg: [cell] }, ...values.map((arg) => ({ type: "pen", arg }))])
     ];
     return groups.flatMap((group, i) => i === 0 ? group : [{ type: "deselect" }, ...group]);
@@ -9497,7 +9573,6 @@ ${stack}`;
   var pageSwatch = (page, dash, angle) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' ${SWATCH_PAINT}>${swatchPicture(page, dash, angle)}</svg>`;
 
   // src/pen-tool-extras/line-css.js
-  var HINT_LAYER_ID = `${CLASS_PREFIX6}hint`;
   var MARK_PER_THICKNESS = 0.5;
   var MARK_GROWTH = 0.6;
   var OUTLINE_SQUARE_SHARE = 1 / 3;
@@ -9533,9 +9608,9 @@ ${stack}`;
     const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars);
     return [
       // The hint layer fades as one picture, so an arrowhead over the line shows the line's shade. The erase hint keeps its stock 0.5 overall.
-      `:root:root #${HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
-      `:root:root #${HINT_LAYER_ID} .penhint { opacity: 1; }`,
-      `:root:root #${HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
+      `:root:root #${PEN_HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
+      `:root:root #${PEN_HINT_LAYER_ID} .penhint { opacity: 1; }`,
+      `:root:root #${PEN_HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
       `:root:root .penhint:is(${dashed.map((char) => `.pencolor-${char}`).join(", ")}) { ${dashDeclarations(HINT_WIDTH, dash, CELL_UNITS)} }`,
       ...colorsOf(PEN_PAGES.filter((page) => page.arrowLines)).map(([char, key]) => `:root:root .${HINT_ARROWS_CLASS}.pencolor-${char} { fill: var(--puzzle-pencolor-${key}); stroke: none; }`)
     ].join("\n");
@@ -9677,7 +9752,7 @@ ${stack}`;
     if (inForce.outline) document.body.insertAdjacentHTML("beforeend", renderOutlineFilter(inForce.outlineWidth));
   }
   function hintLayer() {
-    return layerIn(HINT_LAYER_ID, true);
+    return layerIn(PEN_HINT_LAYER_ID, true);
   }
   function installHintLayer(runtime, tool) {
     const { steps } = runtime;
