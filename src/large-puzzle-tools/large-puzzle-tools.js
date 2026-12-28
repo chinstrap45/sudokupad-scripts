@@ -62,6 +62,15 @@ const FEATURES = {
     late: true,
     needs: { 'SvgRenderer.prototype.renderText': 'function', 'SvgRenderer.prototype.renderPart': 'function' }
   },
+  quickDrag: {
+    label: 'quick drag',
+    late: true,
+    needs: {
+      'Framework.features.largepuzzle.handleMousemove': 'function',
+      'Framework.app.handleInputdown': 'function',
+      'Framework.app.handleSpecialInput': 'function'
+    }
+  },
   markTiles: {
     label: 'mark tiles',
     late: true,

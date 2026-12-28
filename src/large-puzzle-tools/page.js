@@ -7,6 +7,7 @@ import { LARGE_PUZZLE, TURNED_ON_KEY, WELCOME_LINE, turnsOnNow } from './first-r
 import { skipReplayChecks } from './fast-reopen.js'
 import { createQuickChecks, wrapChecks } from './quick-checks.js'
 import { skipMeasurements } from './quick-text.js'
+import { endPressOnPan } from './quick-drag.js'
 import { createMinimap } from './minimap.js'
 import { SCRIPT_ID } from './names.js'
 import { createMarkTiles } from './mark-tiles.js'
@@ -23,7 +24,7 @@ const SETTINGS_WAIT_MS = 10000
  * @param {{ name: string, version: string }} script
  */
 export function runPage (guard, script) {
-  const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features
+  const { firstRun, boardLock, fastReopen, quickChecks, quickText, quickDrag, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features
   const marker = guard.storeFor(firstRun)
   const savedStore = guard.storeFor(saved)
   const dialogs = guard.dialogsFor(settingsEntry)
@@ -96,6 +97,7 @@ export function runPage (guard, script) {
       wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES])
     })
     quickText.whenPresent(() => skipMeasurements(quickText, SvgRenderer.prototype, () => options[SPEED_FIXES]))
+    quickDrag.whenPresent(() => endPressOnPan(quickDrag, Framework.features.largepuzzle, Framework.app, () => options[SPEED_FIXES]))
     markTiles.whenPresent(() => {
       updateTiles = tiles.refresh
       tiles.start()
