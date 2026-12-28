@@ -158,6 +158,7 @@ for (const scripts of [[SCRIPT_FILE, UI_TWEAKS_FILE], [UI_TWEAKS_FILE, SCRIPT_FI
       // A whole notch: UI Tweaks changes the tool at 100 px, so a smaller turn could not tell its guard from none.
       await p.mouse.wheel(0, NOTCH)
       await stillAt(p)
+      assert.equal(await tool(p), before.tool, 'no tool changed by the turn down (a turn back would hide one)')
       await p.mouse.wheel(0, -NOTCH)
       await stillAt(p)
       const after = await state(p)
