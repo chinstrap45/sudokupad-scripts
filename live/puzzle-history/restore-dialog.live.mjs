@@ -68,7 +68,8 @@ const progressOf = (p, id = 'restore-one') => p.evaluate(([prefix, key]) => {
 }, [GM_PREFIX, `progress_${id}`])
 // What Tampermonkey holds for a saved value of the site, as stored, and the texts of the notes in it.
 const backupOf = (p, key) => p.evaluate((name) => window.localStorage.getItem(name), GM_PREFIX + key)
-const notesIn = (stored) => stored && JSON.parse(JSON.parse(stored).data.text).data.map((note) => note.text)
+const noteTexts = (text) => text && JSON.parse(text).data.map((note) => note.text)
+const notesIn = (stored) => stored && noteTexts(JSON.parse(stored).data.text)
 // Without the blank-board mark of an offer (#2266), which a visit sets and drops with the saved board it was made over.
 const siteData = (p) => p.evaluate(() => Object.fromEntries(Object.entries(window.localStorage).filter(([key]) => /restore-one/.test(key) && !/loaded_copy_blank/.test(key))))
 async function loseSave (p) {
@@ -225,9 +226,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       await clickAt(p, OTHER_AT)
       await p.locator(TEXT_BOX).waitFor({ state: 'attached' })
       await p.keyboard.type(typed)
-      const saved = () => p.evaluate((key) => window.localStorage.getItem(key), NOTES_KEY)
-      const savedNotes = async () => { const text = await saved(); return text && JSON.parse(text).data.map((note) => note.text) }
-      assert.deepEqual(await settle(savedNotes, kept), kept)
+      const saved = async () => noteTexts(await p.evaluate((key) => window.localStorage.getItem(key), NOTES_KEY))
+      assert.deepEqual(await settle(saved, kept), kept)
       await save(p)
       await copy()
       assert.deepEqual(notesIn(await backupOf(p, NOTES_KEY)), kept)

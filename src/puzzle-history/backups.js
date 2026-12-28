@@ -142,10 +142,11 @@ export function loadPuzzles (puzzles) {
   for (const puzzle of [...puzzles].sort((a, b) => b.progress.time - a.progress.time)) {
     const copied = entryOf(puzzle.id)
     const held = copied && withoutDeletedNotes(copied)
-    // Left there, they would stand beside the file's record, which may not know them.
-    if (copied?.notes && !held?.notes) gmStore.remove(puzzleSavedKeys(puzzle.id, '')[1])
-    const writes = writesFor(puzzle.id, held, mergePuzzle(held, withoutDeletedNotes(puzzle)))
+    const merged = mergePuzzle(held, withoutDeletedNotes(puzzle))
+    const writes = writesFor(puzzle.id, held, merged)
     if (!gmStore.fits(writes, WARN_BYTES)) break
+    // Left there, deleted notes would stand beside the file's note changes, which may not know them.
+    if (copied?.notes && !merged.notes) gmStore.remove(puzzleSavedKeys(puzzle.id, '')[1])
     writes.forEach(([key, value]) => gmStore.setData(key, value))
     gmStore.remove(removedKey(puzzle.id))
     loaded++
@@ -200,6 +201,8 @@ export function copier () {
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
   const pass = (covered = coveredKeys()) => {
     const storage = window.localStorage
+    // Another window's copier, or a file, can have taken away the copy of notes this one has seen: with an Undo and a Redo the same text is saved again.
+    const copied = new Set(gmStore.keys())
     let dropped = false
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
@@ -207,7 +210,7 @@ export function copier () {
       const text = storage.getItem(key)
       const removal = covered.get(key)
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
-      if (!removal && seen.get(key) === text) continue
+      if (!removal && seen.get(key) === text && (isProgress(key) || copied.has(key))) continue
       if (isHeld(key)) continue
       const dismissed = isProgress(key) ? dismissedTime(key) : 0
       const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, dismissed)
@@ -222,7 +225,7 @@ export function copier () {
     }
     return dropped
   }
-  // Notes the player deleted leave no saved value for a pass to find. Only once the copy holds the very progress that is saved: an older backup keeps the notes it was made with.
+  // Notes the player deleted leave no saved value for a pass to find. Only once the copy holds the very progress that is saved: a backup of other progress keeps the notes it was made with.
   const dropDeletedNotes = () => {
     for (const key of gmStore.keys()) {
       if (!isProgress(key) || isKeptSlot(key)) continue
@@ -231,8 +234,6 @@ export function copier () {
       if (savedText(notesKey) !== null || progress === null || changes === null || !latestCopyOf(notesKey) || isHeld(key)) continue
       if (progress !== latestCopyOf(key)?.text || !notesAreDeleted(progress, changes)) continue
       gmStore.remove(notesKey)
-      // An Undo can bring the same notes back, which are then new to the copier.
-      seen.delete(notesKey)
     }
   }
   return () => {

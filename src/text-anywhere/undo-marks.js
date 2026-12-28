@@ -1,8 +1,7 @@
 // Undo marks: a change to a script's state sends one invisible pen stroke (a pen value SudokuPad stores and never draws, on one cell) in a group of its own, so SudokuPad undoes,
 // redoes, saves and replays it. Nothing wraps Undo: the state shown is the starting state plus the changes of the marks still on the stack (docs/research/text-anywhere/undo-marker.md).
-// A change is a list of splices, `{ at, removed, added }`.
 import { applyChange, isUndoMark, plainItem, recordStates, sameItems } from '../../lib/note-record.js'
-/** @import { Entry } from './types.js' */
+/** @import { Entry } from '../../lib/note-record.js' */
 
 // One splice per differing item when the lists are as long, else one splice between their common start and end.
 /**

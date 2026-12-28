@@ -148,7 +148,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
 
   // SudokuPad writes its progress, digits and undo stack, whole on every move and at unload, and the last tab to write wins. The notes and their record go with it, so a reload
   // shows the notes that belong to the stack it shows; a value the store already holds is not written again (`saveEnveloped`). An open note is saved as typed so far, before the
-  // record: Puzzle History reads a record with no notes beside it as notes deleted on purpose (#2261). Nothing is written while a gesture still changes the notes,
+  // record, which has no change for it yet: Puzzle History takes a record that comes to no notes, with none saved beside it, as notes deleted (#2261). Nothing is written while a gesture still changes the notes,
   // or for a save that comes while the Undo or Redo is being shown, which saves at its own end.
   function saveWithProgress () {
     // The page may be closing right after an Undo or Redo, whose notes wait for a frame that will not come.

@@ -1717,7 +1717,7 @@ ${stack}`;
     cornerBottomRight: { values: ["u", "x"] },
     cornerFar: { values: ["v", "y"] },
     cellDot: { values: ["z"] },
-    // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    // Text Anywhere's undo mark (`UNDO_MARK` in lib/note-record.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
 

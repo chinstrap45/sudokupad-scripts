@@ -71,10 +71,10 @@ function savedList (text) {
   }
 }
 
-// The notes at each step of a saved change record when, with the saved progress, it comes to no notes at all: the player undid, deleted, cleared or restarted them away. Null when it
+// Every state of a saved change record, but only when, with the saved progress, the record comes to no notes at all: the player undid, deleted, cleared or restarted them away. Null when it
 // has notes, or cannot tell: a text that cannot be read, or more undo marks on the stack than the record has changes. In doubt the notes are not called deleted (#2261).
 /** @param {string} progress @param {string} changes @returns {unknown[][] | null} */
-function statesOfNoNotes (progress, changes) {
+function recordStatesIfNoNotes (progress, changes) {
   const actions = replayActions(readProgress(progress)?.replay)
   /** @type {any} */
   let record
@@ -91,7 +91,7 @@ function statesOfNoNotes (progress, changes) {
 
 // For saved values with no notes beside them.
 /** @param {string} progress @param {string} changes */
-export const notesAreDeleted = (progress, changes) => statesOfNoNotes(progress, changes) !== null
+export const notesAreDeleted = (progress, changes) => recordStatesIfNoNotes(progress, changes) !== null
 
 // A puzzle's copies without notes its own record says were deleted, which an earlier version kept. Notes the record never held stay, as a note still open when it was copied.
 /**
@@ -103,7 +103,7 @@ export function withoutDeletedNotes (copies) {
   const { progress, notes, changes } = copies
   if (!progress || !notes || !changes) return copies
   const list = savedList(notes.text)
-  return statesOfNoNotes(progress.text, changes.text)?.some((state) => sameItems(state, list)) ? { ...copies, notes: undefined } : copies
+  return recordStatesIfNoNotes(progress.text, changes.text)?.some((state) => sameItems(state, list)) ? { ...copies, notes: undefined } : copies
 }
 
 /** @param {string | null} text @returns {number | null} */

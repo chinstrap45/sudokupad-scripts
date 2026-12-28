@@ -1678,7 +1678,7 @@ ${stack}`;
     cornerBottomRight: { values: ["u", "x"] },
     cornerFar: { values: ["v", "y"] },
     cellDot: { values: ["z"] },
-    // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    // Text Anywhere's undo mark (`UNDO_MARK` in lib/note-record.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
 
@@ -11025,7 +11025,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       return null;
     }
   }
-  function statesOfNoNotes(progress, changes) {
+  function recordStatesIfNoNotes(progress, changes) {
     const actions = replayActions(readProgress(progress)?.replay);
     let record;
     try {
@@ -11038,12 +11038,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const marks = undoStackOf(actions).filter((entry) => isUndoMark(entry, UNDO_MARK.pen)).length;
     return states[marks]?.length === 0 ? states : null;
   }
-  var notesAreDeleted = (progress, changes) => statesOfNoNotes(progress, changes) !== null;
+  var notesAreDeleted = (progress, changes) => recordStatesIfNoNotes(progress, changes) !== null;
   function withoutDeletedNotes(copies) {
     const { progress, notes, changes } = copies;
     if (!progress || !notes || !changes) return copies;
     const list = savedList(notes.text);
-    return statesOfNoNotes(progress.text, changes.text)?.some((state) => sameItems(state, list)) ? { ...copies, notes: void 0 } : copies;
+    return recordStatesIfNoNotes(progress.text, changes.text)?.some((state) => sameItems(state, list)) ? { ...copies, notes: void 0 } : copies;
   }
   var noteCount = (text) => savedList(text)?.length ?? null;
   var drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at);
@@ -11262,7 +11262,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const link = firstText(a.link, b.link);
     const lookup = a.lookup ?? b.lookup;
     const same = incoming.progress.time === held.progress.time ? incoming : void 0;
-    const notes = winner.notes ?? held.notes ?? same?.notes;
+    const deleted = winner === incoming && incoming.changes !== void 0 && notesAreDeleted(incoming.progress.text, incoming.changes.text);
+    const notes = winner.notes ?? (deleted ? void 0 : held.notes ?? same?.notes);
     const changes = winner.changes ?? held.changes ?? same?.changes;
     const difficulty = winner.difficulty ?? other.difficulty;
     return {
@@ -11437,9 +11438,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
     for (const puzzle of [...puzzles2].sort((a, b) => b.progress.time - a.progress.time)) {
       const copied = entryOf(puzzle.id);
       const held = copied && withoutDeletedNotes(copied);
-      if (copied?.notes && !held?.notes) gmStore.remove(puzzleSavedKeys(puzzle.id, "")[1]);
-      const writes = writesFor(puzzle.id, held, mergePuzzle(held, withoutDeletedNotes(puzzle)));
+      const merged = mergePuzzle(held, withoutDeletedNotes(puzzle));
+      const writes = writesFor(puzzle.id, held, merged);
       if (!gmStore.fits(writes, WARN_BYTES)) break;
+      if (copied?.notes && !merged.notes) gmStore.remove(puzzleSavedKeys(puzzle.id, "")[1]);
       writes.forEach(([key, value]) => gmStore.setData(key, value));
       gmStore.remove(removedKey(puzzle.id));
       loaded++;
@@ -11487,13 +11489,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     const pass = (covered = coveredKeys()) => {
       const storage = window.localStorage;
+      const copied = new Set(gmStore.keys());
       let dropped = false;
       for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
         if (!isCopied(key)) continue;
         const text = storage.getItem(key);
         const removal = covered.get(key);
-        if (!removal && seen2.get(key) === text) continue;
+        if (!removal && seen2.get(key) === text && (isProgress(key) || copied.has(key))) continue;
         if (isHeld(key)) continue;
         const dismissed = isProgress(key) ? dismissedTime(key) : 0;
         const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, dismissed);
@@ -11515,7 +11518,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
         if (savedText(notesKey2) !== null || progress === null || changes === null || !latestCopyOf(notesKey2) || isHeld(key)) continue;
         if (progress !== latestCopyOf(key)?.text || !notesAreDeleted(progress, changes)) continue;
         gmStore.remove(notesKey2);
-        seen2.delete(notesKey2);
       }
     };
     return () => {

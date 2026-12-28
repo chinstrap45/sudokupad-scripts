@@ -211,9 +211,7 @@ test('a load over newer progress keeps that progress as the copy, with a copier 
 test('an offer another window left unanswered stops guarding once play is saved there: the play is copied (#2266)', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const page = /** @type {any} */ (globalThis)
-  page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
-  t.after(() => { delete page.Replay })
+  readableReplays(t)
   gm.set('progress_abc', env({ text: progress(100), time: 100 }))
   backups.markPending('abc', 100, true)
   const run = backups.copier()
@@ -243,9 +241,7 @@ test('after Keep, play saved with a time before the dated-ahead copy replaces it
 test('a file is offered over a newer save of SudokuPad\'s that holds only a clicked cell (#2155)', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
-  const page = /** @type {any} */ (globalThis)
-  page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
-  t.after(() => { delete page.Replay })
+  readableReplays(t)
   site.set('progress_abc', progress(300, 'sl:r1c1/0'))
   backups.loadPuzzles([entry(200)])
   assert.deepEqual([backups.awaitsAnswer('abc'), backups.backupOf('progress_abc')?.time], [true, 200])
@@ -464,6 +460,15 @@ test('notes undone or restarted away go from the backup, and are copied again wh
   site.set('progress_abc', progress(20, `vl:5/0,${MARK},${MARK},ud/0,ud/0`))
   run()
   assert.equal(backups.backupOf(NOTES), undefined, 'undone')
+  site.set('progress_abc', progress(25, `vl:5/0,${MARK},${MARK},ud/0,ud/0,rd/0,rd/0`))
+  site.set(NOTES, saved(['a', 'b']))
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']), 'the same notes after Redo')
+  // Another window's copier drops the copy.
+  site.delete(NOTES)
+  site.set('progress_abc', progress(27, `vl:5/0,${MARK},${MARK},ud/0,ud/0`))
+  backups.copier()()
+  assert.equal(backups.backupOf(NOTES), undefined, 'undone, and seen by another window alone')
   site.set('progress_abc', progress(30, `vl:5/0,${MARK},${MARK},ud/0,ud/0,rd/0,rd/0`))
   site.set(NOTES, saved(['a', 'b']))
   run()
@@ -502,6 +507,12 @@ test('notes kept because the copier looked before the record was written go at i
   site.set(CHANGES, saved({ start: [], changes: [...TWO_NOTES.changes, [{ at: 0, removed: ['a', 'b'], added: [] }]] }))
   run()
   assert.equal(backups.backupOf(NOTES), undefined)
+})
+
+test('a file with newer progress whose record comes to no notes takes the notes of the older copy away, whether or not it knew them (#2261)', async (t) => {
+  const { backups } = await copiedNotes(t)
+  backups.loadPuzzles([entry(20, { progress: { text: progress(20, `${MARK},${MARK}`), time: 20 }, changes: { text: saved({ start: [], changes: [added('c'), [{ at: 0, removed: ['c'], added: [] }]] }), time: 20 } })])
+  assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)], [20, undefined])
 })
 
 test('the notes of a backup newer than what is saved, or offered and not answered, stay in it whatever the browser has (#2261)', async (t) => {
