@@ -3163,7 +3163,6 @@ ${stack}`;
         first = false;
         if (!inGroup && !isSelectionEntry(entry)) break;
       }
-      stack.forEach(play);
     };
     const stepForward = () => {
       if (redo.length === 0) return;
