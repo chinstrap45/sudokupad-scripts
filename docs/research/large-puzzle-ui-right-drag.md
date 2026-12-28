@@ -31,6 +31,10 @@ Read from `feature-largepuzzle.js?v=0.611.0` on sudokupad.app.
   - UI Tweaks' wheel option (#1153) is checked live with these (`live/ui-tweaks/ui-tweaks-wheel.live.mjs`, 2026-11-23): a plain wheel over
     the board never zooms, and Shift+wheel does, through the dispatched `WheelEvent`.
 
+- Large Puzzle Tools' "Two-finger scroll moves the board" (#2215, `feature-largepuzzle.js?v=0.621.1`) takes a wheel event over the board in the same `window` capture listener, keeps it from `#board` and zooms through
+  `handleZoomInOut(inOut, pos)`, which zooms by `1 + inOut * zoomStep` for any `inOut`, not just the -1 or 1 `handleWheel` gives it, so a pinch can zoom smoothly. A pinch reaches the page as a wheel event with `ctrlKey` set,
+  and the page zooms on it unless `preventDefault` is called, which needs a non-passive listener.
+
 Consequence (Chris, 2026-11-07): no feature may rely on a right-button drag. A right click is still usable.
 
 UI Tweaks' "Right-drag pans only when zoomed in" (#1154, on by default) wraps the feature's own `handleMousemove` and `handleZoomInOut`

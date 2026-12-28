@@ -59,8 +59,18 @@ showed strong lines that matched no cell or box and few of the real ones (#2272)
 more than 50 cells on its longer side at the starting size: they would cover half the map or more, as an uneven grey. The box and region lines are always drawn. The
 same path holds the grid's outer edge, so a board that size with no boxes or regions has no line on its map: the map's own border shows where it ends, and its digits and drawings show as ever.
 
-Its three settings are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
+Its three settings (and the two switches, Speed fixes and Two-finger scroll, under their own keys) are kept through `saved`, a guard feature: `LargePuzzleTools_minimap` (a boolean, on), `LargePuzzleTools_minimapCorner` (`bottom-left`, `bottom-right`, `top-left` or `top-right`) and
 `LargePuzzleTools_minimapSize` (120 to 400 by 10, 200). A value at its default leaves no key. UI Tweaks' old `UiTweaks_minimap*` keys are read by nothing, and no saved value is carried over.
+
+## Two-finger scroll
+
+The switch **Two-finger scroll moves the board** (`LargePuzzleTools_wheelMoves`, off at first; the `boardWheel` guard feature, a late one, in `board-wheel.js`; internals `Framework.features.largepuzzle.handleZoomInOut`, `rawUpdateTransform` and `updateTransform`, `Framework.app.svgRenderer.getElem`, the puzzle's `rows` and `cols` and `SvgRenderer.CellSize`).
+SudokuPad's own wheel zooms one step for each event, whatever its size (`docs/research/large-puzzle-ui-right-drag.md`). The script adds one capture listener on the window, which runs before the board's, and takes only an event `wheelClaimed` (`lib/board-wheel.js`) says is the board wheel's: over `#board`, with Test Large Puzzle UI on, nothing under the pointer that scrolls, no Alt or Meta, and either Shift or Ctrl held or the board zoomed in (`zoomLevel` above 1). A claimed event is kept from the board and the page (`preventDefault`, so a pinch does not zoom the page, and `stopPropagation`).
+
+- **A plain wheel** over a zoomed board moves the board by `deltaX` and `deltaY` (a line is 16 px and a page the window's height). It is the way a content scroll goes: a turn down shows what is below. `panBy` of the minimap's code takes the view there: the same `panToCentre` as a press on the map, with the board's own frame in place of the map's, one px to a px of the screen, so the board stops at the edge of the room it has (#2214) and, on an axis where it is smaller than the room, stays centred.
+- **A pinch, Ctrl+wheel and Shift+wheel** zoom about the pointer. SudokuPad's `handleZoomInOut(inOut, pos)` zooms by `1 + inOut * zoomStep` and takes any number for `inOut`, so each event is given the factor `exp(-delta * 0.0035)` as `(factor - 1) / zoomStep` (`zoomFactor`, `zoomSteps`): a mouse notch (100 px) is about SudokuPad's own step of 30%, and the small events of a pinch multiply to one smooth zoom. No new write to SudokuPad's zoom. At zoom 1 a pinch or Ctrl+wheel zooms in, and a plain wheel is not taken.
+
+**With UI Tweaks' "Mouse wheel changes mode"** the two scripts are separate files, so they agree through a sign on the page's root, `data-sudokupad-scripts-board-wheel`, which Large Puzzle Tools sets while its switch is on, and through `wheelClaimed`, the rule both read. UI Tweaks leaves a claimed event alone (and no longer passes a Shift+wheel on itself), so over a zoomed board the plain wheel moves the board, and over the tool buttons and over a board at zoom 1 it still changes the tool, whichever of the two loaded first. Something that scrolls under the pointer keeps its wheel in both (`scrollsUnder`, which both import). Tested in `live/large-puzzle-tools/large-puzzle-tools-board-wheel.live.mjs`, in both load orders; a real touchpad is the ticket's live check after merge.
 
 ## Speed fixes
 
@@ -102,4 +112,4 @@ The switch is **Speed fixes**, key `LargePuzzleTools_speedFixes`, on at first. I
 
 ## The dialog
 
-A line saying whether Test Large Puzzle UI is on, then the Speed fixes switch, the minimap's switch, its Corner and its Minimap size. Corner and Minimap size are hidden while the minimap's switch is off, since they do nothing then; their places stay, as in Pen Tool Extras' dialog. Save, Copy, Paste and Restore defaults work on the four; the turn-on marker is none of them.
+A line saying whether Test Large Puzzle UI is on, then the Speed fixes switch, Two-finger scroll moves the board, the minimap's switch, its Corner and its Minimap size. Corner and Minimap size are hidden while the minimap's switch is off, since they do nothing then; their places stay, as in Pen Tool Extras' dialog. Save, Copy, Paste and Restore defaults work on the five; the turn-on marker is none of them.

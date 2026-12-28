@@ -9,6 +9,7 @@ import { MINIMAP_CORNERS, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledC
 import { skipsCheck } from './fast-reopen.js'
 import { isPerAction, createQuickChecks } from './quick-checks.js'
 import { REDRAW_WAIT_MS } from './minimap.js'
+import { wheelPixels, zoomFactor, zoomSteps } from './board-wheel.js'
 import { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf } from './mark-tiles.js'
 import { SPEED_FIXES, MINIMAP_SIZES, DEFAULT_OPTIONS, OPTION_ROWS, READERS, readOptions, copiedSettings, pastedOptions } from './options.js'
 
@@ -86,12 +87,25 @@ const FEATURES = {
       'SvgRenderer.CellSize': 'number'
     }
   },
+  boardWheel: {
+    label: 'two finger scroll',
+    late: true,
+    needs: {
+      'Framework.features.largepuzzle.handleZoomInOut': 'function',
+      'Framework.features.largepuzzle.rawUpdateTransform': 'function',
+      'Framework.features.largepuzzle.updateTransform': 'function',
+      'Framework.app.svgRenderer.getElem': 'function',
+      'Framework.app.puzzle.rows': 'integer',
+      'Framework.app.puzzle.cols': 'integer',
+      'SvgRenderer.CellSize': 'number'
+    }
+  },
   welcomeBar: welcomeBarFeature(SCRIPT_ID),
   settings: settingsFeature()
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The built file's module.exports holds these names.
-export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledCells, croppedFrame, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, REDRAW_WAIT_MS, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, copiedSettings, pastedOptions }
+export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledCells, croppedFrame, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, REDRAW_WAIT_MS, wheelPixels, zoomFactor, zoomSteps, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, copiedSettings, pastedOptions }
 
 launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION })))

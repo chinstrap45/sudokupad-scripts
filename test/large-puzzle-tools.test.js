@@ -11,7 +11,7 @@ const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals, createGuard } = require('../lib/sudokupad.js')
 const script = require('../src/large-puzzle-tools/large-puzzle-tools.js')
-const { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledCells, croppedFrame, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions } = script
+const { wheelPixels, zoomFactor, zoomSteps, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledCells, croppedFrame, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, DEFAULT_OPTIONS, readOptions, copiedSettings, pastedOptions } = script
 const { wrapChecks } = require('../src/large-puzzle-tools/quick-checks.js')
 
 const FILE = 'large-puzzle-tools.user.js'
@@ -122,29 +122,30 @@ test('the dialog says when Test Large Puzzle UI is off', () => {
 })
 
 test('the minimap is on by default, in the bottom left corner at 200 px, and its size runs from 120 to 400', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { speedFixes: true, minimap: true, minimapCorner: 'bottom-left', minimapSize: 200 })
+  assert.deepEqual(DEFAULT_OPTIONS, { speedFixes: true, wheelMoves: false, minimap: true, minimapCorner: 'bottom-left', minimapSize: 200 })
   assert.deepEqual([MINIMAP_SIZES[0], MINIMAP_SIZES.at(-1)], [120, 400])
   assert.deepEqual(MINIMAP_CORNERS, ['bottom-left', 'bottom-right', 'top-left', 'top-right'])
 })
 
 test('readOptions: nothing saved reads as the defaults, a saved value wins, and a corner or size the dialog does not offer reads as the default', () => {
   assert.deepEqual(readOptions(fakeStore()), DEFAULT_OPTIONS)
-  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'top-right', LargePuzzleTools_minimapSize: 400 })), { speedFixes: true, minimap: false, minimapCorner: 'top-right', minimapSize: 400 })
+  assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'top-right', LargePuzzleTools_minimapSize: 400 })), { speedFixes: true, wheelMoves: false, minimap: false, minimapCorner: 'top-right', minimapSize: 400 })
+  assert.equal(readOptions(fakeStore({ LargePuzzleTools_wheelMoves: true })).wheelMoves, true)
   assert.deepEqual(readOptions(fakeStore({ LargePuzzleTools_minimap: 'yes', LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 205 })), DEFAULT_OPTIONS)
 })
 
 test('saving keeps each option under its own key and leaves none for one at its default, so the default can change for everyone who never chose', () => {
   const store = fakeStore({ LargePuzzleTools_minimap: false })
-  saveTable(store, script.OPTION_ROWS, { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
+  saveTable(store, script.OPTION_ROWS, { speedFixes: true, wheelMoves: false, minimap: true, minimapCorner: 'top-left', minimapSize: 200 })
   assert.deepEqual(store.data, { LargePuzzleTools_minimapCorner: 'top-left' })
 })
 
-test('Copy settings holds the four options, defaults included, and leaves the turned-on marker out; Paste takes a listed value only', () => {
+test('Copy settings holds the five options, defaults included, and leaves the turned-on marker out; Paste takes a listed value only', () => {
   const store = fakeStore({ [script.TURNED_ON_KEY]: true, LargePuzzleTools_minimapSize: 300 })
-  assert.deepEqual(JSON.parse(copiedSettings(store)), { LargePuzzleTools_speedFixes: true, LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 300 })
+  assert.deepEqual(JSON.parse(copiedSettings(store)), { LargePuzzleTools_speedFixes: true, LargePuzzleTools_wheelMoves: false, LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 300 })
   const pasted = pastedSettings(JSON.stringify({ LargePuzzleTools_minimap: false, LargePuzzleTools_minimapCorner: 'middle', LargePuzzleTools_minimapSize: 150, Other_key: 1 }), script.READERS)
   assert.deepEqual(pasted, { values: { LargePuzzleTools_minimap: false, LargePuzzleTools_minimapSize: 150 }, skipped: 1 })
-  assert.deepEqual(pastedOptions({ ...DEFAULT_OPTIONS, minimapCorner: 'top-left' }, { LargePuzzleTools_minimapSize: 150 }), { speedFixes: true, minimap: true, minimapCorner: 'top-left', minimapSize: 150 })
+  assert.deepEqual(pastedOptions({ ...DEFAULT_OPTIONS, minimapCorner: 'top-left' }, { LargePuzzleTools_minimapSize: 150 }), { speedFixes: true, wheelMoves: false, minimap: true, minimapCorner: 'top-left', minimapSize: 150 })
 })
 
 test('the minimap watches #board with no wait: it starts at once, and with no #board it is skipped and the rest goes on', async () => {
@@ -161,15 +162,16 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
   assert.deepEqual(lackingInternals(script.FEATURES, roots()), new Map())
   /** @type {Array<[string, (r: any) => void, string[]]>} */
   const removals = [
-    ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['boardLock', 'minimap']],
-    ['Framework.features.largepuzzle.rawUpdateTransform', (r) => { delete r.Framework.features.largepuzzle.rawUpdateTransform }, ['minimap']],
+    ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['boardLock', 'minimap', 'boardWheel']],
+    ['Framework.features.largepuzzle.rawUpdateTransform', (r) => { delete r.Framework.features.largepuzzle.rawUpdateTransform }, ['minimap', 'boardWheel']],
+    ['Framework.features.largepuzzle.handleZoomInOut', (r) => { delete r.Framework.features.largepuzzle.handleZoomInOut }, ['boardLock', 'boardWheel']],
     ['Framework.getSetting', (r) => { delete r.Framework.getSetting }, ['firstRun', 'quickChecks', 'minimap']],
-    ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['markTiles', 'minimap']],
-    ['Framework.app.puzzle.rows', (r) => { delete r.Framework.app.puzzle.rows }, ['markTiles']],
-    ['Framework.app.puzzle.cols', (r) => { delete r.Framework.app.puzzle.cols }, ['markTiles']],
+    ['Framework.app.svgRenderer.getElem', (r) => { delete r.Framework.app.svgRenderer.getElem }, ['markTiles', 'minimap', 'boardWheel']],
+    ['Framework.app.puzzle.rows', (r) => { delete r.Framework.app.puzzle.rows }, ['markTiles', 'boardWheel']],
+    ['Framework.app.puzzle.cols', (r) => { delete r.Framework.app.puzzle.cols }, ['markTiles', 'boardWheel']],
     ['Framework.app.puzzle.cells', (r) => { delete r.Framework.app.puzzle.cells }, ['minimap']],
     ['PuzzleTools.puzzleToSvg', (r) => { delete r.PuzzleTools.puzzleToSvg }, ['minimap']],
-    ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['markTiles', 'minimap']],
+    ['SvgRenderer.CellSize', (r) => { delete r.SvgRenderer.CellSize }, ['markTiles', 'minimap', 'boardWheel']],
     ['SvgRenderer.prototype.renderText', (r) => { delete r.SvgRenderer.prototype.renderText }, ['quickText']],
     ['SvgRenderer.prototype.renderPart', (r) => { delete r.SvgRenderer.prototype.renderPart }, ['quickText']],
     ['Framework.features.conflictchecker.checkConflicts', (r) => { delete r.Framework.features.conflictchecker.checkConflicts }, ['fastReopen']],
@@ -191,6 +193,7 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
   assert.equal(script.FEATURES.quickChecks.late, true)
   assert.equal(script.FEATURES.quickText.late, true)
   assert.equal(script.FEATURES.markTiles.late, true)
+  assert.equal(script.FEATURES.boardWheel.late, true)
 })
 
 test('a board that fits in one tile gets no tiles, and a bigger one does', () => {
@@ -286,7 +289,7 @@ test('a failure inside the fix leaves the check to SudokuPad and turns fast reop
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(scriptFromSrc(FILE), script.FEATURES, { count: 4, warning: /^large-puzzle-tools: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(scriptFromSrc(FILE), script.FEATURES, { count: 5, warning: /^large-puzzle-tools: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 const GRID = { rows: 9, cols: 9, cell: 64 }
@@ -689,4 +692,21 @@ test('the quick checks are wrapped, answer in place of SudokuPad\'s while Speed 
     console.warn = warn
   }
   assert.equal(warnings.filter((warning) => warning.includes('quick checks skipped')).length, 1, warnings.join('\n'))
+})
+
+test('wheelPixels counts a line as 16 px and a page as the window\'s height', () => {
+  assert.equal(wheelPixels(30), 30)
+  assert.equal(wheelPixels(3, 1), 48)
+  assert.equal(wheelPixels(-1, 2, 700), -700)
+})
+
+test('zoomFactor: a turn one way is undone by the same turn the other way, and many small events add up to the one big one', () => {
+  assert.ok(Math.abs(zoomFactor(40) * zoomFactor(-40) - 1) < 1e-12)
+  const small = Array.from({ length: 20 }, () => zoomFactor(-5)).reduce((a, b) => a * b, 1)
+  assert.ok(Math.abs(small - zoomFactor(-100)) < 1e-12)
+  assert.ok(zoomFactor(-100) > 1 && zoomFactor(100) < 1, 'a pinch out (deltaY below 0) zooms in')
+})
+
+test('zoomSteps is what SudokuPad\'s handleZoomInOut turns back into the factor: 1 + steps * zoomStep', () => {
+  for (const [factor, zoomStep] of [[1.3, 0.3], [0.8, 0.21], [1.012, 0.3]]) assert.ok(Math.abs(1 + zoomSteps(factor, zoomStep) * zoomStep - factor) < 1e-12)
 })
