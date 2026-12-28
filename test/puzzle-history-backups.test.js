@@ -504,6 +504,20 @@ test('notes kept because the copier looked before the record was written go at i
   assert.equal(backups.backupOf(NOTES), undefined)
 })
 
+test('the notes of a backup newer than what is saved, or offered and not answered, stay in it whatever the browser has (#2261)', async (t) => {
+  const { backups, run } = await copiedNotes(t)
+  site.set('progress_abc', progress(5, 'vl:6/0'))
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['a', 'b']), 'an older save')
+  site.set('progress_abc', progress(20, 'vl:6/0'))
+  run()
+  assert.equal(backups.backupOf(NOTES), undefined)
+  gm.set(NOTES, env({ text: saved(['typed']), time: 20 }))
+  backups.markPending('abc', 20)
+  run()
+  assert.equal(backups.backupOf(NOTES)?.text, saved(['typed']), 'an unanswered offer')
+})
+
 test('a file whose notes its own record says were deleted loads without them, and one with any other notes keeps them (#2261)', async (t) => {
   const backups = await load()
   t.after(() => reset(backups))
