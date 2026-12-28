@@ -5,6 +5,8 @@ import { groupKeys, keyOfDigitMap } from './groups.js'
 /** @typedef {import('./types.js').Mode} Mode */
 /** @typedef {import('./types.js').CellProfile} CellProfile */
 /** @typedef {import('./types.js').StepProfiles} StepProfiles */
+/** @typedef {string[] | null | typeof UNKNOWN_COLORS} SpanColors */
+/** @typedef {{ from: number, colors: SpanColors }} ColorSpan */
 /** @typedef {{ at: number, from: Mode, to: Mode, profiles: StepProfiles, pageOnly?: boolean }} ModeStep `pageOnly`: a step the player did not take, which moves the button on this page and saves nothing. */
 
 // The coloring of a replaced profile that an Undo brought back, as the colors it put on each given: it took a group color off a given and left every
@@ -45,6 +47,57 @@ export function strippedGivens (before, after, groups) {
   const colored = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length
   return colored(before) > 0 && colored(after) === 0
 }
+
+export const UNKNOWN_COLORS = 'unknown'
+
+// Which group colors the board holds at each length of the undo stack, `from` that length up to the next span's: the keys coloring put on, null where coloring was off (a color there is the player's own),
+// or unknown for steps from before the puzzle was opened.
+export function createColorSpans () {
+  /** @type {ColorSpan[]} */
+  let spans = []
+  /** @type {ColorSpan[] | null} */
+  let beforeRestart = null
+  return {
+    /** @param {number} depth */
+    at: (depth) => spans.reduce((/** @type {SpanColors} */ colors, span) => (span.from <= depth ? span.colors : colors), null),
+    /**
+     * @param {number} from
+     * @param {SpanColors} colors
+     */
+    set (from, colors) {
+      spans = [...spans.filter((span) => span.from < from), { from, colors }, ...spans.filter((span) => span.from > from)]
+    },
+    // A new move at `depth` ends the steps that could have been redone.
+    /** @param {number} depth */
+    forgetAbove (depth) { spans = spans.filter((span) => span.from <= depth) },
+    /** @param {SpanColors} colors */
+    open (colors) {
+      spans = [{ from: 0, colors }]
+      beforeRestart = null
+    },
+    // `sameBoard` as in the mode history's `restart`.
+    /**
+     * @param {boolean} sameBoard
+     * @param {SpanColors} colors
+     */
+    restart (sameBoard, colors) {
+      if (!sameBoard || beforeRestart === null) beforeRestart = spans
+      spans = [{ from: 0, colors }]
+    },
+    restoreBeforeRestart () {
+      if (beforeRestart === null) return
+      spans = beforeRestart
+      beforeRestart = null
+    }
+  }
+}
+
+/** @type {Mode} */
+const OFF = { on: false }
+/** @param {ModeStep} step */
+const movesProfile = ({ profiles: { from, to } }) => from.name !== to.name || from.groups !== undefined || to.groups !== undefined
+/** @param {ModeStep[]} steps */
+const withModeOff = (steps) => steps.filter(movesProfile).map((step) => ({ ...step, from: OFF, to: OFF }))
 
 // The mode and cell profile steps that left an undo step, each `at` the undo stack's length after it, so Undo and Redo can move them along.
 export function createModeHistory () {
@@ -91,6 +144,12 @@ export function createModeHistory () {
       return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true }
     },
     forgetRedo () { undone = [] },
+    // Turning coloring off is no step (Chris, 2026-12-27): no step from before it, taken back or put back, turns coloring on, and one that only did that is dropped.
+    turnOff () {
+      done.splice(0, done.length, ...withModeOff(done))
+      undone = withModeOff(undone)
+      if (beforeRestart) beforeRestart = { done: withModeOff(beforeRestart.done), undone: withModeOff(beforeRestart.undone) }
+    },
     forget () {
       done.length = 0
       undone = []
@@ -123,7 +182,7 @@ export function createModeHistory () {
   }
 }
 
-// The replay entries that are not inside a `gs`..`ge` group: what SudokuPad puts back after a Restart besides its coloring, a Keep Time Restart's `wait` among them.
+// The replay entries that are not inside a `gs`..`ge` group: an unplayed puzzle's selections and the `wait` of a Restart with Keep Time, without the opening coloring.
 /** @param {string[]} entries */
 export function outsideGroups (entries) {
   let inside = false

@@ -8,9 +8,10 @@ function mockApp (cellDefs, { single = false } = {}) {
     const cell = { row: 0, col: i, given: def.given || '', value: def.value || '', colours: [...(def.colours || [])] }
     cell.propVisible = (tool) => (tool === 'normal' ? !def.given : true)
     cell.propGet = () => [...(def.centre || [])]
+    cell.renderContent = () => {}
     return cell
   })
-  const puzzle = { cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => {}, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} }
+  const puzzle = { cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => {}, logUndoAct: () => {}, findHighestCellProp: () => 'normal', isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} }
   const app = {
     puzzle,
     calls,

@@ -3250,7 +3250,6 @@ ${stack}`;
       ...[...additions].map(([key, list]) => ({ action: "add", key, indices: list }))
     ];
   }
-  var planClear = (cells, keys, alsoAt) => planCellColors(cells, [], everyIndex(cells), keys, alsoAt);
   function colorSteps(cells, ops) {
     const removed = /* @__PURE__ */ new Map();
     ops.filter((op) => op.action === "remove").forEach(({ key, indices }) => indices.forEach((i) => removed.set(i, [...removed.get(i) || [], key])));
@@ -3301,6 +3300,257 @@ ${stack}`;
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
   var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
   var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
+
+  // src/auto-color-cells/undo-history.js
+  function restoredColoring(before, after, groups) {
+    const keys = groupKeys(groups);
+    const givens = after.flatMap((cell, index) => cell.given === "" || cell.fogged ? [] : [{ index, digit: cell.given, was: before[index].colours, now: cell.colours }]);
+    if (!givens.some(({ was, now }) => was.some((key) => keys.includes(key) && !now.includes(key)))) return [];
+    const looks = /* @__PURE__ */ new Map();
+    const alike = givens.every(({ digit, now }) => {
+      const look = [...now].sort().join();
+      if (!looks.has(digit)) looks.set(digit, look);
+      return looks.get(digit) === look;
+    });
+    if (!alike) return [];
+    return givens.flatMap(({ index, was, now }) => {
+      const putOn = now.filter((key) => !was.includes(key));
+      return putOn.length > 0 ? [{ index, keys: putOn }] : [];
+    });
+  }
+  function strippedGivens(before, after, groups) {
+    const keyOfDigit = keyOfDigitMap(groups);
+    const wanted = after.flatMap((cell, index) => cell.given !== "" && keyOfDigit[cell.given] !== void 0 ? [{ index, key: keyOfDigit[cell.given] }] : []);
+    const colored = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length;
+    return colored(before) > 0 && colored(after) === 0;
+  }
+  var UNKNOWN_COLORS = "unknown";
+  function createColorSpans() {
+    let spans = [];
+    let beforeRestart = null;
+    return {
+      /** @param {number} depth */
+      at: (depth) => spans.reduce((colors, span) => span.from <= depth ? span.colors : colors, null),
+      /**
+       * @param {number} from
+       * @param {SpanColors} colors
+       */
+      set(from, colors) {
+        spans = [...spans.filter((span) => span.from < from), { from, colors }, ...spans.filter((span) => span.from > from)];
+      },
+      // A new move at `depth` ends the steps that could have been redone.
+      /** @param {number} depth */
+      forgetAbove(depth) {
+        spans = spans.filter((span) => span.from <= depth);
+      },
+      /** @param {SpanColors} colors */
+      open(colors) {
+        spans = [{ from: 0, colors }];
+        beforeRestart = null;
+      },
+      // `sameBoard` as in the mode history's `restart`.
+      /**
+       * @param {boolean} sameBoard
+       * @param {SpanColors} colors
+       */
+      restart(sameBoard, colors) {
+        if (!sameBoard || beforeRestart === null) beforeRestart = spans;
+        spans = [{ from: 0, colors }];
+      },
+      restoreBeforeRestart() {
+        if (beforeRestart === null) return;
+        spans = beforeRestart;
+        beforeRestart = null;
+      }
+    };
+  }
+  var OFF = { on: false };
+  var movesProfile = ({ profiles: { from, to } }) => from.name !== to.name || from.groups !== void 0 || to.groups !== void 0;
+  var withModeOff = (steps) => steps.filter(movesProfile).map((step) => ({ ...step, from: OFF, to: OFF }));
+  function createModeHistory() {
+    const done = [];
+    let undone = [];
+    let beforeRestart = null;
+    return {
+      /**
+       * @param {number} at
+       * @param {Mode} from
+       * @param {Mode} to
+       * @param {StepProfiles} profiles
+       */
+      record(at, from, to, profiles) {
+        done.push({ at, from, to, profiles });
+        undone = [];
+      },
+      // The mode and the cell profile before the earliest step an Undo down to `stackLength` took back.
+      // `now` is the cell profile in force: a pick that left no undo step since the latest step taken back is the one a Redo of that step puts back.
+      // A step's own profile, groups and all, stays when `now` bears its name, so a Redo of a Save still puts the saved groups back.
+      /**
+       * @param {number} stackLength
+       * @param {CellProfile} [now]
+       */
+      undo(stackLength, now) {
+        const first = done.findIndex((step) => step.at > stackLength);
+        if (first < 0) return void 0;
+        const taken = done.splice(first).reverse();
+        if (now && now.name !== taken[0].profiles.to.name) taken[0].profiles = { ...taken[0].profiles, to: now };
+        undone.push(...taken);
+        const earliest = taken[taken.length - 1];
+        return { mode: earliest.from, profile: earliest.profiles.from, pageOnly: earliest.pageOnly === true };
+      },
+      /** @param {number} stackLength */
+      redo(stackLength) {
+        const put = [];
+        while (undone.length > 0 && undone[undone.length - 1].at <= stackLength) put.push(undone.pop());
+        if (put.length === 0) return void 0;
+        done.push(...put);
+        const latest = put[put.length - 1];
+        return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true };
+      },
+      forgetRedo() {
+        undone = [];
+      },
+      // Turning coloring off is no step (Chris, 2026-12-27): no step from before it, taken back or put back, turns coloring on, and one that only did that is dropped.
+      turnOff() {
+        done.splice(0, done.length, ...withModeOff(done));
+        undone = withModeOff(undone);
+        if (beforeRestart) beforeRestart = { done: withModeOff(beforeRestart.done), undone: withModeOff(beforeRestart.undone) };
+      },
+      forget() {
+        done.length = 0;
+        undone = [];
+        beforeRestart = null;
+      },
+      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
+      /**
+       * @param {number} at
+       * @param {Mode} from
+       * @param {Mode} to
+       * @param {StepProfiles} profiles
+       */
+      tookBack(at, from, to, profiles) {
+        undone.push({ at, from, to, profiles, pageOnly: true });
+      },
+      // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
+      // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
+      // which holds none of the steps set aside before, and they are dropped.
+      /** @param {boolean} sameBoard */
+      restart(sameBoard) {
+        if (!sameBoard) beforeRestart = null;
+        if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone };
+        done.length = 0;
+        undone = [];
+      },
+      restoreBeforeRestart() {
+        if (!beforeRestart) return;
+        done.splice(0, done.length, ...beforeRestart.done);
+        undone = beforeRestart.undone;
+        beforeRestart = null;
+      }
+    };
+  }
+  function outsideGroups(entries) {
+    let inside = false;
+    return entries.filter((entry) => {
+      const act = entry.split("/")[0];
+      if (act === "gs") inside = true;
+      const keep = !inside && act !== "ge";
+      if (act === "ge") inside = false;
+      return keep;
+    });
+  }
+
+  // src/auto-color-cells/hidden-colors.js
+  function createHiddenColors(session, app, { heldSteps, runPlan }) {
+    const { loadState, restoredAt } = session;
+    const spans = createColorSpans();
+    const hidden = /* @__PURE__ */ new Map();
+    const toRender = /* @__PURE__ */ new Set();
+    const setColors = (cell, colors) => {
+      cell.colours.splice(0, Infinity, ...colors);
+    };
+    const stackDepth = () => app.puzzle.undoStack.filter((entry) => !isPause(String(entry))).length + heldSteps();
+    const boardDepth = () => stackDepth() - (app.puzzle.undoSelection || 0);
+    const keysToHide = (plans) => {
+      const colors = spans.at(boardDepth());
+      if (colors === null) return () => [];
+      if (colors !== UNKNOWN_COLORS) return (index) => [...colors, ...restoredAt(index)];
+      const { profiles, active } = loadState();
+      const found = profileOfBoard(profiles, active, plans);
+      if (found < 0) return restoredAt;
+      const keys = groupKeys(profiles[found].groups);
+      const entered = new Set(enteredIndices(plans));
+      return (index) => entered.has(index) ? [...keys, ...restoredAt(index)] : [];
+    };
+    const putBack = () => {
+      hidden.forEach((colors, cell) => {
+        setColors(cell, colors);
+        toRender.add(cell);
+      });
+      hidden.clear();
+    };
+    return {
+      spans,
+      stackDepth,
+      boardDepth,
+      any: () => hidden.size > 0,
+      putBack,
+      // The colors now on the cells are the ones to go on with.
+      forget() {
+        hidden.clear();
+        toRender.clear();
+      },
+      // Shows the board as the player's mode has it.
+      refresh() {
+        putBack();
+        if (!session.chosenMode.on) {
+          const cells = (
+            /** @type {SudokuCell[]} */
+            [].concat(app.puzzle.cells).flat(Infinity)
+          );
+          const toHide = keysToHide(cells.map(toPlanCell));
+          cells.forEach((cell, index) => {
+            if (cell.colours.length === 0) return;
+            const keys = toHide(index);
+            const shown = cell.colours.filter((key) => !keys.includes(key));
+            if (shown.length === cell.colours.length) return;
+            hidden.set(cell, [...cell.colours]);
+            setColors(cell, shown);
+            toRender.add(cell);
+          });
+        }
+        toRender.forEach((cell) => cell.renderContent());
+        toRender.clear();
+      },
+      /**
+       * @template T
+       * @param {() => T} fn
+       */
+      withStackColors(fn) {
+        const shown = [...hidden.keys()].map((cell) => ({ cell, colors: [...cell.colours] }));
+        hidden.forEach((colors, cell) => setColors(cell, colors));
+        try {
+          return fn();
+        } finally {
+          shown.forEach(({ cell, colors }) => setColors(cell, colors));
+        }
+      },
+      // Called inside an undo group.
+      takeOff() {
+        if (hidden.size === 0) return;
+        const cellsOf = /* @__PURE__ */ new Map();
+        const cells = (
+          /** @type {SudokuCell[]} */
+          [].concat(app.puzzle.cells).flat(Infinity)
+        );
+        cells.forEach((cell, index) => {
+          hidden.get(cell)?.filter((key) => !cell.colours.includes(key)).forEach((key) => cellsOf.set(key, (cellsOf.get(key) ?? /* @__PURE__ */ new Set()).add(index)));
+        });
+        putBack();
+        runPlan((plans) => [...cellsOf].map(([key, indices]) => ({ action: "remove", key, indices: [...indices].filter((i) => plans[i].colours.includes(key)) })).filter(({ indices }) => indices.length > 0));
+      }
+    };
+  }
 
   // src/auto-color-cells/profiles.js
   var LEGACY_GROUPS_KEY = "ColorByDigit_groups";
@@ -3429,120 +3679,11 @@ ${stack}`;
     return groups ? setProfileGroups(active, index, groups) : active;
   }
 
-  // src/auto-color-cells/undo-history.js
-  function restoredColoring(before, after, groups) {
-    const keys = groupKeys(groups);
-    const givens = after.flatMap((cell, index) => cell.given === "" || cell.fogged ? [] : [{ index, digit: cell.given, was: before[index].colours, now: cell.colours }]);
-    if (!givens.some(({ was, now }) => was.some((key) => keys.includes(key) && !now.includes(key)))) return [];
-    const looks = /* @__PURE__ */ new Map();
-    const alike = givens.every(({ digit, now }) => {
-      const look = [...now].sort().join();
-      if (!looks.has(digit)) looks.set(digit, look);
-      return looks.get(digit) === look;
-    });
-    if (!alike) return [];
-    return givens.flatMap(({ index, was, now }) => {
-      const putOn = now.filter((key) => !was.includes(key));
-      return putOn.length > 0 ? [{ index, keys: putOn }] : [];
-    });
-  }
-  function strippedGivens(before, after, groups) {
-    const keyOfDigit = keyOfDigitMap(groups);
-    const wanted = after.flatMap((cell, index) => cell.given !== "" && keyOfDigit[cell.given] !== void 0 ? [{ index, key: keyOfDigit[cell.given] }] : []);
-    const colored = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length;
-    return colored(before) > 0 && colored(after) === 0;
-  }
-  function createModeHistory() {
-    const done = [];
-    let undone = [];
-    let beforeRestart = null;
-    return {
-      /**
-       * @param {number} at
-       * @param {Mode} from
-       * @param {Mode} to
-       * @param {StepProfiles} profiles
-       */
-      record(at, from, to, profiles) {
-        done.push({ at, from, to, profiles });
-        undone = [];
-      },
-      // The mode and the cell profile before the earliest step an Undo down to `stackLength` took back.
-      // `now` is the cell profile in force: a pick that left no undo step since the latest step taken back is the one a Redo of that step puts back.
-      // A step's own profile, groups and all, stays when `now` bears its name, so a Redo of a Save still puts the saved groups back.
-      /**
-       * @param {number} stackLength
-       * @param {CellProfile} [now]
-       */
-      undo(stackLength, now) {
-        const first = done.findIndex((step) => step.at > stackLength);
-        if (first < 0) return void 0;
-        const taken = done.splice(first).reverse();
-        if (now && now.name !== taken[0].profiles.to.name) taken[0].profiles = { ...taken[0].profiles, to: now };
-        undone.push(...taken);
-        const earliest = taken[taken.length - 1];
-        return { mode: earliest.from, profile: earliest.profiles.from, pageOnly: earliest.pageOnly === true };
-      },
-      /** @param {number} stackLength */
-      redo(stackLength) {
-        const put = [];
-        while (undone.length > 0 && undone[undone.length - 1].at <= stackLength) put.push(undone.pop());
-        if (put.length === 0) return void 0;
-        done.push(...put);
-        const latest = put[put.length - 1];
-        return { mode: latest.to, profile: latest.profiles.to, pageOnly: latest.pageOnly === true };
-      },
-      forgetRedo() {
-        undone = [];
-      },
-      forget() {
-        done.length = 0;
-        undone = [];
-        beforeRestart = null;
-      },
-      // A step this history never recorded (the load's or the opening's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back, and it and the Undo after it move this page only.
-      /**
-       * @param {number} at
-       * @param {Mode} from
-       * @param {Mode} to
-       * @param {StepProfiles} profiles
-       */
-      tookBack(at, from, to, profiles) {
-        undone.push({ at, from, to, profiles, pageOnly: true });
-      },
-      // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
-      // `sameBoard`: SudokuPad kept the board from before the earlier Restart, because nothing was entered since; when something was, the board it keeps is the later one's,
-      // which holds none of the steps set aside before, and they are dropped.
-      /** @param {boolean} sameBoard */
-      restart(sameBoard) {
-        if (!sameBoard) beforeRestart = null;
-        if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone };
-        done.length = 0;
-        undone = [];
-      },
-      restoreBeforeRestart() {
-        if (!beforeRestart) return;
-        done.splice(0, done.length, ...beforeRestart.done);
-        undone = beforeRestart.undone;
-        beforeRestart = null;
-      }
-    };
-  }
-  function outsideGroups(entries) {
-    let inside = false;
-    return entries.filter((entry) => {
-      const act = entry.split("/")[0];
-      if (act === "gs") inside = true;
-      const keep = !inside && act !== "ge";
-      if (act === "ge") inside = false;
-      return keep;
-    });
-  }
-
   // src/auto-color-cells/cell-coloring.js
   var allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity);
   var checksHeld = /* @__PURE__ */ new WeakSet();
   var savesHeld = /* @__PURE__ */ new WeakSet();
+  var SELECTIONS = ["select", "deselect", "highlight"];
   function inOneUndoStep(app, fn) {
     app.act({ type: "groupstart" });
     checksHeld.add(app);
@@ -3584,13 +3725,13 @@ ${stack}`;
   }
   var colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)));
   function colorOpenedBoard(session, app) {
-    const { loadState, restoredAt, mode } = session;
+    const { loadState, restoredAt } = session;
     let boardKeys;
     return recolor(session, app, (plans) => {
       const state = loadState();
       const found = profileOfBoard(state.profiles, state.active, plans);
       boardKeys ??= found < 0 ? [] : groupKeys(state.profiles[found].groups);
-      const groups = mode.on ? activeGroups(state) : [];
+      const groups = activeGroups(state);
       return planCellColors(plans, groups, enteredIndices(plans), [.../* @__PURE__ */ new Set([...groupKeys(groups), ...boardKeys])], restoredAt);
     });
   }
@@ -3604,6 +3745,14 @@ ${stack}`;
       });
       app.puzzle.addEventListener("progressloaded", handler);
     }, fn);
+  }
+  var hiddenColors = /* @__PURE__ */ new WeakMap();
+  function notingColors(session, app, step) {
+    const hidden = hiddenColors.get(app);
+    if (!hidden) return step();
+    const before = hidden.stackDepth();
+    step();
+    hidden.spans.set(hidden.stackDepth() > before ? before + 1 : hidden.boardDepth(), groupKeys(session.loadGroups()));
   }
   function recordingModeStep(session, app, from, to, step, profiles) {
     const { coloring, loadState, modeHistory } = session;
@@ -3619,17 +3768,38 @@ ${stack}`;
   function recolorProfileChange(session, app, oldGroups, groups, profiles) {
     const { mode, restoredAt } = session;
     if (!mode.on || sameGroups(oldGroups, groups)) return;
-    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles);
+    recordingModeStep(session, app, mode, mode, () => notingColors(session, app, () => {
+      recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt));
+    }), profiles);
   }
   function setMode(session, app, next) {
-    const { loadGroups, restoredAt, showMode } = session;
-    const { mode } = session;
-    const was = mode;
+    const { showMode, coloring } = session;
+    const was = session.mode;
     showMode(next);
-    recordingModeStep(session, app, was, next, () => {
-      if (next.on && !was.on) colorEnteredCells(session, app);
-      if (!next.on && was.on) recolor(session, app, (plans) => planClear(plans, groupKeys(loadGroups()), restoredAt));
-    });
+    if (next.on === was.on) return;
+    if (!next.on) {
+      coloring.run(() => turnOff(session, app));
+      return;
+    }
+    recordingModeStep(session, app, was, next, () => notingColors(session, app, () => {
+      const hidden = hiddenColors.get(app);
+      if (!hidden?.any()) return colorEnteredCells(session, app);
+      inOneUndoStep(app, () => {
+        hidden.takeOff();
+        colorEnteredCells(session, app);
+      });
+    }));
+  }
+  function turnOff(session, app) {
+    const hidden = hiddenColors.get(app);
+    if (!hidden) return;
+    const unplayed = hidden.dropOpening();
+    session.modeHistory.turnOff();
+    hidden.spans.set(hidden.boardDepth(), groupKeys(session.loadGroups()));
+    hidden.refresh();
+    if (!unplayed) return;
+    hidden.forget();
+    hidden.spans.open(null);
   }
   function followUndo(session, app, type) {
     const { modeHistory, loadState, saveState, showMode, showModeOnPage, holdProfile } = session;
@@ -3665,7 +3835,9 @@ ${stack}`;
   }
   function colorAfterRestart(session, app) {
     const { mode } = session;
-    if (mode.on) recordingModeStep(session, app, { on: false }, mode, () => colorEnteredCells(session, app));
+    if (mode.on) recordingModeStep(session, app, { on: false }, mode, () => {
+      colorEnteredCells(session, app);
+    });
   }
   function followStrippedGivens(session, app, before) {
     const { loadGroups, loadState, restoredOn, restoredAt, modeHistory, showModeOnPage } = session;
@@ -3707,29 +3879,45 @@ ${stack}`;
         puzzle.stateStack.length = 0;
       }));
     });
-    return function colorOpening() {
+    const drop = () => {
+      if (!held) return false;
+      const { undo, replay } = held;
+      held = null;
+      app.puzzle.undoStack.unshift(...outsideGroups(undo.map(String)));
+      app.puzzle.replayStack.unshift(...outsideGroups(replay));
+      app.puzzle.stateStack.length = 0;
+      return true;
+    };
+    const colorOpening = (hidden) => {
+      hidden.putBack();
       session.openPuzzle();
+      hidden.spans.open(UNKNOWN_COLORS);
+      if (!session.mode.on) return hidden.refresh();
       if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app);
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);
       savesHeld.add(app);
       try {
-        colorOpenedBoard(session, app);
+        notingColors(session, app, () => {
+          colorOpenedBoard(session, app);
+        });
       } finally {
         savesHeld.delete(app);
       }
       if (!unplayed) return;
+      hidden.spans.open(groupKeys(session.loadGroups()));
       opening.run(() => {
         const { puzzle } = app;
         held = { undo: [...held?.undo ?? [], ...puzzle.undoStack.splice(0)], replay: [...held?.replay ?? [], ...puzzle.replayStack.splice(0)] };
         puzzle.stateStack.splice(0, Infinity, puzzle.createState());
       });
     };
+    return { colorOpening, drop, heldSteps: () => held?.undo.length ?? 0 };
   }
   function colorLoadedBoard(session, app) {
     const { coloring } = session;
     const { mode } = session;
-    if (!mode.on) return null;
-    return coloring.run(() => {
+    if (!mode.on) return;
+    coloring.run(() => {
       const { undoStack, replayStack } = app.puzzle;
       const undoEnd = undoStack.pop();
       const replayEnd = replayStack.pop();
@@ -3741,8 +3929,7 @@ ${stack}`;
         undoStack.push(undoEnd);
         if (replayEnd !== void 0) replayStack.push(replayEnd);
       }
-      return replayStack.length;
-    }, () => null);
+    });
   }
   function mayChange(action, cell) {
     if (action.type === "value") return cell.propVisible("normal");
@@ -3751,35 +3938,45 @@ ${stack}`;
     return plan.value !== "" || plan.centre.length > 0;
   }
   function installCellColoring(session, app) {
-    const colorOpening = createOpening(session, app);
+    const opening = createOpening(session, app);
+    const hidden = createHiddenColors(session, app, { heldSteps: opening.heldSteps, runPlan: (makeOps) => recolor(session, app, makeOps) });
+    const { spans } = hidden;
+    const colorOpening = () => opening.colorOpening(hidden);
     const { coloring, modeHistory, loadGroups } = session;
     coloring.run(() => {
+      hiddenColors.set(app, { ...hidden, dropOpening: opening.drop });
       const restartUndo = trackRestartUndo(app, coloring.bind);
       coloring.wrap(app, "check", (stock, opts) => checksHeld.has(app) && opts?.checkConflicts && !app.puzzle.isCompleted() ? void 0 : stock(opts));
-      let cutReplayAtSave = null;
+      let restartColoring = { start: 0, length: 0 };
+      let loadedReplay = null;
       coloring.wrap(app.puzzle, "saveProgress", function(stock, force) {
         if (savesHeld.has(app)) return void 0;
-        if (force && cutReplayAtSave !== null) {
-          const putBack = this.replayStack.splice(cutReplayAtSave);
-          this.replayStack.push(...outsideGroups(putBack));
-          cutReplayAtSave = null;
+        if (force && loadedReplay !== null) {
+          this.replayStack.splice(loadedReplay + restartColoring.start, restartColoring.length);
+          loadedReplay = null;
         }
         return stock(force);
       });
+      coloring.wrap(app.puzzle, "logUndoAct", (stock, act) => hidden.withStackColors(() => stock(act)));
       let restartBoardDue = false;
       app.puzzle.on("loaded", coloring.bind(() => {
         restartBoardDue = false;
+        hidden.forget();
       }));
+      app.puzzle.on("reset", coloring.bind(hidden.forget));
       app.puzzle.on("progressloaded", coloring.bind(() => {
         if (!restartBoardDue) return colorOpening();
         restartBoardDue = false;
-        cutReplayAtSave = colorLoadedBoard(session, app);
+        colorLoadedBoard(session, app);
+        loadedReplay = app.puzzle.replayStack.length;
         setTimeout(() => {
-          cutReplayAtSave = null;
+          loadedReplay = null;
         });
+        spans.set(hidden.stackDepth() + 1, UNKNOWN_COLORS);
+        hidden.refresh();
       }));
       const coloredEntry = (stock, action) => {
-        if (!session.mode.on || !isEntryAction(action)) return stock(action);
+        if (!isEntryAction(action)) return stock(action);
         const touched = [...app.puzzle.selectedCells];
         if (!touched.some((cell) => mayChange(action, cell))) return stock(action);
         const all = allCells(app);
@@ -3796,6 +3993,29 @@ ${stack}`;
         };
         return app.puzzle.inGroup ? enter() : inOneUndoStep(app, enter);
       };
+      const moveWhileOff = (stock, action) => {
+        const { puzzle } = app;
+        const changesNothing = !action || SELECTIONS.includes(action.type) || action.type === "clear" && puzzle.findHighestCellProp(puzzle.selectedCells, action.arg) === void 0;
+        if (changesNothing || spans.at(hidden.boardDepth()) === null) return stock(action);
+        const startsGroup = action.type === "groupstart";
+        if (hidden.any() && !startsGroup && !puzzle.inGroup) return inOneUndoStep(app, () => stock(action));
+        const before = hidden.stackDepth();
+        if (!startsGroup) hidden.takeOff();
+        const result = stock(action);
+        if (startsGroup) hidden.takeOff();
+        if (hidden.stackDepth() > before) spans.set(before + 1, null);
+        return result;
+      };
+      const forgettingRedo = (stock) => (action) => {
+        const hadRedo = app.puzzle.redoStack.length > 0;
+        const depth = hadRedo ? hidden.boardDepth() : 0;
+        const result = stock(action);
+        if (hadRedo && app.puzzle.redoStack.length === 0) {
+          modeHistory.forgetRedo();
+          spans.forgetAbove(depth);
+        }
+        return result;
+      };
       coloring.wrap(app, "act", function(stock, action) {
         if (action?.type === "undo" || action?.type === "redo") {
           const loadsBeforeRestart = action.type === "undo" && restartUndo.loadsBoard();
@@ -3805,22 +4025,30 @@ ${stack}`;
               app.puzzle.undoStack.length = 0;
             });
           }
-          const before = !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
+          const wasOn = session.chosenMode.on;
+          hidden.putBack();
+          const before = wasOn && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
           const undone = stock(action);
-          if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
-          const known = loadsBeforeRestart || followUndo(session, app, action.type);
+          if (loadsBeforeRestart) {
+            modeHistory.restoreBeforeRestart();
+            spans.restoreBeforeRestart();
+            return undone;
+          }
+          const known = followUndo(session, app, action.type);
           if (before && action.type === "undo") followStrippedGivens(session, app, before);
-          if (!known) followBoardProfile(session, app, action.type === "redo" ? before : null);
+          if (!known && wasOn) followBoardProfile(session, app, action.type === "redo" ? before : null);
+          hidden.refresh();
           return undone;
         }
-        const hadRedo = app.puzzle.redoStack.length > 0;
-        const result = coloredEntry(stock, action);
-        if (hadRedo && app.puzzle.redoStack.length === 0) modeHistory.forgetRedo();
-        return result;
+        return (session.mode.on ? coloredEntry : moveWhileOff)(forgettingRedo(stock), action);
       });
       app.on("restarted", coloring.bind(() => {
-        modeHistory.restart(restartUndo.sameBoard());
+        const sameBoard = restartUndo.sameBoard();
+        const start = app.puzzle.replayStack.length;
+        modeHistory.restart(sameBoard);
+        spans.restart(sameBoard, session.mode.on ? groupKeys(loadGroups()) : null);
         colorAfterRestart(session, app);
+        restartColoring = { start, length: app.puzzle.replayStack.length - start };
       }));
       if (allCells(app).length > 0) colorOpening();
     });
@@ -4885,6 +5113,8 @@ ${stack}`;
       savedData,
       dialogs,
       mode: { ...DEFAULT_MODE },
+      // The mode the player set, by the button or by an Undo or Redo of a press: `mode` parts from it where an Undo past the opening coloring moves this page's button only.
+      chosenMode: { ...DEFAULT_MODE },
       modeHistory: createModeHistory(),
       restoredOn,
       /** @param {number} index */
@@ -4920,7 +5150,8 @@ ${stack}`;
         restoredOn.clear();
         made.modeHistory.forget();
         made.holdProfile();
-        made.showModeOnPage(storedMode(savedData));
+        made.chosenMode = storedMode(savedData);
+        made.showModeOnPage(made.chosenMode);
       },
       addPreloadsOnce() {
         for (const { key, names } of ADDED_PRELOADS) {
@@ -4938,6 +5169,7 @@ ${stack}`;
       /** @param {Mode} next */
       showMode(next) {
         savedData.setData(MODE_KEY, next);
+        made.chosenMode = next;
         made.showModeOnPage(next);
       },
       /** @param {Mode} next */
@@ -4970,6 +5202,8 @@ ${stack}`;
         "app.puzzle.replayStack": "array",
         "app.puzzle.on": "function",
         "app.puzzle.saveProgress": "function",
+        "app.puzzle.logUndoAct": "function",
+        "app.puzzle.findHighestCellProp": "function",
         "app.puzzle.isCompleted": "function"
       }
     },
@@ -5022,7 +5256,7 @@ ${stack}`;
       setTimeout(() => editor.run(() => openDialog(pageSession, app)), 0);
     });
     addSettingsEntry(dialogs, editor, { name: "colorbydigit", content: SCRIPT_NAME2, open: () => openDialog(pageSession, app) });
-    pageSession.mode = storedMode(savedData);
+    pageSession.mode = pageSession.chosenMode = storedMode(savedData);
     if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode);
     pageSession.addPreloadsOnce();
     pageSession.holdProfile();
@@ -15744,12 +15978,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   function withOffOnlyToggle(handlers) {
     const { handler: toggle } = handlers.find((entry) => entry.key === TOGGLE_KEY);
-    function turnOff(event) {
+    function turnOff2(event) {
       if (typedIntoField(event)) return;
       if (this.letterMode) return toggle.call(this, event);
       event.preventDefault();
     }
-    return handlers.map((entry) => entry.handler === toggle ? { ...entry, handler: turnOff } : entry);
+    return handlers.map((entry) => entry.handler === toggle ? { ...entry, handler: turnOff2 } : entry);
   }
   function letterKeyHandlers(handlers, { tab, buttonOnly }) {
     const inert = withInertTab(handlers, ignoreKey);

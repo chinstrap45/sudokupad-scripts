@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, OLD_DIGIT_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
-import { colorCell, restart, selectCell } from '../board.mjs'
+import { colorCell, restart, selectCell, undoDepth } from '../board.mjs'
 import { closeDialogWith, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -107,25 +107,20 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.equal(await settle(coloredCount, GIVEN_COUNT + 3), GIVEN_COUNT + 3)
   })
 
-  it('a press turns coloring off, showing the chips white and grey, and takes every group color off in one undo step, keeping a hand color in no group with Multi-color off', async () => {
+  it('a press turns coloring off, showing the chips white and grey, and takes every group color off with no undo step, keeping a hand color in no group with Multi-color off', async () => {
     await paint(0, 0, NO_GROUP_KEY)
     assert.deepEqual(await settle(() => sortedColorsAt(0, 0), ['1', NO_GROUP_KEY]), ['1', NO_GROUP_KEY])
     await read(() => Framework.setSetting('multicolour', false))
+    const depth = await undoDepth(p)
     try {
       await pressTo(p, 'Off')
       await assertLook('off')
+      assert.equal(await undoDepth(p), depth)
       assert.equal(await settle(coloredCount, 1), 1)
       assert.deepEqual(await colorsAt(0, 0), [NO_GROUP_KEY])
     } finally {
       await read(() => Framework.setSetting('multicolour', true))
     }
-    // With Multi-color back on, so SudokuPad's undo, which runs the earlier steps again, can rebuild a cell of two colors.
-    await undo()
-    assert.equal(await settle(givensColored, GIVEN_COUNT), GIVEN_COUNT)
-    assert.deepEqual(await settle(() => sortedColorsAt(0, 0), ['1', NO_GROUP_KEY]), ['1', NO_GROUP_KEY])
-    await redo()
-    assert.equal(await settle(coloredCount, 1), 1)
-    assert.deepEqual(await colorsAt(0, 0), [NO_GROUP_KEY])
     await paint(0, 0, NO_GROUP_KEY)
     assert.equal(await settle(coloredCount, 0), 0)
   })

@@ -5,7 +5,7 @@ import { closeDialogWith, paste, closeDialogsAFailedCaseOpens, closeLeftoverDial
 import { setTimeout as sleep } from 'node:timers/promises'
 import { POLL_MS, settle } from '../settle.mjs'
 import * as textAnywhere from '../text-anywhere/text-anywhere-fixtures.mjs'
-import { finishNote, gridPoint, restart, selectCell, undoDepth } from '../board.mjs'
+import { finishNote, gridPoint, redoAll, restart, selectCell, undoAll, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
 
@@ -40,28 +40,21 @@ describe('Undo and Redo after a mode change', { concurrency: false }, () => {
     assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
   })
 
-  it('a press from On to Off clears the board; Undo returns to On, a second Undo to Off, and Redo twice to Off', async () => {
-    const count = await coloredCount()
+  it('a press from On to Off clears the board and is no undo step; the Undo and the Redo of the turn-on before it leave coloring off', async () => {
+    const depth = await undoDepth(p)
     await pressTo(p, 'Off')
     assert.equal(await settle(coloredCount, 0), 0)
+    assert.equal(await undoDepth(p), depth)
     await undo()
-    assert.equal(await settle(coloredCount, count), count)
-    assert.equal(await settle(label, 'On'), 'On')
-    await undo()
-    assert.equal(await settle(coloredCount, 0), 0)
-    assert.equal(await settle(label, 'Off'), 'Off')
+    assert.equal(await settle(() => undoDepth(p), 0), 0)
+    assert.deepEqual([await coloredCount(), await label()], [0, 'Off'])
     await redo()
-    assert.equal(await settle(label, 'On'), 'On')
-    await redo()
-    assert.equal(await settle(coloredCount, 0), 0)
-    assert.equal(await settle(label, 'Off'), 'Off')
+    assert.equal(await settle(() => undoDepth(p), depth), depth)
+    assert.deepEqual([await coloredCount(), await label()], [0, 'Off'])
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.Off)
   })
 
   it('a new action after an Undo ends the Redo: a later Undo and Redo do not move the mode', async () => {
-    await undo()
-    assert.equal(await settle(label, 'On'), 'On')
-    await undo()
-    assert.equal(await settle(label, 'Off'), 'Off')
     await pressTo(p, 'On')
     assert.equal(await settle(async () => (await coloredCount()) > 0, true), true)
     await undo()
@@ -232,7 +225,7 @@ describe('The first Undo after a Restart, with Text Anywhere loaded', { concurre
   })
 })
 
-describe('Undo into On after a profile pick with coloring off', { concurrency: false }, () => {
+describe('Undo after a profile pick with coloring off', { concurrency: false }, () => {
   let context, p, t
 
   const activeGroups = async () => { const state = await t.getState(); return state.profiles[state.active].groups }
@@ -245,8 +238,8 @@ describe('Undo into On after a profile pick with coloring off', { concurrency: f
   })
   after(async () => { await context.close() })
 
-  // The pick with coloring off colors no cell and leaves no undo step, so the board the Undo brings back is colored by the profile before it.
-  it('the Undo of a press from On to Off brings back the profile the board was colored by, and the Redo the one picked', async () => {
+  // The pick with coloring off colors no cell and leaves no undo step, so no Undo takes it back.
+  it('the Undo and the Redo of the turn-on before it keep the profile picked, with coloring off', async () => {
     await pressTo(p, 'On')
     assert.equal(await activeName(), 'Odd/Even')
     assert.equal(await settle(offProfile, 0), 0, 'coloring on colors the board by Odd/Even')
@@ -254,14 +247,10 @@ describe('Undo into On after a profile pick with coloring off', { concurrency: f
     await openMenuOn(p)
     await p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Low/5/High' }).click()
     assert.equal(await settle(activeName, 'Low/5/High'), 'Low/5/High')
-    await p.keyboard.press('Control+z')
-    assert.equal(await settle(t.label, 'On'), 'On')
-    assert.equal(await settle(offProfile, 0), 0, `the cells follow the active profile, ${await activeName()}`)
-    assert.equal(await activeName(), 'Odd/Even')
-    await p.click('#control-redo')
-    assert.equal(await settle(t.label, 'Off'), 'Off')
-    assert.equal(await settle(activeName, 'Low/5/High'), 'Low/5/High', 'the Redo keeps the pick')
-    assert.equal(await coloredCountOn(p), 0)
+    await undoAll(p)
+    assert.deepEqual([await t.label(), await activeName(), await coloredCountOn(p)], ['Off', 'Low/5/High', 0])
+    await redoAll(p)
+    assert.deepEqual([await t.label(), await activeName(), await coloredCountOn(p)], ['Off', 'Low/5/High', 0])
   })
 })
 
@@ -305,7 +294,7 @@ describe('Undo of a pick and of a Save with coloring on', { concurrency: false }
   })
 })
 
-describe('Undo into On after a Save with coloring off', { concurrency: false }, () => {
+describe('Undo after a Save with coloring off', { concurrency: false }, () => {
   let context, p, t
 
   const activeGroups = async () => { const state = await t.getState(); return state.profiles[state.active].groups }
@@ -318,7 +307,7 @@ describe('Undo into On after a Save with coloring off', { concurrency: false }, 
   closeDialogsAFailedCaseOpens(() => p)
 
   // The Save with coloring off colors no cell and leaves no undo step, so no Undo may take back what it saved.
-  it('the Undo of a press from On to Off keeps the groups the Save gave the active profile', async () => {
+  it('the Undo of the turn-on before it keeps the groups the Save gave the active profile, with coloring off', async () => {
     await pressTo(p, 'On')
     await pressTo(p, 'Off')
     const before = await activeGroups()
@@ -327,8 +316,8 @@ describe('Undo into On after a Save with coloring off', { concurrency: false }, 
     await closeDialogWith(p, 'Save', EDITOR)
     const saved = await activeGroups()
     assert.notDeepEqual(saved, before, 'the Save changed the active profile\'s groups')
-    await p.keyboard.press('Control+z')
-    assert.equal(await settle(t.label, 'On'), 'On')
+    await undoAll(p)
+    assert.deepEqual([await t.label(), await coloredCountOn(p)], ['Off', 0])
     assert.deepEqual(await activeGroups(), saved)
   })
 })

@@ -177,7 +177,7 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
   }))
 
   // The default profile: its opening coloring is a longer step than Off's, so a count that leaves it out is a whole step wrong.
-  it('matches the button to the board at each Undo after a digit, Off and a Restart', () => withPage({ saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On } }, async (p) => {
+  it('stays off, with no given colored, at each Undo after a digit, Off and a Restart', () => withPage({ saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On } }, async (p) => {
     await typeDigit(p, '4')
     await pressTo(p, 'Off')
     await flushSave(p)
@@ -185,21 +185,23 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     for (let press = 1; press <= 3; press++) {
       await undo(p)
       if (press === 1) assert.equal(await settle(() => p.evaluate(() => Framework.app.preRestartSavedProgress === undefined && Framework.app.puzzle.undoStack.length > 0), true), true, 'the board from before the Restart is back')
-      const label = (await givensColoredOn(p)) > 0 ? 'On' : 'Off'
-      assert.equal(await settle(() => labelOn(p), label), label, `Undo ${press}`)
+      assert.deepEqual([await labelOn(p), await givensColoredOn(p)], ['Off', 0], `Undo ${press}`)
     }
-    assert.equal(await givensColoredOn(p), GIVEN_COUNT)
+    assert.equal(await r1c3DigitOn(p), null, 'the last Undo took the digit')
   }))
 
-  it('keeps a press as an undo step', () => withPage({ saved: SAVED_ON }, async (p) => {
+  it('keeps a press that turns coloring on as an undo step, and one that turns it off as none', () => withPage({ saved: SAVED_ON }, async (p) => {
     await pressTo(p, 'Off')
     assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-    await undo(p)
+    assert.equal(await undoDepth(p), 0)
+    await pressTo(p, 'On')
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    assert.equal(await labelOn(p), 'On')
-    await redo(p)
+    await undo(p)
     assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-    assert.equal(await labelOn(p), 'Off')
+    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    await redo(p)
+    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
   }))
 
   // SudokuPad's first Undo after a Restart loads the board from before it, the Restart's clears at its end, and the second takes those back.

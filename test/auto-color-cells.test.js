@@ -7,7 +7,7 @@ const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, thro
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
+const { mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createColorSpans, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -859,7 +859,7 @@ const pageWindow = () => ({ getComputedStyle: () => ({ getPropertyValue: () => '
 test('entry point: wires the settings entry, the button, refreshControls, saves no mode at load, and a press on the button turns coloring on and saves it', async () => {
   const calls = []
   const app = {
-    puzzle: { cells: [{ given: '1', colours: [], propVisible: () => false, propGet: () => [] }], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress: () => {}, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} },
+    puzzle: { cells: [{ given: '1', colours: [], propVisible: () => false, propGet: () => [], renderContent: () => {} }], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress: () => {}, logUndoAct: () => {}, findHighestCellProp: () => undefined, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} },
     act: (a) => calls.push(['act', a.type]),
     check: () => [],
     deselect: () => {},
@@ -1109,7 +1109,7 @@ test('a profile pick while on recolors the cells: a 6 goes from Odd/Even\'s even
   }, { ColorByDigit_ticks: ON, ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0 } })
 })
 
-test('mode: leaving cell coloring keeps a hand color in no group on a cell that held a group color too, Multi-color on or off, in one undo step', async () => {
+test('mode: leaving cell coloring keeps a hand color in no group on a cell that held a group color too, Multi-color on or off, and sends no action: the next move takes the group colors off in its own undo step', async () => {
   for (const single of [false, true]) {
     await startedWith(mockApp([{ value: '1' }, { value: '4' }], { single }), async (app) => {
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
@@ -1119,7 +1119,13 @@ test('mode: leaving cell coloring keeps a hand color in no group on a cell that 
       press()
       assert.deepEqual(app.stored.ColorByDigit_ticks, OFF)
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['9'], []], `single ${single}`)
-      assert.deepEqual(types(app).filter((t) => t.startsWith('group')), ['groupstart', 'groupend'], `single ${single}`)
+      assert.deepEqual(app.calls, [], `single ${single}`)
+      app.select([app.puzzle.cells[1]])
+      app.act({ type: 'value', arg: '7' })
+      const sent = types(app)
+      assert.deepEqual([sent[0], ...sent.slice(-2)], ['groupstart', 'value', 'groupend'], `single ${single}`)
+      assert.equal(sent.filter((t) => t === 'clear').length, 1, `single ${single}`)
+      assert.deepEqual(app.puzzle.cells.map((c) => [c.value, c.colours]), [['1', ['9']], ['7', []]], `single ${single}`)
       assert.equal(app.puzzle.inGroup, false)
     }, { ColorByDigit_mode: 'both' })
   }
@@ -1638,7 +1644,7 @@ test('cellChips shows one digit per group of the profile, its first three, each 
 })
 
 const completeRoots = () => {
-  const app = { act () {}, check () {}, select () {}, deselect () {}, on () {}, refreshControls () {}, puzzle: { cells: [], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], stateStack: [], createState () {}, logReplayAct () {}, replayPlay () {}, saveProgress () {}, isCompleted () {}, on () {}, addEventListener () {}, removeEventListener () {} } }
+  const app = { act () {}, check () {}, select () {}, deselect () {}, on () {}, refreshControls () {}, puzzle: { cells: [], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], stateStack: [], createState () {}, logReplayAct () {}, replayPlay () {}, saveProgress () {}, logUndoAct () {}, findHighestCellProp () {}, isCompleted () {}, on () {}, addEventListener () {}, removeEventListener () {} } }
   return { Framework: { getApp () {}, getData () {}, setData () {}, removeData () {}, addControlButton () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { tools: { colour: {} } } }, app }
 }
 
@@ -1650,7 +1656,7 @@ test('without one internal, only the features that need it are lacking', () => {
   /** @type {Array<[string, string[]]>} */
   const cases = [
     ['app.act', ['cells']], ['app.check', ['cells']], ['app.select', ['cells']], ['app.deselect', ['cells']], ['app.on', ['cells']],
-    ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells', 'opening']], ['app.puzzle.redoStack', ['cells', 'opening']], ['app.puzzle.replayStack', ['cells', 'opening']], ['app.puzzle.saveProgress', ['cells']], ['app.puzzle.isCompleted', ['cells']],
+    ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells', 'opening']], ['app.puzzle.redoStack', ['cells', 'opening']], ['app.puzzle.replayStack', ['cells', 'opening']], ['app.puzzle.saveProgress', ['cells']], ['app.puzzle.logUndoAct', ['cells']], ['app.puzzle.findHighestCellProp', ['cells']], ['app.puzzle.isCompleted', ['cells']],
     ['app.puzzle.stateStack', ['opening']], ['app.puzzle.createState', ['opening']], ['app.puzzle.logReplayAct', ['opening']], ['app.puzzle.replayPlay', ['opening']], ['app.puzzle.on', ['cells', 'opening']],
     ['app.puzzle.addEventListener', ['loading']], ['app.puzzle.removeEventListener', ['loading']],
     ['app.refreshControls', ['button']], ['Framework.addControlButton', ['button']],
@@ -1971,6 +1977,65 @@ test('createModeHistory: a Restart after something was entered since the last on
   history.restoreBeforeRestart()
   assert.equal(history.undo(0), undefined)
   assert.equal(history.redo(99), undefined)
+})
+
+test('createModeHistory: turning coloring off is no step, and no step from before it turns coloring on again, taken back, put back or from before a Restart', () => {
+  const history = createModeHistory()
+  const a = { name: 'A' }
+  const b = { name: 'B' }
+  history.record(6, OFF, CELL, { from: a, to: a })
+  history.record(12, CELL, CELL, { from: a, to: b })
+  history.record(18, CELL, CELL, { from: b, to: a })
+  history.undo(12)
+  history.turnOff()
+  const put = history.redo(18)
+  assert.deepEqual([put.mode, put.profile], [{ on: false }, a])
+  const back = history.undo(6)
+  assert.deepEqual([back.mode, back.profile], [{ on: false }, a])
+  assert.equal(history.undo(0), undefined, 'the turn-on moved no profile, so nothing is left of it')
+  const restarted = createModeHistory()
+  restarted.record(12, CELL, CELL, { from: a, to: b })
+  restarted.restart(false)
+  restarted.turnOff()
+  restarted.restoreBeforeRestart()
+  assert.deepEqual(restarted.undo(0).mode, { on: false })
+})
+
+test('createModeHistory: a turn-on after the off is a step as any other', () => {
+  const history = createModeHistory()
+  history.record(6, OFF, CELL, IN_FORCE)
+  history.turnOff()
+  history.record(12, OFF, CELL, IN_FORCE)
+  assert.equal(history.undo(6).mode, OFF)
+  assert.equal(history.redo(12).mode, CELL)
+})
+
+test('createColorSpans: the colors at a length are those of the last span that starts at or below it', () => {
+  const spans = createColorSpans()
+  assert.equal(spans.at(3), null)
+  spans.open('unknown')
+  spans.set(5, ['1'])
+  spans.set(9, null)
+  assert.deepEqual([0, 4, 5, 8, 9, 20].map(spans.at), ['unknown', 'unknown', ['1'], ['1'], null, null])
+  spans.set(7, ['2'])
+  assert.deepEqual([6, 7, 8, 9].map(spans.at), [['1'], ['2'], ['2'], null], 'a span set between two keeps the later one')
+  spans.forgetAbove(7)
+  assert.deepEqual([6, 7, 9].map(spans.at), [['1'], ['2'], ['2']])
+})
+
+test('createColorSpans: a restart starts again, the Undo past it brings the spans back, and with nothing entered between two Restarts the first ones', () => {
+  const spans = createColorSpans()
+  spans.open(['1'])
+  spans.restart(false, null)
+  assert.equal(spans.at(0), null)
+  spans.restart(true, ['2'])
+  assert.deepEqual(spans.at(0), ['2'])
+  spans.restoreBeforeRestart()
+  assert.deepEqual(spans.at(0), ['1'])
+  spans.restart(false, ['2'])
+  spans.restart(false, null)
+  spans.restoreBeforeRestart()
+  assert.deepEqual(spans.at(0), ['2'])
 })
 
 test('unreadableSlots: every slot holding a copy of an unreadable value for the key, in order, and none for a key with none', () => {

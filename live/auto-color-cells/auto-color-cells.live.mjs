@@ -133,16 +133,12 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     assert.equal(await settle(coloredCount, DIGIT_CELLS), DIGIT_CELLS)
   })
 
-  it('a second press turns coloring off and takes every color off the cells in one undo step', async () => {
+  it('a second press turns coloring off and takes every color off the cells, and the Undo after it takes back the turn-on and leaves it off', async () => {
     await pressTo(p, 'Off')
     assert.equal(await settle(coloredCount, 0), 0)
     assert.equal(JSON.stringify(await digitsOnBoard()), baseline)
     await undo()
-    assert.equal(await settle(() => wrongCount(oddEven), 0), 0)
-    assert.equal(await settle(label, 'On'), 'On')
-    await undo()
-    assert.equal(await settle(coloredCount, 0), 0)
-    assert.equal(await settle(label, 'Off'), 'Off')
+    assert.deepEqual(await watch(async () => [await coloredCount(), await label()]), [[0, 'Off']])
   })
 
   describe('Multi-color', { concurrency: false }, () => {
@@ -170,8 +166,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       assert.equal(await settle(() => wrongCount(oddEven), 0), 0)
       await pressTo(p, 'Off')
       assert.equal(await settle(coloredCount, 0), 0)
-      await undo()
-      assert.equal(await settle(() => wrongCount(oddEven), 0), 0)
       await undo()
       assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
       assert.equal(await coloredCount(), 1)

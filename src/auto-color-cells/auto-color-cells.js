@@ -18,7 +18,7 @@ import { PAGE_COLUMNS, initialPage, isVisibleColor, layoutColors, layoutPages, p
 import { MAX_NAME_LENGTH, MAX_PROFILES, PRELOADS, activeGroups, copyProfile, deleteProfile, indexAfterDelete, indexAfterMove, moveProfile, renameProfile, setActive, setProfileGroups, stateFromStored, withAddedPreloads, withCellProfile } from './profiles.js'
 import { MODE_KEY, READERS, copiedSettings, modeWord, pressedMode, savesOldMode, startingMode, storedMode, unreadableSlots } from './saved-settings.js'
 import { createSession } from './session.js'
-import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
+import { createColorSpans, createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // Keep equal to @version: GM_info is absent without Tampermonkey.
 const VERSION = '0.30.74'
@@ -44,6 +44,8 @@ const FEATURES = {
       'app.puzzle.replayStack': 'array',
       'app.puzzle.on': 'function',
       'app.puzzle.saveProgress': 'function',
+      'app.puzzle.logUndoAct': 'function',
+      'app.puzzle.findHighestCellProp': 'function',
       'app.puzzle.isCompleted': 'function'
     }
   },
@@ -91,7 +93,7 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 const pageSession = createSession(scriptGuard, { version: VERSION })
 
 // The built file's module.exports holds these names.
-export { VERSION, mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, copiedSettings, installButton, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, profileOfBoard, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH, BUTTON }
+export { VERSION, mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createColorSpans, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, copiedSettings, installButton, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, profileOfBoard, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH, BUTTON }
 
 /** @param {import('./types.js').App} app */
 const startOnApp = (app) => {
@@ -103,7 +105,7 @@ const startOnApp = (app) => {
   })
   addSettingsEntry(dialogs, editor, { name: 'colorbydigit', content: SCRIPT_NAME, open: () => openDialog(pageSession, app) })
   // An old mode (the ticks, the earlier mode word, or auto mode's on/off) is read once and saved under the mode's key; an install with nothing old stores no mode at load.
-  pageSession.mode = storedMode(savedData)
+  pageSession.mode = pageSession.chosenMode = storedMode(savedData)
   if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode)
   pageSession.addPreloadsOnce()
   pageSession.holdProfile()

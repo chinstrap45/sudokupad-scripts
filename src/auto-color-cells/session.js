@@ -39,6 +39,8 @@ export function createSession (guard, { version }) {
     savedData,
     dialogs,
     mode: { ...DEFAULT_MODE },
+    // The mode the player set, by the button or by an Undo or Redo of a press: `mode` parts from it where an Undo past the opening coloring moves this page's button only.
+    chosenMode: { ...DEFAULT_MODE },
     modeHistory: createModeHistory(),
     restoredOn,
     /** @param {number} index */
@@ -73,7 +75,8 @@ export function createSession (guard, { version }) {
       restoredOn.clear()
       made.modeHistory.forget()
       made.holdProfile()
-      made.showModeOnPage(storedMode(savedData))
+      made.chosenMode = storedMode(savedData)
+      made.showModeOnPage(made.chosenMode)
     },
     addPreloadsOnce () {
       for (const { key, names } of ADDED_PRELOADS) {
@@ -93,6 +96,7 @@ export function createSession (guard, { version }) {
     showMode (next) {
       // The default mode is written, not removed as saveRow would: with the key gone, storedMode reads the mode word or auto mode's on/off saved before it.
       savedData.setData(MODE_KEY, next)
+      made.chosenMode = next
       made.showModeOnPage(next)
     },
     /** @param {Mode} next */

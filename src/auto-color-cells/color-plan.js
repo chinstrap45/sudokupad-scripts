@@ -43,7 +43,7 @@ export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig
 /** @param {string} entry */
 const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
 /** @param {string} entry */
-const isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry)
+export const isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry)
 /** @param {string} entry */
 const elapsedOf = (entry) => Number(entry.split('/')[1])
 

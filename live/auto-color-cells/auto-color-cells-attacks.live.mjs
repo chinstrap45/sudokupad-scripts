@@ -5,7 +5,7 @@ import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRowToEnd, EDITOR, group, labelOn, MAX_PROFILES, MENU, ODD_EVEN, openSession, paintedKeys, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, PLANTED_PROFILES, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './auto-color-cells-fixtures.mjs'
-import { enter, undoDepth } from '../board.mjs'
+import { enter, redoAll, undoDepth } from '../board.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
@@ -74,29 +74,23 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'every digit has its group color')
   })
 
-  it('attack 43: enter digits, change the mode, then undo across the mode change', async () => {
+  it('attack 43: enter digits, turn coloring off, then undo past it and redo', async () => {
     await enter(p, ROW, 0, '3')
     await enter(p, ROW, 1, '4')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0)
     assert.notEqual(await coloredCount(), 0, 'coloring on colors the board')
     await pressTo(p, 'Off')
     assert.equal(await settle(coloredCount, 0), 0, 'Off takes the cell colors off')
-    await undo()
-    assert.equal(await settle(label, 'On'), 'On', 'one undo undoes the mode change')
-    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the cell colors are back, digits included')
-    assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', '4'], 'both digits are still there')
+    const bare = async () => assert.deepEqual([await label(), await coloredCount()], ['Off', 0])
     await undoUntilGone(1)
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', ''], 'undo takes the last digit and not the first')
-    assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the other cells keep their colors')
+    await bare()
     await undoUntilGone(0)
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['', ''])
-    for (let i = 0; i < 6 && (await label()) !== 'Off'; i++) {
-      await p.click('#control-redo')
-      await settle(label, 'Off', 500)
-    }
-    assert.equal(await label(), 'Off', 'redo reaches the mode change again')
-    assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', '4'])
-    assert.equal(await settle(coloredCount, 0), 0, 'Off leaves the cells bare')
+    await bare()
+    await redoAll(p)
+    assert.deepEqual(await settle(async () => (await valuesInRow()).slice(0, 2), ['3', '4']), ['3', '4'])
+    await bare()
   })
 
   it('attack 44: enter, delete and overwrite digits across a whole row with no pause', async () => {
