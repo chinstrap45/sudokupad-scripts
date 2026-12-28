@@ -1,7 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, createBudget, storedSize, WARN_BYTES, fileName, fileText, mergePuzzle, PROBLEMS, readFile } = require('../src/puzzle-history/puzzle-history.js')
+const { savedTime } = require('../lib/saved-progress.js')
 const { gm, reset } = require('./fake-gm-store.js')
 const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 

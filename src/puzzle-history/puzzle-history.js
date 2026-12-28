@@ -1,6 +1,5 @@
 /* global PuzzleLoader, PuzzleTools, SvgRenderer */
 import { launch, onDocumentReady, onSudokuPad } from '../../lib/boot.js'
-import { savedTime } from '../../lib/saved-progress.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { addSettingsEntry, settingsFeature } from '../../lib/settings-dialog.js'
 import { actionBarCss, offerWelcomeBar, showActionBar, welcomeBarFeature } from '../../lib/welcome-bar.js'
@@ -68,7 +67,7 @@ function removeTopButton () {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The built file's module.exports holds these names.
-export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
+export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
 
 function startBackups () {
   const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features

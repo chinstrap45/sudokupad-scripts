@@ -67,7 +67,6 @@ var __exports = (() => {
     restoreWrites: () => restoreWrites,
     rowState: () => rowState,
     savedMoves: () => savedMoves,
-    savedTime: () => savedTime,
     sortRows: () => sortRows,
     storedSize: () => storedSize,
     tabCounts: () => tabCounts
@@ -198,24 +197,6 @@ var __exports = (() => {
     if (keptStarts !== null) keptStarts.set(id, start);
     else if (inMegapack || alone || typeof document === "undefined") start();
     else startUnlessMegapack(id, start);
-  }
-
-  // lib/saved-progress.js
-  var PROGRESS_PREFIX = "progress_";
-  var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
-  function readProgress(text) {
-    try {
-      const progress = JSON.parse(text);
-      if (isPlainObject(progress)) return progress;
-      console.warn("sudokupad-scripts: a saved progress is not an object:", text);
-    } catch (error) {
-      console.warn("sudokupad-scripts: a saved progress is not JSON:", error);
-    }
-    return null;
-  }
-  function savedTime(text) {
-    const time = readProgress(text)?.time;
-    return Number.isFinite(time) ? time : null;
   }
 
   // lib/sudokupad.js
@@ -1224,6 +1205,24 @@ ${stack}`;
       onDismiss();
     }));
     return close;
+  }
+
+  // lib/saved-progress.js
+  var PROGRESS_PREFIX = "progress_";
+  var progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId;
+  function readProgress(text) {
+    try {
+      const progress = JSON.parse(text);
+      if (isPlainObject(progress)) return progress;
+      console.warn("sudokupad-scripts: a saved progress is not an object:", text);
+    } catch (error) {
+      console.warn("sudokupad-scripts: a saved progress is not JSON:", error);
+    }
+    return null;
+  }
+  function savedTime(text) {
+    const time = readProgress(text)?.time;
+    return Number.isFinite(time) ? time : null;
   }
 
   // lib/store.js

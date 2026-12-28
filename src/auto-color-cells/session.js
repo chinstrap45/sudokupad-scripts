@@ -65,11 +65,8 @@ export function createSession (guard, { version }) {
     recordLayerOnce () {
       if (savedData.getData(LAYER_SINCE_KEY) == null) savedData.setData(LAYER_SINCE_KEY, hasRunBefore(savedData) ? Date.now() : 0)
     },
-    // When the first version with the layer first ran here, or null when that is not saved.
-    layerSince () {
-      const since = savedData.getData(LAYER_SINCE_KEY)
-      return Number.isFinite(since) ? since : null
-    },
+    // When the first version with the layer first ran here. When that is not saved, or is no number, no progress counts as older and no color comes off.
+    layerSince: () => Number(savedData.getData(LAYER_SINCE_KEY)),
     addPreloadsOnce () {
       for (const { key, names } of ADDED_PRELOADS) {
         if (savedData.getData(key) === true) continue

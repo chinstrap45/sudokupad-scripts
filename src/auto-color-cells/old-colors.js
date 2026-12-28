@@ -12,10 +12,9 @@ import { oldColorSteps, toPlanCell } from './color-plan.js'
  * @param {App} app
  */
 function savedBeforeLayer (session, app) {
-  const since = session.layerSince()
   const saved = globalThis.localStorage.getItem(progressKey(app.puzzle.puzzleId))
   const time = saved === null ? null : savedTime(saved)
-  return since !== null && time !== null && time < since
+  return time !== null && time < session.layerSince()
 }
 
 /**

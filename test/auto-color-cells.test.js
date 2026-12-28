@@ -508,6 +508,12 @@ test('oldColorSteps changes nothing on a board that fits no profile, or that hol
   assert.deepEqual(oldColorSteps(boardProfiles, 0, boardOf(['1'], [''])), [])
 })
 
+test('oldColorSteps leaves out a cell that lacks the color its digit asks for', () => {
+  const [clear, ...rest] = oldColorSteps(boardProfiles, 0, boardOf(['1', 'a'], ['1', 'z'], ['3', 'a'], ['1', 'a'], ['3', 'a']))
+  assert.deepEqual(clear.indices, [0, 2, 3, 4])
+  assert.deepEqual(rest.map(({ indices }) => indices), [])
+})
+
 test('oldColorSteps clears the cells and puts their other colors back, so the steps leave the same cells with Multi-color on or off', () => {
   assert.deepEqual(oldColorSteps(boardProfiles, 0, boardOf(['1', 'a', 'z'], ['3', 'a'], ['2', 'b', 'z'])), [
     { type: 'clear', arg: 'colour', indices: [0, 1, 2] },
