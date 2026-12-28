@@ -76,6 +76,11 @@ const useSession = (saved) => {
   return session
 }
 const colored = async (p) => assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+const pickLowFiveHigh = async (p) => {
+  await openMenuOn(p)
+  await p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Low/5/High' }).click()
+  await p.locator(MENU).waitFor({ state: 'detached' })
+}
 const digitsAndMarks = async (p) => {
   await enter(p, 0, 2, '4')
   await selectCell(p, 0, 5)
@@ -216,11 +221,70 @@ describe('coloring turned off after some moves', { concurrency: false }, () => {
     await undo(p)
     assert.deepEqual(await entries(p), played)
     await staysOff(p)
+    const withSix = played.map((cell, i) => (i === 3 ? ['6', ...cell.slice(1)] : cell))
     await redo(p)
-    await staysOff(p)
+    assert.deepEqual(await entries(p), withSix)
     await undoAll(p)
     await redoAll(p)
-    assert.deepEqual((await entries(p)).map(([digit], i) => (i === 3 ? '6' : digit)), (await entries(p)).map(([digit]) => digit))
+    assert.deepEqual(await entries(p), withSix)
+    await staysOff(p)
+  })
+
+  it('an Undo of a selection made after an Undo past its first move leaves the group colors off', async () => {
+    const { p } = session
+    await colored(p)
+    await enter(p, 0, 2, '4')
+    await pressTo(p, 'Off')
+    await enter(p, 0, 3, '6')
+    await undo(p)
+    await selectCell(p, 4, 4)
+    await selectCell(p, 5, 5)
+    while (await p.evaluate(() => Framework.app.puzzle.undoSelection) > 0) {
+      await undo(p)
+      await staysOff(p)
+    }
+    await redoAll(p)
+    assert.equal((await entries(p))[3][0], '6')
+    await staysOff(p)
+  })
+
+  it('digits entered in place of an undone profile pick lose their colors too', async () => {
+    const { p } = session
+    await colored(p)
+    await enter(p, 0, 2, '4')
+    await pickLowFiveHigh(p)
+    await undo(p)
+    for (const [col, digit] of [[3, '6'], [5, '2'], [6, '8'], [7, '2']]) await enter(p, 0, col, digit)
+    await pressTo(p, 'Off')
+    await undoneAndRedone(p)
+  })
+
+  it('a pause before a Restart moves no board on to other colors: the Undos past the Restart leave coloring off', async () => {
+    const { p } = session
+    await colored(p)
+    await enter(p, 0, 2, '4')
+    await p.evaluate(() => Framework.app.handleTimerUnpause({ duration: 2000 }))
+    await enter(p, 0, 3, '6')
+    await pressTo(p, 'Off')
+    await enter(p, 0, 5, '8')
+    await restart(p)
+    await p.click('#control-undo')
+    assert.equal(await settle(async () => (await undoDepth(p)) > 0, true), true, 'the board from before the Restart is back')
+    await undoneAndRedone(p)
+  })
+
+  it('a turn-on undone after a Restart, redone past it, shows no colors with the button off', async () => {
+    const { p } = session
+    await colored(p)
+    await enter(p, 0, 2, '4')
+    await pickLowFiveHigh(p)
+    await pressTo(p, 'Off')
+    await restart(p)
+    await pressTo(p, 'On')
+    await undoAll(p)
+    await p.click('#control-undo')
+    assert.equal(await settle(async () => (await undoDepth(p)) > 0, true), true, 'the board from before the Restart is back')
+    await redoAll(p)
     await staysOff(p)
   })
 
@@ -228,9 +292,7 @@ describe('coloring turned off after some moves', { concurrency: false }, () => {
     const { p } = session
     await colored(p)
     await enter(p, 0, 2, '4')
-    await openMenuOn(p)
-    await p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Low/5/High' }).click()
-    await p.locator(MENU).waitFor({ state: 'detached' })
+    await pickLowFiveHigh(p)
     await enter(p, 0, 5, '6')
     await pressTo(p, 'Off')
     const played = await entries(p)
