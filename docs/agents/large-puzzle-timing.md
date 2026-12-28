@@ -11,7 +11,7 @@ does not answer that: how the browser draws is most of the cost, and it differs.
 - **A quiet machine**: no hunt, live suite or build in WSL or Windows until it ends. Note anything that ran anyway, with its times.
 - **The checkout under test, built** (`npm run build`): the run reads its root `*.user.js` files.
 
-**How long**: nearly finished, one round of a set takes about this long on the made-up board: no scripts and all but Large Puzzle Tools 9 to 10 minutes each, most of it opening; Large Puzzle Tools alone two and a quarter; all, a little over three.
+**How long**: opening only (`--open-only`), one round took about 1 minute 45 seconds for all scripts and for Large Puzzle Tools alone (2026-12-27). Nearly finished, one round of a set takes about this long on the made-up board: no scripts and all but Large Puzzle Tools 9 to 10 minutes each, most of it opening; Large Puzzle Tools alone two and a quarter; all, a little over three.
 So `--stage nearly-finished` is about 50 minutes, and 27 with `--skip all-but-large-puzzle-tools`. These are the times of 2026-12-26 plus the 100 seconds of the quiet wait and the hidden tab in every round: correct them from the next run.
 A set with a compared twin counts twice, and openings that disagree add up to three openings for each such set. The half solved board was not timed there. A set still going after 45 minutes is given up and listed as failed.
 
@@ -38,6 +38,7 @@ It is done when it prints a table for each stage and exits 0. Exit 1 means it di
 **A run that exits 1 is not a result yet: find the cause, or take it to Chris. Never "read it as about".** The two openings of 12.6 and 6.7 s noted as "about 10 s" on 2026-12-26 were left at that, and a day later openings took up to 47 s.
 
 - **A freeze**: the page's main thread did not answer for over 2 s, in a set with scripts, where the set with no scripts has no such freeze in the same part of the run, or one over twice or under half as long. With `--skip none` nothing is excused.
+  With `--compare`, a freeze of a set is also excused when the same set of the other checkout has one over the limit in the same part, neither over twice the other (the compared scripts have it too). It is printed under "Freezes the compared scripts have too" and does not fail the run; a freeze only this checkout's scripts have still does.
   Each round is watched from navigation to its last step, through 90 seconds in which the page is left alone and a tab opened over it once.
 - **Openings disagree**: the slowest round took over twice the fastest and over 2 s more. Up to three extra openings are then timed, which show how often it is slow and never clear the run: an opening that is slow now and then is a fault too.
   With no scripts there are no extra openings. One round (`--rounds 1`) shows no disagreement.

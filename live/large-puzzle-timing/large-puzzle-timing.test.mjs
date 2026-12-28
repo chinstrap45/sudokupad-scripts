@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { madeUpBoard } from './board.mjs'
 import { busyOf, disagreeing, extraRuns, freezesOver, watchedOf } from './limits.mjs'
 import { optionsFrom, runsFor, SETS } from './options.mjs'
-import { comparedNotes, leftOut, problemsOf, summaryOf } from './summary.mjs'
+import { comparedNotes, leftOut, oldFreezesOf, problemsOf, summaryOf } from './summary.mjs'
 
 describe('optionsFrom', () => {
   it('starts only when told the screen is free or to run headless, and never on both', () => {
@@ -167,6 +167,35 @@ describe('freezesOver', () => {
 
   it('never blames the set with no scripts', () => {
     assert.deepEqual(over(row('none', 0, frozen(300000))), [])
+  })
+
+  describe('with --compare', () => {
+    const old = (...rows) => freezesOver(rows).map(({ row, freeze, old }) => `${row.compared ? 'compared' : 'checkout'} ${freeze.ms} ${old}`)
+
+    it('calls a freeze old when the same set of the compared scripts has one in the same part, neither over twice the other', () => {
+      assert.deepEqual(old(row('all', 0, frozen(2300)), row('all', 0, { compared: true, ...frozen(2000.5) })), ['checkout 2300 true', 'compared 2000.5 true'])
+    })
+
+    it('keeps a freeze only the checkout has, and one over twice the compared one', () => {
+      assert.deepEqual(old(row('all', 0, frozen(2300)), row('all', 0, { compared: true, ...frozen(1500) })), ['checkout 2300 false'])
+      assert.deepEqual(old(row('all', 0, frozen(7000)), row('all', 0, { compared: true, ...frozen(3000) })), ['checkout 7000 false', 'compared 3000 false'])
+      assert.deepEqual(old(row('all', 0, frozen(2300, 'opening')), row('all', 0, { compared: true, ...frozen(2300) })), ['checkout 2300 false', 'compared 2300 false'])
+    })
+
+    it('keeps the 2 s limit', () => {
+      assert.deepEqual(old(row('all', 0, frozen(2000)), row('all', 0, { compared: true, ...frozen(2000) })), [])
+    })
+
+    it('does not fail the run for an old freeze, and prints it on its own', () => {
+      const rows = [row('all', 0, frozen(2300)), row('all', 0, { compared: true, ...frozen(2400) })]
+      assert.deepEqual(problemsOf(rows), [])
+      assert.deepEqual(oldFreezesOf(rows).length, 2)
+      assert.match(oldFreezesOf(rows)[0], /a freeze of 2\.3 s/)
+    })
+
+    it('still fails the run for a freeze only the checkout has', () => {
+      assert.equal(problemsOf([row('all', 0, frozen(2300)), row('all', 0, { compared: true })]).length, 1)
+    })
   })
 })
 

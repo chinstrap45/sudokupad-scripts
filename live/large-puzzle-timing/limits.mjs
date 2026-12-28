@@ -66,14 +66,20 @@ const apart = (times) => Math.max(...times) > APART_TIMES * Math.min(...times) &
 
 // The freezes over the limit in a set with scripts. The set with no scripts has one too when its own in the same part is over the limit and the two are not apart, whichever is longer:
 // its opening freezes for minutes, which says nothing about a freeze of 47 s in a set that opens in 3.
-/** @param {Row[]} rows */
+// With --compare, a freeze is `old` when the same set of the other checkout has one over the limit in the same part, not apart: the compared scripts have it too, so it says nothing about a change.
+/** @param {Row[]} rows @returns {{ row: Row, freeze: Freeze, old: boolean }[]} */
 export function freezesOver (rows) {
   /** @param {string} stage @param {string} name */
   const withNone = (stage, name) => Math.max(0, ...rows.filter((row) => row.set === 'none' && row.stage === stage).flatMap((row) => (row.longest ?? []).filter(({ part }) => part === name).map(({ ms }) => ms)))
+  /** @param {Row} of @param {string} name */
+  const withTwin = (of, name) => Math.max(0, ...rows.filter((row) => row.stage === of.stage && row.set === of.set && Boolean(row.compared) !== Boolean(of.compared)).flatMap((row) => (row.longest ?? []).filter(({ part }) => part === name).map(({ ms }) => ms)))
   return rows.filter(({ set }) => set !== 'none').flatMap((row) => (row.longest ?? []).filter(({ part, ms }) => {
     const none = withNone(row.stage, part)
     return ms > FREEZE_LIMIT_MS && !(none > FREEZE_LIMIT_MS && !apart([none, ms]))
-  }).map((freeze) => ({ row, freeze })))
+  }).map((freeze) => {
+    const twin = withTwin(row, freeze.part)
+    return { row, freeze, old: twin > FREEZE_LIMIT_MS && !apart([twin, freeze.ms]) }
+  }))
 }
 
 /** @param {Pick<Run, 'stage' | 'set' | 'compared'>} run */

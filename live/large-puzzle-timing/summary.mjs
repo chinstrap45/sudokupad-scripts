@@ -52,11 +52,18 @@ function table (rows) {
 /** @param {import('./limits.mjs').Busy} busy */
 const busyText = ({ idle, top }) => [...top.map(([name, ms]) => `${name} ${seconds(ms)} s`), `idle ${seconds(idle)} s`].join('; ')
 
+/** @param {{ row: Row, freeze: import('./limits.mjs').Freeze }} found */
+const freezeLine = ({ row, freeze: { part, at, ms, busy } }) =>
+  `- ${STAGES[row.stage]}, ${labelOf(row)}, round ${row.round + 1}: a freeze of ${seconds(ms)} s, ${seconds(at)} s after navigation, in the ${part} part.${busy ? ` Busy with: ${busyText(busy)}` : ''}`
+
+// The freezes over the limit that the compared scripts have too: printed, and they do not fail the run.
+/** @param {Row[]} rows */
+export const oldFreezesOf = (rows) => freezesOver(rows).filter(({ old }) => old).map(freezeLine)
+
 // Why the run does not pass, one line each: a freeze over the limit, and openings that disagree.
 /** @param {Row[]} rows */
 export const problemsOf = (rows) => [
-  ...freezesOver(rows).map(({ row, freeze: { part, at, ms, busy } }) =>
-    `- ${STAGES[row.stage]}, ${labelOf(row)}, round ${row.round + 1}: a freeze of ${seconds(ms)} s, ${seconds(at)} s after navigation, in the ${part} part.${busy ? ` Busy with: ${busyText(busy)}` : ''}`),
+  ...freezesOver(rows).filter(({ old }) => !old).map(freezeLine),
   ...disagreeing(rows).map((series) => {
     const timed = series.filter(({ playable }) => playable !== undefined)
     const slowest = timed.reduce((a, b) => b.playable > a.playable ? b : a)
