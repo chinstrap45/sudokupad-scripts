@@ -98,17 +98,18 @@ async function openPage (t, { copy = COPY, saved, mark, before = () => {}, count
   }
 }
 
-test('a copy with no saved progress is offered, and until it is answered SudokuPad saves nothing and nothing is copied over it', async (t) => {
+test('a copy with no saved progress is offered, and until it is answered SudokuPad saves nothing; play another window saves is copied, and the offer is stale (#2266)', async (t) => {
   const { show, offered, puzzle, counters, copied, backups } = await openPage(t)
   puzzle.saveProgress(true)
   show()
   puzzle.saveProgress(true)
   assert.deepEqual([offered(), counters], [['abc'], { reloads: 0, saves: 0, stops: 1 }])
-  // As another window that shows no offer would save.
+  // As another window that shows no offer would save: the player restarted there and played on.
   site.set(KEY, NEW_PLAY)
   site.set(NOTES, '[8]')
-  assert.equal(copied(), COPY)
-  assert.equal(backups.backupOf(NOTES), undefined)
+  assert.equal(copied(), NEW_PLAY)
+  assert.equal(backups.backupOf(NOTES)?.text, '[8]')
+  assert.equal(backups.awaitsAnswer('abc'), false)
 })
 
 for (const [what, options] of /** @type {[string, Parameters<typeof openPage>[1]][]} */ ([

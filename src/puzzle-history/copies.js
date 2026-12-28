@@ -119,13 +119,16 @@ function mergedIndex (older, newer) {
  * @param {Copy | undefined} held
  * @param {number} now
  * @param {{ time: number, moves?: string | null }} [removal]
+ * @param {number} [dismissed] the `time` of the copy whose offer was dismissed (#2266)
  * @returns {Copy | null}
  */
-export function nextCopy (key, text, held, now, removal) {
+export function nextCopy (key, text, held, now, removal, dismissed = 0) {
   if (isProgress(key)) {
     const time = savedTime(text)
     const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && movesMark(text) === movesMark(removal.moves)))
-    return time === null || (held && time <= held.time) || removed || hasNoMoves(text) ? null : { text, time }
+    // A copy dated ahead of the clock holds out every older save, until it is dismissed.
+    const guarded = held !== undefined && time !== null && time <= held.time && held.time > dismissed
+    return time === null || guarded || held?.text === text || removed || hasNoMoves(text) ? null : { text, time }
   }
   if (removal !== undefined && key !== NOTES_INDEX_KEY) return null
   const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? '[]', text) : text

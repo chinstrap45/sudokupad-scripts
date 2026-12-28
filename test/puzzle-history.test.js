@@ -26,6 +26,14 @@ test('a newer saved time replaces the backup copy, and an older or equal one doe
   assert.deepEqual(nextCopy('progress_abc', progress(5), undefined, 999), { text: progress(5), time: 5 })
 })
 
+test('a copy dated ahead of the clock guards against older saves until its offer is answered (#2266)', () => {
+  const held = { text: progress(500), time: 500 }
+  assert.equal(nextCopy('progress_abc', progress(300, 'more'), held, 999), null)
+  assert.equal(nextCopy('progress_abc', progress(300, 'more'), held, 999, undefined, 499), null)
+  assert.deepEqual(nextCopy('progress_abc', progress(300, 'more'), held, 999, undefined, 500), { text: progress(300, 'more'), time: 300 })
+  assert.equal(nextCopy('progress_abc', progress(500), held, 999, undefined, 500), null, 'the text it holds is not copied again')
+})
+
 test('a saved progress with no time never replaces a copy', (t) => {
   t.mock.method(console, 'warn', () => {})
   assert.equal(savedTime('{'), null)

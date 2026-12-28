@@ -1383,11 +1383,12 @@ ${stack}`;
     const last = keyList(newer);
     return last && JSON.stringify([...(keyList(older) ?? []).filter((key) => !last.includes(key)), ...last]);
   }
-  function nextCopy(key, text, held, now, removal) {
+  function nextCopy(key, text, held, now, removal, dismissed = 0) {
     if (isProgress(key)) {
       const time = savedTime(text);
       const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && movesMark(text) === movesMark(removal.moves));
-      return time === null || held && time <= held.time || removed || hasNoMoves(text) ? null : { text, time };
+      const guarded = held !== void 0 && time !== null && time <= held.time && held.time > dismissed;
+      return time === null || guarded || held?.text === text || removed || hasNoMoves(text) ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
@@ -1684,7 +1685,7 @@ ${stack}`;
       [key, copy]
     ] : [];
   });
-  var ownKeys = (id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)];
+  var ownKeys = (id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id), blankKey(id)];
   var recordKey = (puzzleId) => `record_${puzzleId}`;
   var readSavedRecord = (data) => isPlainObject(data) ? data : void 0;
   var recordOf = (puzzleId) => gmStore.loadLatest(recordKey(puzzleId), readSavedRecord);
@@ -1780,7 +1781,13 @@ ${stack}`;
   };
   function awaitsAnswer(puzzleId) {
     const waiting = pendingTime(puzzleId);
-    return waiting !== void 0 && waiting === latestCopyOf(progressKey(puzzleId))?.time;
+    const key = progressKey(puzzleId);
+    if (waiting === void 0 || waiting !== latestCopyOf(key)?.time) return false;
+    const savedAt = savedTimeOf(key);
+    return !(gmStore.load(blankKey(puzzleId), (data) => data === true) && savedAt !== null && savedAt > waiting && !hasNoMoves(
+      /** @type {string} */
+      savedText(key)
+    ));
   }
   function copier() {
     const seen = /* @__PURE__ */ new Map();
@@ -1798,8 +1805,10 @@ ${stack}`;
         const removal = covered.get(key);
         if (!removal && seen.get(key) === text) continue;
         if (isHeld(key)) continue;
-        const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal);
+        const dismissed = isProgress(key) ? dismissedTime(key) : 0;
+        const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, dismissed);
         if (next) gmStore.save(key, next);
+        if (next && isProgress(key) && next.time <= dismissed) gmStore.remove(dismissedKey(key));
         if (removal && next && isProgress(key)) {
           gmStore.remove(removedKey(removal.id));
           dropped = true;
@@ -1841,8 +1850,16 @@ ${stack}`;
   }
   var pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`;
   var pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => Number.isFinite(data) ? data : void 0);
-  var markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time);
-  var answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId));
+  var blankKey = (puzzleId) => `loaded_copy_blank_${puzzleId}`;
+  function markPending(puzzleId, time, blank = false) {
+    gmStore.save(pendingKey(puzzleId), time);
+    if (blank) gmStore.save(blankKey(puzzleId), true);
+    else gmStore.remove(blankKey(puzzleId));
+  }
+  function answerPending(puzzleId) {
+    gmStore.remove(pendingKey(puzzleId));
+    gmStore.remove(blankKey(puzzleId));
+  }
   var dismissedKey = (key) => `dismissed_copy_${key}`;
   var dismissedTime = (key) => gmStore.load(dismissedKey(key), (data) => Number.isFinite(data) ? data : void 0) ?? 0;
   var dismissNotes = (puzzleId, href) => puzzleSavedKeys(puzzleId, href).slice(1).filter((key) => savedText(key) === null).forEach((key) => gmStore.remove(key));
@@ -2809,7 +2826,7 @@ ${stack}`;
         picture.replaceChildren(canvas);
       }
     };
-    markPending(puzzleId, copy.time);
+    markPending(puzzleId, copy.time, saved === null);
     window.setTimeout(show, OPEN_AFTER_MS);
     return up;
   }

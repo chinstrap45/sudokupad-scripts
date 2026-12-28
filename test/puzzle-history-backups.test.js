@@ -48,6 +48,7 @@ test('a copy loaded from a file waits for the restore dialog: the copier leaves 
   t.after(() => reset(backups))
   backups.loadPuzzles([entry(200, { notes: { text: '[9]', time: 200 } })])
   assert.equal(backups.awaitsAnswer('abc'), true)
+  // Play saved over it, as a copy loaded from a file is no blank board's offer (#2266).
   site.set('progress_abc', progress(300))
   site.set(NOTES, '[1]')
   const run = backups.copier()
@@ -195,6 +196,38 @@ test('a load over newer progress keeps that progress as the copy, with a copier 
   backups.loadPuzzles([entry(200, { notes: { text: '[2]', time: 200 } })])
   run()
   assert.deepEqual([backups.awaitsAnswer('abc'), backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [false, 300, '[3]'])
+})
+
+test('an offer another window left unanswered stops guarding once play is saved there: the play is copied (#2266)', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  const page = /** @type {any} */ (globalThis)
+  page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
+  t.after(() => { delete page.Replay })
+  gm.set('progress_abc', env({ text: progress(100), time: 100 }))
+  backups.markPending('abc', 100, true)
+  const run = backups.copier()
+  site.set('progress_abc', progress(150, 'sl:r1c1/0'))
+  run()
+  assert.deepEqual([backups.awaitsAnswer('abc'), backups.backupOf('progress_abc')?.time], [true, 100], 'a save with no move is not play')
+  site.set('progress_abc', progress(200, 'sl:r1c1/0,vl:5/1'))
+  assert.equal(backups.awaitsAnswer('abc'), false)
+  run()
+  assert.equal(backups.backupOf('progress_abc')?.time, 200)
+})
+
+test('after Keep, play saved with a time before the dated-ahead copy replaces it (#2266)', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  gm.set('progress_abc', env({ text: progress(900), time: 900 }))
+  const run = backups.copier()
+  site.set('progress_abc', progress(300, 'six'))
+  run()
+  assert.equal(backups.backupOf('progress_abc')?.time, 900, 'unanswered, the dated-ahead copy stands')
+  backups.rememberDismissed('progress_abc', 900)
+  site.set('progress_abc', progress(310, 'seven'))
+  run()
+  assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.dismissedTime('progress_abc')], [310, 0], 'it is offered when lost: the answer was to the copy before it')
 })
 
 test('a file is offered over a newer save of SudokuPad\'s that holds only a clicked cell (#2155)', async (t) => {

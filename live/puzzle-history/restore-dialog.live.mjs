@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
-import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from '../page.mjs'
+import { gotoPuzzle, newPage, PICTURE_CONTEXT, restartPuzzle, startPuzzle } from '../page.mjs'
 import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzleOpened, routePack } from '../puzzle-pack.mjs'
 import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '../session.mjs'
@@ -65,7 +65,8 @@ const progressOf = (p, id = 'restore-one') => p.evaluate(([prefix, key]) => {
   const held = window.localStorage.getItem(prefix + key)
   return { site: window.localStorage.getItem(key), copy: held && JSON.parse(held).data.text }
 }, [GM_PREFIX, `progress_${id}`])
-const siteData = (p) => p.evaluate(() => Object.fromEntries(Object.entries(window.localStorage).filter(([key]) => /restore-one/.test(key))))
+// Without the blank-board mark of an offer (#2266), which a visit sets and drops with the saved board it was made over.
+const siteData = (p) => p.evaluate(() => Object.fromEntries(Object.entries(window.localStorage).filter(([key]) => /restore-one/.test(key) && !/loaded_copy_blank/.test(key))))
 async function loseSave (p) {
   await save(p)
   await leaveAndClear(p)
@@ -180,6 +181,46 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await goto(p, url)
     await drawn(p)
     assert.deepEqual(await counts(p), ['Empty board', '1 digit'])
+  }))
+
+  it('an offer left unanswered in a second window does not stop the first from backing up its new play (#2266)', () => withPage(async ({ p, url, window: open }) => {
+    await goto(p, url)
+    await startPuzzle(p)
+    await typeRow(p, 0, COLS)
+    await save(p)
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    // The player restarts the puzzle here: its save is gone, and the backup of the play before stays.
+    await restartPuzzle(p)
+    await p.evaluate(() => window.localStorage.removeItem('progress_restore-one'))
+    const other = await open()
+    await goto(other, url)
+    await other.locator(DIALOG).waitFor()
+    await goto(other, EMPTY_PAGE)
+    await typeRow(p, 1, [0, 1, 2, 3, 4, 5])
+    await placeNote(p, NOTE_AT, 'kept')
+    await p.click('#control-normal')
+    await loseSave(p)
+    await goto(p, url)
+    await drawn(p)
+    assert.deepEqual(await counts(p), ['Empty board', `6 digits · 1 note${NO_NOTE}`])
+  }))
+
+  it('after Keep on a copy dated ahead of the clock, new play is backed up and offered when it is lost (#2266)', () => withPage(async ({ p, url }) => {
+    await playAndLose(p, url)
+    await p.evaluate((prefix) => {
+      const key = `${prefix}progress_restore-one`
+      const held = JSON.parse(window.localStorage.getItem(key))
+      const time = Date.now() + 24 * 60 * 60 * 1000
+      held.data = { text: JSON.stringify({ ...JSON.parse(held.data.text), time }), time }
+      window.localStorage.setItem(key, JSON.stringify(held))
+    }, GM_PREFIX)
+    await goto(p, url)
+    await pressKeep(p)
+    await typeRow(p, 4, [0, 1])
+    await loseSave(p)
+    await goto(p, url)
+    await drawn(p)
+    assert.deepEqual(await counts(p), ['Empty board', '2 digits'])
   }))
 
   // What an older version left where moves were made under its bar: a save, and the waiting copy.

@@ -81,7 +81,7 @@ export function countsText ({ digits, marked, empty }, notes) {
   return [counted(digits, 'digit', 'digits'), marked > 0 && counted(marked, 'cell with pencil marks', 'cells with pencil marks'), notesText(notes)].filter(Boolean).join(' · ')
 }
 
-// Until it is answered, the page saves nothing and the copier leaves the puzzle's copies be (`awaitsAnswer`), so leaving the page changes nothing and the next visit asks again.
+// Until it is answered, the page saves nothing and the copier leaves the puzzle's copies be (`awaitsAnswer`; play another window saves over a blank board is the exception), so leaving the page changes nothing and the next visit asks again.
 /**
  * @param {{ feature: Feature, counting: Feature, pictures: Feature }} features
  * @param {string} puzzleId
@@ -210,7 +210,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
       picture.replaceChildren(canvas)
     }
   }
-  markPending(puzzleId, copy.time)
+  markPending(puzzleId, copy.time, saved === null)
   window.setTimeout(show, OPEN_AFTER_MS)
   return up
 }
