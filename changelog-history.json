@@ -1,5 +1,23 @@
 [
   {
+    "heading": "2026-12-28",
+    "scripts": [
+      {
+        "script": "Auto Color Cells",
+        "changes": [
+          "Your own cell colors stay when you turn it off or press Undo."
+        ]
+      },
+      {
+        "script": "Large Puzzle Tools",
+        "changes": [
+          "Move a zoomed board with a two-finger scroll and zoom with a pinch. Switch it on in the settings.",
+          "Dragging a very large board no longer makes it freeze for a moment."
+        ]
+      }
+    ]
+  },
+  {
     "heading": "2026-12-27",
     "scripts": [
       {

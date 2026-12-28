@@ -14,7 +14,7 @@ import { TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf } from './mar
 import { SPEED_FIXES, MINIMAP_SIZES, DEFAULT_OPTIONS, OPTION_ROWS, READERS, readOptions, copiedSettings, pastedOptions } from './options.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.47'
+const VERSION = '0.1.48'
 
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
