@@ -80,7 +80,7 @@ export const emptyCell = (page) => page.evaluate(() => {
 /** @type {(page: Page, cell: Cell) => Promise<string>} */
 export const cellState = (page, [row, col]) => page.evaluate(([r, c]) => {
   const cell = Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c)
-  return JSON.stringify({ value: cell.value ?? null, marks: cell.pencilmarks, colours: cell.colours, pen: cell.pen })
+  return JSON.stringify({ value: cell.value ?? null, marks: cell.pencilmarks, centre: cell.propGet('centre'), colours: cell.colours, pen: cell.pen })
 }, [row, col])
 
 // Without the selection that `cellsState` carries.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { reloadWith, openWith } from '../session.mjs'
 import { CLASSIC_GRID } from '../puzzles.mjs'
-import { AUTO_COLOR_CELLS_BUTTON, AUTO_COLOR_CELLS_ON, AUTO_COLOR_CELLS_DIALOG, AUTO_COLOR_CELLS_MODE_KEY, AUTO_COLOR_CELLS_MODE_STORAGE_KEY, group, labelOn, ODD_EVEN } from '../scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, AUTO_COLOR_CELLS_ON, AUTO_COLOR_CELLS_DIALOG, AUTO_COLOR_CELLS_MODE_KEY, AUTO_COLOR_CELLS_MODE_STORAGE_KEY, cellColorsOf, group, labelOn, ODD_EVEN, shownColorsOf } from '../scripts.mjs'
 import { POLL_MS, settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
 import { savedState } from '../settings.mjs'
@@ -61,6 +61,17 @@ export const openEditorOn = (p) => AUTO_COLOR_CELLS_DIALOG.open(p)
 export async function openMenuOn (p) {
   await p.click(ARROW)
   await p.locator(MENU).waitFor({ state: 'visible' })
+}
+/** @param {Page} p */
+export async function closeMenuOn (p) {
+  await p.keyboard.press('Escape')
+  await p.locator(MENU).waitFor({ state: 'detached' })
+}
+/** @param {Page} p @param {number} index */
+export async function pickProfileOn (p, index) {
+  await openMenuOn(p)
+  await p.click(`${MENU} [data-act=pick][data-index="${index}"]`)
+  await p.locator(MENU).waitFor({ state: 'detached' })
 }
 
 /** @param {Page} p */
@@ -168,20 +179,13 @@ export async function modeTo (p, word) {
 }
 
 /** @type {(p: Page) => Promise<number>} */
-export const coloredCountOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => (c.colours || []).length).length)
+export const coloredCountOn = async (p) => (await shownColorsOf(p)).filter((colours) => colours.length).length
 /** @type {(p: Page) => Promise<number>} */
-export const givensColoredOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => c.given && (c.colours || []).length).length)
-/** @type {(p: Page, index: number, keys: string[]) => Promise<void>} */
-export const toggleColorsOn = (p, index, keys) => p.evaluate(({ at, list }) => {
-  const a = Framework.app
-  a.deselect()
-  a.select([[].concat(a.puzzle.cells).flat(Infinity)[at]])
-  list.forEach((key) => a.act({ type: 'colour', arg: key }))
-  a.deselect()
-}, { at: index, list: keys })
-
+export const givensColoredOn = async (p) => (await cellsStateOn(p)).filter((c) => c.given && c.colours.length).length
+// What the board shows on each cell, and of that what the player put there, which SudokuPad saves and undoes.
+export const cellColorsOn = shownColorsOf
 /** @type {(p: Page) => Promise<string[][]>} */
-export const cellColorsOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => [...(c.colours || [])]))
+export const playerColorsOn = async (p) => (await cellColorsOf(p)).player
 /** @type {(p: Page) => Promise<string | null>} */
 export const r1c3DigitOn = (p) => p.evaluate(() => Framework.app.grid.getCell(0, 2).propGet('normal') ?? null)
 /** @type {(p: Page) => Promise<any>} */
@@ -194,7 +198,7 @@ export async function paintByHandOn (p) {
   await colorCell(p, [0, 0], '2')
   await colorCell(p, [0, 2], '2')
   await colorCell(p, [1, 1], '1')
-  const painted = await cellColorsOn(p)
+  const painted = await playerColorsOn(p)
   assert.equal(painted.filter((c) => c.length).length, 3)
   return painted
 }
@@ -242,8 +246,13 @@ export const deleteProfileRow = async (p, n) => {
 /** @type {(groups: Group[], digit: string | number) => string} */
 const keyOf = (groups, digit) => (groups.find((g) => g.digits.includes(String(digit))) || {}).key
 
+// `colours` is what the cell shows (`cellColorsOn`).
 /** @type {(p: Page) => Promise<{ r: number, c: number, given: any, value: any, colours: string[], corner: string[] }[]>} */
-export const cellsStateOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => ({ r: c.row, c: c.col, given: c.given, value: c.value, colours: [...(c.colours || [])], corner: [...(c.pencilmarks || [])] })))
+export const cellsStateOn = async (p) => {
+  const cells = await p.evaluate(() => Framework.app.puzzle.cells.map((c) => ({ r: c.row, c: c.col, given: c.given, value: c.value, corner: [...(c.pencilmarks || [])] })))
+  const colors = await cellColorsOn(p)
+  return cells.map((cell, i) => ({ ...cell, colours: colors[i] }))
+}
 
 /** @param {Page} p @param {(cell: { r: number, c: number, given: any, value: any, colours: string[], corner: string[] }) => unknown} expected */
 export async function wrongColorCountOn (p, expected) {
@@ -252,8 +261,8 @@ export async function wrongColorCountOn (p, expected) {
 
 /** @type {(p: Page, groups: Group[]) => Promise<number>} */
 export const wrongCountOn = (p, groups) => wrongColorCountOn(p, (x) => {
-  const digit = String(x.given || x.value || '')
-  return digit === '' ? [] : [keyOf(groups, digit)]
+  const key = keyOf(groups, String(x.given || x.value || ''))
+  return key === undefined ? [] : [key]
 })
 
 /** @param {Page} p @param {number} from @param {number} to @returns {Promise<{ start: [number, number], end: [number, number] }>} */

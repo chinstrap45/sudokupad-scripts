@@ -3,14 +3,13 @@
 /** @type {(overrides?: Record<string, unknown>) => Record<string, any>} */
 export const quietPage = (overrides = {}) => ({
   undoDepth: 3,
-  movesToRedo: false,
   cells: ['', '', ''],
   penState: [],
   penDrawn: [],
   notesSaved: null,
   notesDrawn: [],
   notesSeen: [],
-  autoColorCells: { mode: 'On', groups: [{ key: '1', digits: ['1', '2'] }], cells: [{ digit: '', given: false, colours: [] }, { digit: '', given: false, colours: [] }, { digit: '', given: false, colours: [] }] },
+  autoColorCells: { mode: 'On', groups: [{ key: '1', digits: ['1', '2'] }], cells: [{ digit: '', colours: [], painted: '' }, { digit: '', colours: [], painted: '' }, { digit: '', colours: [], painted: '' }] },
   pageColor: 'rgb(0, 0, 0)',
   rulesPane: { fontPx: 17.6, ownFontPx: 17.6, scrollHeight: 300, clientHeight: 300, fontOffsetPx: 0 },
   letterMode: false,

@@ -1,10 +1,9 @@
 /* global Replay */
-import { isPlainObject } from '../../lib/basics.js'
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { isNoMove, isSelectionEntry, isWaitEntry } from '../../lib/replay-entries.js'
+import { PROGRESS_PREFIX, readProgress, savedTime } from '../../lib/saved-progress.js'
 import { puzzleKey, isKeptSlot } from '../../lib/store.js'
 
-const PROGRESS_PREFIX = 'progress_'
 // Framework.setData saves under `svencodes_` (docs/adr/0001-live-tests-type-storage-keys.md); these are Text Anywhere's notes, their change records and its index.
 const SAVED_NOTES = `svencodes_${NOTES_PREFIX}`
 const SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`
@@ -17,26 +16,6 @@ export const isCopied = (key) => key === NOTES_INDEX_KEY ||
   ([PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key))
 /** @param {string} key */
 export const isProgress = (key) => key.startsWith(PROGRESS_PREFIX)
-
-// A saved progress as an object, or null, with one warning, for a text that is not JSON or holds no object.
-/** @param {string} text @returns {Record<string, any> | null} */
-export function readProgress (text) {
-  try {
-    const progress = JSON.parse(text)
-    if (isPlainObject(progress)) return progress
-    console.warn('puzzle-history: a saved progress is not an object:', text)
-  } catch (error) {
-    console.warn('puzzle-history: a saved progress is not JSON:', error)
-  }
-  return null
-}
-
-// The `time` of a saved progress, or null for a text that holds none, which never replaces a copy.
-/** @param {string} text @returns {number | null} */
-export function savedTime (text) {
-  const time = readProgress(text)?.time
-  return Number.isFinite(time) ? time : null
-}
 
 // A saved replay's actions that are moves: SudokuPad's timer adds `up:` (an unpause, when Start Puzzle comes 1000 ms or more after the page loads)
 // and `wt:` entries with no move made, and a click (`sl`), an Escape (`ds`) or a highlight (`hl`) is an entry that moves nothing. Null when `Replay.decode` is missing or throws, or the replay is no text it reads.
@@ -202,7 +181,5 @@ export function ownerProgressKey (key) {
 /** @param {string} text @returns {string | undefined} */
 export const shortidOf = (text) => readProgress(text)?.shortid
 
-/** @param {string} puzzleId */
-export const progressKey = (puzzleId) => PROGRESS_PREFIX + puzzleId
 /** @param {string} key a saved progress's key */
 export const puzzleIdOf = (key) => key.slice(PROGRESS_PREFIX.length)

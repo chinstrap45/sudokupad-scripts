@@ -1,6 +1,7 @@
 // Replay under a real Tampermonkey install stays untested here. The tool itself: docs/research/sudokupad-replay-tool.md.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { cellColorsOf } from './scripts.mjs'
 import { buttonIds, pickTextAnywhere, TOOL_KEYS, texts as noteTexts, tool, UNDO_MARK_PEN } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { plantOddEvenCells } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { openWith, SCRIPT_FILES, useBrowser } from './session.mjs'
@@ -44,6 +45,7 @@ for (const [order, files] of INSTALL_ORDERS) {
 
     const board = async () => ({
       cells: await read(() => Framework.app.puzzle.cells.map((c) => [c.row, c.col, c.propGet('normal'), c.propGet('corner'), c.propGet('centre'), [...(c.colours || [])], c.given])),
+      painted: (await cellColorsOf(p)).painted,
       actions: await read(() => Framework.app.puzzle.replayStack.length),
       pen: await penStrings(p),
       penDrawn: await read(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((e) => e.outerHTML)),
@@ -95,7 +97,7 @@ for (const [order, files] of INSTALL_ORDERS) {
       assert.deepEqual(cell(2, 0)[3], ['1', '2'])
       assert.deepEqual(cell(2, 3)[4], ['3', '5'])
       assert.deepEqual(cell(4, 4)[5], ['3'])
-      assert.deepEqual(cell(0, 2)[5], ['2'])
+      assert.equal(solved.painted[2], '2')
       // A solid line over two cells, a dashed one, an arrow line, an X on a cell's right edge, and the note's undo mark.
       assert.deepEqual([...solved.pen].sort(), ['11', '11', '1a', '1a', '1j', '1j', '31', `${UNDO_MARK_PEN}1`])
       assert.equal(solved.penDrawn.length, 8, 'seven pen entries and the mark each have an element')
@@ -124,8 +126,7 @@ for (const [order, files] of INSTALL_ORDERS) {
       assert.deepEqual(played.pen, solved.pen, 'pen entries')
       assert.deepEqual(played.penDrawn, solved.penDrawn, 'pen lines as drawn')
       assert.deepEqual(played.cells.map((c) => c[5]), solved.cells.map((c) => c[5]), 'cell colors')
-      // Auto Color Cells only adds a color that is missing, so a coloring of its own during playback ends on the same colors;
-      // the replay's action count shows it, since it would add actions.
+      assert.deepEqual(played.painted, solved.painted, 'Auto Color Cells\' colors')
       assert.equal(played.actions, solved.actions, 'playback adds no action beyond what the replay holds')
       assert.deepEqual(played.notes, solved.notes, 'the Text Anywhere notes are not part of the replay, and playback leaves it')
     })

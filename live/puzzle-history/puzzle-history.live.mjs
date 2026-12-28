@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle, waitedForStart } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
-import { PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { AUTO_COLOR_CELLS_BUTTON, PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { addScripts, GM_PREFIX, installAtIdle, openFresh, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { setInputValue } from '../input.mjs'
@@ -1628,6 +1628,18 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     assert.equal(await p.locator('.dialog').count(), 1)
     assert.equal(await p.locator(FILE_INPUT).inputValue(), '', 'the same file can be chosen again')
   }))
+})
+
+describe('Puzzle History: pictures beside Auto Color Cells', { concurrency: 3 }, () => {
+  it('a press of the coloring button, which is no move, shows in the next picture', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 4, 4, '7')
+    const plain = await drawn(p, 'first')
+    await p.locator(AUTO_COLOR_CELLS_BUTTON).click()
+    const colored = await drawn(p, 'first', plain)
+    await p.locator(AUTO_COLOR_CELLS_BUTTON).click()
+    assert.equal(await drawn(p, 'first', colored), plain)
+  }, { scripts: ['puzzle-history.user.js', 'auto-color-cells.user.js'] }))
 })
 
 // SudokuPad's puzzleToSvg copies only the color variables a `:root` rule names, and UI Tweaks' added pages set theirs inline.

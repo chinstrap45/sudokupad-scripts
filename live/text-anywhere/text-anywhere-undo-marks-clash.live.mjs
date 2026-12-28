@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage, startPuzzle } from '../page.mjs'
-import { boardState, mouseDrag, placeNote, restart, selectCell, undoAll, undoDepth } from '../board.mjs'
+import { boardState, mouseDrag, pickTool, placeNote, restart, selectCell, undoAll, undoDepth } from '../board.mjs'
 import { openPenTool, penEntries } from '../pen.mjs'
 import { CLASSIC_GIVENS, installAll, NOTE_POINT, openPuzzleId, puzzleData, puzzleIdFor, resumeAfterHistory, startWithTools } from '../puzzles.mjs'
 import { plantOddEvenCells } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
@@ -91,36 +91,26 @@ describe('Text Anywhere\'s undo marks beside the other scripts', { concurrency: 
       assert.deepEqual(await texts(p), ['15'], 'the notes stay')
     })
 
-    it('Delete over an otherwise empty r1c1 in the pen tool removes the mark, shows nothing, costs one Undo step and leaves the notes', async () => {
-      await placeNote(p, NOTE_POINT, '15')
-      await openPenTool(p)
-      await selectCell(p, 0, 0)
-      const depth = await undoDepth(p)
-      await p.keyboard.press('Delete')
-      assert.deepEqual(await settle(() => mark(0, 0), []), [], 'Delete took the mark off r1c1')
-      assert.equal(await shown(p), 0)
-      assert.deepEqual(await texts(p), ['15'], 'the notes stay')
-      assert.equal(await undoDepth(p) > depth, true, 'Delete is on the stack')
-      await p.click('#control-undo')
-      assert.deepEqual(await settle(() => mark(0, 0), [MARK]), [MARK], 'one Undo brings the mark back')
-      assert.deepEqual(await texts(p), ['15'], 'the notes stay')
-      await p.click('#control-redo')
-      assert.deepEqual(await settle(() => mark(0, 0), []), [], 'one Redo takes it off again')
-      assert.deepEqual(await texts(p), ['15'])
-    })
-
-    it('Delete over an otherwise empty r1c1 in the normal tool clears no pen value: the mark stays, nothing shows and the notes stay', async () => {
-      await placeNote(p, NOTE_POINT, '15')
-      await p.click('#control-normal')
-      await selectCell(p, 0, 0)
-      await p.keyboard.press('Delete')
-      await p.waitForTimeout(500)
-      assert.deepEqual(await mark(0, 0), [MARK], 'the mark is still there')
-      assert.equal(await shown(p), 0)
-      assert.deepEqual(await texts(p), ['15'], 'the notes stay')
-      await undoTo([])
-      await redoTo(['15'])
-    })
+    // SudokuPad's Delete clears a cell's pen values in any tool, once the cell holds nothing else of the player's.
+    for (const tool of ['pen', 'normal']) {
+      it(`Delete over an otherwise empty r1c1 in the ${tool} tool removes the mark, shows nothing, costs one Undo step and leaves the notes`, async () => {
+        await placeNote(p, NOTE_POINT, '15')
+        await pickTool(p, tool)
+        await selectCell(p, 0, 0)
+        const depth = await undoDepth(p)
+        await p.keyboard.press('Delete')
+        assert.deepEqual(await settle(() => mark(0, 0), []), [], 'Delete took the mark off r1c1')
+        assert.equal(await shown(p), 0)
+        assert.deepEqual(await texts(p), ['15'], 'the notes stay')
+        assert.equal(await undoDepth(p) > depth, true, 'Delete is on the stack')
+        await p.click('#control-undo')
+        assert.deepEqual(await settle(() => mark(0, 0), [MARK]), [MARK], 'one Undo brings the mark back')
+        assert.deepEqual(await texts(p), ['15'], 'the notes stay')
+        await p.click('#control-redo')
+        assert.deepEqual(await settle(() => mark(0, 0), []), [], 'one Redo takes it off again')
+        assert.deepEqual(await texts(p), ['15'])
+      })
+    }
   })
 
   describe('r1c1 holding pen marks of its own', () => {

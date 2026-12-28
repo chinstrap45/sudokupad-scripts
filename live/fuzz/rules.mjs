@@ -4,14 +4,14 @@
 // A rule is `{ name, check({ now, before, action, earlier }) }`: `now` is the snapshot after the action, `before` the one before it and `action` the action's
 // kind (`actions.mjs`); `earlier` is the step before that, `{ action, before, earlier }` with its own `earlier` (the step before it, without one of its own), or null for the first. It returns one readable line per violation; none means the rule holds. A snapshot's `page` is:
 //   undoDepth     how many steps SudokuPad's undo stack holds
-//   movesToRedo   whether SudokuPad's redo stack holds a move, not selections alone
 //   cells         SudokuPad's serialized state of every cell, in row order: '' for a cell that holds nothing
 //   penState      one `pen-<value> pencolor-<color>` per pen entry in the cells, as SudokuPad names the stroke it draws
 //   penDrawn      the same for every stroke on the board
 //   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored entries; null when none is saved
 //   notesDrawn    the text of every finished note on the board
 //   notesSeen     the same plus the text typed so far in the note open for typing, which is not yet in notesSaved
-//   autoColorCells  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds };
+//   autoColorCells  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, colours, painted }] } with `digit` a given's too, `colours` the keys the cell holds, which are the player's,
+//                 and `painted` the key the script shows on it, '' for none;
 //                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
 //   pageColor     the page's background as a computed `rgb(r, g, b)`
 //   rulesPane     the pane that shows the puzzle's rules: { fontPx, ownFontPx, scrollHeight, clientHeight, fontOffsetPx }; null on a puzzle with no rules text
@@ -66,8 +66,6 @@ function without (a, b) {
 // The kinds that press Undo or Redo, alone or in the middle of a drag.
 export const UNDOING_KINDS = ['undo', 'undo all', 'redo', 'pen drag, undo', 'note drag, undo']
 
-const digitsChanged = (now, before) => now.cells.flatMap((cell, i) => (cell.digit === before.cells[i]?.digit ? [] : [i]))
-
 // What a rule that compares two snapshots reads. `rulesPane` is left out: a layout measure with its own rule. Strokes and notes are compared as sets: their order on the page is not something a player sees.
 // With `openNote`, `notesDrawn` and `notesSaved` are left out too: an Undo or Redo closes a note open for typing, which moves it from `notesSeen` alone into both, and an open note is no undo step until it closes (AGENTS.md).
 const sorted = (list) => [...list].sort()
@@ -79,10 +77,6 @@ const comparable = (page, openNote) => {
 }
 const hasOpenNote = (page) => without(page.notesSeen, page.notesDrawn).length > 0
 
-const colorsCells = (mode) => mode === 'On'
-// A cell's serialized state that holds colors alone, its fourth field.
-const OPENING_CELL = /^\/\/\/[^/]+$/
-
 const viewDifferences = (was, now) => Object.keys(was).filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]))
   .map((field) => `${field} was ${JSON.stringify(was[field])} and is now ${JSON.stringify(now[field])}`)
 
@@ -93,25 +87,11 @@ const withoutCellSelection = (page) => ({
   cells: page.cells.map((cell) => cell.split('/').map((field, i) => (i === CELL_SELECTED_FIELD ? '' : field)).join('/').replace(/\/+$/, ''))
 })
 
-// An Undo that takes the colors off the givens shows On as Off on that page only: the saved mode stays, and a reload opens with it.
-// A press that fails to save leaves the same page, so `mode-change-saved` reads that at the press.
-const BARED_MODE = { On: 'Off' }
-const hasBareGiven = ({ groups, cells }) => cells.some((cell) => cell.given && !groups.some(({ key }) => cell.colours.includes(key)))
-const asReopened = (page) => {
-  const shown = page.autoColorCells
-  const bared = BARED_MODE[shown.savedMode] === shown.mode && hasBareGiven(shown)
-  return bared ? { ...page, autoColorCells: { ...shown, mode: shown.savedMode } } : page
-}
-
-// What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode with no move to redo, as one undo step: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes (notes-survive-reload's), the cells selected, the undo depth and the letter pad, which a reload does not promise to keep. Read too: the settings the scripts save, as the page shows them, since a deleted save shows only after a reload.
-// `keepsBoard`: with moves to redo the board opens as it was left, not recolored, in either mode, and the button and the groups follow it, so the board is read in their place.
-const reloadView = (page, keepsBoard) => {
+// What a reload must leave as it was. Not read: the notes (notes-survive-reload's), the cells selected, the undo depth and the letter pad, which a reload does not promise to keep. Read too: the settings the scripts save, as the page shows them, since a deleted save shows only after a reload.
+const reloadView = (page) => {
   const { mode, groups, cells } = page.autoColorCells
   const shown = withoutCellSelection(page)
-  const base = { penState: sorted(shown.penState), penDrawn: sorted(shown.penDrawn), pageColor: page.pageColor, digits: cells.map((cell) => cell.digit), penTool: page.penTool, penColors: page.penColors, noteLooks: page.noteLooks, noteColors: page.noteColors }
-  const board = { cells: shown.cells, colours: cells.map((cell) => cell.colours) }
-  if (keepsBoard) return { ...base, ...board }
-  return { colorMode: mode, groups, ...base, ...(colorsCells(mode) ? {} : board) }
+  return { colorMode: mode, groups, penState: sorted(shown.penState), penDrawn: sorted(shown.penDrawn), pageColor: page.pageColor, digits: cells.map((cell) => cell.digit), penTool: page.penTool, penColors: page.penColors, noteLooks: page.noteLooks, noteColors: page.noteColors, cells: shown.cells, colours: cells.map((cell) => cell.colours), painted: cells.map((cell) => cell.painted) }
 }
 
 // A positive font offset (the large A) is a font the player asked for, which the script grows past what the widest pane holds (`fitRulesPane`'s test, "then only the font grows"), so it may scroll.
@@ -128,16 +108,14 @@ export function rulesPaneFits (pane) {
 export const RULES = [
   {
     name: 'undo-to-start',
-    // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo stack, so what is drawn goes too; Text Anywhere's notes are not read here. Two exceptions: Auto Color Cells' coloring of an unplayed puzzle is the board Undo rebuilds from, so in On mode a given may hold colors and nothing else; and a cell's selection flag is left out, since a reload brings back the cells SudokuPad saved as selected with an empty undo stack.
+    // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo stack, so what is drawn goes too; Text Anywhere's notes are not read here. A cell's selection flag is left out, since a reload brings back the cells SudokuPad saved as selected with an empty undo stack.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
-      const { mode, cells } = now.page.autoColorCells
       const unselected = withoutCellSelection(now.page).cells
-      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(unselected[i])
       return [
-        ...now.page.cells.flatMap((cell, i) => (unselected[i] === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
+        ...now.page.cells.flatMap((cell, i) => (unselected[i] === '' ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
         ...now.page.penDrawn.map((stroke) => `the undo stack is empty but a pen stroke is still drawn: ${stroke}`),
-        ...cells.flatMap(({ colours }, i) => (colours.length === 0 || opening(i) ? [] : [`the undo stack is empty but cell ${i} is still colored ${colours.join(',')}`]))
+        ...now.page.autoColorCells.cells.flatMap(({ colours }, i) => (colours.length === 0 ? [] : [`the undo stack is empty but cell ${i} is still colored ${colours.join(',')}`]))
       ]
     }
   },
@@ -182,10 +160,9 @@ export const RULES = [
   {
     name: 'reload-changes-nothing',
     // All scripts: what the player sees after a reload is what they saw before it, as far as `reloadView` reads.
-    check: ({ now, before, action, earlier }) => {
+    check: ({ now, before, action }) => {
       if (action !== 'reload') return []
-      const keepsBoard = before.page.movesToRedo
-      const [was, is] = [reloadView(asReopened(before.page), keepsBoard), reloadView(now.page, keepsBoard)]
+      const [was, is] = [reloadView(before.page), reloadView(now.page)]
       // A side with no panel to read is no comparison (`page-state.mjs` says when a panel is read).
       for (const part of ['penTool', 'noteLooks']) if (was[part] === null || is[part] === null) { delete was[part]; delete is[part] }
       return viewDifferences(was, is)
@@ -204,10 +181,8 @@ export const RULES = [
   },
   {
     name: 'mode-change-saved',
-    // Auto Color Cells: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode, and a reload
-    // is `reload-changes-nothing`'s.
-    check: ({ now, before, action }) => {
-      if (UNDOING_KINDS.includes(action) || action === 'restart' || action === 'reload') return []
+    // Auto Color Cells: a mode change is saved as it is made.
+    check: ({ now, before }) => {
       const [was, is] = [before.page.autoColorCells, now.page.autoColorCells]
       if (was.mode === is.mode || is.savedMode === is.mode) return []
       return [`the mode went from ${was.mode} to ${is.mode}, but ${is.savedMode} is saved`]
@@ -215,17 +190,14 @@ export const RULES = [
   },
   {
     name: 'undo-keeps-mode',
-    // Auto Color Cells: an Undo moves the mode button only with the coloring it takes back. A mode press that left no undo step is not the Undo's to take
-    // back, an Undo of another step takes no color off a board that holds none, and a mode press enters no digit. The Undo straight after a Restart brings back a
-    // whole board. `undo all` is not read: its steps together can end on the colors they began with.
-    check: ({ now, before, action, earlier }) => {
-      if (action !== 'undo') return []
+    // Auto Color Cells: turning coloring on or off, and switching the profile, are no undo steps, so no Undo or Redo takes them back.
+    check: ({ now, before, action }) => {
+      if (!UNDOING_KINDS.includes(action)) return []
       const [was, is] = [before.page.autoColorCells, now.page.autoColorCells]
-      if (was.mode === is.mode) return []
-      const moved = `an Undo took the mode from ${was.mode} to ${is.mode}`
-      const colors = ({ cells }) => JSON.stringify(cells.map((cell) => cell.colours))
-      if (colors(was) === colors(is)) return [`${moved} and changed no cell's color`]
-      return earlier?.action !== 'restart' && digitsChanged(is, was).length > 0 ? [`${moved} with more than a coloring: it changed a digit`] : []
+      return [
+        ...(was.mode === is.mode ? [] : [`an Undo or Redo took the mode from ${was.mode} to ${is.mode}`]),
+        ...(JSON.stringify(was.groups) === JSON.stringify(is.groups) ? [] : ['an Undo or Redo changed the active profile\'s groups'])
+      ]
     }
   },
   {
@@ -239,20 +211,14 @@ export const RULES = [
   },
   {
     name: 'digit-cells-colored',
-    // Auto Color Cells: in On mode a cell that has an entered digit holds its group's color. Checked on the cells whose digit just changed and, when the
-    // mode or the groups (a profile switch, a saved dialog) just changed, on every cell, except after an Undo or Redo: it brings back a board as it was, hand-colored cells
-    // included. A color taken off by hand with the color tool is the player's, and stays.
-    check: ({ now, before, action }) => {
+    // Auto Color Cells: in On mode a cell with a digit shows its group's color, and a cell the player colored shows none of the script's; in Off mode no cell does. A cell with no digit may show one for its center marks, which are not read.
+    check: ({ now }) => {
       const { mode, groups, cells } = now.page.autoColorCells
-      if (!colorsCells(mode)) return []
-      const keyOf = (digit) => groups.find((g) => g.digits.includes(digit))?.key
-      const sameView = mode === before.page.autoColorCells.mode && JSON.stringify(groups) === JSON.stringify(before.page.autoColorCells.groups)
-      const checked = sameView || UNDOING_KINDS.includes(action) ? digitsChanged(now.page.autoColorCells, before.page.autoColorCells) : cells.map((_, i) => i)
-      return checked.flatMap((i) => {
-        const { digit, given, colours } = cells[i]
-        const key = keyOf(digit)
-        if (given || digit === '' || key === undefined || colours.includes(key)) return []
-        return [`cell ${i} holds ${digit} in ${mode} mode and has color${colours.length ? 's ' + colours.join(',') : 's none'}, not its group's ${key}`]
+      return cells.flatMap(({ digit, colours, painted }, i) => {
+        const bare = mode !== 'On' || colours.length > 0
+        if (digit === '' && !bare) return []
+        const want = bare ? '' : groups.find((g) => g.digits.includes(digit))?.key ?? ''
+        return painted === want ? [] : [`cell ${i} holds ${digit || 'no digit'} in ${mode} mode and shows ${painted || 'no color'}, not ${want || 'none'}`]
       })
     }
   },

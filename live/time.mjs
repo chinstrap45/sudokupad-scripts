@@ -7,7 +7,7 @@ import { clickCell, emptyCell, finishNote, pickTool, TEXTS, texts } from './boar
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { penDrawnCount } from './pen.mjs'
-import { AUTO_COLOR_CELLS_BUTTON, seedAutoColorCellsOn, SCRIPTS } from './scripts.mjs'
+import { autoColorAt, AUTO_COLOR_CELLS_BUTTON, seedAutoColorCellsOn, SCRIPTS } from './scripts.mjs'
 import { installAtIdle, scriptSource } from './session.mjs'
 
 export const METRICS = [
@@ -47,7 +47,7 @@ export function runsFrom (env) {
 
 const PEN_TOTAL = 'Framework.app.puzzle.cells.reduce((n, c) => n + c.pen.length, 0)'
 const noteLeft = (text) => `[...document.querySelectorAll(${JSON.stringify(TEXTS)})].find((t) => t.textContent === ${JSON.stringify(text)})?.getBoundingClientRect().left`
-const cellColored = (row, col) => `(Framework.app.puzzle.cells.find((c) => c.row === ${row} && c.col === ${col}).colours || []).length > 0`
+const cellColored = (row, col) => `document.querySelector(${JSON.stringify(autoColorAt(row, col))}) !== null`
 
 async function timed (p, act, done) {
   const started = performance.now()

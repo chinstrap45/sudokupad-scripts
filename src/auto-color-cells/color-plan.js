@@ -1,157 +1,31 @@
-import { groupKeys, keyOfDigitMap, sharedKey } from './groups.js'
+import { keyOfDigitMap, sharedKey } from './groups.js'
 
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').PlanCell} PlanCell */
-/** @typedef {import('./types.js').ColorOp} ColorOp */
 
-/** @param {Pick<PlanCell, 'given' | 'value'>} cell */
-const placedDigit = (cell) => cell.given || cell.value
-
-/**
- * @param {PlanCell} cell
- * @param {Record<string, string>} keyOfDigit
- */
-function pureKey (cell, keyOfDigit) {
-  const placed = placedDigit(cell)
-  return placed === '' ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed]
-}
-
-/** @param {unknown[]} cells */
-const everyIndex = (cells) => cells.map((_, i) => i)
-
-// An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off as coloring goes on.
-/** @param {PlanCell[]} cells */
-export const enteredIndices = (cells) => cells.flatMap((cell, index) => (!cell.fogged && placedDigit(cell) === '' && cell.centre.length === 0 ? [] : [index]))
-
-// SudokuPad's action names: `value` (digit), `candidates` (centre mark), `pencilmarks` (corner mark).
-/** @param {any} action */
-export function isEntryAction (action) {
-  if (!action) return false
-  if (action.type === 'value' || action.type === 'candidates') return true
-  return action.type === 'clear' && action.arg !== 'colour' && action.arg !== 'pen'
-}
-
-/** @param {PlanCell} cell */
-export const entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()])
-
-/**
- * @param {unknown[]} before
- * @param {unknown[]} after
- */
-export const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
-
-/** @param {string} entry */
-const isUndoOrRedoEntry = (entry) => /^(ud|rd)(?![a-z])/.test(entry)
-/** @param {string} entry */
-const isPause = (entry) => /^(up|wt)(?![a-z])/.test(entry)
-/** @param {string} entry */
-const elapsedOf = (entry) => Number(entry.split('/')[1])
-
-// The replay (entries of `act/elapsed`) once an unplayed puzzle's `coloring` goes back under the first move. Behind it an Undo of a selection would take the coloring too, so with one in `replay` only the selections that stand, on `undoStack`, are kept.
-// The coloring's first entry takes the time the others took, so the timer reads the same: a wait entry would, but a reload makes an undo step of it.
-/**
- * @param {string[]} coloring
- * @param {string[]} replay
- * @param {string[]} undoStack
- * @returns {string[]}
- */
-export function replayFromOpening (coloring, replay, undoStack) {
-  if (coloring.length === 0 || !replay.some(isUndoOrRedoEntry)) return [...coloring, ...replay]
-  const [first, ...rest] = coloring
-  const time = [first, ...replay.filter((entry) => !isPause(entry))].reduce((sum, entry) => sum + elapsedOf(entry), 0)
-  const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`)
-  return [`${first.split('/')[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing]
-}
-
-// `managedAt` names the colors that come off a cell unless its own group has them.
-/**
- * @param {PlanCell[]} cells
- * @param {Group[]} groups
- * @param {number[]} indices
- * @param {(index: number) => string[]} [managedAt]
- */
-export function planCellColors (cells, groups, indices, managedAt = () => groupKeys(groups)) {
-  const keyOfDigit = keyOfDigitMap(groups)
-  const removals = new Map()
-  const additions = new Map()
-  /**
-   * @param {Map<string, number[]>} map
-   * @param {string} key
-   * @param {number} index
-   */
-  const push = (map, key, index) => map.set(key, [...(map.get(key) || []), index])
-  indices.forEach((index) => {
-    const cell = cells[index]
-    const want = pureKey(cell, keyOfDigit)
-    const held = cell.colours
-    new Set(managedAt(index).filter((key) => key !== want && held.includes(key))).forEach((key) => push(removals, key, index))
-    if (want !== undefined && !held.includes(want)) push(additions, want, index)
-  })
-  return [
-    ...[...removals].map(([key, list]) => ({ action: 'remove', key, indices: list })),
-    ...[...additions].map(([key, list]) => ({ action: 'add', key, indices: list }))
-  ]
-}
-
-// With Multi-color off a color toggle first clears a cell that holds another color (SudokuPad's Cell.toggleColour), so a cell losing a color is cleared and has its kept colors put back: the same actions leave the same cell under either setting, so undo and redo do too. Removals come first, as planned.
-/**
- * @param {Array<Pick<PlanCell, 'colours'>>} cells
- * @param {ColorOp[]} ops
- * @returns {Array<{ type: string, arg: string, indices: number[] }>}
- */
-export function colorSteps (cells, ops) {
-  const removed = new Map()
-  ops.filter((op) => op.action === 'remove').forEach(({ key, indices }) => indices.forEach((i) => removed.set(i, [...(removed.get(i) || []), key])))
-  const cleared = [...removed.keys()]
-  const putBack = new Map()
-  cleared.forEach((i) => cells[i].colours.filter((key) => !removed.get(i).includes(key)).forEach((key) => putBack.set(key, [...(putBack.get(key) || []), i])))
-  return [
-    ...(cleared.length > 0 ? [{ type: 'clear', arg: 'colour', indices: cleared }] : []),
-    ...[...putBack].map(([key, indices]) => ({ type: 'colour', arg: key, indices })),
-    ...ops.filter((op) => op.action === 'add').map(({ key, indices }) => ({ type: 'colour', arg: key, indices }))
-  ]
-}
-
-// Read as SudokuPad's SolverTool.getCellOptions does: none when the cell hides them, as a given does.
-/** @param {SudokuCell} cell */
-export function readCentreMarks (cell) {
-  return cell.propVisible('centre') ? cell.propGet('centre') : []
-}
-
-/** @param {SudokuCell} cell */
-export const isFogged = (cell) => cell.hideclue === true
-
-// A given the fog hides is not a digit the solver can see, so it takes no color.
+// A given the fog hides is not a digit the solver can see. The center marks are read as SudokuPad's SolverTool.getCellOptions does: none when the cell hides them, as a given does.
 /** @param {SudokuCell} cell */
 export function toPlanCell (cell) {
-  const fogged = isFogged(cell)
-  return { fogged, given: fogged ? '' : String(cell.given || ''), value: String(cell.value || ''), colours: cell.colours || [], centre: readCentreMarks(cell) }
+  const given = cell.hideclue === true ? '' : String(cell.given || '')
+  return { digit: given || String(cell.value || ''), colours: cell.colours || [], centre: cell.propVisible('centre') ? cell.propGet('centre') : [] }
 }
 
-// An old group's color comes off only that group's pure cells, one the new groups share too: the script puts it on no other cell, so there it is the player's. The colors of the new groups alone are managed as turning on manages them.
 /**
- * @param {PlanCell[]} cells
- * @param {Group[]} oldGroups
- * @param {Group[]} newGroups
- * @param {(index: number) => string[]} [alsoAt]
+ * @param {Pick<PlanCell, 'digit' | 'centre'>} cell
+ * @param {Record<string, string>} keyOfDigit
  */
-export function planSwitch (cells, oldGroups, newGroups, alsoAt = () => []) {
-  const oldKeyOfDigit = keyOfDigitMap(oldGroups)
-  const oldKeys = groupKeys(oldGroups)
-  const newKeys = groupKeys(newGroups).filter((key) => !oldKeys.includes(key))
-  const entered = new Set(enteredIndices(cells))
-  return planCellColors(cells, newGroups, everyIndex(cells), (index) => {
-    const oldKey = pureKey(cells[index], oldKeyOfDigit)
-    return [...(entered.has(index) ? newKeys : []), ...(oldKey === undefined ? [] : [oldKey]), ...alsoAt(index)]
-  })
-}
+const groupColor = ({ digit, centre }, keyOfDigit) => digit === '' ? sharedKey(centre, keyOfDigit) : keyOfDigit[digit]
 
+// The color the script shows on each cell, by index. A cell with a color of the player's shows that alone, a transparent one too.
 /**
  * @param {PlanCell[]} cells
  * @param {Group[]} groups
- * @param {(index: number) => string[]} [alsoAt]
+ * @returns {Array<string | undefined>}
  */
-export const planClear = (cells, groups, alsoAt) => planSwitch(cells, groups, [], alsoAt)
+export function shownColors (cells, groups) {
+  const keyOfDigit = keyOfDigitMap(groups)
+  return cells.map((cell) => cell.colours.length > 0 ? undefined : groupColor(cell, keyOfDigit))
+}
 
 // The index of the profile whose colors the board's digits hold, or -1. A profile counts the cells it gives a color: it fits when most of them hold it, so one color taken off by hand
 // does not hide it, and one color put on by hand does not make it. Of profiles that fit equally (two that color a board alike), the active one wins, else the first listed.
@@ -161,14 +35,13 @@ export const planClear = (cells, groups, alsoAt) => planSwitch(cells, groups, []
  * @param {PlanCell[]} cells
  */
 export function profileOfBoard (profiles, active, cells) {
-  const entered = enteredIndices(cells)
   /** @param {Group[]} groups */
   const margin = (groups) => {
     const keyOfDigit = keyOfDigitMap(groups)
     let total = 0
-    for (const index of entered) {
-      const want = pureKey(cells[index], keyOfDigit)
-      if (want !== undefined) total += cells[index].colours.includes(want) ? 1 : -1
+    for (const cell of cells) {
+      const want = groupColor(cell, keyOfDigit)
+      if (want !== undefined) total += cell.colours.includes(want) ? 1 : -1
     }
     return total
   }
@@ -179,4 +52,29 @@ export function profileOfBoard (profiles, active, cells) {
     if (score > best) { best = score; found = index }
   })
   return found
+}
+
+// SudokuPad's actions that take the colors an earlier version of the script put on the cells off a board it colored; none when no profile fits the board.
+// A cell is cleared and its other color put back, and not toggled: with Multi-color off a toggle first clears a cell that holds two (SudokuPad's Cell.toggleColour), and an Undo or a reload plays the actions again under whatever the setting is by then.
+/**
+ * @param {Array<{ groups: Group[] }>} profiles
+ * @param {number} active
+ * @param {PlanCell[]} cells
+ * @returns {Array<{ type: string, arg: string, indices: number[] }>}
+ */
+export function oldColorSteps (profiles, active, cells) {
+  const found = profileOfBoard(profiles, active, cells)
+  if (found < 0) return []
+  const keyOfDigit = keyOfDigitMap(profiles[found].groups)
+  const cleared = cells.flatMap((cell, index) => {
+    const key = groupColor(cell, keyOfDigit)
+    return key !== undefined && cell.colours.includes(key) ? [{ index, others: cell.colours.filter((other) => other !== key) }] : []
+  })
+  /** @type {Map<string, number[]>} */
+  const putBack = new Map()
+  cleared.forEach(({ index, others }) => others.forEach((key) => putBack.set(key, [...(putBack.get(key) || []), index])))
+  return [
+    { type: 'clear', arg: 'colour', indices: cleared.map(({ index }) => index) },
+    ...[...putBack].map(([key, indices]) => ({ type: 'colour', arg: key, indices }))
+  ]
 }

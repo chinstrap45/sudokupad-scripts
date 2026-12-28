@@ -2,7 +2,8 @@
 // Drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster, since the SVG's text can hold clues the fog hides. It makes no request.
 import { awaitsAnswer, backupOf, picturedIds, pictureOf, removePicture, savePicture, storageState } from './backups.js'
 import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
-import { hashOf, progressKey, readProgress } from './copies.js'
+import { progressKey, readProgress } from '../../lib/saved-progress.js'
+import { hashOf } from './copies.js'
 import { isOlder } from './puzzle-list.js'
 
 // The picture's side, and the pixels of one cell while the picture's frame is found.
@@ -40,13 +41,13 @@ async function rasterOf (text) {
   })
 }
 
-// A short mark of a saved progress's replay, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
+// A short mark of a saved progress's replay and of the colors shown, which Auto Color Cells changes with no move, so a save that moved only its time draws nothing. The `2:` makes a picture saved under an older mark
 // drawn again.
 /** @param {string} text */
 function markOf (text) {
   const progress = readProgress(text)
   const replay = progress ? String(progress.replay) : text
-  return `2:${replay.length}.${hashOf(replay)}`
+  return `2:${replay.length}.${hashOf(replay)}.${hashOf(document.getElementById('cell-colors').innerHTML)}`
 }
 
 /** @param {{ feature: Guard['features'][string], clock?: () => number, raster?: (text: string) => Promise<string> }} context `clock` and `raster` are for a test. */

@@ -32,9 +32,9 @@ Costs, accepted:
   `docs/research/text-anywhere/undo-marks-in-shared-replays.md`.
 - A note change on a puzzle not yet played counts as a move: SudokuPad saves its progress, and the puzzle no longer opens on Start
   Puzzle.
-- The pen tool's Delete over an otherwise empty r1c1 removes the mark's stroke, shows nothing and costs one Undo step. The notes
-  stay right, because the mark's entry stays on the stack below the clear. Pen Tool Extras' erase and the normal tool's Delete find
-  no pen value there and leave the mark as it is (measured, #1578; `docs/research/text-anywhere/undo-marker.md`).
+- Delete over an otherwise empty r1c1, in any tool, removes the mark's stroke, shows nothing and costs one Undo step. The notes
+  stay right, because the mark's entry stays on the stack below the clear. Pen Tool Extras' erase finds
+  no pen value there and leaves the mark as it is (measured, #1578; `docs/research/text-anywhere/undo-marker.md`).
 
 Restart empties the starting set for what follows, and the Undo after Restart brings back the starting set from before it along with
 SudokuPad's stack, so every note returns with the board (Chris, 2026-12-06). Notes that no undo mark carries (saved by an older Text Anywhere, or by a

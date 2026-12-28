@@ -19,7 +19,7 @@ describe('Auto Color Cells\'s button with cell coloring off and saved on', { con
   let context, p, errors
 
   before(async () => {
-    ;({ context, p, errors } = await openSession(browser(), `${missingBefore('Framework.app', 'act')}${script}`, {
+    ;({ context, p, errors } = await openSession(browser(), `${missingBefore('Framework.app.svgRenderer', 'renderCellWedge')}${script}`, {
       saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: SAVED_MODE.On }, expectedSkips: SKIPS
     }))
   })
@@ -56,7 +56,7 @@ describe('Auto Color Cells\'s button when cell coloring turns off at a press', {
 
   before(async () => {
     ;({ context, p, errors } = await openSession(browser(), script, { saved: PLANTED_OFF, expectedSkips: SKIPS }))
-    await p.evaluate(() => { Framework.app.act = () => { throw new Error('planted') } })
+    await p.evaluate(() => { Framework.app.svgRenderer.renderCellWedge = () => { throw new Error('planted') } })
   })
   after(async () => { await context.close() })
 

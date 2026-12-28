@@ -4,7 +4,6 @@ import { cloneGroups, normalizeGroups, sameGroups } from './groups.js'
 /** @typedef {import('./types.js').Group} Group */
 /** @typedef {import('./types.js').Profile} Profile */
 /** @typedef {import('./types.js').ProfileState} ProfileState */
-/** @typedef {import('./types.js').CellProfile} CellProfile */
 
 // The groups saved before profiles existed. Read when no profiles are saved; never written or removed.
 export const LEGACY_GROUPS_KEY = 'ColorByDigit_groups'
@@ -217,25 +216,4 @@ export function setActive (state, index) {
  */
 export function setProfileGroups (state, index, groups) {
   return editState(state, { profiles: state.profiles.map((p, i) => (i === index ? { name: p.name, groups: cloneGroups(groups) } : cloneProfile(p))) })
-}
-
-// Profiles have no id, so a step finds its profile by name; `groups` is given only where the step changed them.
-/**
- * @param {ProfileState} state
- * @param {boolean} [withGroups]
- * @returns {CellProfile}
- */
-export const cellProfile = (state, withGroups) => ({ name: state.profiles[state.active].name, ...(withGroups && { groups: activeGroups(state) }) })
-
-// Makes the profile a step names active, with the step's groups when it holds them. A name no profile bears leaves the state alone: a Save may have deleted or renamed it.
-/**
- * @param {ProfileState} state
- * @param {{ name: string, groups?: Group[] }} step
- */
-export function withCellProfile (state, { name, groups }) {
-  const named = state.profiles.map((p, i) => i).filter((i) => state.profiles[i].name === name)
-  if (named.length === 0) return state
-  const index = (groups && named.find((i) => sameGroups(state.profiles[i].groups, groups))) ?? named[0]
-  const active = setActive(state, index)
-  return groups ? setProfileGroups(active, index, groups) : active
 }

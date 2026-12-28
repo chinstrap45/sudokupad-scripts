@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, cellsStateOn, coloredCountOn, EDITOR, GIVENS, labelOn, openSession, paintedKeys, modeTo, pressTo, PROFILES_KEY, reloadSession, PLANTED_PROFILES, watch, wrongColorCountOn, openEditorOn } from './auto-color-cells-fixtures.mjs'
-import { colorCell, selectCell } from '../board.mjs'
+import { selectCell } from '../board.mjs'
 import { closeDialogWith, openSettings, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, stable } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -26,11 +26,9 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
   const cellsState = () => cellsStateOn(p)
   const at = (s, r, c) => s.find((x) => x.r === r && x.c === c)
   const coloredCount = () => coloredCountOn(p)
-  const colorsAt = async (r, c) => at(await cellsState(), r, c).colours
   const digitsOnBoard = async () => (await cellsState()).map((x) => [x.given, x.value])
   const getData = async () => savedState(await read((key) => Framework.getData(key), PROFILES_KEY))
   const getGroups = async () => { const d = await getData(); return d.profiles[d.active].groups }
-  const getSetting = () => read(() => Framework.getSetting('multicolour'))
   const editor = () => p.locator(EDITOR)
 
   const expectedColours = (keyOfDigit) => (x) => {
@@ -42,10 +40,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
   const wrongCount = (expected) => wrongColorCountOn(p, expected)
 
   const label = () => labelOn(p)
-  const undo = () => p.click('#control-undo')
-  const redo = () => p.click('#control-redo')
-  const paint = (r, c, key) => colorCell(p, [r, c], key)
-  const setMultiColor = (v) => read((v) => Framework.setSetting('multicolour', v), v)
 
   before(async () => {
     ;({ context, p, errors } = await openSession(browser(), script))
@@ -122,73 +116,10 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
     assert.equal(rendered.one > 0 && rendered.two > 0, true, JSON.stringify(rendered))
   })
 
-  it('one undo reverses the whole step to On and leaves digits alone', async () => {
-    await undo()
-    assert.equal(await settle(coloredCount, 0), 0)
-    assert.equal(JSON.stringify(await digitsOnBoard()), baseline)
-  })
-
-  it('one redo restores the whole step to On', async () => {
-    await redo()
-    assert.equal(await settle(coloredCount, DIGIT_CELLS), DIGIT_CELLS)
-  })
-
-  it('a second press turns coloring off and takes every color off the cells in one undo step', async () => {
+  it('a second press turns coloring off and takes every color off the cells', async () => {
     await pressTo(p, 'Off')
     assert.equal(await settle(coloredCount, 0), 0)
     assert.equal(JSON.stringify(await digitsOnBoard()), baseline)
-    await undo()
-    assert.equal(await settle(() => wrongCount(oddEven), 0), 0)
-    assert.equal(await settle(label, 'On'), 'On')
-    await undo()
-    assert.equal(await settle(coloredCount, 0), 0)
-    assert.equal(await settle(label, 'Off'), 'Off')
-  })
-
-  describe('Multi-color', { concurrency: false }, () => {
-    after(async () => { await setMultiColor(true) })
-
-    it('on: the group color stacks on the existing one, and undo returns the cell to its own', async () => {
-      await setMultiColor(true)
-      await paint(0, 0, '3')
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
-      await modeTo(p, 'Off')
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
-      await modeTo(p, 'On')
-      assert.deepEqual((await settle(async () => [...await colorsAt(0, 0)].sort(), ['1', '3'])), ['1', '3'])
-      await undo()
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
-      assert.equal(await settle(label, 'Off'), 'Off')
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
-    })
-
-    it('off: the group color replaces the existing one, and a press that turns coloring off takes the cell\'s color off', async () => {
-      await setMultiColor(false)
-      assert.equal(await getSetting(), false)
-      await pressTo(p, 'On')
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['1']), ['1'])
-      assert.equal(await settle(() => wrongCount(oddEven), 0), 0)
-      await pressTo(p, 'Off')
-      assert.equal(await settle(coloredCount, 0), 0)
-      await undo()
-      assert.equal(await settle(() => wrongCount(oddEven), 0), 0)
-      await undo()
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
-      assert.equal(await coloredCount(), 1)
-    })
-
-    it('off: a cell that held its group color under another color before the press ends with its group color', async () => {
-      await setMultiColor(true)
-      // The cell holds color 3 from the case above. Painting 3 takes it off, so 1, its group color, lies under 2 and the 3 painted last.
-      for (const key of ['3', '1', '2', '3']) await paint(0, 0, key)
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['1', '2', '3']), ['1', '2', '3'])
-      await setMultiColor(false)
-      await pressTo(p, 'On')
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['1']), ['1'])
-      await pressTo(p, 'Off')
-      await paint(0, 0, '3')
-      assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
-    })
   })
 
   const brushKeys = () => p.$$eval(`${EDITOR} button[data-role=swatch][aria-pressed=true]`, (es) => es.map((e) => e.dataset.key))
@@ -331,24 +262,15 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       const saved = await getData()
       await reloadSession(p, script)
       assert.deepEqual(await getData(), saved)
-      await read(() => {
-        const a = Framework.app
-        ;[].concat(a.puzzle.cells).flat(Infinity).forEach((c) => {
-          [...(c.colours || [])].forEach((k) => { a.deselect(); a.select(c); a.act({ type: 'colour', arg: k }) })
-        })
-        a.deselect()
-      })
       assert.equal(await settle(coloredCount, 0), 0)
       assert.equal(await label(), 'Off')
       await modeTo(p, 'On')
       assert.equal(await settle(() => wrongCount(lowFiveHigh), 0), 0)
       assert.equal(await coloredCount() > 0, true)
-      await undo()
-      assert.equal(await settle(coloredCount, 0), 0)
       await modeTo(p, 'Off')
     })
 
-    it('a step to On also colors an empty cell whose centre marks fit one group, leaves one spanning two groups, and one undo removes it', async () => {
+    it('a step to On also colors an empty cell whose centre marks fit one group, and leaves one spanning two groups', async () => {
       await selectCell(p, 8, 0); await p.click('#control-centre')
       for (const k of ['6', '7', '9']) await p.keyboard.press(k)
       await selectCell(p, 8, 1)
@@ -362,9 +284,6 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
       assert.deepEqual(at(s, 8, 0).colours, ['9'])
       assert.deepEqual(at(s, 8, 1).colours, [])
       assert.equal(await wrongCount((x) => (x.r === 8 && x.c === 0 ? ['9'] : lowFiveHigh(x))), 0)
-      await undo()
-      assert.equal(await settle(coloredCount, 0), 0)
-      assert.equal(await settle(label, 'Off'), 'Off')
     })
 
     it('a color and a digit painted are saved with the emptied group gone, and the cells recolor at once', async () => {

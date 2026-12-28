@@ -15,7 +15,7 @@ function sessionOver (refuse) {
     setData: (key, value) => { if (!(refuse && key === PROFILES_KEY)) kept.set(key, value) }
   }
   const feature = {}
-  const guard = { features: { saved: feature, cells: feature, opening: feature, button: feature, editor: feature, palette: feature, loading: feature }, storeFor: () => store, dialogsFor: () => ({}) }
+  const guard = { features: { saved: feature, cells: feature, oldColors: feature, button: feature, editor: feature, palette: feature, loading: feature }, storeFor: () => store, dialogsFor: () => ({}) }
   return { session: createSession(/** @type {any} */ (guard), { version: '0' }), kept }
 }
 
@@ -31,15 +31,16 @@ test('a refused profiles write leaves no preload mark, so the next load adds the
   for (const { key } of ADDED_PRELOADS) assert.equal(kept.has(key), false, key)
 })
 
-test('a puzzle opened takes the saved mode and the saved pick, and none of the colors an Undo brought back in the puzzle before it', () => {
+test('a puzzle opened takes the saved mode and the saved pick, which another tab may have changed', () => {
   const { session, kept } = sessionOver(false)
-  kept.set('ColorByDigit_ticks', { on: true })
-  kept.set(PROFILES_KEY, { v: STORE_VERSION, data: { profiles: [{ name: 'Mine', groups: [] }, { name: 'Other', groups: [] }], active: 0 } })
-  session.showModeOnPage({ on: false })
-  session.holdProfile(1)
-  session.restoredOn.set(0, new Set(['1']))
+  const profiles = [{ name: 'Mine', groups: [] }, { name: 'Other', groups: [] }]
+  const save = (active) => kept.set(PROFILES_KEY, { v: STORE_VERSION, data: { profiles, active } })
+  save(0)
+  kept.set('ColorByDigit_ticks', { on: false })
   session.openPuzzle()
-  assert.deepEqual(session.mode, { on: true })
-  assert.equal(session.loadState().active, 0)
-  assert.deepEqual(session.restoredAt(0), [])
+  save(1)
+  kept.set('ColorByDigit_ticks', { on: true })
+  assert.deepEqual([session.loadState().active, session.mode], [0, { on: false }], 'the page keeps its own until then')
+  session.openPuzzle()
+  assert.deepEqual([session.loadState().active, session.mode], [1, { on: true }])
 })

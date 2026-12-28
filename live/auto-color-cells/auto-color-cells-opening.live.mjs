@@ -1,12 +1,12 @@
-import { after, before, describe, it } from 'node:test'
+/* global Framework, Replay */
+import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, MENU, MODE_STORAGE_KEY, openEditorOn, openMenuOn, tools, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn, savedModeOn } from './auto-color-cells-fixtures.mjs'
+import { coloredCountOn, GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openSession, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn } from './auto-color-cells-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { boardState, colorCell, enter, redoAll, selectCell, undoAll, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
-import { closeDialogWith } from '../settings.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { scriptSource, useBrowser } from '../session.mjs'
 import { PUZZLE_URL } from '../page.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
@@ -18,7 +18,6 @@ const AT_IDLE = { saved: SAVED_ON, mode: 'document-idle' }
 const typeDigit = (p, digit) => enter(p, 0, 2, digit)
 const savedProgress = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('progress_')).length)
 const undo = (p) => p.click('#control-undo')
-const redo = (p) => p.click('#control-redo')
 
 async function openingButtonOn (p) {
   await p.evaluate(() => Framework.saveSettings())
@@ -50,62 +49,14 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     assert.equal(await undoDepth(p), 0)
   }))
 
-  // As after a reload: the opening coloring is the step under the first move (Chris, 2026-12-24, #2031).
-  it('takes the givens\' colors off and reads Off when the Undos go back past the first digit, and Redo puts it all back', () => withPage({ saved: SAVED_ON }, async (p) => {
+  it('has the player\'s own moves alone to undo: the givens stay colored and the button On when they are all undone', () => withPage({ saved: SAVED_ON }, async (p) => {
     await typeDigit(p, '4')
-    await undo(p)
-    assert.equal(await settle(() => r1c3DigitOn(p), null), null)
+    await undoAll(p)
+    assert.equal(await r1c3DigitOn(p), null)
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
     assert.equal(await labelOn(p), 'On')
-    await undo(p)
-    assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-    assert.equal(await undoDepth(p), 0)
-    await redo(p)
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
-    await redo(p)
-    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
-  }))
-
-  // No saved profile has the colors the Redo brings back, so the board alone cannot tell the button.
-  it('reads On again when a Redo brings the colors back after a Save cleared the profile\'s groups', () => withPage({ saved: SAVED_ON }, async (p) => {
-    await typeDigit(p, '4')
-    await undo(p)
-    await undo(p)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-    await openEditorOn(p)
-    await p.click(`${EDITOR} button[data-act=clear]`)
-    await closeDialogWith(p, 'Save', EDITOR)
-    await redo(p)
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
-  }))
-
-  // Undo and Redo of this kind move the button on this page only: the player never turned coloring off (#2128).
-  it('Undo, Undo, Redo, Undo leaves the saved setting On', () => withPage({ saved: SAVED_ON }, async (p) => {
-    await typeDigit(p, '4')
-    await undo(p)
-    await undo(p)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-    await redo(p)
-    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
-    await undo(p)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-    assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
-  }))
-
-  it('a profile picked while the button reads Off stays picked after a Redo', () => withPage({ saved: SAVED_ON }, async (p) => {
-    await typeDigit(p, '4')
-    await undo(p)
-    await undo(p)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-    await openMenuOn(p)
-    await p.locator(`${MENU} [data-act=pick][aria-checked=false]`).first().click()
-    const picked = (await tools(p).getState()).active
-    assert.notEqual(picked, 0)
-    await redo(p)
-    assert.equal((await tools(p).getState()).active, picked)
+    await redoAll(p)
+    assert.equal(await r1c3DigitOn(p), '4')
   }))
 
   // The saved game replays the player's Undos and Redos, so it must find the steps they were pressed on (#2031).
@@ -156,50 +107,12 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     assert.equal(await undoDepth(p), 0)
   }))
 
-  it('keeps the time before the first move through a reload when the selection made in it was undone', () => withPage({ saved: SAVED_ON }, async (p) => {
-    const minutes = () => p.evaluate(() => Math.floor(Framework.app.puzzle.replayStack.reduce((sum, entry) => sum + Number(entry.split('/')[1]), 0) / 60000 * Framework.app.puzzle.constructor.logTimeResolutionMs))
-    await p.evaluate(() => { Framework.app.puzzle.lastActTime -= 5 * 60000 })
-    await selectCell(p, 0, 3)
-    await undo(p)
-    await pressTo(p, 'Off')
-    assert.equal(await minutes(), 5)
-    await flushSave(p)
-    await reloadSession(p, script)
-    assert.equal(await settle(async () => /^0?5:/.test(await p.locator('.timer').innerText()), true), true, `the timer reads ${await p.locator('.timer').innerText()}`)
-  }))
-
   it('has nothing to undo after a Restart with Keep Time', () => withPage({ saved: SAVED_ON }, async (p) => {
     await p.click('#control-restart')
     await p.locator('.dialog button').filter({ hasText: /Keep Time/ }).first().click()
     assert.equal(await settle(() => p.evaluate(() => Framework.app.puzzle.replayStack.some((entry) => entry.startsWith('wt'))), true), true)
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
     assert.equal(await undoDepth(p), 0)
-  }))
-
-  // The default profile: its opening coloring is a longer step than Off's, so a count that leaves it out is a whole step wrong.
-  it('matches the button to the board at each Undo after a digit, Off and a Restart', () => withPage({ saved: { [MODE_STORAGE_KEY]: SAVED_MODE.On } }, async (p) => {
-    await typeDigit(p, '4')
-    await pressTo(p, 'Off')
-    await flushSave(p)
-    await p.evaluate(() => Framework.app.restartPuzzle())
-    for (let press = 1; press <= 3; press++) {
-      await undo(p)
-      if (press === 1) assert.equal(await settle(() => p.evaluate(() => Framework.app.preRestartSavedProgress === undefined && Framework.app.puzzle.undoStack.length > 0), true), true, 'the board from before the Restart is back')
-      const label = (await givensColoredOn(p)) > 0 ? 'On' : 'Off'
-      assert.equal(await settle(() => labelOn(p), label), label, `Undo ${press}`)
-    }
-    assert.equal(await givensColoredOn(p), GIVEN_COUNT)
-  }))
-
-  it('keeps a press as an undo step', () => withPage({ saved: SAVED_ON }, async (p) => {
-    await pressTo(p, 'Off')
-    assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-    await undo(p)
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    assert.equal(await labelOn(p), 'On')
-    await redo(p)
-    assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-    assert.equal(await labelOn(p), 'Off')
   }))
 
   // SudokuPad's first Undo after a Restart loads the board from before it, the Restart's clears at its end, and the second takes those back.
@@ -219,70 +132,31 @@ describe('An unplayed puzzle opened with coloring on', { concurrency: false }, (
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
   }))
 
-  it('is cleared, coloring and all, before a replay plays', () => withPage({ saved: SAVED_ON }, async (p) => {
-    await p.evaluate(() => Framework.app.puzzle.replayPlay({ actions: [] }, { speed: -1 }))
-    assert.equal(await givensColoredOn(p), 0)
+  it('is colored again as a replay plays its digits', () => withPage({ saved: SAVED_ON }, async (p) => {
+    await typeDigit(p, '4')
+    await p.evaluate(() => Framework.app.puzzle.replayPlay(Replay.decode(Framework.app.getReplay()), { speed: -1 }))
+    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
+    assert.equal(await settle(() => coloredCountOn(p), GIVEN_COUNT + 1), GIVEN_COUNT + 1)
   }))
 
-  it('leaves its coloring behind when another puzzle loads in the tab: that one\'s first move goes on its own coloring alone', () => withPage({ saved: SAVED_ON }, async (p) => {
+  it('is colored when another puzzle loads in the tab, with nothing to undo in that one', () => withPage({ saved: SAVED_ON }, async (p) => {
     await loadInPlace(p, 'opening-second', { source: PUZZLE_URL.replace(/^https?:\/\/[^/]+\//, '') })
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    await typeDigit(p, '4')
-    await undo(p)
-    await undo(p)
-    assert.equal(await settle(() => givensColoredOn(p), 0), 0)
     assert.equal(await undoDepth(p), 0)
   }))
 })
 
-describe('A played puzzle, resumed with coloring on', { concurrency: false }, () => {
-  let context, p
-  before(async () => {
-    ({ context, p } = await openSession(browser(), script, { saved: SAVED_ON }))
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    await typeDigit(p, '4')
-    await flushSave(p)
-  })
-  after(async () => { await context.close() })
-
-  it('saves the opening coloring with the first move, so a reload without the script shows it', async () => {
-    await reloadWith(p, [])
-    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-  })
-
-  it('never reads On over bare givens: the Undo that takes their colors turns coloring off, and Redo puts both back', async () => {
-    await reloadSession(p, script)
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    await undo(p)
-    assert.equal(await settle(() => r1c3DigitOn(p), null), null)
-    assert.equal(await labelOn(p), 'On')
-    await undo(p)
-    assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-    assert.deepEqual(await savedModeOn(p), SAVED_MODE.On, 'the next puzzle still opens with coloring on')
-    await redo(p)
-    assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    assert.equal(await settle(() => labelOn(p), 'On'), 'On')
-    await redo(p)
-    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
-  })
-})
-
 describe('A puzzle played with coloring off, resumed with coloring on', { concurrency: false }, () => {
-  it('reads Off after the Undo that takes back the load coloring, and keeps On saved for the next puzzle', async () => {
+  it('is colored, with no step added to undo', async () => {
     const { context, p } = await openSession(browser(), script)
     try {
       await typeDigit(p, '4')
+      const depth = await undoDepth(p)
       await flushSave(p)
       await p.evaluate(([key, value]) => window.localStorage.setItem(key, value), [MODE_STORAGE_KEY, JSON.stringify(SAVED_MODE.On)])
       await reloadSession(p, script)
-      assert.equal(await settle(async () => (await givensColoredOn(p)) > 0, true), true)
-      await undo(p)
-      assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-      assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-      assert.deepEqual(await savedModeOn(p), SAVED_MODE.On)
-      assert.equal(await r1c3DigitOn(p), '4')
+      assert.equal(await settle(() => coloredCountOn(p), GIVEN_COUNT + 1), GIVEN_COUNT + 1)
+      assert.equal(await undoDepth(p), depth)
     } finally {
       await context.close()
     }

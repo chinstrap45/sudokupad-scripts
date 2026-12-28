@@ -4,13 +4,13 @@ import { showButtonSwitch } from '../../lib/button-switch.js'
 import { nameToolButton } from '../../lib/off-button.js'
 import { PRESS_LAYER } from '../../lib/settings-dialog.js'
 import { writeStyle } from '../../lib/basics.js'
-import { recolorProfileChange, setMode } from './cell-coloring.js'
+import { paintBoard, setMode } from './cell-coloring.js'
 import { buttonLabel, iconHtml } from './chips.js'
 import { CLASS_PREFIX, MENU, MENU_FADE_MS, STYLE_CSS, STYLE_ID } from './editor-css.js'
 import { drawMenu, renderMenu } from './editor-view.js'
 import { cellChips } from './groups.js'
 import { paletteKeyColor } from './palette-layout.js'
-import { activeGroups, cellProfile, setActive } from './profiles.js'
+import { setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
@@ -74,7 +74,7 @@ let buttonMenu = null
 
 export const redrawMenu = () => buttonMenu?.redraw()
 
-// An open menu shows the profile in force after an Undo or Redo that moved it.
+// An open menu shows the profile in force after another puzzle opened in the tab.
 /** @param {Session} session */
 export function followMode (session) {
   session.onModeShown(() => {
@@ -119,9 +119,8 @@ function switchProfile (session, app, index, pickedRow) {
   const state = loadState()
   fadeMenu(pickedRow)
   if (index === state.active) return
-  const next = setActive(state, index)
-  saveState(next)
-  recolorProfileChange(session, app, activeGroups(state), activeGroups(next), { from: cellProfile(state), to: cellProfile(next) })
+  saveState(setActive(state, index))
+  paintBoard(session, app)
   redraw(session)
 }
 

@@ -110,6 +110,8 @@ Behavior: `docs/auto-color-cells.md`.
   digits; its old install address is its **handover**.
 - **brush** — the palette color picked in the dialog, which a click on a **digit key** paints with.
 - **chips** — a **profile**'s colors drawn as a run of joined square board cells, each with its **shown digit**.
+- **color layer** — where Auto Color Cells draws its colors: a group of its own under the colors the player gave cells, in no
+  undo step and no saved progress.
 - **digit key** — one of the ten buttons in the dialog's pad, filled with its digit's group color.
 - **group** — the digits that share one palette color in a profile. A digit is in at most one group.
 - **mode** — Auto Color Cells' saved setting, on or off, as the button's tooltip says it and the **button switch** shows. The
