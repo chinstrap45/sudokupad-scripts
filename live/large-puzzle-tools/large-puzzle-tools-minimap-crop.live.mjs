@@ -275,7 +275,7 @@ describe('what holds a row or column', { concurrency: false }, () => {
     }
   })
 
-  it('UI Tweaks\' halo of a digit there when the map opens does not hold its row once the digit is gone', async () => {
+  it('UI Tweaks\' halo of a digit there when the map opens neither holds its row once the digit is gone nor asks for a scan', async () => {
     const { context, p } = await openMap(board('halo'), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '6' } })
     try {
       await assertShows(p, NINE)
@@ -284,8 +284,10 @@ describe('what holds a row or column', { concurrency: false }, () => {
       assert.ok(await settle(() => p.evaluate(async () => (await PuzzleTools.puzzleToSvg({})).includes('id="ui-tweaks-halo-layer"')), true), 'the halo is in the picture')
       await wheel(p, -100)
       await assertShows(p, { ...NINE, bottom: 15 })
+      const before = await scans(p)
       await undo(p)
       await assertShows(p, NINE)
+      assert.equal(await scans(p), before)
     } finally {
       await context.close()
     }
