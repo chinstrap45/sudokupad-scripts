@@ -2,8 +2,9 @@ import { editedColorSet } from '../../lib/color-set.js'
 import { installHoldToEdit } from '../../lib/hold-to-edit.js'
 import { SETTINGS_ICON_SVG } from '../../lib/panel.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
-import { BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, CLASS_PREFIX, CLEAR_CLASS, HIDE_ALL_CLASS, SETTINGS_CLASS, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, TEXT_GLYPH, TOOL_NAME, TRAY_CLASS } from './constants.js'
+import { BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, CLEAR_CLASS, HIDE_ALL_CLASS, SETTINGS_CLASS, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, TEXT_GLYPH, TOOL_NAME, TRAY_CLASS } from './constants.js'
 import { SLIDER_LOOKS } from './looks.js'
+import { CLASS_PREFIX } from '../../lib/note-render.js'
 
 /** @param {import('./types.js').Deps} deps */
 export function createPanel ({ textTool, settingsUi, state, parts }) {

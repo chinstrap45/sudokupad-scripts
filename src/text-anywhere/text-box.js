@@ -1,17 +1,18 @@
 import { PRIMARY_BUTTON } from '../../lib/basics.js'
 import { pressIsClaimed } from '../../lib/press-claim.js'
 import { isFirefox } from '../../lib/browser.js'
-import { BACKGROUND_CLASS, EMPTY_CLASS, HIT_MARGIN_PX, LINE_HEIGHT, SLIDERS_CLASS, TOOL_NAME } from './constants.js'
+import { BACKGROUND_CLASS, EMPTY_CLASS, HIT_MARGIN_PX, SLIDERS_CLASS, TOOL_NAME } from './constants.js'
 import { viewShift } from './drag.js'
 import { grownBox, inBox, placedNote, roundPoint } from './geometry.js'
-import { closedSymbols, closedText, rawOffset, symbolJustTyped } from './markdown.js'
+import { closedSymbols, closedText, rawOffset, symbolJustTyped } from '../../lib/note-markdown.js'
 import { noteChanged, notesAfterClose } from './note-changes.js'
 import { newNoteWidth, textSizeFor } from './note-look.js'
 import { textNote } from './notes-store.js'
 import { ABOVE_NOTES, NOTE_ELEMENT, boardMap, boardSize, eventPoint, holdCursor, markScrolling, notesLayer, overControl } from './page.js'
 import { dropGesture, gestureOf, pressOf } from './state.js'
 import { PANEL } from './styles.js'
-/** @import { TextNote, BoardMap, OpenText, ElementEvent } from './types.js' */
+import { LINE_HEIGHT } from '../../lib/note-render.js'
+/** @import { BoardMap, OpenText, ElementEvent } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createTextBox ({ textTool, state, parts }) {

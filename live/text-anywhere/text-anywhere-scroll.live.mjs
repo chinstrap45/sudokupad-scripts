@@ -8,7 +8,7 @@ import { middleOf } from '../input.mjs'
 import { readUntil, settle } from '../settle.mjs'
 
 const { DIALOG, TEXT_BOX, TEXTS } = textAnywhere
-const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
+const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../lib/note-render.js')
 const LONG_AT = [1.5, 4.5]
 const TALL_AT = [4.5, 4.5]
 const SHORT_AT = [7.5, 1.5]

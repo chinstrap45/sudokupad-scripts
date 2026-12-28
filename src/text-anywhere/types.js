@@ -1,7 +1,3 @@
-/**
- * A text note, pinned to the board (`at`) or fixed on the screen (`fixed`).
- * @typedef {{ kind?: string, text: string, color: number, size: number, opacity?: number, bg?: boolean, box?: number[], at?: number[], fixed?: number[], [key: symbol]: any }} TextNote
- */
 /** One entry of a saved or shown note list: a note, or an entry of an earlier version that is kept and saved back as it is, so its shape is anything. @typedef {any} Entry */
 /** @typedef {{ left: number, right: number, top: number, bottom: number }} Rect */
 /** @typedef {(point: number[]) => number[]} PointMap */
@@ -9,10 +5,6 @@
 /** A mouse event on the page's elements, which is where a press the tool hears is aimed. @typedef {MouseEvent & { target: Element }} ElementEvent */
 /** @typedef {{ name: 'width' | 'opacity', shown: 'sizeShown' | 'opacityShown', label: string, range: SliderRange, read: (saved: any) => number, fromPanel?: (value: number) => number, next?: (value: number) => number, panelRange: (hasTarget: boolean) => SliderRange, change: (value: number) => NoteChange }} SliderLook */
 /** @typedef {{ box: Rect, toBoard: PointMap, toScreen: PointMap, scale: number, matrix: number[], lit: Rect }} BoardMap */
-/**
- * One piece of a note's text (pieceKinds): a fenced code block (`lines`), a list line (`runs`, its line `index`), a header or subtext line, or plain runs.
- * @typedef {{ kind: string, block: boolean, empty: boolean, lines?: string[], runs?: Run[], index?: number }} Piece
- */
 /** @typedef {{ width: number, opacity: number, sizeShown: boolean, opacityShown: boolean, outline: string, boxColor: string, frame: boolean, noteFont: string }} NoteLooks */
 /**
  * A left press in progress (a gesture of kind `drag`). `start`: the index of the note it began on, or -1. `move`: the notes it moves, each with its index and the note as it was at the press.
@@ -35,10 +27,6 @@
  */
 /** The one gesture in progress, or none: they never run together. @typedef {Drag | Erase | Resizing | Hold} Gesture */
 /** @typedef {ReturnType<typeof import('./state.js').createState>} State */
-/**
- * One run of a parsed line (parseLine, parseBlock).
- * @typedef {{ text: string, bold?: boolean, italic?: boolean, strike?: boolean, underline?: boolean, code?: boolean, bullet?: boolean, level?: number, numbered?: boolean, checked?: boolean, header?: number, subtext?: boolean, fence?: boolean }} Run
- */
 /**
  * An object literal's type from a .js file takes any member name; a mapped copy takes only its own.
  * @template T

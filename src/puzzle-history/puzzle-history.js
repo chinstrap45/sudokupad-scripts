@@ -42,7 +42,7 @@ const FEATURES = {
   },
   restorePictures: {
     label: 'pictures in the restore dialog',
-    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.svgRenderer.renderPart': 'function', 'Framework.app.svgRenderer.renderPen': 'function' }
+    needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.svgRenderer.renderPart': 'function', 'Framework.app.svgRenderer.renderPen': 'function', 'Framework.getData': 'function' }
   },
   records: {
     label: 'puzzle records',

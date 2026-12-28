@@ -3,9 +3,10 @@ import { readPalettePages } from '../../lib/palette.js'
 import { PAGE_PRESETS, PEN_COLOR_NUMBERS, PALETTE_PRESET_LABELS, SUDOKUPAD_PEN_COLORS, SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { pasteReaders, readTable, sameValue, saveRow, savedBoolean, tableDefaults } from '../../lib/settings-table.js'
 import { savedSliderValue } from '../../lib/panel.js'
-import { DEFAULT_OPACITY, DEFAULT_WIDTH, OPACITY_RANGE, PEN_PRESET, SCRIPT_ID, START_PRESET, WIDTH_RANGE, readOutline } from './constants.js'
-import { BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY, oldKey } from './keys.js'
-import { readBoxColor, readFont, readFrame } from './note-look.js'
+import { DEFAULT_WIDTH, OPACITY_RANGE, PEN_PRESET, SCRIPT_ID, START_PRESET, WIDTH_RANGE } from './constants.js'
+import { BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OUTLINE_KEY } from '../../lib/note-keys.js'
+import { OPACITY_KEY, OPACITY_SHOWN_KEY, SIZE_SHOWN_KEY, WIDTH_KEY, oldKey } from './keys.js'
+import { DEFAULT_OPACITY, readBoxColor, readFont, readFrame, readOutline } from '../../lib/note-render.js'
 
 export const PRESET_LABELS = {
   [CUSTOM]: 'Custom',

@@ -3,13 +3,15 @@ import { refreshPickers } from '../../lib/hold-to-edit.js'
 import { readCellColor, readPenColor } from '../../lib/palette.js'
 import { writeStyle } from '../../lib/basics.js'
 import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
-import { CLASS_PREFIX, COLORS_STYLE_ID, OPACITY_LABEL, OPACITY_RANGE, OPACITY_SLIDER, SIZE_LABEL, SIZE_SLIDER, WIDTH_RANGE, colorVar } from './constants.js'
-import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY } from './keys.js'
+import { COLORS_STYLE_ID, OPACITY_LABEL, OPACITY_RANGE, OPACITY_SLIDER, SIZE_LABEL, SIZE_SLIDER, WIDTH_RANGE } from './constants.js'
+import { COLORS_KEY } from '../../lib/note-keys.js'
+import { BACKGROUND_KEY, COLOR_KEY } from './keys.js'
 import { lookTarget, panelLooks } from './note-changes.js'
 import { newNoteWidth, nextNoteStep, nextNoteWidth, nextWidthRange, readOpacity, readWidth, sizeStep, steppedNote, textSizeFor, widthRange } from './note-look.js'
 import { boardSize } from './page.js'
-/** @import { TextNote, NoteChange, SliderLook } from './types.js' */
+/** @import { NoteChange, SliderLook } from './types.js' */
 import { LOOKS, dialogPalette, lookRow, penColorSet, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
+import { CLASS_PREFIX, colorVar } from '../../lib/note-render.js'
 
 // `range` and `read` are the saved look's, which the settings dialog's row uses; `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
 // The panel's size slider is in the grid's own units, so `fromPanel` reads it where `read` would refuse a width the 9x9's steps lack, and `panelRange` is the range it runs over: with a note to size the grid's, else the widths a new note can take.

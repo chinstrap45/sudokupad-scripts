@@ -7,11 +7,13 @@ import { paletteNoteHtml, readCellColor, readPenColor } from '../../lib/palette.
 import { PEN_COLOR_NUMBERS, PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
 import { FIELD_INDENT_COLOR, FIELD_INDENT_PX, SWITCH_CLASS, redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { changedRows, tableKeys, withPasted } from '../../lib/settings-table.js'
-import { CLASS_PREFIX, SCRIPT_NAME, readOutline } from './constants.js'
-import { BOX_KEY, COLORS_KEY, withNewKeys } from './keys.js'
-import { BOX_CUSTOM, BOX_WHITE, readFont, renderFontChoice, renderSamplePicks } from './note-look.js'
+import { SCRIPT_NAME } from './constants.js'
+import { BOX_KEY, COLORS_KEY } from '../../lib/note-keys.js'
+import { withNewKeys } from './keys.js'
+import { BOX_CUSTOM, renderFontChoice, renderSamplePicks } from './note-look.js'
 import { LOOKS, PRESET_LABELS, READERS, copiedSettings, dialogDefaults, dialogPalette, noteColorSet, presetOptions } from './saved-looks.js'
 import { SLIDER_LOOKS } from './looks.js'
+import { BOX_WHITE, CLASS_PREFIX, readFont, readOutline } from '../../lib/note-render.js'
 /** @import { SliderLook } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */

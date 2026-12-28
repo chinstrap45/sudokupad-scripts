@@ -3,6 +3,7 @@
 // are in no page. Their marks go into a parsed copy of the board's SVG. Kept only as a raster, since the SVG's text can hold clues the fog hides.
 import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
 import { readProgress } from '../../lib/saved-progress.js'
+import { cellUnder, noteLayer } from './note-layer.js'
 
 // The longer side of a picture, in px, and the most px one cell gets.
 const MAX_SIDE_PX = 900
@@ -122,9 +123,10 @@ function liftFog (own, svg) {
 /**
  * @param {PlayedBoard} board
  * @param {string} svgText `boardSvgText()`
+ * @param {TextNote[]} notes the notes to draw on the board, in the order they are drawn; one over a cell the fog hides is left out
  * @returns {Promise<HTMLCanvasElement>} the board with what is drawn round it
  */
-export function pictureOfBoard ({ app: own }, svgText) {
+export function pictureOfBoard ({ app: own }, svgText, notes) {
   if (!fogReady()) throw new Error('the board\'s fog is not whole')
   const svg = parse(svgText)
   CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren())
@@ -149,7 +151,15 @@ export function pictureOfBoard ({ app: own }, svgText) {
   own.puzzle.cells.forEach((/** @type {any} */ cell) => { cell.highlighted = false; cell.renderContent(true) })
   const { rows, cols } = own.puzzle
   const cellPx = Math.min(MAX_CELL_PX, MAX_SIDE_PX / Math.max(rows, cols))
-  return scanBoard(serialize(svg), { rows, cols, cell: SvgRenderer.CellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
+  const cellSize = SvgRenderer.CellSize
+  // On the page the notes lie over the fog, but the picture shows no more than the solver sees, and a note beside a hidden given can give it away.
+  const hidden = (/** @type {TextNote} */ note) => {
+    const at = hasFog(own) ? cellUnder(note, cellSize, rows, cols) : null
+    return at !== null && own.grid.getCell(...at).hideclue === true
+  }
+  const layer = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, svg.ownerDocument)
+  if (layer) svg.append(layer)
+  return scanBoard(serialize(svg), { rows, cols, cell: cellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
     const out = canvasOf(right - left, bottom - top)
     out.getContext('2d').drawImage(canvas, -left, -top)
     return out

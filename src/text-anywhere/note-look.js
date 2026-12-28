@@ -1,27 +1,11 @@
-import { LIGHT_TEXT, contrastRatio, parseColor, savedHex, toHex } from '../../lib/color-math.js'
+import { LIGHT_TEXT, contrastRatio, parseColor, toHex } from '../../lib/color-math.js'
 import { shadeToContrast } from '../../lib/oklab.js'
-import { escapeHtml, rem } from '../../lib/basics.js'
+import { escapeHtml } from '../../lib/basics.js'
 import { savedSliderValue, steppedSlider } from '../../lib/panel.js'
-import { BACKGROUND_RADIUS, BOX_SHAPE_CSS, CLASS_PREFIX, DEFAULT_COLOR, DEFAULT_INK, DEFAULT_OPACITY, DEFAULT_WIDTH, MARGIN_COLOR, MAX_WIDTH, MIN_WIDTH, NOTE_COLOR_COUNT, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NOTE_OWN_COLOR_VAR, OPACITY_RANGE, OUTLINES, OUTLINE_EM, OUTLINE_LABELS, PAGE_BACKGROUND, PIXEL_VAR, WIDTH_RANGE, WIDTH_STEP, colorVar } from './constants.js'
-import { inBox, notePadding, roundToTenth } from './geometry.js'
-/** @import { TextNote, Rect, Run } from './types.js' */
-
-// text-shadow joins with round corners, which -webkit-text-stroke does not: its miters grow spikes on A, V, W, M and 4. The ring of shadows is in em, so it follows the font size.
-const HALO_SHADOWS = 16
-/**
- * @param {string} outline
- * @param {string} color
- */
-export function haloShadow (outline, color) {
-  const reach = OUTLINE_EM[outline]
-  if (reach === 0) return 'none'
-  /** @param {number} value */
-  const em = (value) => Math.round(value * 1000) / 1000
-  return Array.from({ length: HALO_SHADOWS }, (_, k) => {
-    const angle = 2 * Math.PI * k / HALO_SHADOWS
-    return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`
-  }).join(', ')
-}
+import { BOXES, BOX_PRESETS, BOX_SHAPE_CSS, CLASS_PREFIX, DEFAULT_OPACITY, FONTS, MARGIN_COLOR, OUTLINES, OUTLINE_LABELS, PAGE_BACKGROUND, boxFill, frameShadow, haloShadow, readFlag, savedColorNumber } from '../../lib/note-render.js'
+import { DEFAULT_COLOR, DEFAULT_INK, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, OPACITY_RANGE, WIDTH_RANGE, WIDTH_STEP } from './constants.js'
+import { inBox } from './geometry.js'
+/** @import { Rect } from './types.js' */
 
 // `lit` is the part of the board's box that stays the page's light color (BoardMap.lit): all of it, or with Adjustable Grid Labels' frame under Dark Page the grid, what it draws and any light bands.
 /**
@@ -69,71 +53,15 @@ export function shadedAgainst ({ bg }, boxColor, { ink, page, light }) {
   if (!bg) return page
   return Object.hasOwn(BOXES, boxColor) ? BOXES[boxColor].ground({ ink, page, light }) : boxColor
 }
-/** @param {{ ink: string, light: string }} colors */
-function tintGround ({ ink, light }) {
-  const [own, ground] = [ink, light].map(parseColor)
-  if (!own || !ground) return null
-  return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)))
-}
-
-// A keypad button's data-value is text, and Framework.getData parses a saved number back as a number.
-/** @param {any} value */
-export function savedColorNumber (value) {
-  const n = typeof value === 'string' && /^[0-9]$/.test(value) ? Number(value) : value
-  return Number.isInteger(n) && n >= 1 && n <= NOTE_COLOR_COUNT ? n : undefined
-}
 /** @param {any} saved */
 export const readColor = (saved) => savedColorNumber(saved) ?? DEFAULT_COLOR
 /** @param {any} saved */
 export const readWidth = (saved) => savedSliderValue(WIDTH_RANGE, saved) ?? DEFAULT_WIDTH
-/** @param {any} saved */
-const readFlag = (saved) => saved === true
 export const readBackground = readFlag
-// A box preset is one row of all three facts, so a preset missing one fails the type check: its `label`, its `fill` (the note's color and the backdrop behind it, as `boxFill`) and the
-// `ground` its text must read on (shadedAgainst; null where the note keeps its own color).
-// `backdrop` is the color behind the note (noteBackdrop). Tint ignores it: 15% of a color on Dark Page's black would be near black.
-/** @type {Record<string, { label: string, fill: (noteColor: string, backdrop: string) => string, ground: (colors: { ink: string, page: string, light: string }) => string | null }>} */
-const BOXES = {
-  page: { label: 'Page', fill: (_noteColor, backdrop) => backdrop, ground: ({ page }) => page },
-  white: { label: 'White', fill: () => BOX_WHITE, ground: () => null },
-  yellow: { label: 'Yellow', fill: () => BOX_YELLOW, ground: () => null },
-  tint: { label: 'Tint', fill: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`, ground: tintGround }
-}
-/** @type {Record<string, string>} */
-export const BOX_PRESETS = Object.fromEntries(Object.entries(BOXES).map(([name, { label }]) => [name, label]))
 export const BOX_CUSTOM = 'custom'
 const BOX_CUSTOM_LABEL = 'Own'
-export const BOX_WHITE = '#ffffff'
-export const DEFAULT_BOX_COLOR = 'page'
-export const BOX_YELLOW = '#fff4b0'
-const BOX_TINT_PERCENT = 15
-/** @param {any} saved */
-export const readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR
 /** @param {string} setting */
 export const boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM
-/**
- * @param {string} setting
- * @param {string} noteColor
- * @param {string} [backdrop]
- */
-export const boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => Object.hasOwn(BOXES, setting) ? BOXES[setting].fill(noteColor, backdrop) : setting
-// The frame is one screen pixel: PIXEL_VAR is that in the units of a note's group, and a fixed note's group, in screen pixels, sets none.
-export const FRAME_COLOR = '#c4c4c4'
-export const readFrame = readFlag
-/** @param {boolean} on */
-export const frameShadow = (on) => on ? `0 0 0 var(${PIXEL_VAR}, 1px) ${FRAME_COLOR}` : 'none'
-const FONT_PROPORTIONAL = 'proportional'
-const FONT_FIXED = 'fixed'
-export const FONTS = { [FONT_PROPORTIONAL]: 'Proportional', [FONT_FIXED]: 'Fixed width' }
-export const DEFAULT_FONT = FONT_PROPORTIONAL
-export const FIXED_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
-/** @param {any} saved */
-export const readFont = (saved) => Object.hasOwn(FONTS, saved) ? saved : DEFAULT_FONT
-/**
- * @param {string} font
- * @param {string} boardFont
- */
-export const noteFontFamily = (font, boardFont) => font === FONT_FIXED ? FIXED_FONT_STACK : boardFont
 /** @param {string} font */
 export const renderFontChoice = (font) =>
   `<select data-role="font-choice" aria-label="Font">${Object.entries(FONTS).map(([value, label]) => `<option value="${value}"${value === font ? ' selected' : ''}>${label}</option>`).join('')}</select>`
@@ -256,54 +184,5 @@ export function nextNoteStep (width, direction, gridSize) {
 export const steppedNote = (note, direction, gridSize) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction, gridSize)) })
 /** @param {number} size */
 export const widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH
-/** @param {TextNote} note */
-export const noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY
-/** @param {TextNote} note */
-export const noteOpacity = (note) => noteOpacityPercent(note) / 100
 /** @param {any} saved */
 export const readOpacity = (saved) => savedSliderValue(OPACITY_RANGE, saved) ?? DEFAULT_OPACITY
-
-/** @param {number} n */
-export const noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`
-
-// `scale` is pixels of the note's box per board unit. A note with no background is padded by its halo's reach, since its box clips what overflows it.
-/**
- * @param {TextNote} note
- * @param {number[]} point
- * @param {number} scale
- * @param {string} backdrop
- * @param {{ outline: string, boxColor: string, frame: boolean }} look
- * @param {string} [ink] the color the text is drawn in: the note's own, or a shade of it
- */
-export function noteStyle (note, [x, y], scale, backdrop, look, ink = noteColorCss(note.color)) {
-  /** @param {number} units */
-  const px = (units) => `${roundToTenth(units * scale)}px`
-  const [width, height] = note.box ? note.box.map(px) : ['', '']
-  const limit = note.box ? 'none' : ''
-  const pad = notePadding(note, look.outline)
-  const [padX, padY] = pad.map(px)
-  const own = noteColorCss(note.color)
-  return {
-    left: `${rem(x - pad[0] * scale)}px`,
-    top: `${rem(y - pad[1] * scale)}px`,
-    caretColor: ink,
-    fontSize: px(note.size),
-    width,
-    height,
-    maxWidth: limit,
-    maxHeight: limit,
-    color: ink,
-    opacity: String(noteOpacity(note)),
-    [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
-    [NOTE_COLOR_VAR]: ink,
-    [NOTE_OWN_COLOR_VAR]: own,
-    backgroundColor: note.bg ? boxFill(look.boxColor, own, backdrop) : 'transparent',
-    boxShadow: note.bg ? frameShadow(look.frame) : 'none',
-    textShadow: note.bg ? 'none' : haloShadow(look.outline, backdrop),
-    padding: `${padY} ${padX}`,
-    borderRadius: note.bg ? px(BACKGROUND_RADIUS * note.size) : '0'
-  }
-}
-
-/** @param {Run} run */
-export const flagStyle = (run) => ({ ...(run.bold && { fontWeight: 'bold' }), ...(run.italic && { fontStyle: 'italic' }), ...(run.underline && { textDecoration: 'underline' }) })

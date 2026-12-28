@@ -1,10 +1,10 @@
 import { PRIMARY_BUTTON, PRIMARY_HELD, SECONDARY_BUTTON, SECONDARY_HELD, hasChord } from '../../lib/basics.js'
 import { SLIDER_STEP_KEYS } from '../../lib/panel.js'
-import { ACTIVE_CLASS, CHECK_CLASS, TOOL_NAME, TRAY_CLASS } from './constants.js'
+import { ACTIVE_CLASS, TOOL_NAME, TRAY_CLASS } from './constants.js'
 import { ARROWS, DELETE_KEYS } from './key-holds.js'
-import { savedColorNumber } from './note-look.js'
 import { boardMap, eventPoint, notesLayer, overControl } from './page.js'
 import { dropGesture, gestureOf, pressOf } from './state.js'
+import { CHECK_CLASS, savedColorNumber } from '../../lib/note-render.js'
 /** @import { ElementEvent } from './types.js' */
 
 // The handlers SudokuPad calls on the Text Anywhere tool. A press, a move and a release are handed to `parts.gestures`, which owns each gesture from its start to its end.

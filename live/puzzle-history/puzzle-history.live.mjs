@@ -1595,7 +1595,7 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
         await other.goto(`https://sudokupad.app/${ids.first}`, { waitUntil: 'load' })
         const boards = other.locator(`${RESTORE} .puzzle-history-restore-counts`)
         // The dialog opens with the notes alone and adds the digits once each board has been played, on a slow machine later than any quiet time.
-        const counts = Array(2).fill('1 digit · 1 note (not pictured)')
+        const counts = Array(2).fill('1 digit · 1 note')
         assert.deepEqual(await settle(() => boards.allTextContents(), counts, SETTLE_MS, Infinity), counts)
       }
       await visit()

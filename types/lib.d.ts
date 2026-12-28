@@ -125,3 +125,12 @@ interface UndoChange extends Array<{ at: number, removed: any[], added: any[] }>
 
 // What `createGuard` (lib/sudokupad.js) returns: every script's guard.
 type Guard = ReturnType<typeof import('../lib/sudokupad.js').createGuard>
+
+// A text note, pinned to the board (`at`) or fixed on the screen (`fixed`).
+type TextNote = { kind?: string, text: string, color: number, size: number, opacity?: number, bg?: boolean, box?: number[], at?: number[], fixed?: number[], [key: symbol]: any }
+
+// One run of a parsed line of a note's text (lib/note-markdown.js).
+type Run = { text: string, bold?: boolean, italic?: boolean, strike?: boolean, underline?: boolean, code?: boolean, bullet?: boolean, level?: number, numbered?: boolean, checked?: boolean, header?: number, subtext?: boolean, fence?: boolean }
+
+// One piece of a note's text: a fenced code block (`lines`), a list line (`runs`, its line `index`), a header or subtext line, or plain runs.
+type Piece = { kind: string, block: boolean, empty: boolean, lines?: string[], runs?: Run[], index?: number }

@@ -2458,7 +2458,7 @@ ${stack}`;
     // The group's id outranks the bands' fill, a rule on every rect in it.
     `#${GROUP_ID} .${SHADE_CLASS} { fill: ${SUDOKUPAD_PURPLE}; fill-opacity: .3; stroke: ${SUDOKUPAD_PURPLE}; stroke-width: 3px; pointer-events: none; }`
   ].join("\n");
-  function createPickMode({ feature, store: store2, cellUnder, redraw: redraw2 }) {
+  function createPickMode({ feature, store: store2, cellUnder: cellUnder2, redraw: redraw2 }) {
     const PICKS = {
       pick: { renumbers: true, asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(store2, currentPuzzleKey(), cell) },
       "pick-range": {
@@ -2523,7 +2523,7 @@ ${stack}`;
         redraw2();
       };
       const onMove = feature.bind((event) => {
-        const cell = cellUnder(event);
+        const cell = cellUnder2(event);
         if (!picking || cell?.row === picking.hover?.row && cell?.col === picking.hover?.col) return;
         picking.hover = cell;
         if (picking.renumbers) redraw2();
@@ -2534,7 +2534,7 @@ ${stack}`;
         event.stopImmediatePropagation();
         let over = true;
         try {
-          const cell = event.button === PRIMARY_BUTTON ? cellUnder(event) : null;
+          const cell = event.button === PRIMARY_BUTTON ? cellUnder2(event) : null;
           if (!cell) return;
           cells.push(cell);
           over = cells.length === asks.length;
@@ -2589,7 +2589,7 @@ ${stack}`;
         return last;
     }
   }
-  function createSelection({ feature, app, settings, bands, drawnLabels, isDark, cellUnder }) {
+  function createSelection({ feature, app, settings, bands, drawnLabels, isDark, cellUnder: cellUnder2 }) {
     let following = false;
     let last = NO_PRESS;
     const PRESS_OPTIONS = { capture: true, passive: true };
@@ -2668,7 +2668,7 @@ ${stack}`;
         /** @type {Node} */
         event.target
       )) return;
-      const cell = cellUnder(event);
+      const cell = cellUnder2(event);
       step({ kind: "press", spot: cell ? cellMiddle(cell) : null, tool: ownTool() });
     }
     function onToolChange() {
@@ -2892,7 +2892,7 @@ ${stack}`;
       });
     }
     const refitBoard = () => window.dispatchEvent(new window.Event("resize"));
-    function cellUnder(event) {
+    function cellUnder2(event) {
       const svg = Framework.app.svgRenderer.getElem();
       const toBoard = svg.getScreenCTM()?.inverse();
       if (!toBoard) return null;
@@ -2901,8 +2901,8 @@ ${stack}`;
     }
     const savedStore = guard.storeFor(saved);
     const pickStore = guard.storeFor(pick);
-    const selection = createSelection({ feature: highlight, app: () => app, settings: () => settings, bands: () => labelBands, drawnLabels: () => drawnLabels, isDark, cellUnder });
-    const pickMode = createPickMode({ feature: pick, store: pickStore, cellUnder, redraw: () => labels.run(draw) });
+    const selection = createSelection({ feature: highlight, app: () => app, settings: () => settings, bands: () => labelBands, drawnLabels: () => drawnLabels, isDark, cellUnder: cellUnder2 });
+    const pickMode = createPickMode({ feature: pick, store: pickStore, cellUnder: cellUnder2, redraw: () => labels.run(draw) });
     const { open: openDialog3, dialogs } = createDialog({ guard, version: scriptVersion, settingsEntry, saved, store: savedStore, current: () => savedSettings, apply: applySettings, preview: previewSettings, restoreSaved });
     function saveAndApply(next, forced) {
       saveChangedSettings(savedStore, next, savedSettings, forced);
@@ -4256,10 +4256,10 @@ ${stack}`;
     redraw(session);
   });
   function openDialog(session, app) {
-    const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session;
+    const { guard, editor, storage, savedData: savedData2, dialogs, scriptVersion, paletteStep, loadState } = session;
     let savedState = loadState();
-    let openedPick = stateFromStored(savedData).active;
-    const keptSlots = unreadableSlots(savedData, PROFILES_KEY);
+    let openedPick = stateFromStored(savedData2).active;
+    const keptSlots = unreadableSlots(savedData2, PROFILES_KEY);
     const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: "" }));
     let draft = openingDraft(savedState, palette.pages);
     const box = showSettingsDialog(dialogs, {
@@ -4275,17 +4275,17 @@ ${stack}`;
       snapshot: () => snapshotSave(session, app),
       feature: editor,
       // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
-      save: () => saveDialog(session, app, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
+      save: () => saveDialog(session, app, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData2), openedPick)),
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
-        copied: () => storage.runInDialog(() => copiedSettings2(savedData)),
+        copied: () => storage.runInDialog(() => copiedSettings2(savedData2)),
         readers: READERS2,
         apply: (values) => {
-          saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values);
+          saveTable(savedData2, PRELOAD_ROWS.filter((row) => row.key in values), values);
           if (PROFILES_KEY in values) {
-            saveDialog(session, app, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick));
+            saveDialog(session, app, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData2), openedPick));
             savedState = loadState();
-            openedPick = stateFromStored(savedData).active;
+            openedPick = stateFromStored(savedData2).active;
             edit({ type: "paste", state: savedState });
           } else edit({ type: "paste" });
           drawAtSelected();
@@ -4552,7 +4552,7 @@ ${stack}`;
   // src/auto-color-cells/session.js
   function createSession(guard, { version }) {
     const { saved: storage, cells: coloring, oldColors, button: modeButton, editor, palette: paletteStep, loading: loading2 } = guard.features;
-    const savedData = guard.storeFor(storage);
+    const savedData2 = guard.storeFor(storage);
     const dialogs = guard.dialogsFor(editor);
     const modeListeners = [];
     let pageProfile = null;
@@ -4569,7 +4569,7 @@ ${stack}`;
       editor,
       paletteStep,
       loading: loading2,
-      savedData,
+      savedData: savedData2,
       dialogs,
       mode: { ...DEFAULT_MODE },
       /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
@@ -4580,12 +4580,12 @@ ${stack}`;
       /** @param {ProfileState} state */
       saveState(state) {
         holdActive(state);
-        if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, made.mode);
-        saveEnveloped(savedData, PROFILES_KEY, state);
+        if (savedMode(savedData2.getData(MODE_KEY)) === void 0) savedData2.setData(MODE_KEY, made.mode);
+        saveEnveloped(savedData2, PROFILES_KEY, state);
       },
       // The saved profiles, with the page's profile in force: found by name and groups, else by name alone (another tab edited its groups). One no longer saved (deleted, renamed) leaves the saved pick.
       loadState() {
-        const state = stateFromStored(savedData);
+        const state = stateFromStored(savedData2);
         if (pageProfile === null) return state;
         const { name, groups } = pageProfile;
         const same = state.profiles.findIndex((p) => p.name === name && sameGroups(p.groups, groups));
@@ -4593,35 +4593,35 @@ ${stack}`;
         return index < 0 ? state : setActive(state, index);
       },
       holdProfile() {
-        holdActive(stateFromStored(savedData));
+        holdActive(stateFromStored(savedData2));
       },
       // A puzzle opens with the saved pick and mode, which another tab may have changed since the puzzle before it.
       openPuzzle() {
         made.holdProfile();
-        made.showModeOnPage(storedMode(savedData));
+        made.showModeOnPage(storedMode(savedData2));
       },
       // An install no earlier version ran on has no colors of the script's in any progress, so it records the start of time. Called before anything else is saved.
       recordLayerOnce() {
-        if (savedData.getData(LAYER_SINCE_KEY) == null) savedData.setData(LAYER_SINCE_KEY, hasRunBefore(savedData) ? Date.now() : 0);
+        if (savedData2.getData(LAYER_SINCE_KEY) == null) savedData2.setData(LAYER_SINCE_KEY, hasRunBefore(savedData2) ? Date.now() : 0);
       },
       // When the first version with the layer first ran here. When that is not saved, or is no number, no progress counts as older and no color comes off.
-      layerSince: () => Number(savedData.getData(LAYER_SINCE_KEY)),
+      layerSince: () => Number(savedData2.getData(LAYER_SINCE_KEY)),
       addPreloadsOnce() {
         for (const { key, names } of ADDED_PRELOADS) {
-          if (savedData.getData(key) === true) continue;
+          if (savedData2.getData(key) === true) continue;
           const state = made.loadState();
           const added = withAddedPreloads(state, names);
           if (added.profiles.length !== state.profiles.length) {
             made.saveState(added);
             if (made.loadState().profiles.length !== added.profiles.length) continue;
           }
-          savedData.setData(key, true);
+          savedData2.setData(key, true);
         }
       },
       loadGroups: () => activeGroups(made.loadState()),
       /** @param {Mode} next */
       showMode(next) {
-        savedData.setData(MODE_KEY, next);
+        savedData2.setData(MODE_KEY, next);
         made.showModeOnPage(next);
       },
       /** @param {Mode} next */
@@ -4689,7 +4689,7 @@ ${stack}`;
   var scriptGuard2 = createGuard({ script: SCRIPT_ID2, name: SCRIPT_NAME2, version: VERSION2, features: FEATURES2 });
   var pageSession = createSession(scriptGuard2, { version: VERSION2 });
   var startOnApp = (app) => {
-    const { editor, dialogs, savedData, modeButton, loadGroups } = pageSession;
+    const { editor, dialogs, savedData: savedData2, modeButton, loadGroups } = pageSession;
     followMode(pageSession);
     const openEditor = () => editor.run(() => {
       Framework.closeDialog();
@@ -4697,8 +4697,8 @@ ${stack}`;
     });
     addSettingsEntry(dialogs, editor, { name: "colorbydigit", content: SCRIPT_NAME2, open: () => openDialog(pageSession, app) });
     pageSession.recordLayerOnce();
-    pageSession.mode = storedMode(savedData);
-    if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode);
+    pageSession.mode = storedMode(savedData2);
+    if (savesOldMode(savedData2)) savedData2.setData(MODE_KEY, pageSession.mode);
     pageSession.addPreloadsOnce();
     pageSession.holdProfile();
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS);
@@ -9387,7 +9387,7 @@ ${stack}`;
   var HINT_ERASE_OPACITY = 0.5;
   var HINT_ARROWS_CLASS = `${CLASS_PREFIX6}hint-arrows`;
   function buildFeedbackCss(dash) {
-    const colorsOf = (pages) => pages.flatMap((page) => page.chars.map((char, i) => [char, PEN_COLOR_KEYS[i]]));
+    const colorsOf2 = (pages) => pages.flatMap((page) => page.chars.map((char, i) => [char, PEN_COLOR_KEYS[i]]));
     const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars);
     return [
       // The hint layer fades as one picture, so an arrowhead over the line shows the line's shade. The erase hint keeps its stock 0.5 overall.
@@ -9395,7 +9395,7 @@ ${stack}`;
       `:root:root #${PEN_HINT_LAYER_ID} .penhint { opacity: 1; }`,
       `:root:root #${PEN_HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
       `:root:root .penhint:is(${dashed.map((char) => `.pencolor-${char}`).join(", ")}) { ${dashDeclarations(HINT_WIDTH, dash, CELL_UNITS)} }`,
-      ...colorsOf(PEN_PAGES.filter((page) => page.arrowLines)).map(([char, key]) => `:root:root .${HINT_ARROWS_CLASS}.pencolor-${char} { fill: var(--puzzle-pencolor-${key}); stroke: none; }`)
+      ...colorsOf2(PEN_PAGES.filter((page) => page.arrowLines)).map(([char, key]) => `:root:root .${HINT_ARROWS_CLASS}.pencolor-${char} { fill: var(--puzzle-pencolor-${key}); stroke: none; }`)
     ].join("\n");
   }
   function buildOutlineCss(outline) {
@@ -9409,12 +9409,12 @@ ${stack}`;
 
   // src/pen-tool-extras/pen-pages.js
   function adoptLineStyles(runtime) {
-    const { steps, savedData } = runtime;
+    const { steps, savedData: savedData2 } = runtime;
     steps.pages.run(() => {
       const pen = pageAfterSave(selectedPen(), runtime.inForce.lineStyles);
       if (pen === selectedPen()) return;
       if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen);
-      else savedData.setData(PEN_KEY, pen);
+      else savedData2.setData(PEN_KEY, pen);
     });
   }
   var PAGE_BUTTON_LABEL = "Next pen page";
@@ -9471,7 +9471,7 @@ ${stack}`;
   }
   var pageAfterSavedPen = (runtime, pen) => pen && pageAfterSave(pen, runtime.inForce.lineStyles);
   function installPenPages(runtime, tool, onPageChange) {
-    const { steps, savedData } = runtime;
+    const { steps, savedData: savedData2 } = runtime;
     steps.pages.wrap(tool, "setSelectedColor", function(stock, color) {
       const pen = String(color);
       const page = penPageOf(pen);
@@ -9479,8 +9479,8 @@ ${stack}`;
       if (page !== currentPage()) runtime.endPenEditMode();
       setPadPage(page);
       stock(pen);
-      savedData.setData("ToolPen_color", penNumber(pen));
-      savedData.setData(PEN_KEY, pen);
+      savedData2.setData("ToolPen_color", penNumber(pen));
+      savedData2.setData(PEN_KEY, pen);
       onPageChange();
     });
     steps.pages.wrap(tool, "actSend", function(stock, ...args) {
@@ -9488,7 +9488,7 @@ ${stack}`;
       return stock(...args);
     });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
-      const saved = pageAfterSavedPen(runtime, normalizePen(savedData.getData(PEN_KEY)));
+      const saved = pageAfterSavedPen(runtime, normalizePen(savedData2.getData(PEN_KEY)));
       stock();
       restoreSelectedPen(saved);
     });
@@ -9524,7 +9524,7 @@ ${stack}`;
       if (event.deltaY === 0 || !hasPageToTurnTo(runtime) || !target.closest(`.${PAGE_BUTTON}`)) return;
       turnPage(runtime, event.deltaY < 0 ? -1 : 1);
     }));
-    if (tool.active) restoreSelectedPen(pageAfterSavedPen(runtime, normalizePen(savedData.getData(PEN_KEY))));
+    if (tool.active) restoreSelectedPen(pageAfterSavedPen(runtime, normalizePen(savedData2.getData(PEN_KEY))));
   }
 
   // src/pen-tool-extras/line-look.js
@@ -9695,10 +9695,10 @@ ${stack}`;
     if (!document.querySelector(selector)) pulldown.insertAdjacentHTML("afterend", markup);
   }
   function applyLineMode(runtime, lineMode) {
-    const { savedData } = runtime;
+    const { savedData: savedData2 } = runtime;
     ToolPen.tool.lineMode = lineMode;
     lineModes.set(runtime, lineMode);
-    savedData.setData(LINE_MODE_KEY, lineMode);
+    savedData2.setData(LINE_MODE_KEY, lineMode);
     const select = (
       /** @type {HTMLSelectElement | null} */
       document.querySelector(`${LINE_MODE_PULLDOWN} select`)
@@ -9851,8 +9851,8 @@ ${stack}`;
     ].join("\n"));
   }
   function saveSettings(runtime, draft, forced) {
-    const { savedData } = runtime;
-    const changed = saveChangedSettings2(savedData, draft, runtime.inForce, forced);
+    const { savedData: savedData2 } = runtime;
+    const changed = saveChangedSettings2(savedData2, draft, runtime.inForce, forced);
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect(runtime));
     applyStyle(runtime);
@@ -9862,8 +9862,8 @@ ${stack}`;
     applyStyle(runtime);
   }
   function saveColors(runtime, set, pens = PEN_COLOR_NUMBERS) {
-    const { savedData } = runtime;
-    savedData.setData(COLORS_KEY, storedColorPicks(set, pens, readPenColors(savedData.getData(COLORS_KEY))));
+    const { savedData: savedData2 } = runtime;
+    savedData2.setData(COLORS_KEY, storedColorPicks(set, pens, readPenColors(savedData2.getData(COLORS_KEY))));
     adoptColors(runtime, set);
   }
   function savePenColor(runtime, pen, value) {
@@ -10088,8 +10088,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/pen-tool-extras/pen-dialog.js
   function snapshotSave2(runtime) {
-    const { savedData, inForce } = runtime;
-    return snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS4)], () => {
+    const { savedData: savedData2, inForce } = runtime;
+    return snapshotStore(savedData2, [COLORS_KEY, ...tableKeys(SETTING_ROWS4)], () => {
       const wasActive = runtime.active;
       const wasSettings = { ...inForce };
       return () => {
@@ -10104,7 +10104,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     steps.settings.run(() => openDialog2(runtime));
   }
   function openDialog2(runtime) {
-    const { guard, steps, savedData, dialogs, scriptVersion, inForce } = runtime;
+    const { guard, steps, savedData: savedData2, dialogs, scriptVersion, inForce } = runtime;
     let set = runtime.active;
     let chosenPens = /* @__PURE__ */ new Set();
     let draft = { ...inForce };
@@ -10152,7 +10152,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       },
       copyPaste: {
         // A copy with the saved settings off says so, not the defaults as if saved.
-        copied: () => steps.saved.runInDialog(() => copiedSettings6(savedData)),
+        copied: () => steps.saved.runInDialog(() => copiedSettings6(savedData2)),
         readers: READERS6,
         apply: (values) => {
           saveSettings(runtime, withPasted(SETTING_ROWS4, inForce, values), pastedNames(SETTING_ROWS4, values));
@@ -10370,9 +10370,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var pageRuntime = createRuntime(scriptGuard6, { version: VERSION6 });
   function runPage5() {
     const start = async () => {
-      const { steps, savedData, dialogs } = pageRuntime;
+      const { steps, savedData: savedData2, dialogs } = pageRuntime;
       const app = Framework.app;
-      Object.assign(pageRuntime.inForce, readSettings2(savedData));
+      Object.assign(pageRuntime.inForce, readSettings2(savedData2));
       const hasColorTool = !steps.colors.off;
       trackButton(pageRuntime);
       const sudokupadClick = typeof ToolPen !== "undefined" && ToolPen.tool ? ToolPen.tool.clickCell : void 0;
@@ -10390,7 +10390,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       applyStyle(pageRuntime);
       addSettingsEntry(dialogs, steps.settings, { name: "pentoolextras", content: SCRIPT_NAME6, open: () => openDialog2(pageRuntime) });
       turnPenToolOn(pageRuntime);
-      const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool);
+      const colorsAtStart = startupPenColors(savedData2.getData(COLORS_KEY), hasColorTool);
       if (colorsAtStart.load) return adoptColors(pageRuntime, colorsAtStart.load);
       if (steps.colorSave.off) return;
       if (colorsAtStart.save) return saveColors(pageRuntime, colorsAtStart.save);
@@ -10401,7 +10401,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         steps.colorSave.skip(error);
         return;
       }
-      if (readPenColors(savedData.getData(COLORS_KEY))) return;
+      if (readPenColors(savedData2.getData(COLORS_KEY))) return;
       let derived = null;
       try {
         derived = presetColorSet(PAGE_PRESETS[0], tool.palette.pages, readCellColor);
@@ -10479,6 +10479,411 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var NOTES_PREFIX = KEY_PREFIX2 + "notes_";
   var INDEX_KEY = KEY_PREFIX2 + "index";
   var CHANGES_PREFIX = KEY_PREFIX2 + "changes_";
+  var COLORS_KEY2 = KEY_PREFIX2 + "colors";
+  var OUTLINE_KEY = KEY_PREFIX2 + "outline";
+  var BOX_KEY = KEY_PREFIX2 + "box";
+  var FRAME_KEY = KEY_PREFIX2 + "frame";
+  var FONT_KEY = KEY_PREFIX2 + "font";
+
+  // lib/note-markdown.js
+  var CHAR_WIDTH = 0.6;
+  var FLAGS = ["bold", "italic", "strike", "underline", "code"];
+  var MARKERS = [["**", "bold"], ["__", "underline"], ["~~", "strike"], ["*", "italic"], ["_", "italic"]];
+  var isWordChar = (char) => char !== void 0 && /[^\W_]/.test(char);
+  var isSpace = (char) => char === void 0 || /\s/.test(char);
+  function codeSpans(line) {
+    const spans = [];
+    let at = line.indexOf("`");
+    while (at !== -1) {
+      const end = line.indexOf("`", at + 1);
+      if (end === -1) return { spans, open: at };
+      if (end > at + 1) {
+        spans.push([at, end + 1]);
+        at = line.indexOf("`", end + 1);
+      } else at = end;
+    }
+    return { spans, open: -1 };
+  }
+  function parseLine(line) {
+    const memo = /* @__PURE__ */ new Map();
+    const codeEnds = new Map(codeSpans(line).spans);
+    const add = (runs, run) => {
+      const last = runs[runs.length - 1];
+      if (last && FLAGS.every((flag2) => Boolean(last[flag2]) === Boolean(run[flag2]))) last.text += run.text;
+      else runs.push({ ...run });
+    };
+    function read(at, stop) {
+      const key = `${stop}@${at}`;
+      const known = memo.get(key);
+      if (known) return known;
+      const runs = [];
+      let i = at;
+      let result = null;
+      while (i < line.length && !result) {
+        const codeEnd = codeEnds.get(i);
+        const opener = !codeEnd && MARKERS.find(([mark]) => line.startsWith(mark, i) && !isSpace(line[i + mark.length]) && !(mark === "_" && (isWordChar(line[i - 1]) || line[i + 1] === "_")));
+        const inner = opener && read(i + opener[0].length, opener[0]);
+        if (codeEnd) {
+          add(runs, { text: line.slice(i + 1, codeEnd - 1), code: true });
+          i = codeEnd;
+        } else if (inner && inner.closed) {
+          for (const run of inner.runs) add(runs, { ...run, [opener[1]]: true });
+          i = inner.end;
+        } else if (stop && line.startsWith(stop, i) && i > at && !isSpace(line[i - 1]) && !(stop === "_" && isWordChar(line[i + 1]))) {
+          result = { runs, end: i + stop.length, closed: true };
+        } else {
+          const mark = opener ? opener[0] : line[i];
+          add(runs, { text: mark });
+          i += mark.length;
+        }
+      }
+      result ??= { runs, end: i, closed: false };
+      memo.set(key, result);
+      return result;
+    }
+    return read(0, "").runs;
+  }
+  var INDENT_SPACES = 2;
+  var INDENT = `((?:${" ".repeat(INDENT_SPACES)})*)`;
+  var BULLET_MARK = new RegExp(`^${INDENT}[-*] `);
+  var NUMBER_MARK = new RegExp(`^${INDENT}(\\d+\\.) `);
+  var CHECK_MARK = new RegExp(`^${INDENT}([-*] )?\\[([ xX]?)\\](?: |$)`);
+  var HEADER_MARK = /^(#{1,3}) /;
+  var SUBTEXT_MARK = "-# ";
+  var isTicked = (state) => /x/i.test(state);
+  var listMark = (indent, mark) => ({ ...mark, bullet: true, ...indent && { level: indent.length / INDENT_SPACES } });
+  function parseBlock(line) {
+    const check = CHECK_MARK.exec(line);
+    if (check) {
+      const checked = isTicked(check[3]);
+      return [listMark(check[1], { text: checked ? "\u2611" : "\u2610", checked }), ...parseLine(line.slice(check[0].length))];
+    }
+    const bullet = BULLET_MARK.exec(line);
+    if (bullet) return [listMark(bullet[1], { text: "\u2022" }), ...parseLine(line.slice(bullet[0].length))];
+    const number = NUMBER_MARK.exec(line);
+    if (number) return [listMark(number[1], { text: number[2], numbered: true }), ...parseLine(line.slice(number[0].length))];
+    const header = HEADER_MARK.exec(line);
+    if (header) return [{ text: "", header: header[1].length }, ...parseLine(line.slice(header[0].length))];
+    return line.startsWith(SUBTEXT_MARK) ? [{ text: "", subtext: true }, ...parseLine(line.slice(SUBTEXT_MARK.length))] : parseLine(line);
+  }
+  var FENCE_OPEN = /^```[^\s`]*[ \t]*$/;
+  var FENCE_CLOSE = /^```[ \t]*$/;
+  function lineKinds(lines) {
+    let fenced = false;
+    return lines.map((line) => {
+      if ((fenced ? FENCE_CLOSE : FENCE_OPEN).test(line)) {
+        fenced = !fenced;
+        return "fence";
+      }
+      return fenced ? "code" : "text";
+    });
+  }
+  function inCode(text, at, typing) {
+    const lineStart = at === 0 ? 0 : text.lastIndexOf("\n", at - 1) + 1;
+    const lines = text.slice(0, at).split("\n");
+    if (lineKinds(lines).pop() === "code") return true;
+    const lineEnd = text.indexOf("\n", lineStart);
+    const { spans, open } = codeSpans(text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd));
+    const index = at - lineStart;
+    return typing && open !== -1 && index > open || spans.some(([start, end]) => index > start && index < end);
+  }
+  function toggledCheck(text, index) {
+    return text.split("\n").map((line, i) => i === index ? line.replace(CHECK_MARK, (mark, indent, dash = "", state) => `${indent}${dash}[${isTicked(state) ? " " : "x"}]${mark.endsWith(" ") ? " " : ""}`) : line).join("\n");
+  }
+  var SYMBOLS = { "->": "\u2192", "<-": "\u2190", "!=": "\u2260", "<=": "\u2264", ">=": "\u2265", sum: "\u03A3" };
+  var SYMBOL_PATTERN = /->|<-|!=|<=|>=|\bsum\b/g;
+  var closedSymbols = (text) => inCode(text, text.length - 1, false) ? text : text.replace(/\bsum$/, SYMBOLS.sum);
+  var closedText = (typed) => typed.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").replace(/^\n+|\n+$/g, "");
+  function symbolJustTyped(text, caret) {
+    for (const found of text.slice(0, caret).matchAll(SYMBOL_PATTERN)) {
+      const end = found.index + found[0].length;
+      if (inCode(text, end - 1, true)) continue;
+      if (end === caret && found[0] !== "sum") return { start: found.index, end, symbol: SYMBOLS[found[0]] };
+      if (end === caret - 1 && found[0] === "sum") return { start: found.index, end, symbol: SYMBOLS.sum };
+    }
+    return null;
+  }
+  var isBullet = (runs) => Boolean(runs[0]?.bullet);
+  var BULLET_INDENT_EM = 1.2;
+  var NUMBER_DIGIT_EM = 0.5;
+  var HEADER_SCALES = [1.5, 1.25, 1.1];
+  var SUBTEXT_SCALE = 0.8;
+  var SUBTEXT_OPACITY = 0.6;
+  var levelIndentEm = (mark) => (mark.level ?? 0) * BULLET_INDENT_EM;
+  var markerIndentEm = (mark) => BULLET_INDENT_EM + (mark.numbered ? Math.max(0, mark.text.length - 2) * NUMBER_DIGIT_EM : 0);
+  var isSizedLine = (runs) => Boolean(runs[0]?.header || runs[0]?.subtext);
+  var lineScale = (runs) => runs[0]?.header ? HEADER_SCALES[runs[0].header - 1] : runs[0]?.subtext ? SUBTEXT_SCALE : 1;
+  function parseMarkdown(text) {
+    const lines = text.split("\n");
+    const kinds = lineKinds(lines);
+    return lines.map((line, i) => kinds[i] === "fence" ? [{ text: "", fence: true }] : kinds[i] === "code" ? [{ text: line }] : parseBlock(line));
+  }
+  var parsedTexts = /* @__PURE__ */ new Map();
+  function parsedText(text) {
+    if (!parsedTexts.has(text)) parsedTexts.set(text, parseMarkdown(text));
+    return (
+      /** @type {Run[][]} */
+      parsedTexts.get(text)
+    );
+  }
+  var shownLength = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
+  function lineChars(runs) {
+    const markerChars = isBullet(runs) ? (levelIndentEm(runs[0]) + markerIndentEm(runs[0])) / CHAR_WIDTH - runs[0].text.length : 0;
+    return (shownLength(runs) + markerChars) * lineScale(runs);
+  }
+  var isFence = (runs) => Boolean(runs[0]?.fence);
+  function pieceKinds(lines) {
+    const pieces = [];
+    for (let i = 0; i < lines.length; i++) {
+      const runs = lines[i];
+      if (isFence(runs)) {
+        const body = [];
+        for (i++; i < lines.length && !isFence(lines[i]); i++) body.push(lines[i][0].text);
+        if (body.length) pieces.push({ kind: "code", block: true, empty: false, lines: body });
+      } else if (isBullet(runs)) pieces.push({ kind: "bullet", block: true, empty: false, runs, index: i });
+      else if (isSizedLine(runs)) pieces.push({ kind: "sized", block: true, empty: false, runs });
+      else pieces.push({ kind: "plain", block: false, empty: runs.length === 0, runs });
+    }
+    return pieces;
+  }
+  function rawOffset(raw, shown, index) {
+    let cursor = 0;
+    for (let i = 0; i < Math.min(index, shown.length); i++) {
+      const found = raw.indexOf(shown[i], cursor);
+      if (found !== -1) cursor = found + 1;
+    }
+    if (index >= shown.length) return raw.length;
+    const next = raw.indexOf(shown[index], cursor);
+    return next === -1 ? cursor : next;
+  }
+
+  // lib/note-render.js
+  var CLASS_PREFIX7 = "text-anywhere-";
+  var TEXT_CLASS2 = `${CLASS_PREFIX7}text`;
+  var TEXT_BACKGROUND_CLASS = `${CLASS_PREFIX7}text-bg`;
+  var CHECK_CLASS = `${CLASS_PREFIX7}check`;
+  var CHECK_DONE_CLASS = `${CLASS_PREFIX7}check-done`;
+  var CODE_CLASS = `${CLASS_PREFIX7}code`;
+  var STRIKE_CLASS = `${CLASS_PREFIX7}strike`;
+  var STRIKE_PIECE_CLASS = `${CLASS_PREFIX7}strike-piece`;
+  var CODE_BLOCK_CLASS = `${CLASS_PREFIX7}code-block`;
+  var SCROLLS_CLASS = `${CLASS_PREFIX7}scrolls`;
+  var DONE_OPACITY = 0.6;
+  var LINE_HEIGHT = 1.15;
+  var BOX_WIDTH_EM = 16;
+  var BOX_LINES = 8;
+  var BACKGROUND_PAD_X = 0.35;
+  var BACKGROUND_PAD_Y = 0.15;
+  var BACKGROUND_RADIUS = 0.3;
+  var BOX_SHAPE_CSS = `padding: ${BACKGROUND_PAD_Y}em ${BACKGROUND_PAD_X}em; border-radius: ${BACKGROUND_RADIUS}em;`;
+  var OUTLINE_EM = { none: 0, thin: 0.07, medium: 0.14 };
+  var OUTLINES = Object.keys(OUTLINE_EM);
+  var DEFAULT_OUTLINE = "medium";
+  var OUTLINE_LABELS = { none: "None", thin: "Thin", medium: "Thick" };
+  var readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE;
+  var DEFAULT_OPACITY = 100;
+  var NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length;
+  var colorVar = (n) => `--text-anywhere-color-${n}`;
+  var PIXEL_VAR = "--text-anywhere-px";
+  var NOTE_OPACITY_VAR = "--text-anywhere-note-opacity";
+  var NOTE_COLOR_VAR = "--text-anywhere-note-color";
+  var NOTE_OWN_COLOR_VAR = "--text-anywhere-own-color";
+  var BODY_BG_VAR = "--body-bg";
+  var PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`;
+  var MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`;
+  var TEXT_KIND = "text";
+  var OLD_KINDS = ["stroke", "shape"];
+  var roundToTenth = (value) => Math.round(value * 10) / 10;
+  var isNumber = (value) => typeof value === "number" && Number.isFinite(value);
+  function savedColorNumber(value) {
+    const n = typeof value === "string" && /^[0-9]$/.test(value) ? Number(value) : value;
+    return Number.isInteger(n) && n >= 1 && n <= NOTE_COLOR_COUNT ? n : void 0;
+  }
+  var isStoredOpacity = (value) => value === void 0 || isNumber(value) && value > 0 && value <= 100;
+  var isStoredSize = (value) => Number.isInteger(value) && value > 0;
+  var isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber);
+  var isBox = (box) => isPoint(box) && box.every((side) => side > 0);
+  var isTextNote = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== void 0 && isStoredOpacity(note.opacity) && (note.bg === void 0 || note.bg === true) && (note.box === void 0 || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === "string" && note.text.length > 0 && (isPoint(note.at) ? note.fixed === void 0 : note.at === void 0 && isPoint(note.fixed));
+  function readNotes(saved) {
+    if (saved === null || saved === void 0) return { notes: [], kept: [] };
+    if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`);
+    const read = { notes: [], kept: [] };
+    for (const entry of saved) (isTextNote(entry) ? read.notes : read.kept).push(entry);
+    return read;
+  }
+  var DRAWN_SIZE = /* @__PURE__ */ Symbol("drawn size");
+  function noteSize(note) {
+    if (note.box) return note.box;
+    if (note[DRAWN_SIZE]) return note[DRAWN_SIZE];
+    const lines = parsedText(note.text);
+    const widths = lines.map((runs) => Math.max(1, lineChars(runs)) * CHAR_WIDTH);
+    const rows = widths.reduce((sum, width, i) => sum + Math.ceil(width / BOX_WIDTH_EM) * lineScale(lines[i]), 0);
+    return [Math.min(BOX_WIDTH_EM, Math.max(...widths)) * note.size, Math.min(BOX_LINES, rows) * LINE_HEIGHT * note.size];
+  }
+  function textRect(note) {
+    const [width, height] = noteSize(note);
+    const [x, y] = note.at;
+    return { left: x, right: x + width, top: y, bottom: y + height };
+  }
+  var backgroundPadding = (note) => [BACKGROUND_PAD_X, BACKGROUND_PAD_Y].map((share) => share * note.size);
+  function notePadding(note, outline) {
+    return note.bg ? backgroundPadding(note) : Array(2).fill(OUTLINE_EM[outline] * note.size);
+  }
+  function noteBox(note, outline) {
+    const box = textRect(note);
+    const [padX, padY] = notePadding(note, outline);
+    return { left: box.left - padX, right: box.right + padX, top: box.top - padY, bottom: box.bottom + padY };
+  }
+  var HALO_SHADOWS = 16;
+  function haloShadow(outline, color) {
+    const reach = OUTLINE_EM[outline];
+    if (reach === 0) return "none";
+    const em = (value) => Math.round(value * 1e3) / 1e3;
+    return Array.from({ length: HALO_SHADOWS }, (_, k) => {
+      const angle = 2 * Math.PI * k / HALO_SHADOWS;
+      return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
+    }).join(", ");
+  }
+  function tintGround({ ink, light }) {
+    const [own, ground] = [ink, light].map(parseColor);
+    if (!own || !ground) return null;
+    return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)));
+  }
+  var BOX_WHITE = "#ffffff";
+  var DEFAULT_BOX_COLOR = "page";
+  var BOX_YELLOW = "#fff4b0";
+  var BOX_TINT_PERCENT = 15;
+  var BOXES = {
+    page: { label: "Page", fill: (_noteColor, backdrop) => backdrop, ground: ({ page }) => page },
+    white: { label: "White", fill: () => BOX_WHITE, ground: () => null },
+    yellow: { label: "Yellow", fill: () => BOX_YELLOW, ground: () => null },
+    tint: { label: "Tint", fill: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`, ground: tintGround }
+  };
+  var BOX_PRESETS = Object.fromEntries(Object.entries(BOXES).map(([name, { label }]) => [name, label]));
+  var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
+  var boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => Object.hasOwn(BOXES, setting) ? BOXES[setting].fill(noteColor, backdrop) : setting;
+  var readFlag = (saved) => saved === true;
+  var readFrame = readFlag;
+  var FRAME_COLOR = "#c4c4c4";
+  var frameShadow = (on) => on ? `0 0 0 var(${PIXEL_VAR}, 1px) ${FRAME_COLOR}` : "none";
+  var FONT_PROPORTIONAL = "proportional";
+  var FONT_FIXED = "fixed";
+  var FONTS = { [FONT_PROPORTIONAL]: "Proportional", [FONT_FIXED]: "Fixed width" };
+  var DEFAULT_FONT = FONT_PROPORTIONAL;
+  var FIXED_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
+  var readFont = (saved) => Object.hasOwn(FONTS, saved) ? saved : DEFAULT_FONT;
+  var noteFontFamily = (font, boardFont) => font === FONT_FIXED ? FIXED_FONT_STACK : boardFont;
+  var noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY;
+  var noteOpacity = (note) => noteOpacityPercent(note) / 100;
+  var noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`;
+  function noteStyle(note, [x, y], scale, backdrop, look, ink = noteColorCss(note.color), own = noteColorCss(note.color)) {
+    const px = (units) => `${roundToTenth(units * scale)}px`;
+    const [width, height] = note.box ? note.box.map(px) : ["", ""];
+    const limit = note.box ? "none" : "";
+    const pad = notePadding(note, look.outline);
+    const [padX, padY] = pad.map(px);
+    return {
+      left: `${rem(x - pad[0] * scale)}px`,
+      top: `${rem(y - pad[1] * scale)}px`,
+      caretColor: ink,
+      fontSize: px(note.size),
+      width,
+      height,
+      maxWidth: limit,
+      maxHeight: limit,
+      color: ink,
+      opacity: String(noteOpacity(note)),
+      [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
+      [NOTE_COLOR_VAR]: ink,
+      [NOTE_OWN_COLOR_VAR]: own,
+      backgroundColor: note.bg ? boxFill(look.boxColor, own, backdrop) : "transparent",
+      boxShadow: note.bg ? frameShadow(look.frame) : "none",
+      textShadow: note.bg ? "none" : haloShadow(look.outline, backdrop),
+      padding: `${padY} ${padX}`,
+      borderRadius: note.bg ? px(BACKGROUND_RADIUS * note.size) : "0"
+    };
+  }
+  var flagStyle = (run) => ({ ...run.bold && { fontWeight: "bold" }, ...run.italic && { fontStyle: "italic" }, ...run.underline && { textDecoration: "underline" } });
+  function applyNoteStyle(target, style) {
+    for (const [name, value] of Object.entries(style)) {
+      if (name.startsWith("--")) target.style.setProperty(name, value);
+      else Object.assign(target.style, { [name]: value });
+    }
+  }
+  var NOTE_TEXT_CSS = [
+    // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
+    // SudokuPad sizes every box border-box; a note's sizes are its text's, as its hit box is, with the padding around them.
+    `.${TEXT_CLASS2} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
+    `.${CHECK_CLASS} { display: inline-block; box-sizing: border-box; width: 0.8em; height: 0.8em; border: 2px solid currentColor; border-radius: 3px; vertical-align: -0.05em; position: relative; }`,
+    `.${CODE_CLASS} { font-family: ${FIXED_FONT_STACK}; font-size: 0.9em; background: color-mix(in srgb, currentColor 15%, transparent); border-radius: 0.25em; padding: 0.05em 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+    // A struck run is a stacking context of its own, so its lines paint with it: a note drawn later still covers them.
+    `.${STRIKE_CLASS} { isolation: isolate; }`,
+    `.${STRIKE_PIECE_CLASS} { position: relative; }`,
+    `.${STRIKE_PIECE_CLASS}::after { content: ''; position: absolute; left: 0; right: 0; top: 52%; height: 0.07em; background: currentColor; }`,
+    `.${CODE_BLOCK_CLASS} { display: block; ${BOX_SHAPE_CSS} }`,
+    `.${CHECK_DONE_CLASS}::after { content: ''; position: absolute; left: 0.2em; top: -0.1em; width: 0.25em; height: 0.5em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }`
+  ];
+  function struckPieces(text) {
+    return text.split(/(\s+)/).filter(Boolean).map((part) => {
+      const piece = document.createElement("span");
+      piece.className = STRIKE_PIECE_CLASS;
+      piece.textContent = part;
+      return piece;
+    });
+  }
+  function runElement(run) {
+    if (!FLAGS.some((flag2) => run[flag2])) return run.text;
+    const span = document.createElement("span");
+    if (run.strike) span.append(...struckPieces(run.text));
+    else span.textContent = run.text;
+    span.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(" ");
+    Object.assign(span.style, flagStyle(run));
+    return span;
+  }
+  function checkBox(checked, lineIndex) {
+    const box = document.createElement("span");
+    box.className = checked ? `${CHECK_CLASS} ${CHECK_DONE_CLASS}` : CHECK_CLASS;
+    box.dataset.line = String(lineIndex);
+    return box;
+  }
+  function bulletElement([mark, ...runs], lineIndex) {
+    const line = document.createElement("div");
+    const indent = markerIndentEm(mark);
+    Object.assign(line.style, { marginLeft: `${levelIndentEm(mark)}em`, paddingLeft: `${indent}em`, textIndent: `-${indent}em` });
+    const bullet = document.createElement("span");
+    if (mark.checked === void 0) bullet.textContent = mark.text;
+    else {
+      bullet.append(checkBox(mark.checked, lineIndex));
+      if (mark.checked) line.style.opacity = String(DONE_OPACITY);
+    }
+    Object.assign(bullet.style, { display: "inline-block", width: `${indent}em`, textIndent: "0" });
+    line.append(bullet, ...runs.map((run) => runElement(mark.checked ? { ...run, strike: true } : run)));
+    return line;
+  }
+  function sizedLineElement([mark, ...runs]) {
+    const line = document.createElement("div");
+    Object.assign(line.style, { fontSize: `${lineScale([mark])}em`, ...mark.header ? { fontWeight: "bold" } : { opacity: String(SUBTEXT_OPACITY) } });
+    line.append(...runs.map(runElement));
+    return line;
+  }
+  function codeBlockElement(lines) {
+    const block = document.createElement("div");
+    block.className = `${CODE_CLASS} ${CODE_BLOCK_CLASS}`;
+    block.textContent = lines.join("\n") + (lines[lines.length - 1] === "" ? "\n" : "");
+    return block;
+  }
+  var PIECE_BUILDERS = {
+    code: (piece) => [codeBlockElement(piece.lines)],
+    bullet: (piece) => [bulletElement(piece.runs, piece.index)],
+    sized: (piece) => [sizedLineElement(piece.runs)],
+    plain: (piece) => piece.runs.map(runElement)
+  };
+  var notePieces = (lines) => pieceKinds(lines).map((piece) => ({ block: piece.block, empty: piece.empty, content: PIECE_BUILDERS[piece.kind](piece) }));
+  var breaksBefore = (piece, previous) => piece.block ? previous.empty : !previous.block;
+  function noteContent(text) {
+    const pieces = notePieces(parsedText(text));
+    return pieces.flatMap((piece, i) => [...i && breaksBefore(piece, pieces[i - 1]) ? ["\n"] : [], ...piece.content]);
+  }
 
   // src/puzzle-history/copies.js
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
@@ -10507,15 +10912,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return JSON.stringify(actions ? { ...moves, replay: actions } : moves);
   }
   var hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false;
-  function noteCount(text) {
-    if (text === null) return 0;
+  function savedList(text) {
+    if (text === null) return [];
     try {
       const notes = JSON.parse(text)?.data;
-      return Array.isArray(notes) ? notes.length : null;
+      return Array.isArray(notes) ? notes : null;
     } catch {
       return null;
     }
   }
+  var noteCount = (text) => savedList(text)?.length ?? null;
+  var drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at);
   function hashOf(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
@@ -11579,6 +11986,45 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
   }
 
+  // src/puzzle-history/note-layer.js
+  var SVG_NS3 = "http://www.w3.org/2000/svg";
+  var BACKDROP = "#fff";
+  var savedData = (key) => Framework.getData(key);
+  var noteLooks = () => ({ outline: readOutline(savedData(OUTLINE_KEY)), boxColor: readBoxColor(savedData(BOX_KEY)), frame: readFrame(savedData(FRAME_KEY)), noteFont: readFont(savedData(FONT_KEY)) });
+  function colorsOf(notes) {
+    const saved = savedColorSet(savedData(COLORS_KEY2), []);
+    return new Map([...new Set(notes.map(({ color }) => color))].map((n) => [n, saved?.colors[n] ?? hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
+  }
+  function noteLayer(notes, { rows, cols, cell, cellPx, hidden }, svgDocument) {
+    const shown = notes.filter((note) => !hidden(note));
+    if (shown.length === 0) return null;
+    const look = noteLooks();
+    const colors = colorsOf(shown);
+    const wrap = document.createElement("div");
+    wrap.style.cssText = `position: absolute; left: ${MARGIN_CELLS * cell}px; top: ${MARGIN_CELLS * cell}px; font-family: ${noteFontFamily(look.noteFont, window.getComputedStyle(Framework.app.svgRenderer.getElem()).fontFamily)};`;
+    wrap.style.setProperty(PIXEL_VAR, `${cell / cellPx}px`);
+    for (const note of shown) {
+      const box = Object.assign(document.createElement("div"), { className: TEXT_CLASS2 });
+      const ink = colors.get(note.color);
+      applyNoteStyle(box, noteStyle(note, note.at, 1, BACKDROP, look, ink, ink));
+      box.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
+      box.append(...noteContent(note.text));
+      wrap.append(box);
+    }
+    const style = svgDocument.createElementNS(SVG_NS3, "style");
+    style.textContent = NOTE_TEXT_CSS.join("\n");
+    const layer2 = svgDocument.createElementNS(SVG_NS3, "foreignObject");
+    const margin = MARGIN_CELLS * cell;
+    for (const [name, value] of Object.entries({ x: -margin, y: -margin, width: cols * cell + 2 * margin, height: rows * cell + 2 * margin })) layer2.setAttribute(name, String(value));
+    layer2.append(style, svgDocument.importNode(wrap, true));
+    return layer2;
+  }
+  function cellUnder(note, cell, rows, cols) {
+    const { left, right, top, bottom } = textRect(note);
+    const [col, row] = [(left + right) / 2, (top + bottom) / 2].map((at) => Math.floor(at / cell));
+    return row >= 0 && row < rows && col >= 0 && col < cols ? [row, col] : null;
+  }
+
   // src/puzzle-history/board-drawing.js
   var MAX_SIDE_PX = 900;
   var MAX_CELL_PX = 64;
@@ -11686,7 +12132,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     onBoard(own, () => fog.renderFog(true));
     played.replayPlaying = true;
   }
-  function pictureOfBoard({ app: own }, svgText) {
+  function pictureOfBoard({ app: own }, svgText, notes) {
     if (!fogReady()) throw new Error("the board's fog is not whole");
     const svg = parse(svgText);
     CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren());
@@ -11714,7 +12160,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
     const { rows, cols } = own.puzzle;
     const cellPx = Math.min(MAX_CELL_PX, MAX_SIDE_PX / Math.max(rows, cols));
-    return scanBoard(serialize(svg), { rows, cols, cell: SvgRenderer.CellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
+    const cellSize = SvgRenderer.CellSize;
+    const hidden = (note) => {
+      const at = hasFog(own) ? cellUnder(note, cellSize, rows, cols) : null;
+      return at !== null && own.grid.getCell(...at).hideclue === true;
+    };
+    const layer2 = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, svg.ownerDocument);
+    if (layer2) svg.append(layer2);
+    return scanBoard(serialize(svg), { rows, cols, cell: cellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
       const out = canvasOf(right - left, bottom - top);
       out.getContext("2d").drawImage(canvas, -left, -top);
       return out;
@@ -11790,7 +12243,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return { column: element("div", { className: `${RESTORE_DIALOG_CLASS}-board` }, element("h2", { textContent: name }), date, counts, picture, button), date, counts, picture, button };
   }
   var counted = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-  var notesText = (notes) => notes === null ? "notes that cannot be read" : notes === 0 ? "" : `${counted(notes, "note", "notes")} (not pictured)`;
+  var notesText = (notes) => notes === null ? "notes that cannot be read" : notes === 0 ? "" : counted(notes, "note", "notes");
   function countsText({ digits, marked, empty }, notes) {
     if (empty && notes === 0) return "Empty board";
     return [counted(digits, "digit", "digits"), marked > 0 && counted(marked, "cell with pencil marks", "cells with pencil marks"), notesText(notes)].filter(Boolean).join(" \xB7 ");
@@ -11873,15 +12326,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
     const sides = [
-      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notes: noteCount(savedText(notesKey2)) },
-      { side: backup, text: copy.text, time: copy.time, notes: noteCount(latestCopyOf(notesKey2)?.text ?? null) }
+      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey2) },
+      { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey2)?.text ?? null }
     ];
     const show = feature.bind(() => {
       if (signal.aborted) return;
       writeStyle(`${RESTORE_DIALOG_CLASS}-style`, RESTORE_CSS);
-      for (const { side, text, time, notes } of sides) {
+      for (const { side, text, time, notesSaved: stored2 } of sides) {
         side.date.textContent = text === null ? "Nothing saved" : time === null ? "A save that cannot be read" : `Saved ${new Date(time).toLocaleString()}`;
-        side.counts.textContent = notesText(notes);
+        side.counts.textContent = notesText(noteCount(stored2));
       }
       document.body.append(dialog);
       try {
@@ -11897,15 +12350,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
         for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
       }, 50);
     });
-    const countBoard = ({ side, text, notes }) => {
+    const countBoard = ({ side, text, notesSaved: stored2 }) => {
       const board = playBoard(text);
-      side.counts.textContent = countsText(board, notes);
-      return { side, board };
+      side.counts.textContent = countsText(board, noteCount(stored2));
+      return { side, board, notes: drawableNotes(stored2) };
     };
     const drawBoards = async (boards) => {
       const svg = await boardSvgText();
-      for (const { side: { picture, counts }, board } of boards) {
-        const canvas = await pictureOfBoard(board, svg);
+      for (const { side: { picture, counts }, board, notes } of boards) {
+        const canvas = await pictureOfBoard(board, svg, notes);
         canvas.setAttribute("role", "img");
         canvas.setAttribute("aria-label", `The board: ${counts.textContent}`);
         picture.replaceChildren(canvas);
@@ -11996,7 +12449,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     },
     restorePictures: {
       label: "pictures in the restore dialog",
-      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function" }
+      needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function", "Framework.getData": "function" }
     },
     records: {
       label: "puzzle records",
@@ -12075,7 +12528,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SCRIPT_ID8 = "text-anywhere";
   var SCRIPT_NAME8 = "Text Anywhere";
   var TOOL_NAME = "textanywhere";
-  var CLASS_PREFIX7 = "text-anywhere-";
   var LAYER_ID2 = `${CLASS_PREFIX7}layer`;
   var DIALOG_BLUR_PX = 8;
   var MIN_WIDTH = 1;
@@ -12087,21 +12539,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var OPACITY_STEP = 5;
   var WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP };
   var OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP, unit: "%" };
-  var DEFAULT_OPACITY = 100;
-  var NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length;
   var DEFAULT_COLOR2 = 2;
   var DEFAULT_INK = "#525252";
-  var colorVar = (n) => `--text-anywhere-color-${n}`;
-  var BODY_BG_VAR = "--body-bg";
-  var PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`;
-  var MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`;
   var PEN_PRESET = "pen";
   var START_PRESET = PAGE_PRESETS[0];
-  var CHAR_WIDTH = 0.6;
-  var LINE_HEIGHT = 1.15;
   var SELECTION_TINT_PERCENT = 25;
-  var BOX_WIDTH_EM = 16;
-  var BOX_LINES = 8;
   var MIN_BOX_EM = [3, LINE_HEIGHT];
   var GRABBABLE_EM = 0.25;
   var CLICK_SLOP = 4;
@@ -12111,16 +12553,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SETTINGS_CLASS = `${CLASS_PREFIX7}settings`;
   var BACKGROUND_CLASS = `${CLASS_PREFIX7}background`;
   var BACKGROUND_FILL_CLASS = `${CLASS_PREFIX7}background-fill`;
-  var TEXT_CLASS2 = `${CLASS_PREFIX7}text`;
-  var TEXT_BACKGROUND_CLASS = `${CLASS_PREFIX7}text-bg`;
   var SELECTED_CLASS = `${CLASS_PREFIX7}selected`;
-  var CHECK_CLASS = `${CLASS_PREFIX7}check`;
-  var CHECK_DONE_CLASS = `${CLASS_PREFIX7}check-done`;
-  var CODE_CLASS = `${CLASS_PREFIX7}code`;
-  var STRIKE_CLASS = `${CLASS_PREFIX7}strike`;
-  var STRIKE_PIECE_CLASS = `${CLASS_PREFIX7}strike-piece`;
-  var CODE_BLOCK_CLASS = `${CLASS_PREFIX7}code-block`;
-  var DONE_OPACITY = 0.6;
   var MOVING_OPACITY = 0.6;
   var FADE_IN_MS = 80;
   var FADE_IN_EASE = "cubic-bezier(0, 0, 0, 1)";
@@ -12131,8 +12564,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var HELD_CURSOR_VAR = "--text-anywhere-held-cursor";
   var BOARD_NOTES_CLASS = `${CLASS_PREFIX7}board`;
   var SCREEN_NOTES_CLASS = `${CLASS_PREFIX7}screen`;
-  var PIXEL_VAR = "--text-anywhere-px";
-  var SCROLLS_CLASS = `${CLASS_PREFIX7}scrolls`;
   var ACTIVE_CLASS = `${CLASS_PREFIX7}active`;
   var HANDLE_CLASS = `${CLASS_PREFIX7}resize`;
   var SELECTION_CLASS = `${CLASS_PREFIX7}selection`;
@@ -12144,9 +12575,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SELECTION_OFFSET_PX = 2;
   var OPEN_OUTLINE_CLASS = `${CLASS_PREFIX7}open-outline`;
   var HANDLE_PX = 11;
-  var NOTE_OPACITY_VAR = "--text-anywhere-note-opacity";
-  var NOTE_COLOR_VAR = "--text-anywhere-note-color";
-  var NOTE_OWN_COLOR_VAR = "--text-anywhere-own-color";
   var RECTANGLE_CLASS = `${CLASS_PREFIX7}selection-rectangle`;
   var TRAY_CLASS2 = `${CLASS_PREFIX7}tray`;
   var SLIDERS_CLASS = `${CLASS_PREFIX7}sliders`;
@@ -12163,20 +12591,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var TOOL_BUTTON_STYLE_ID = `${CLASS_PREFIX7}button-style`;
   var OK_LABEL = "OK";
   var HIT_MARGIN_PX = 4;
-  var TEXT_KIND = "text";
-  var OLD_KINDS = ["stroke", "shape"];
   var TEXT_GLYPH = '<path d="M8 16.5l4-8 4 8M9.5 14h5"/>';
   var STICKY_NOTE = '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/>';
   var BUTTON_ICON = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${STICKY_NOTE}</svg>`;
-  var BACKGROUND_PAD_X = 0.35;
-  var BACKGROUND_PAD_Y = 0.15;
-  var BACKGROUND_RADIUS = 0.3;
-  var BOX_SHAPE_CSS = `padding: ${BACKGROUND_PAD_Y}em ${BACKGROUND_PAD_X}em; border-radius: ${BACKGROUND_RADIUS}em;`;
-  var OUTLINE_EM = { none: 0, thin: 0.07, medium: 0.14 };
-  var OUTLINES = Object.keys(OUTLINE_EM);
-  var DEFAULT_OUTLINE = "medium";
-  var OUTLINE_LABELS = { none: "None", thin: "Thin", medium: "Thick" };
-  var readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE;
 
   // src/text-anywhere/features.js
   var toolNamesFor = (names, event) => event && event.type === "keydown" && event.eventPhase !== 0 ? names.filter((name) => name !== TOOL_NAME) : names;
@@ -12187,16 +12604,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
   // src/text-anywhere/keys.js
   var OLD_KEY_PREFIX = "DrawTool_";
   var COLOR_KEY = KEY_PREFIX2 + "color";
-  var COLORS_KEY2 = KEY_PREFIX2 + "colors";
   var WIDTH_KEY = KEY_PREFIX2 + "width";
-  var OUTLINE_KEY = KEY_PREFIX2 + "outline";
   var OPACITY_KEY = KEY_PREFIX2 + "opacity";
   var SIZE_SHOWN_KEY = KEY_PREFIX2 + "sizeShown";
   var OPACITY_SHOWN_KEY = KEY_PREFIX2 + "opacityShown";
   var BACKGROUND_KEY = KEY_PREFIX2 + "background";
-  var BOX_KEY = KEY_PREFIX2 + "box";
-  var FRAME_KEY = KEY_PREFIX2 + "frame";
-  var FONT_KEY = KEY_PREFIX2 + "font";
   var OLD_NOTES_PREFIX = OLD_KEY_PREFIX + "drawing_";
   var RESTARTED_PREFIX = KEY_PREFIX2 + "restarted_";
   var notesKey = (key) => NOTES_PREFIX + key;
@@ -12209,204 +12621,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX2 + key.slice(OLD_KEY_PREFIX.length) : key;
   var withNewKeys = (data) => Object.fromEntries(Object.entries(data).filter(([key]) => newKey(key) === key || !Object.hasOwn(data, newKey(key))).map(([key, value]) => [newKey(key), value]));
 
-  // src/text-anywhere/markdown.js
-  var FLAGS = ["bold", "italic", "strike", "underline", "code"];
-  var MARKERS = [["**", "bold"], ["__", "underline"], ["~~", "strike"], ["*", "italic"], ["_", "italic"]];
-  var isWordChar = (char) => char !== void 0 && /[^\W_]/.test(char);
-  var isSpace = (char) => char === void 0 || /\s/.test(char);
-  function codeSpans(line) {
-    const spans = [];
-    let at = line.indexOf("`");
-    while (at !== -1) {
-      const end = line.indexOf("`", at + 1);
-      if (end === -1) return { spans, open: at };
-      if (end > at + 1) {
-        spans.push([at, end + 1]);
-        at = line.indexOf("`", end + 1);
-      } else at = end;
-    }
-    return { spans, open: -1 };
-  }
-  function parseLine(line) {
-    const memo = /* @__PURE__ */ new Map();
-    const codeEnds = new Map(codeSpans(line).spans);
-    const add = (runs, run) => {
-      const last = runs[runs.length - 1];
-      if (last && FLAGS.every((flag2) => Boolean(last[flag2]) === Boolean(run[flag2]))) last.text += run.text;
-      else runs.push({ ...run });
-    };
-    function read(at, stop) {
-      const key = `${stop}@${at}`;
-      const known = memo.get(key);
-      if (known) return known;
-      const runs = [];
-      let i = at;
-      let result = null;
-      while (i < line.length && !result) {
-        const codeEnd = codeEnds.get(i);
-        const opener = !codeEnd && MARKERS.find(([mark]) => line.startsWith(mark, i) && !isSpace(line[i + mark.length]) && !(mark === "_" && (isWordChar(line[i - 1]) || line[i + 1] === "_")));
-        const inner = opener && read(i + opener[0].length, opener[0]);
-        if (codeEnd) {
-          add(runs, { text: line.slice(i + 1, codeEnd - 1), code: true });
-          i = codeEnd;
-        } else if (inner && inner.closed) {
-          for (const run of inner.runs) add(runs, { ...run, [opener[1]]: true });
-          i = inner.end;
-        } else if (stop && line.startsWith(stop, i) && i > at && !isSpace(line[i - 1]) && !(stop === "_" && isWordChar(line[i + 1]))) {
-          result = { runs, end: i + stop.length, closed: true };
-        } else {
-          const mark = opener ? opener[0] : line[i];
-          add(runs, { text: mark });
-          i += mark.length;
-        }
-      }
-      result ??= { runs, end: i, closed: false };
-      memo.set(key, result);
-      return result;
-    }
-    return read(0, "").runs;
-  }
-  var INDENT_SPACES = 2;
-  var INDENT = `((?:${" ".repeat(INDENT_SPACES)})*)`;
-  var BULLET_MARK = new RegExp(`^${INDENT}[-*] `);
-  var NUMBER_MARK = new RegExp(`^${INDENT}(\\d+\\.) `);
-  var CHECK_MARK = new RegExp(`^${INDENT}([-*] )?\\[([ xX]?)\\](?: |$)`);
-  var HEADER_MARK = /^(#{1,3}) /;
-  var SUBTEXT_MARK = "-# ";
-  var isTicked = (state) => /x/i.test(state);
-  var listMark = (indent, mark) => ({ ...mark, bullet: true, ...indent && { level: indent.length / INDENT_SPACES } });
-  function parseBlock(line) {
-    const check = CHECK_MARK.exec(line);
-    if (check) {
-      const checked = isTicked(check[3]);
-      return [listMark(check[1], { text: checked ? "\u2611" : "\u2610", checked }), ...parseLine(line.slice(check[0].length))];
-    }
-    const bullet = BULLET_MARK.exec(line);
-    if (bullet) return [listMark(bullet[1], { text: "\u2022" }), ...parseLine(line.slice(bullet[0].length))];
-    const number = NUMBER_MARK.exec(line);
-    if (number) return [listMark(number[1], { text: number[2], numbered: true }), ...parseLine(line.slice(number[0].length))];
-    const header = HEADER_MARK.exec(line);
-    if (header) return [{ text: "", header: header[1].length }, ...parseLine(line.slice(header[0].length))];
-    return line.startsWith(SUBTEXT_MARK) ? [{ text: "", subtext: true }, ...parseLine(line.slice(SUBTEXT_MARK.length))] : parseLine(line);
-  }
-  var FENCE_OPEN = /^```[^\s`]*[ \t]*$/;
-  var FENCE_CLOSE = /^```[ \t]*$/;
-  function lineKinds(lines) {
-    let fenced = false;
-    return lines.map((line) => {
-      if ((fenced ? FENCE_CLOSE : FENCE_OPEN).test(line)) {
-        fenced = !fenced;
-        return "fence";
-      }
-      return fenced ? "code" : "text";
-    });
-  }
-  function inCode(text, at, typing) {
-    const lineStart = at === 0 ? 0 : text.lastIndexOf("\n", at - 1) + 1;
-    const lines = text.slice(0, at).split("\n");
-    if (lineKinds(lines).pop() === "code") return true;
-    const lineEnd = text.indexOf("\n", lineStart);
-    const { spans, open } = codeSpans(text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd));
-    const index = at - lineStart;
-    return typing && open !== -1 && index > open || spans.some(([start, end]) => index > start && index < end);
-  }
-  function toggledCheck(text, index) {
-    return text.split("\n").map((line, i) => i === index ? line.replace(CHECK_MARK, (mark, indent, dash = "", state) => `${indent}${dash}[${isTicked(state) ? " " : "x"}]${mark.endsWith(" ") ? " " : ""}`) : line).join("\n");
-  }
-  var SYMBOLS = { "->": "\u2192", "<-": "\u2190", "!=": "\u2260", "<=": "\u2264", ">=": "\u2265", sum: "\u03A3" };
-  var SYMBOL_PATTERN = /->|<-|!=|<=|>=|\bsum\b/g;
-  var closedSymbols = (text) => inCode(text, text.length - 1, false) ? text : text.replace(/\bsum$/, SYMBOLS.sum);
-  var closedText = (typed) => typed.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").replace(/^\n+|\n+$/g, "");
-  function symbolJustTyped(text, caret) {
-    for (const found of text.slice(0, caret).matchAll(SYMBOL_PATTERN)) {
-      const end = found.index + found[0].length;
-      if (inCode(text, end - 1, true)) continue;
-      if (end === caret && found[0] !== "sum") return { start: found.index, end, symbol: SYMBOLS[found[0]] };
-      if (end === caret - 1 && found[0] === "sum") return { start: found.index, end, symbol: SYMBOLS.sum };
-    }
-    return null;
-  }
-  var isBullet = (runs) => Boolean(runs[0]?.bullet);
-  var BULLET_INDENT_EM = 1.2;
-  var NUMBER_DIGIT_EM = 0.5;
-  var HEADER_SCALES = [1.5, 1.25, 1.1];
-  var SUBTEXT_SCALE = 0.8;
-  var SUBTEXT_OPACITY = 0.6;
-  var levelIndentEm = (mark) => (mark.level ?? 0) * BULLET_INDENT_EM;
-  var markerIndentEm = (mark) => BULLET_INDENT_EM + (mark.numbered ? Math.max(0, mark.text.length - 2) * NUMBER_DIGIT_EM : 0);
-  var isSizedLine = (runs) => Boolean(runs[0]?.header || runs[0]?.subtext);
-  var lineScale = (runs) => runs[0]?.header ? HEADER_SCALES[runs[0].header - 1] : runs[0]?.subtext ? SUBTEXT_SCALE : 1;
-  function parseMarkdown(text) {
-    const lines = text.split("\n");
-    const kinds = lineKinds(lines);
-    return lines.map((line, i) => kinds[i] === "fence" ? [{ text: "", fence: true }] : kinds[i] === "code" ? [{ text: line }] : parseBlock(line));
-  }
-  var parsedTexts = /* @__PURE__ */ new Map();
-  function parsedText(text) {
-    if (!parsedTexts.has(text)) parsedTexts.set(text, parseMarkdown(text));
-    return (
-      /** @type {Run[][]} */
-      parsedTexts.get(text)
-    );
-  }
-  var shownLength = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
-  function lineChars(runs) {
-    const markerChars = isBullet(runs) ? (levelIndentEm(runs[0]) + markerIndentEm(runs[0])) / CHAR_WIDTH - runs[0].text.length : 0;
-    return (shownLength(runs) + markerChars) * lineScale(runs);
-  }
-  var isFence = (runs) => Boolean(runs[0]?.fence);
-  function pieceKinds(lines) {
-    const pieces = [];
-    for (let i = 0; i < lines.length; i++) {
-      const runs = lines[i];
-      if (isFence(runs)) {
-        const body = [];
-        for (i++; i < lines.length && !isFence(lines[i]); i++) body.push(lines[i][0].text);
-        if (body.length) pieces.push({ kind: "code", block: true, empty: false, lines: body });
-      } else if (isBullet(runs)) pieces.push({ kind: "bullet", block: true, empty: false, runs, index: i });
-      else if (isSizedLine(runs)) pieces.push({ kind: "sized", block: true, empty: false, runs });
-      else pieces.push({ kind: "plain", block: false, empty: runs.length === 0, runs });
-    }
-    return pieces;
-  }
-  function rawOffset(raw, shown, index) {
-    let cursor = 0;
-    for (let i = 0; i < Math.min(index, shown.length); i++) {
-      const found = raw.indexOf(shown[i], cursor);
-      if (found !== -1) cursor = found + 1;
-    }
-    if (index >= shown.length) return raw.length;
-    const next = raw.indexOf(shown[index], cursor);
-    return next === -1 ? cursor : next;
-  }
-
   // src/text-anywhere/geometry.js
-  var roundToTenth = (value) => Math.round(value * 10) / 10;
   var cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   var segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
-  var DRAWN_SIZE = /* @__PURE__ */ Symbol("drawn size");
-  function noteSize(note) {
-    if (note.box) return note.box;
-    if (note[DRAWN_SIZE]) return note[DRAWN_SIZE];
-    const lines = parsedText(note.text);
-    const widths = lines.map((runs) => Math.max(1, lineChars(runs)) * CHAR_WIDTH);
-    const rows = widths.reduce((sum, width, i) => sum + Math.ceil(width / BOX_WIDTH_EM) * lineScale(lines[i]), 0);
-    return [Math.min(BOX_WIDTH_EM, Math.max(...widths)) * note.size, Math.min(BOX_LINES, rows) * LINE_HEIGHT * note.size];
-  }
-  function textRect(note) {
-    const [width, height] = noteSize(note);
-    const [x, y] = note.at;
-    return { left: x, right: x + width, top: y, bottom: y + height };
-  }
-  var backgroundPadding = (note) => [BACKGROUND_PAD_X, BACKGROUND_PAD_Y].map((share) => share * note.size);
-  function notePadding(note, outline) {
-    return note.bg ? backgroundPadding(note) : Array(2).fill(OUTLINE_EM[outline] * note.size);
-  }
-  function noteBox(note, outline) {
-    const box = textRect(note);
-    const [padX, padY] = notePadding(note, outline);
-    return { left: box.left - padX, right: box.right + padX, top: box.top - padY, bottom: box.bottom + padY };
-  }
   var inBox = ([x, y], box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   var grownBox = (box, margin) => ({ left: box.left - margin, right: box.right + margin, top: box.top - margin, bottom: box.bottom + margin });
   var noteAtPoint = (boxes, point, margin) => boxes.findLastIndex((box) => inBox(point, grownBox(box, margin)));
@@ -12472,19 +12689,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]];
     return Math.abs(bx - ax) < RECTANGLE_CLICK_PX && Math.abs(by - ay) < RECTANGLE_CLICK_PX;
   };
-  var isNumber = (value) => typeof value === "number" && Number.isFinite(value);
 
   // src/text-anywhere/note-look.js
-  var HALO_SHADOWS = 16;
-  function haloShadow(outline, color) {
-    const reach = OUTLINE_EM[outline];
-    if (reach === 0) return "none";
-    const em = (value) => Math.round(value * 1e3) / 1e3;
-    return Array.from({ length: HALO_SHADOWS }, (_, k) => {
-      const angle = 2 * Math.PI * k / HALO_SHADOWS;
-      return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
-    }).join(", ");
-  }
   var noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR;
   var MIN_CONTRAST = 4.5;
   function readableShade(own, behind) {
@@ -12503,45 +12709,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (!bg) return page;
     return Object.hasOwn(BOXES, boxColor) ? BOXES[boxColor].ground({ ink, page, light }) : boxColor;
   }
-  function tintGround({ ink, light }) {
-    const [own, ground] = [ink, light].map(parseColor);
-    if (!own || !ground) return null;
-    return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)));
-  }
-  function savedColorNumber(value) {
-    const n = typeof value === "string" && /^[0-9]$/.test(value) ? Number(value) : value;
-    return Number.isInteger(n) && n >= 1 && n <= NOTE_COLOR_COUNT ? n : void 0;
-  }
   var readColor = (saved) => savedColorNumber(saved) ?? DEFAULT_COLOR2;
   var readWidth = (saved) => savedSliderValue(WIDTH_RANGE, saved) ?? DEFAULT_WIDTH;
-  var readFlag = (saved) => saved === true;
   var readBackground = readFlag;
-  var BOXES = {
-    page: { label: "Page", fill: (_noteColor, backdrop) => backdrop, ground: ({ page }) => page },
-    white: { label: "White", fill: () => BOX_WHITE, ground: () => null },
-    yellow: { label: "Yellow", fill: () => BOX_YELLOW, ground: () => null },
-    tint: { label: "Tint", fill: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`, ground: tintGround }
-  };
-  var BOX_PRESETS = Object.fromEntries(Object.entries(BOXES).map(([name, { label }]) => [name, label]));
   var BOX_CUSTOM = "custom";
   var BOX_CUSTOM_LABEL = "Own";
-  var BOX_WHITE = "#ffffff";
-  var DEFAULT_BOX_COLOR = "page";
-  var BOX_YELLOW = "#fff4b0";
-  var BOX_TINT_PERCENT = 15;
-  var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
   var boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM;
-  var boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => Object.hasOwn(BOXES, setting) ? BOXES[setting].fill(noteColor, backdrop) : setting;
-  var FRAME_COLOR = "#c4c4c4";
-  var readFrame = readFlag;
-  var frameShadow = (on) => on ? `0 0 0 var(${PIXEL_VAR}, 1px) ${FRAME_COLOR}` : "none";
-  var FONT_PROPORTIONAL = "proportional";
-  var FONT_FIXED = "fixed";
-  var FONTS = { [FONT_PROPORTIONAL]: "Proportional", [FONT_FIXED]: "Fixed width" };
-  var DEFAULT_FONT = FONT_PROPORTIONAL;
-  var FIXED_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
-  var readFont = (saved) => Object.hasOwn(FONTS, saved) ? saved : DEFAULT_FONT;
-  var noteFontFamily = (font, boardFont) => font === FONT_FIXED ? FIXED_FONT_STACK : boardFont;
   var renderFontChoice = (font) => `<select data-role="font-choice" aria-label="Font">${Object.entries(FONTS).map(([value, label]) => `<option value="${value}"${value === font ? " selected" : ""}>${label}</option>`).join("")}</select>`;
   var HALO_CELL_COLOR = "#8fb8e8";
   var SAMPLE_BOX_STYLE = `display:inline-block;${BOX_SHAPE_CSS}`;
@@ -12598,39 +12771,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   var steppedNote = (note, direction, gridSize) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction, gridSize)) });
   var widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH;
-  var noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY;
-  var noteOpacity = (note) => noteOpacityPercent(note) / 100;
   var readOpacity = (saved) => savedSliderValue(OPACITY_RANGE, saved) ?? DEFAULT_OPACITY;
-  var noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`;
-  function noteStyle(note, [x, y], scale, backdrop, look, ink = noteColorCss(note.color)) {
-    const px = (units) => `${roundToTenth(units * scale)}px`;
-    const [width, height] = note.box ? note.box.map(px) : ["", ""];
-    const limit = note.box ? "none" : "";
-    const pad = notePadding(note, look.outline);
-    const [padX, padY] = pad.map(px);
-    const own = noteColorCss(note.color);
-    return {
-      left: `${rem(x - pad[0] * scale)}px`,
-      top: `${rem(y - pad[1] * scale)}px`,
-      caretColor: ink,
-      fontSize: px(note.size),
-      width,
-      height,
-      maxWidth: limit,
-      maxHeight: limit,
-      color: ink,
-      opacity: String(noteOpacity(note)),
-      [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
-      [NOTE_COLOR_VAR]: ink,
-      [NOTE_OWN_COLOR_VAR]: own,
-      backgroundColor: note.bg ? boxFill(look.boxColor, own, backdrop) : "transparent",
-      boxShadow: note.bg ? frameShadow(look.frame) : "none",
-      textShadow: note.bg ? "none" : haloShadow(look.outline, backdrop),
-      padding: `${padY} ${padX}`,
-      borderRadius: note.bg ? px(BACKGROUND_RADIUS * note.size) : "0"
-    };
-  }
-  var flagStyle = (run) => ({ ...run.bold && { fontWeight: "bold" }, ...run.italic && { fontStyle: "italic" }, ...run.underline && { textDecoration: "underline" } });
 
   // src/text-anywhere/saved-looks.js
   var PRESET_LABELS2 = {
@@ -12756,12 +12897,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const { left, top, right, bottom } = frame.getBoundingClientRect();
     return { left, top, right, bottom };
   }
-  function applyNoteStyle(element2, style) {
-    for (const [name, value] of Object.entries(style)) {
-      if (name.startsWith("--")) element2.style.setProperty(name, value);
-      else Object.assign(element2.style, { [name]: value });
-    }
-  }
   var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
   var SCROLL = /* @__PURE__ */ Symbol("scroll");
   var cornerPoint = (box, corner, opposite = false) => [0, 1].map((i) => corner[i] < 0 !== opposite ? [box.left, box.top][i] : [box.right, box.bottom][i]);
@@ -12831,9 +12966,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     // away, so they blur with it and take no pointer.
     `body.overlay-visible #${LAYER_ID2} { filter: blur(${DIALOG_BLUR_PX}px); }`,
     `body.overlay-visible #${LAYER_ID2} * { pointer-events: none !important; }`,
-    // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
-    // SudokuPad sizes every box border-box; a note's sizes are its text's, as its hit box is, with the padding around them.
-    `.${TEXT_CLASS2} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
+    ...NOTE_TEXT_CSS,
     // A thin bar whose room is kept whether it shows or not, so the text does not wrap again as it appears.
     // A closed note that scrolls always shows it, in the note's own color, so a solver sees there is more text; it fades with the note.
     // The open box's bar stays out of the way until the pointer is over it.
@@ -12854,14 +12987,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `  .${HANDLE_CLASS} { transition: opacity ${FADE_IN_MS}ms ${FADE_IN_EASE}; }`,
     "}",
     `.${HANDLE_CLASS}.${ENTERING_CLASS} { opacity: 0; }`,
-    `.${CHECK_CLASS} { display: inline-block; box-sizing: border-box; width: 0.8em; height: 0.8em; border: 2px solid currentColor; border-radius: 3px; vertical-align: -0.05em; position: relative; }`,
-    `.${CODE_CLASS} { font-family: ${FIXED_FONT_STACK}; font-size: 0.9em; background: color-mix(in srgb, currentColor 15%, transparent); border-radius: 0.25em; padding: 0.05em 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
-    // A struck run is a stacking context of its own, so its lines paint with it: a note drawn later still covers them.
-    `.${STRIKE_CLASS} { isolation: isolate; }`,
-    `.${STRIKE_PIECE_CLASS} { position: relative; }`,
-    `.${STRIKE_PIECE_CLASS}::after { content: ''; position: absolute; left: 0; right: 0; top: 52%; height: 0.07em; background: currentColor; }`,
-    `.${CODE_BLOCK_CLASS} { display: block; ${BOX_SHAPE_CSS} }`,
-    `.${CHECK_DONE_CLASS}::after { content: ''; position: absolute; left: 0.2em; top: -0.1em; width: 0.25em; height: 0.5em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }`,
     `.${ACTIVE_CLASS} .${TEXT_CLASS2}:not(.${TEXT_BOX_CLASS}) .${CHECK_CLASS} { cursor: pointer; }`,
     `:is(.${BOARD_NOTES_CLASS}, .${SCREEN_NOTES_CLASS}) { position: absolute; left: 0; top: 0; transform-origin: 0 0; }`,
     // The outline is a box of its own in the layer, since a note's opacity would fade an outline drawn on the note itself.
@@ -12908,67 +13033,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const backdrop = backdropOf(note, map);
       applyNoteStyle(element2, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, state.look, noteInk(note, backdrop)));
       element2.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
-    }
-    function struckPieces(text) {
-      return text.split(/(\s+)/).filter(Boolean).map((part) => {
-        const piece = document.createElement("span");
-        piece.className = STRIKE_PIECE_CLASS;
-        piece.textContent = part;
-        return piece;
-      });
-    }
-    function runElement(run) {
-      if (!FLAGS.some((flag2) => run[flag2])) return run.text;
-      const element2 = document.createElement("span");
-      if (run.strike) element2.append(...struckPieces(run.text));
-      else element2.textContent = run.text;
-      element2.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(" ");
-      Object.assign(element2.style, flagStyle(run));
-      return element2;
-    }
-    function checkBox(checked, lineIndex) {
-      const box = document.createElement("span");
-      box.className = checked ? `${CHECK_CLASS} ${CHECK_DONE_CLASS}` : CHECK_CLASS;
-      box.dataset.line = String(lineIndex);
-      return box;
-    }
-    function bulletElement([mark, ...runs], lineIndex) {
-      const line = document.createElement("div");
-      const indent = markerIndentEm(mark);
-      Object.assign(line.style, { marginLeft: `${levelIndentEm(mark)}em`, paddingLeft: `${indent}em`, textIndent: `-${indent}em` });
-      const bullet = document.createElement("span");
-      if (mark.checked === void 0) bullet.textContent = mark.text;
-      else {
-        bullet.append(checkBox(mark.checked, lineIndex));
-        if (mark.checked) line.style.opacity = String(DONE_OPACITY);
-      }
-      Object.assign(bullet.style, { display: "inline-block", width: `${indent}em`, textIndent: "0" });
-      line.append(bullet, ...runs.map((run) => runElement(mark.checked ? { ...run, strike: true } : run)));
-      return line;
-    }
-    function sizedLineElement([mark, ...runs]) {
-      const line = document.createElement("div");
-      Object.assign(line.style, { fontSize: `${lineScale([mark])}em`, ...mark.header ? { fontWeight: "bold" } : { opacity: String(SUBTEXT_OPACITY) } });
-      line.append(...runs.map(runElement));
-      return line;
-    }
-    function codeBlockElement(lines) {
-      const block = document.createElement("div");
-      block.className = `${CODE_CLASS} ${CODE_BLOCK_CLASS}`;
-      block.textContent = lines.join("\n") + (lines[lines.length - 1] === "" ? "\n" : "");
-      return block;
-    }
-    const PIECE_BUILDERS = {
-      code: (piece) => [codeBlockElement(piece.lines)],
-      bullet: (piece) => [bulletElement(piece.runs, piece.index)],
-      sized: (piece) => [sizedLineElement(piece.runs)],
-      plain: (piece) => piece.runs.map(runElement)
-    };
-    const notePieces = (lines) => pieceKinds(lines).map((piece) => ({ block: piece.block, empty: piece.empty, content: PIECE_BUILDERS[piece.kind](piece) }));
-    const breaksBefore = (piece, previous) => piece.block ? previous.empty : !previous.block;
-    function noteContent(text) {
-      const pieces = notePieces(parsedText(text));
-      return pieces.flatMap((piece, i) => [...i && breaksBefore(piece, pieces[i - 1]) ? ["\n"] : [], ...piece.content]);
     }
     function newTextBox(note, map) {
       const element2 = document.createElement("div");
@@ -13068,14 +13132,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, fromPanel: (value) => sizeStep(value, 0, boardSize()), next: (value) => readWidth(nextNoteWidth(value, boardSize())), panelRange: (hasTarget) => hasTarget ? widthRange(boardSize()) : nextWidthRange(boardSize()), change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
     [OPACITY_SLIDER2]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL2, range: OPACITY_RANGE, read: readOpacity, panelRange: () => OPACITY_RANGE, change: (value) => (note) => ({ ...note, opacity: value }) }
   };
-  function createLooks({ boardNotes, presets, savedData, state, parts }) {
+  function createLooks({ boardNotes, presets, savedData: savedData2, state, parts }) {
     function changeOpen(change) {
       parts.noteList.writeNote(state.textBox.index, change(state.textBox.note));
       parts.panel.showPanelValues();
     }
     function setColor(next) {
       state.color = next;
-      savedData.setData(COLOR_KEY, state.color);
+      savedData2.setData(COLOR_KEY, state.color);
     }
     function applyLook(change, setNext, continuing) {
       setNext();
@@ -13098,7 +13162,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       refreshPickers(CLASS_PREFIX7, (n) => state.colorSet.colors[n]);
     }
     function saveColors2(next, picked = PEN_COLOR_NUMBERS) {
-      savedData.setData(COLORS_KEY2, storedColorPicks(next, picked, readNoteColorSet(savedData.getData(COLORS_KEY2))));
+      savedData2.setData(COLORS_KEY2, storedColorPicks(next, picked, readNoteColorSet(savedData2.getData(COLORS_KEY2))));
       adoptColors2(next);
     }
     function showBoxes() {
@@ -13108,7 +13172,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     function writeLook(row, value) {
       Object.assign(state.look, { [row.name]: value });
-      saveLook(savedData, row, value);
+      saveLook(savedData2, row, value);
     }
     function showLooks(rows) {
       if (rows.some((row) => row.shows)) parts.panel.showSliderRows();
@@ -13123,7 +13187,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const firstColors = (pages) => state.freshInstall ? startingColors(pages) : penColorSet(readPenColor);
     function saveFirstColors() {
       if (state.colorSet) return;
-      const saved = readNoteColorSet(savedData.getData(COLORS_KEY2));
+      const saved = readNoteColorSet(savedData2.getData(COLORS_KEY2));
       if (saved) adoptColors2(saved);
       else saveColors2(firstColors());
     }
@@ -13147,7 +13211,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     function setBackground(on) {
       state.background = on;
-      savedData.setData(BACKGROUND_KEY, on);
+      savedData2.setData(BACKGROUND_KEY, on);
     }
     function pressBackground() {
       const on = backgroundShown() !== true;
@@ -13178,8 +13242,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/dialog.js
-  function createDialog4({ version, guard, storage, settingsUi, presets, savedData, dialogs, state, parts }) {
-    const snapshotSave3 = () => snapshotStore(savedData, [COLORS_KEY2, ...tableKeys(LOOKS)], () => {
+  function createDialog4({ version, guard, storage, settingsUi, presets, savedData: savedData2, dialogs, state, parts }) {
+    const snapshotSave3 = () => snapshotStore(savedData2, [COLORS_KEY2, ...tableKeys(LOOKS)], () => {
       const wasColorSet = state.colorSet;
       const wasLooks = { ...state.look };
       return () => {
@@ -13248,7 +13312,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         },
         copyPaste: {
           // A copy with the saved settings off says so, not the defaults as if saved.
-          copied: () => storage.runInDialog(() => copiedSettings7(savedData)),
+          copied: () => storage.runInDialog(() => copiedSettings7(savedData2)),
           readers: READERS7,
           upgrade: withNewKeys,
           apply: (values) => {
@@ -13484,7 +13548,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       textBox: null,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
-      /** @type {import('./types.js').TextNote[]} */
+      /** @type {TextNote[]} */
       puzzleNotes: [],
       /** @type {number[]} */
       selected: [],
@@ -13502,7 +13566,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       /** @type {{ rebuilt: boolean } | null} */
       markShow: null,
       // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
-      /** @type {{ saved: import('./types.js').TextNote[], record: import('./types.js').MarkRecord } | null} */
+      /** @type {{ saved: TextNote[], record: import('./types.js').MarkRecord } | null} */
       loadedMarks: null,
       // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
       /** @type {string | null} */
@@ -14122,19 +14186,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/text-anywhere/notes-store.js
   var textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...background ? { bg: true } : {}, text, at: [roundToTenth(x), roundToTenth(y)] });
-  var isStoredOpacity = (value) => value === void 0 || isNumber(value) && value > 0 && value <= 100;
-  var isStoredSize = (value) => Number.isInteger(value) && value > 0;
-  var isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber);
-  var isBox = (box) => isPoint(box) && box.every((side) => side > 0);
-  var isText2 = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== void 0 && isStoredOpacity(note.opacity) && (note.bg === void 0 || note.bg === true) && (note.box === void 0 || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === "string" && note.text.length > 0 && (isPoint(note.at) ? note.fixed === void 0 : note.at === void 0 && isPoint(note.fixed));
   var isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind);
-  function readNotes(saved) {
-    if (saved === null || saved === void 0) return { notes: [], kept: [] };
-    if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`);
-    const read = { notes: [], kept: [] };
-    for (const entry of saved) (isText2(entry) ? read.notes : read.kept).push(entry);
-    return read;
-  }
   function loadNotes(store2, key) {
     const { value, unreadable } = loadEnveloped(store2, { key: notesKey(key), read: readNotes });
     return { ...value ?? { notes: [], kept: [] }, unreadable };
@@ -14247,7 +14299,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/text-anywhere/saving.js
-  function createSaving({ textTool, undoMarks, savedData, state, parts }) {
+  function createSaving({ textTool, undoMarks, savedData: savedData2, state, parts }) {
     const reported = /* @__PURE__ */ new Set();
     function report(message, id = message) {
       console.warn(`text-anywhere: ${message}`);
@@ -14262,7 +14314,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const texts = new Set(state.puzzleNotes.map((note) => note.text));
       for (const text of parsedTexts.keys()) if (!texts.has(text)) parsedTexts.delete(text);
     }
-    const savedNotes = noteSession({ store: savedData, report });
+    const savedNotes = noteSession({ store: savedData2, report });
     function writeNotes(notes = state.puzzleNotes) {
       forgetParsedTexts();
       savedNotes.save(notes);
@@ -15259,14 +15311,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
   // src/text-anywhere/runtime.js
   function runPage6(guard, { version }) {
     const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
-    const savedData = guard.storeFor(storage);
+    const savedData2 = guard.storeFor(storage);
     const dialogs = guard.dialogsFor(settingsUi);
     const state = createState();
     const parts = (
       /** @type {import('./types.js').Parts} */
       {}
     );
-    const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData, dialogs, state, parts };
+    const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData: savedData2, dialogs, state, parts };
     parts.noteView = createNoteView(deps);
     parts.toolButton = createToolButton(deps);
     parts.looks = createLooks(deps);
@@ -15304,12 +15356,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
     const tool = Object.fromEntries(Object.entries(parts.tool).map(([name, handler]) => [name, typeof handler === "function" ? (...args) => textTool.run(() => handler(...args), () => false) : handler]));
     const startOnApp2 = (app) => {
-      if (!storage.off) copyOldKeys(savedData);
-      state.freshInstall = !hasSavedData(savedData);
-      state.color = readColor(savedData.getData(COLOR_KEY));
-      Object.assign(state.look, readLooks(savedData));
-      state.background = readBackground(savedData.getData(BACKGROUND_KEY));
-      state.colorSet = readNoteColorSet(savedData.getData(COLORS_KEY2));
+      if (!storage.off) copyOldKeys(savedData2);
+      state.freshInstall = !hasSavedData(savedData2);
+      state.color = readColor(savedData2.getData(COLOR_KEY));
+      Object.assign(state.look, readLooks(savedData2));
+      state.background = readBackground(savedData2.getData(BACKGROUND_KEY));
+      state.colorSet = readNoteColorSet(savedData2.getData(COLORS_KEY2));
       parts.looks.showColors();
       textTool.run(() => {
         writeStyle(PANEL_STYLE_ID, PANEL_CSS2);
@@ -15416,7 +15468,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SCRIPT_ID9 = "ui-tweaks";
   var SCRIPT_NAME9 = "UI Tweaks";
   var CLASS_PREFIX8 = "ui-tweaks-";
-  var SVG_NS3 = "http://www.w3.org/2000/svg";
+  var SVG_NS4 = "http://www.w3.org/2000/svg";
 
   // src/ui-tweaks/color-pages.js
   var STOCK_COLOR_KEYS = new Set("0123456789abcdefghijklmnopqrst");
@@ -15485,10 +15537,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var readCopiedPages = (data) => Array.isArray(data) && data.every(isCopiedPage) ? data : void 0;
   var copiedPages = (palette) => palette.pages.filter(isAddedPage).map((page) => Object.fromEntries(page.map((key) => [key, palette.colors[key]])));
   function pagesNotIn(palette, pages) {
-    const colorsOf = (page) => Object.values(page).join("|");
-    const there = copiedPages(palette).map(colorsOf);
+    const colorsOf2 = (page) => Object.values(page).join("|");
+    const there = copiedPages(palette).map(colorsOf2);
     return pages.filter((page) => {
-      const at = there.indexOf(colorsOf(page));
+      const at = there.indexOf(colorsOf2(page));
       if (at >= 0) there.splice(at, 1);
       return at < 0;
     });
@@ -15877,7 +15929,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function childGroup(parent, cls) {
     const found = [...parent.children].find((child) => child.getAttribute("class") === cls);
     if (found) return found;
-    const made = parent.appendChild(document.createElementNS(SVG_NS3, "g"));
+    const made = parent.appendChild(document.createElementNS(SVG_NS4, "g"));
     made.setAttribute("class", cls);
     return made;
   }
@@ -15957,7 +16009,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     if (rebuilt) {
       layer2?.remove();
       haloCopies.clear();
-      layer2 = document.createElementNS(SVG_NS3, "g");
+      layer2 = document.createElementNS(SVG_NS4, "g");
       layer2.id = HALO_LAYER_ID;
       layer2.setAttribute("pointer-events", "none");
       marks.before(layer2);

@@ -42,47 +42,25 @@ var __exports = (() => {
   var text_anywhere_exports = {};
   __export(text_anywhere_exports, {
     BACKGROUND_KEY: () => BACKGROUND_KEY,
-    BOX_KEY: () => BOX_KEY,
-    BOX_LINES: () => BOX_LINES,
-    BOX_PRESETS: () => BOX_PRESETS,
-    BOX_WIDTH_EM: () => BOX_WIDTH_EM,
-    BOX_YELLOW: () => BOX_YELLOW,
     CLICK_SLOP: () => CLICK_SLOP,
-    COLORS_KEY: () => COLORS_KEY,
     COLOR_KEY: () => COLOR_KEY,
     CORNERS: () => CORNERS,
-    DEFAULT_BOX_COLOR: () => DEFAULT_BOX_COLOR,
     DEFAULT_COLOR: () => DEFAULT_COLOR,
-    DEFAULT_FONT: () => DEFAULT_FONT,
-    DEFAULT_OPACITY: () => DEFAULT_OPACITY,
-    DEFAULT_OUTLINE: () => DEFAULT_OUTLINE,
     DEFAULT_WIDTH: () => DEFAULT_WIDTH,
-    DRAWN_SIZE: () => DRAWN_SIZE,
     FEATURES: () => FEATURES,
-    FIXED_FONT_STACK: () => FIXED_FONT_STACK,
-    FONTS: () => FONTS,
-    FONT_KEY: () => FONT_KEY,
-    FRAME_COLOR: () => FRAME_COLOR,
-    FRAME_KEY: () => FRAME_KEY,
     HIT_MARGIN_PX: () => HIT_MARGIN_PX,
-    LINE_HEIGHT: () => LINE_HEIGHT,
     LOOKS: () => LOOKS,
     MAX_OPACITY: () => MAX_OPACITY,
     MAX_WIDTH: () => MAX_WIDTH,
     MIN_BOX_EM: () => MIN_BOX_EM,
     MIN_OPACITY: () => MIN_OPACITY,
     MIN_WIDTH: () => MIN_WIDTH,
-    NOTE_OWN_COLOR_VAR: () => NOTE_OWN_COLOR_VAR,
     NUDGE_MAX_PX: () => NUDGE_MAX_PX,
     NUDGE_PX: () => NUDGE_PX,
     NUDGE_SHIFT_MAX_PX: () => NUDGE_SHIFT_MAX_PX,
     NUDGE_SHIFT_PX: () => NUDGE_SHIFT_PX,
     OPACITY_KEY: () => OPACITY_KEY,
     OPACITY_SHOWN_KEY: () => OPACITY_SHOWN_KEY,
-    OUTLINES: () => OUTLINES,
-    OUTLINE_EM: () => OUTLINE_EM,
-    OUTLINE_KEY: () => OUTLINE_KEY,
-    OUTLINE_LABELS: () => OUTLINE_LABELS,
     PRESET_LABELS: () => PRESET_LABELS,
     READERS: () => READERS,
     RECTANGLE_CLICK_PX: () => RECTANGLE_CLICK_PX,
@@ -102,22 +80,16 @@ var __exports = (() => {
     axisLocked: () => axisLocked,
     boardView: () => boardView,
     boxChoice: () => boxChoice,
-    boxFill: () => boxFill,
     clearAsk: () => clearAsk,
-    closedSymbols: () => closedSymbols,
-    closedText: () => closedText,
     copiedPenColors: () => copiedPenColors,
     copiedSettings: () => copiedSettings,
     copyOldKeys: () => copyOldKeys,
     dialogDefaults: () => dialogDefaults,
     dialogPalette: () => dialogPalette,
     diffItems: () => diffItems,
-    flagStyle: () => flagStyle,
     followKept: () => followKept,
-    frameShadow: () => frameShadow,
     gridLines: () => gridLines,
     grownBox: () => grownBox,
-    haloShadow: () => haloShadow,
     hasSavedData: () => hasSavedData,
     indexAfterKeep: () => indexAfterKeep,
     isClick: () => isClick,
@@ -132,39 +104,27 @@ var __exports = (() => {
     nextWidthRange: () => nextWidthRange,
     noteAtPoint: () => noteAtPoint,
     noteBackdrop: () => noteBackdrop,
-    noteBox: () => noteBox,
     noteChanged: () => noteChanged,
     noteColorSet: () => noteColorSet,
-    noteFontFamily: () => noteFontFamily,
     noteHold: () => noteHold,
-    noteOpacityPercent: () => noteOpacityPercent,
     noteScreenBox: () => noteScreenBox,
     noteSession: () => noteSession,
-    noteStyle: () => noteStyle,
     notesAfterClose: () => notesAfterClose,
     notesTouched: () => notesTouched,
     nudgeStep: () => nudgeStep,
     offBoardInk: () => offBoardInk,
     panelLooks: () => panelLooks,
-    parseMarkdown: () => parseMarkdown,
     penColorSet: () => penColorSet,
-    pieceKinds: () => pieceKinds,
     placedNote: () => placedNote,
     pointerSpeed: () => pointerSpeed,
     presetOptions: () => presetOptions,
     pressCancelledByDelete: () => pressCancelledByDelete,
-    rawOffset: () => rawOffset,
     reachablePoint: () => reachablePoint,
     readBackground: () => readBackground,
-    readBoxColor: () => readBoxColor,
     readColor: () => readColor,
-    readFont: () => readFont,
-    readFrame: () => readFrame,
     readLooks: () => readLooks,
     readNoteColorSet: () => readNoteColorSet,
-    readNotes: () => readNotes,
     readOpacity: () => readOpacity,
-    readOutline: () => readOutline,
     readWidth: () => readWidth,
     readableShade: () => readableShade,
     renderFontChoice: () => renderFontChoice,
@@ -173,18 +133,14 @@ var __exports = (() => {
     saveChangesTo: () => saveChangesTo,
     saveLook: () => saveLook,
     saveNotesTo: () => saveNotesTo,
-    savedColorNumber: () => savedColorNumber,
     screenPoint: () => screenPoint,
     shadedAgainst: () => shadedAgainst,
     sizeStep: () => sizeStep,
     snapAxis: () => snapAxis,
     startColorSet: () => startColorSet,
     steppedNote: () => steppedNote,
-    symbolJustTyped: () => symbolJustTyped,
     textNote: () => textNote,
-    textRect: () => textRect,
     textSizeFor: () => textSizeFor,
-    toggledCheck: () => toggledCheck,
     toolNamesFor: () => toolNamesFor,
     touchesBox: () => touchesBox,
     unapplyChange: () => unapplyChange,
@@ -1301,20 +1257,6 @@ ${stack}`;
     return body;
   }
 
-  // lib/page-style-watch.js
-  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
-  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
-  function watchPageStyles(onChange, { attributes = false } = {}) {
-    const root = document.documentElement;
-    const mutations = new window.MutationObserver((records) => {
-      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
-      onChange();
-    });
-    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
-    mutations.observe(root, { childList: true, attributes });
-    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
-  }
-
   // lib/color-math.js
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var LIGHT_TEXT = "#dddddd";
@@ -1499,284 +1441,22 @@ ${stack}`;
   }
   var PRESETS_LEFT_OUT = "the Darker page presets are left out";
 
-  // src/text-anywhere/constants.js
-  var SCRIPT_ID = "text-anywhere";
-  var SCRIPT_NAME = "Text Anywhere";
-  var TOOL_NAME = "textanywhere";
-  var CLASS_PREFIX = "text-anywhere-";
-  var LAYER_ID = `${CLASS_PREFIX}layer`;
-  var DIALOG_BLUR_PX = 8;
-  var MIN_WIDTH = 1;
-  var MAX_WIDTH = 16;
-  var WIDTH_STEP = 0.5;
-  var DEFAULT_WIDTH = 6;
-  var MIN_OPACITY = 20;
-  var MAX_OPACITY = 100;
-  var OPACITY_STEP = 5;
-  var WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP };
-  var OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP, unit: "%" };
-  var DEFAULT_OPACITY = 100;
-  var NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length;
-  var DEFAULT_COLOR = 2;
-  var DEFAULT_INK = "#525252";
-  var colorVar = (n) => `--text-anywhere-color-${n}`;
-  var BODY_BG_VAR = "--body-bg";
-  var PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`;
-  var MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`;
-  var PEN_PRESET = "pen";
-  var START_PRESET = PAGE_PRESETS[0];
-  var CHAR_WIDTH = 0.6;
-  var LINE_HEIGHT = 1.15;
-  var SELECTION_TINT_PERCENT = 25;
-  var BOX_WIDTH_EM = 16;
-  var BOX_LINES = 8;
-  var MIN_BOX_EM = [3, LINE_HEIGHT];
-  var GRABBABLE_EM = 0.25;
-  var CLICK_SLOP = 4;
-  var RECTANGLE_CLICK_PX = 8;
-  var TEXT_BOX_CLASS = `${CLASS_PREFIX}textbox`;
-  var CLEAR_CLASS = `${CLASS_PREFIX}clear`;
-  var SETTINGS_CLASS = `${CLASS_PREFIX}settings`;
-  var BACKGROUND_CLASS = `${CLASS_PREFIX}background`;
-  var BACKGROUND_FILL_CLASS = `${CLASS_PREFIX}background-fill`;
-  var TEXT_CLASS = `${CLASS_PREFIX}text`;
-  var TEXT_BACKGROUND_CLASS = `${CLASS_PREFIX}text-bg`;
-  var SELECTED_CLASS = `${CLASS_PREFIX}selected`;
-  var CHECK_CLASS = `${CLASS_PREFIX}check`;
-  var CHECK_DONE_CLASS = `${CLASS_PREFIX}check-done`;
-  var CODE_CLASS = `${CLASS_PREFIX}code`;
-  var STRIKE_CLASS = `${CLASS_PREFIX}strike`;
-  var STRIKE_PIECE_CLASS = `${CLASS_PREFIX}strike-piece`;
-  var CODE_BLOCK_CLASS = `${CLASS_PREFIX}code-block`;
-  var DONE_OPACITY = 0.6;
-  var MOVING_OPACITY = 0.6;
-  var FADE_IN_MS = 80;
-  var FADE_IN_EASE = "cubic-bezier(0, 0, 0, 1)";
-  var MOTION_OK = "(prefers-reduced-motion: no-preference)";
-  var EMPTY_CLASS = `${CLASS_PREFIX}empty`;
-  var ENTERING_CLASS = `${CLASS_PREFIX}entering`;
-  var HELD_CURSOR_CLASS = `${CLASS_PREFIX}holding-cursor`;
-  var HELD_CURSOR_VAR = "--text-anywhere-held-cursor";
-  var BOARD_NOTES_CLASS = `${CLASS_PREFIX}board`;
-  var SCREEN_NOTES_CLASS = `${CLASS_PREFIX}screen`;
-  var PIXEL_VAR = "--text-anywhere-px";
-  var SCROLLS_CLASS = `${CLASS_PREFIX}scrolls`;
-  var ACTIVE_CLASS = `${CLASS_PREFIX}active`;
-  var HANDLE_CLASS = `${CLASS_PREFIX}resize`;
-  var SELECTION_CLASS = `${CLASS_PREFIX}selection`;
-  var NUDGING_CLASS = `${CLASS_PREFIX}nudging`;
-  var HOVERED_CLASS = `${CLASS_PREFIX}hovered`;
-  var GUIDE_CLASS = `${CLASS_PREFIX}snap-guide`;
-  var GUIDE_PX = 1;
-  var SELECTION_OUTLINE_PX = 2;
-  var SELECTION_OFFSET_PX = 2;
-  var OPEN_OUTLINE_CLASS = `${CLASS_PREFIX}open-outline`;
-  var HANDLE_PX = 11;
-  var NOTE_OPACITY_VAR = "--text-anywhere-note-opacity";
-  var NOTE_COLOR_VAR = "--text-anywhere-note-color";
-  var NOTE_OWN_COLOR_VAR = "--text-anywhere-own-color";
-  var RECTANGLE_CLASS = `${CLASS_PREFIX}selection-rectangle`;
-  var TRAY_CLASS = `${CLASS_PREFIX}tray`;
-  var SLIDERS_CLASS = `${CLASS_PREFIX}sliders`;
-  var SLIDER_ROW_CLASS = `${CLASS_PREFIX}slider`;
-  var SLIDER_ROWS_CLASS = `${CLASS_PREFIX}slider-rows`;
-  var HIDE_ALL_CLASS = `${CLASS_PREFIX}hide-all`;
-  var HIDDEN_CLASS = `${CLASS_PREFIX}hidden`;
-  var SIZE_SLIDER = `${CLASS_PREFIX}size`;
-  var OPACITY_SLIDER = `${CLASS_PREFIX}opacity`;
-  var SIZE_LABEL = "Size";
-  var OPACITY_LABEL = "Opacity";
-  var COLORS_STYLE_ID = `${CLASS_PREFIX}colors`;
-  var PANEL_STYLE_ID = `${CLASS_PREFIX}style`;
-  var TOOL_BUTTON_STYLE_ID = `${CLASS_PREFIX}button-style`;
-  var OK_LABEL = "OK";
-  var HIT_MARGIN_PX = 4;
-  var TEXT_KIND = "text";
-  var OLD_KINDS = ["stroke", "shape"];
-  var TEXT_GLYPH = '<path d="M8 16.5l4-8 4 8M9.5 14h5"/>';
-  var STICKY_NOTE = '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/>';
-  var BUTTON_ICON = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${STICKY_NOTE}</svg>`;
-  var BACKGROUND_PAD_X = 0.35;
-  var BACKGROUND_PAD_Y = 0.15;
-  var BACKGROUND_RADIUS = 0.3;
-  var BOX_SHAPE_CSS = `padding: ${BACKGROUND_PAD_Y}em ${BACKGROUND_PAD_X}em; border-radius: ${BACKGROUND_RADIUS}em;`;
-  var OUTLINE_EM = { none: 0, thin: 0.07, medium: 0.14 };
-  var OUTLINES = Object.keys(OUTLINE_EM);
-  var DEFAULT_OUTLINE = "medium";
-  var OUTLINE_LABELS = { none: "None", thin: "Thin", medium: "Thick" };
-  var readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE;
-
-  // lib/slider-row.js
-  var SLIDER_TRACK_REM = 0.8;
-  var SLIDER_THUMB_REM = 1.1;
-  var SLIDER_THUMB_RING_REM = 0.2;
-  var SLIDER_ROW_HEIGHT_REM = 1.4;
-  var WEDGE_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'><polygon points='0,4.5 100,1.5 100,8.5 0,5.5' fill='${SUDOKUPAD_PURPLE}'/></svg>`;
-  var WEDGE_PICTURE = `url("data:image/svg+xml,${encodeURIComponent(WEDGE_SVG)}") center / 100% 100% no-repeat`;
-  var FADE_PICTURE = `linear-gradient(to right, color-mix(in srgb, ${SUDOKUPAD_PURPLE} 8%, transparent), ${SUDOKUPAD_PURPLE})`;
-  var TRACK_SHAPE = `height: ${SLIDER_TRACK_REM}rem; border: none; border-radius: ${SLIDER_TRACK_REM / 2}rem;`;
-  var THUMB_SHAPE = `box-sizing: border-box; width: ${SLIDER_THUMB_REM}rem; height: ${SLIDER_THUMB_REM}rem; border-radius: 50%; background: #fff; border: ${SLIDER_THUMB_RING_REM}rem solid ${SUDOKUPAD_PURPLE};`;
-  function sliderRowMarkup(sliderRow, shown, { id, label, range, value }) {
-    return shown ? `<div class="${sliderRow}" title="${label}"><input type="range" id="${id}" aria-label="${label}" tabindex="-1" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}"></div>` : `<div class="${sliderRow}" data-empty></div>`;
-  }
-  function sliderCss({ sliderRow, wedgeSlider, fadeSlider }) {
-    return [
-      `.${sliderRow} { display: flex; align-items: center; gap: 0.4rem; height: ${SLIDER_ROW_HEIGHT_REM}rem; }`,
-      `.${sliderRow} input { flex: 1; min-width: 0; margin: 0; height: ${SLIDER_ROW_HEIGHT_REM}rem; background: transparent; outline: none; -webkit-appearance: none; appearance: none; }`,
-      `.${sliderRow} input::-webkit-slider-runnable-track { ${TRACK_SHAPE} }`,
-      `.${sliderRow} input::-moz-range-track { ${TRACK_SHAPE} }`,
-      `#${wedgeSlider}::-webkit-slider-runnable-track { background: ${WEDGE_PICTURE}; }`,
-      `#${wedgeSlider}::-moz-range-track { background: ${WEDGE_PICTURE}; }`,
-      ...fadeSlider ? [`#${fadeSlider}::-webkit-slider-runnable-track { background: ${FADE_PICTURE}; }`, `#${fadeSlider}::-moz-range-track { background: ${FADE_PICTURE}; }`] : [],
-      `.${sliderRow} input::-webkit-slider-thumb { -webkit-appearance: none; margin-top: ${rem((SLIDER_TRACK_REM - SLIDER_THUMB_REM) / 2)}rem; ${THUMB_SHAPE} }`,
-      `.${sliderRow} input::-moz-range-thumb { ${THUMB_SHAPE} }`
-    ];
-  }
-  function installSliderGuards(sliders, doc = document, win = window) {
-    doc.addEventListener("mousemove", (event) => {
-      if (
-        /** @type {Element} */
-        event.target.closest(sliders)
-      ) event.stopPropagation();
-    }, true);
-    doc.addEventListener("mousedown", (event) => {
-      if (
-        /** @type {Element} */
-        event.target.closest(sliders)
-      ) event.stopPropagation();
+  // lib/page-style-watch.js
+  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
+  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
+  function watchPageStyles(onChange, { attributes = false } = {}) {
+    const root = document.documentElement;
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      onChange();
     });
-    win.addEventListener("pointerup", () => {
-      const focused = (
-        /** @type {HTMLElement | null} */
-        doc.activeElement
-      );
-      if (focused && focused.matches(`${sliders} input`)) focused.blur();
-    }, true);
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mutations.observe(root, { childList: true, attributes });
+    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
   }
 
-  // src/text-anywhere/features.js
-  var toolNamesFor = (names, event) => event && event.type === "keydown" && event.eventPhase !== 0 ? names.filter((name) => name !== TOOL_NAME) : names;
-  var LETTER_MODE_CLASS = "input-letter";
-  var TEXT_KEY = "t";
-  var wantsTextTool = (event, { tool, letterMode, dialogOpen, inField }) => typeof event.key === "string" && event.key.toLowerCase() === TEXT_KEY && !hasChord(event) && !event.isComposing && tool !== TOOL_NAME && !letterMode && !dialogOpen && !inField;
-
-  // lib/note-keys.js
-  var KEY_PREFIX = "TextAnywhere_";
-  var NOTES_PREFIX = KEY_PREFIX + "notes_";
-  var INDEX_KEY = KEY_PREFIX + "index";
-  var CHANGES_PREFIX = KEY_PREFIX + "changes_";
-
-  // src/text-anywhere/keys.js
-  var OLD_KEY_PREFIX = "DrawTool_";
-  var COLOR_KEY = KEY_PREFIX + "color";
-  var COLORS_KEY = KEY_PREFIX + "colors";
-  var WIDTH_KEY = KEY_PREFIX + "width";
-  var OUTLINE_KEY = KEY_PREFIX + "outline";
-  var OPACITY_KEY = KEY_PREFIX + "opacity";
-  var SIZE_SHOWN_KEY = KEY_PREFIX + "sizeShown";
-  var OPACITY_SHOWN_KEY = KEY_PREFIX + "opacityShown";
-  var BACKGROUND_KEY = KEY_PREFIX + "background";
-  var BOX_KEY = KEY_PREFIX + "box";
-  var FRAME_KEY = KEY_PREFIX + "frame";
-  var FONT_KEY = KEY_PREFIX + "font";
-  var OLD_NOTES_PREFIX = OLD_KEY_PREFIX + "drawing_";
-  var RESTARTED_PREFIX = KEY_PREFIX + "restarted_";
-  var notesKey = (key) => NOTES_PREFIX + key;
-  var restartedKey = (key) => RESTARTED_PREFIX + key;
-  var changesKey = (key) => CHANGES_PREFIX + key;
-  var oldKey = (key) => {
-    if (key.startsWith(NOTES_PREFIX)) return OLD_NOTES_PREFIX + key.slice(NOTES_PREFIX.length);
-    return OLD_KEY_PREFIX + key.slice(KEY_PREFIX.length);
-  };
-  var newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX + key.slice(OLD_KEY_PREFIX.length) : key;
-  var withNewKeys = (data) => Object.fromEntries(Object.entries(data).filter(([key]) => newKey(key) === key || !Object.hasOwn(data, newKey(key))).map(([key, value]) => [newKey(key), value]));
-
-  // lib/panel.js
-  var TRAY_COLOR = "#efeaf4";
-  var PANEL_BUTTON_REM = 4;
-  var COLOR_BUTTON_REM = 2.5;
-  var PANEL_BUTTON_MARGIN_REM = 0.15;
-  var PANEL_CELL_REM = rem(PANEL_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
-  var COLOR_CELL_REM = rem(COLOR_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
-  var PANEL_HEIGHT_REM = 4 * PANEL_CELL_REM;
-  var PANEL_COLUMNS = 3;
-  var COLOR_ROWS = 3;
-  var CONTROLS_ROW = COLOR_ROWS + 1;
-  var SLIDERS_ROW = CONTROLS_ROW + 1;
-  var CONTROLS_GAP_REM = 0.75;
-  var TRAY_RADIUS_PX = 14;
-  var SELECTED_RING_PX = 3;
-  var PICKER_INSET_PX = 4;
-  var PRESS_SCALE = 0.97;
-  var PRESS_MS = 120;
-  var TRAY_REACH_REM = 0.25;
-  var TRAY_PADDING_REM = 0.4;
-  var TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM);
-  function panelCss({ panel, colorButton, controlButtons, pressButtons, tray, sliders, sliderRow, picker, wedgeSlider, fadeSlider }) {
-    const rows = [[1, 2, 3, COLOR_ROWS], [7, 8, 9, 1]];
-    const pressable = [`${panel} ${colorButton}`, controlButtons, ...pressButtons ? [pressButtons] : []].join(", ");
-    const pressed = `:is(${pressable}):active`;
-    return [
-      `${panel} { display: grid !important; grid-template-columns: repeat(${PANEL_COLUMNS}, ${PANEL_CELL_REM}rem); grid-template-rows: repeat(${COLOR_ROWS}, ${COLOR_CELL_REM}rem) ${rem(CONTROLS_GAP_REM + PANEL_CELL_REM)}rem 1fr; height: ${PANEL_HEIGHT_REM}rem !important; padding: 0 !important; box-sizing: border-box; justify-items: center; align-items: center; position: relative; }`,
-      `${panel} > .button-row { display: contents !important; }`,
-      `${panel} button[data-key="0"], ${panel} button[data-control="delete"] { display: none !important; }`,
-      // Each color button keeps `position: relative`, since its color line is its `::after`.
-      `${panel} ${colorButton} { position: relative; width: ${PANEL_BUTTON_REM}rem !important; height: ${COLOR_BUTTON_REM}rem !important; min-width: 0 !important; margin: ${PANEL_BUTTON_MARGIN_REM}rem !important; }`,
-      // The selected color keeps a white face and takes a ring, since a dark color vanishes on SudokuPad's purple fill. An inset shadow takes no room, so no button moves.
-      `${panel} ${colorButton}.current { background-color: #fff; box-shadow: inset 0 0 0 ${SELECTED_RING_PX}px ${SUDOKUPAD_PURPLE}; }`,
-      `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
-      `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
-      `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
-      // Firefox's hit test misses a pixel along the left and top edges the tray is drawn on, and one or two inside its corners, so a press there would land behind it. The tray's own area reaches a pixel further.
-      `.${tray}::before { content: ''; position: absolute; inset: -1px 0 0 -1px; border-radius: inherit; }`,
-      // With no sliders the tray ends under the controls, as far past their margin as the other sides: an absolutely placed box needs its end line, or it runs to the panel's edge.
-      `${panel}:not(:has(.${sliders})) .${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW}; margin-bottom: -${rem(TRAY_PADDING_REM - PANEL_BUTTON_MARGIN_REM)}rem; }`,
-      // SudokuPad's Keypad Flipped swaps the first and third rows of colors with a transform on each `.button-row`, which has no box here, so the rows are swapped by grid row.
-      ...rows.flatMap(([a, b, c, row]) => [a, b, c].map((key) => `.setting-flipkeypad ${panel} button[data-key="${key}"] { grid-row: ${row} / span 1; }`)),
-      `.${sliders} { grid-row: ${SLIDERS_ROW}; grid-column: 1 / ${PANEL_COLUMNS + 1}; justify-self: stretch; align-self: stretch; position: relative; z-index: 1; box-sizing: border-box; margin: ${PANEL_BUTTON_MARGIN_REM}rem ${PANEL_BUTTON_MARGIN_REM}rem ${TRAY_PADDING_REM}rem; }`,
-      `${pressable} { transition: transform ${PRESS_MS}ms ease-out; }`,
-      `${pressed} { transform: scale(${PRESS_SCALE}); }`,
-      `@media (prefers-reduced-motion: reduce) { ${pressable} { transition: none; } ${pressed} { transform: none; } }`,
-      `.${sliders} { padding: 0 0.8rem; display: flex; flex-direction: column; justify-content: space-evenly; color: ${SUDOKUPAD_PURPLE}; }`,
-      ...sliderCss({ sliderRow, wedgeSlider, fadeSlider })
-    ];
-  }
-  var SETTINGS_ICON_VIEWBOX = "-1.51 -2.63 27.882 27.882";
-  var SETTINGS_ICON = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
-  var SETTINGS_ICON_SVG = `<svg viewBox="${SETTINGS_ICON_VIEWBOX}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SETTINGS_ICON}</svg>`;
-  var SLIDER_STEP_KEYS = { "+": 1, "=": 1, "-": -1 };
-  var steppedSlider = ({ min, max, step }, value, direction) => Math.min(max, Math.max(min, value + direction * step));
-  var onSliderStep = ({ min, max, step }, value) => typeof value === "number" && value >= min && value <= max && Number.isInteger((value - min) / step);
-  var savedSliderValue = (range, data) => onSliderStep(range, data) ? data : void 0;
-  var sliderReadout = ({ unit = "" }, value) => `${value}${unit}`;
-  var HELD_REPEAT_MS = 300;
-  var HELD_RAMP_MS = 1500;
-  var HELD_TICK_MS = 50;
-  var HELD_SLIDER_MAX_STEPS = 4;
-  function heldRamp(heldMs, from, to) {
-    if (heldMs < HELD_REPEAT_MS) return 0;
-    return Math.round(from + (to - from) * Math.min(1, (heldMs - HELD_REPEAT_MS) / HELD_RAMP_MS));
-  }
-  var heldSliderSteps = (heldMs) => heldRamp(heldMs, 1, HELD_SLIDER_MAX_STEPS);
-  function sliderKeyHold(onTick) {
-    let hold = null;
-    const stop = () => {
-      clearInterval(hold?.timer);
-      hold = null;
-    };
-    return {
-      stop,
-      press(code, direction) {
-        stop();
-        hold = { code, direction, start: Date.now(), timer: setInterval(() => onTick(hold), HELD_TICK_MS) };
-      },
-      release(code) {
-        if (hold?.code === code) stop();
-      }
-    };
-  }
-
-  // src/text-anywhere/markdown.js
+  // lib/note-markdown.js
+  var CHAR_WIDTH = 0.6;
   var FLAGS = ["bold", "italic", "strike", "underline", "code"];
   var MARKERS = [["**", "bold"], ["__", "underline"], ["~~", "strike"], ["*", "italic"], ["_", "italic"]];
   var isWordChar = (char) => char !== void 0 && /[^\W_]/.test(char);
@@ -1947,10 +1627,60 @@ ${stack}`;
     return next === -1 ? cursor : next;
   }
 
-  // src/text-anywhere/geometry.js
+  // lib/note-render.js
+  var CLASS_PREFIX = "text-anywhere-";
+  var TEXT_CLASS = `${CLASS_PREFIX}text`;
+  var TEXT_BACKGROUND_CLASS = `${CLASS_PREFIX}text-bg`;
+  var CHECK_CLASS = `${CLASS_PREFIX}check`;
+  var CHECK_DONE_CLASS = `${CLASS_PREFIX}check-done`;
+  var CODE_CLASS = `${CLASS_PREFIX}code`;
+  var STRIKE_CLASS = `${CLASS_PREFIX}strike`;
+  var STRIKE_PIECE_CLASS = `${CLASS_PREFIX}strike-piece`;
+  var CODE_BLOCK_CLASS = `${CLASS_PREFIX}code-block`;
+  var SCROLLS_CLASS = `${CLASS_PREFIX}scrolls`;
+  var DONE_OPACITY = 0.6;
+  var LINE_HEIGHT = 1.15;
+  var BOX_WIDTH_EM = 16;
+  var BOX_LINES = 8;
+  var BACKGROUND_PAD_X = 0.35;
+  var BACKGROUND_PAD_Y = 0.15;
+  var BACKGROUND_RADIUS = 0.3;
+  var BOX_SHAPE_CSS = `padding: ${BACKGROUND_PAD_Y}em ${BACKGROUND_PAD_X}em; border-radius: ${BACKGROUND_RADIUS}em;`;
+  var OUTLINE_EM = { none: 0, thin: 0.07, medium: 0.14 };
+  var OUTLINES = Object.keys(OUTLINE_EM);
+  var DEFAULT_OUTLINE = "medium";
+  var OUTLINE_LABELS = { none: "None", thin: "Thin", medium: "Thick" };
+  var readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE;
+  var DEFAULT_OPACITY = 100;
+  var NOTE_COLOR_COUNT = PEN_COLOR_NUMBERS.length;
+  var colorVar = (n) => `--text-anywhere-color-${n}`;
+  var PIXEL_VAR = "--text-anywhere-px";
+  var NOTE_OPACITY_VAR = "--text-anywhere-note-opacity";
+  var NOTE_COLOR_VAR = "--text-anywhere-note-color";
+  var NOTE_OWN_COLOR_VAR = "--text-anywhere-own-color";
+  var BODY_BG_VAR = "--body-bg";
+  var PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`;
+  var MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`;
+  var TEXT_KIND = "text";
+  var OLD_KINDS = ["stroke", "shape"];
   var roundToTenth = (value) => Math.round(value * 10) / 10;
-  var cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  var segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
+  var isNumber = (value) => typeof value === "number" && Number.isFinite(value);
+  function savedColorNumber(value) {
+    const n = typeof value === "string" && /^[0-9]$/.test(value) ? Number(value) : value;
+    return Number.isInteger(n) && n >= 1 && n <= NOTE_COLOR_COUNT ? n : void 0;
+  }
+  var isStoredOpacity = (value) => value === void 0 || isNumber(value) && value > 0 && value <= 100;
+  var isStoredSize = (value) => Number.isInteger(value) && value > 0;
+  var isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber);
+  var isBox = (box) => isPoint(box) && box.every((side) => side > 0);
+  var isTextNote = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== void 0 && isStoredOpacity(note.opacity) && (note.bg === void 0 || note.bg === true) && (note.box === void 0 || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === "string" && note.text.length > 0 && (isPoint(note.at) ? note.fixed === void 0 : note.at === void 0 && isPoint(note.fixed));
+  function readNotes(saved) {
+    if (saved === null || saved === void 0) return { notes: [], kept: [] };
+    if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`);
+    const read = { notes: [], kept: [] };
+    for (const entry of saved) (isTextNote(entry) ? read.notes : read.kept).push(entry);
+    return read;
+  }
   var DRAWN_SIZE = /* @__PURE__ */ Symbol("drawn size");
   function noteSize(note) {
     if (note.box) return note.box;
@@ -1974,6 +1704,401 @@ ${stack}`;
     const [padX, padY] = notePadding(note, outline);
     return { left: box.left - padX, right: box.right + padX, top: box.top - padY, bottom: box.bottom + padY };
   }
+  var HALO_SHADOWS = 16;
+  function haloShadow(outline, color) {
+    const reach = OUTLINE_EM[outline];
+    if (reach === 0) return "none";
+    const em = (value) => Math.round(value * 1e3) / 1e3;
+    return Array.from({ length: HALO_SHADOWS }, (_, k) => {
+      const angle = 2 * Math.PI * k / HALO_SHADOWS;
+      return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
+    }).join(", ");
+  }
+  function tintGround({ ink, light }) {
+    const [own, ground] = [ink, light].map(parseColor);
+    if (!own || !ground) return null;
+    return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)));
+  }
+  var BOX_WHITE = "#ffffff";
+  var DEFAULT_BOX_COLOR = "page";
+  var BOX_YELLOW = "#fff4b0";
+  var BOX_TINT_PERCENT = 15;
+  var BOXES = {
+    page: { label: "Page", fill: (_noteColor, backdrop) => backdrop, ground: ({ page }) => page },
+    white: { label: "White", fill: () => BOX_WHITE, ground: () => null },
+    yellow: { label: "Yellow", fill: () => BOX_YELLOW, ground: () => null },
+    tint: { label: "Tint", fill: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`, ground: tintGround }
+  };
+  var BOX_PRESETS = Object.fromEntries(Object.entries(BOXES).map(([name, { label }]) => [name, label]));
+  var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
+  var boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => Object.hasOwn(BOXES, setting) ? BOXES[setting].fill(noteColor, backdrop) : setting;
+  var readFlag = (saved) => saved === true;
+  var readFrame = readFlag;
+  var FRAME_COLOR = "#c4c4c4";
+  var frameShadow = (on) => on ? `0 0 0 var(${PIXEL_VAR}, 1px) ${FRAME_COLOR}` : "none";
+  var FONT_PROPORTIONAL = "proportional";
+  var FONT_FIXED = "fixed";
+  var FONTS = { [FONT_PROPORTIONAL]: "Proportional", [FONT_FIXED]: "Fixed width" };
+  var DEFAULT_FONT = FONT_PROPORTIONAL;
+  var FIXED_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
+  var readFont = (saved) => Object.hasOwn(FONTS, saved) ? saved : DEFAULT_FONT;
+  var noteFontFamily = (font, boardFont) => font === FONT_FIXED ? FIXED_FONT_STACK : boardFont;
+  var noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY;
+  var noteOpacity = (note) => noteOpacityPercent(note) / 100;
+  var noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`;
+  function noteStyle(note, [x, y], scale, backdrop, look, ink = noteColorCss(note.color), own = noteColorCss(note.color)) {
+    const px = (units) => `${roundToTenth(units * scale)}px`;
+    const [width, height] = note.box ? note.box.map(px) : ["", ""];
+    const limit = note.box ? "none" : "";
+    const pad = notePadding(note, look.outline);
+    const [padX, padY] = pad.map(px);
+    return {
+      left: `${rem(x - pad[0] * scale)}px`,
+      top: `${rem(y - pad[1] * scale)}px`,
+      caretColor: ink,
+      fontSize: px(note.size),
+      width,
+      height,
+      maxWidth: limit,
+      maxHeight: limit,
+      color: ink,
+      opacity: String(noteOpacity(note)),
+      [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
+      [NOTE_COLOR_VAR]: ink,
+      [NOTE_OWN_COLOR_VAR]: own,
+      backgroundColor: note.bg ? boxFill(look.boxColor, own, backdrop) : "transparent",
+      boxShadow: note.bg ? frameShadow(look.frame) : "none",
+      textShadow: note.bg ? "none" : haloShadow(look.outline, backdrop),
+      padding: `${padY} ${padX}`,
+      borderRadius: note.bg ? px(BACKGROUND_RADIUS * note.size) : "0"
+    };
+  }
+  var flagStyle = (run) => ({ ...run.bold && { fontWeight: "bold" }, ...run.italic && { fontStyle: "italic" }, ...run.underline && { textDecoration: "underline" } });
+  function applyNoteStyle(target, style) {
+    for (const [name, value] of Object.entries(style)) {
+      if (name.startsWith("--")) target.style.setProperty(name, value);
+      else Object.assign(target.style, { [name]: value });
+    }
+  }
+  var NOTE_TEXT_CSS = [
+    // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
+    // SudokuPad sizes every box border-box; a note's sizes are its text's, as its hit box is, with the padding around them.
+    `.${TEXT_CLASS} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
+    `.${CHECK_CLASS} { display: inline-block; box-sizing: border-box; width: 0.8em; height: 0.8em; border: 2px solid currentColor; border-radius: 3px; vertical-align: -0.05em; position: relative; }`,
+    `.${CODE_CLASS} { font-family: ${FIXED_FONT_STACK}; font-size: 0.9em; background: color-mix(in srgb, currentColor 15%, transparent); border-radius: 0.25em; padding: 0.05em 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+    // A struck run is a stacking context of its own, so its lines paint with it: a note drawn later still covers them.
+    `.${STRIKE_CLASS} { isolation: isolate; }`,
+    `.${STRIKE_PIECE_CLASS} { position: relative; }`,
+    `.${STRIKE_PIECE_CLASS}::after { content: ''; position: absolute; left: 0; right: 0; top: 52%; height: 0.07em; background: currentColor; }`,
+    `.${CODE_BLOCK_CLASS} { display: block; ${BOX_SHAPE_CSS} }`,
+    `.${CHECK_DONE_CLASS}::after { content: ''; position: absolute; left: 0.2em; top: -0.1em; width: 0.25em; height: 0.5em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }`
+  ];
+  function struckPieces(text) {
+    return text.split(/(\s+)/).filter(Boolean).map((part) => {
+      const piece = document.createElement("span");
+      piece.className = STRIKE_PIECE_CLASS;
+      piece.textContent = part;
+      return piece;
+    });
+  }
+  function runElement(run) {
+    if (!FLAGS.some((flag) => run[flag])) return run.text;
+    const span = document.createElement("span");
+    if (run.strike) span.append(...struckPieces(run.text));
+    else span.textContent = run.text;
+    span.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(" ");
+    Object.assign(span.style, flagStyle(run));
+    return span;
+  }
+  function checkBox(checked, lineIndex) {
+    const box = document.createElement("span");
+    box.className = checked ? `${CHECK_CLASS} ${CHECK_DONE_CLASS}` : CHECK_CLASS;
+    box.dataset.line = String(lineIndex);
+    return box;
+  }
+  function bulletElement([mark, ...runs], lineIndex) {
+    const line = document.createElement("div");
+    const indent = markerIndentEm(mark);
+    Object.assign(line.style, { marginLeft: `${levelIndentEm(mark)}em`, paddingLeft: `${indent}em`, textIndent: `-${indent}em` });
+    const bullet = document.createElement("span");
+    if (mark.checked === void 0) bullet.textContent = mark.text;
+    else {
+      bullet.append(checkBox(mark.checked, lineIndex));
+      if (mark.checked) line.style.opacity = String(DONE_OPACITY);
+    }
+    Object.assign(bullet.style, { display: "inline-block", width: `${indent}em`, textIndent: "0" });
+    line.append(bullet, ...runs.map((run) => runElement(mark.checked ? { ...run, strike: true } : run)));
+    return line;
+  }
+  function sizedLineElement([mark, ...runs]) {
+    const line = document.createElement("div");
+    Object.assign(line.style, { fontSize: `${lineScale([mark])}em`, ...mark.header ? { fontWeight: "bold" } : { opacity: String(SUBTEXT_OPACITY) } });
+    line.append(...runs.map(runElement));
+    return line;
+  }
+  function codeBlockElement(lines) {
+    const block = document.createElement("div");
+    block.className = `${CODE_CLASS} ${CODE_BLOCK_CLASS}`;
+    block.textContent = lines.join("\n") + (lines[lines.length - 1] === "" ? "\n" : "");
+    return block;
+  }
+  var PIECE_BUILDERS = {
+    code: (piece) => [codeBlockElement(piece.lines)],
+    bullet: (piece) => [bulletElement(piece.runs, piece.index)],
+    sized: (piece) => [sizedLineElement(piece.runs)],
+    plain: (piece) => piece.runs.map(runElement)
+  };
+  var notePieces = (lines) => pieceKinds(lines).map((piece) => ({ block: piece.block, empty: piece.empty, content: PIECE_BUILDERS[piece.kind](piece) }));
+  var breaksBefore = (piece, previous) => piece.block ? previous.empty : !previous.block;
+  function noteContent(text) {
+    const pieces = notePieces(parsedText(text));
+    return pieces.flatMap((piece, i) => [...i && breaksBefore(piece, pieces[i - 1]) ? ["\n"] : [], ...piece.content]);
+  }
+
+  // src/text-anywhere/constants.js
+  var SCRIPT_ID = "text-anywhere";
+  var SCRIPT_NAME = "Text Anywhere";
+  var TOOL_NAME = "textanywhere";
+  var LAYER_ID = `${CLASS_PREFIX}layer`;
+  var DIALOG_BLUR_PX = 8;
+  var MIN_WIDTH = 1;
+  var MAX_WIDTH = 16;
+  var WIDTH_STEP = 0.5;
+  var DEFAULT_WIDTH = 6;
+  var MIN_OPACITY = 20;
+  var MAX_OPACITY = 100;
+  var OPACITY_STEP = 5;
+  var WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP };
+  var OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP, unit: "%" };
+  var DEFAULT_COLOR = 2;
+  var DEFAULT_INK = "#525252";
+  var PEN_PRESET = "pen";
+  var START_PRESET = PAGE_PRESETS[0];
+  var SELECTION_TINT_PERCENT = 25;
+  var MIN_BOX_EM = [3, LINE_HEIGHT];
+  var GRABBABLE_EM = 0.25;
+  var CLICK_SLOP = 4;
+  var RECTANGLE_CLICK_PX = 8;
+  var TEXT_BOX_CLASS = `${CLASS_PREFIX}textbox`;
+  var CLEAR_CLASS = `${CLASS_PREFIX}clear`;
+  var SETTINGS_CLASS = `${CLASS_PREFIX}settings`;
+  var BACKGROUND_CLASS = `${CLASS_PREFIX}background`;
+  var BACKGROUND_FILL_CLASS = `${CLASS_PREFIX}background-fill`;
+  var SELECTED_CLASS = `${CLASS_PREFIX}selected`;
+  var MOVING_OPACITY = 0.6;
+  var FADE_IN_MS = 80;
+  var FADE_IN_EASE = "cubic-bezier(0, 0, 0, 1)";
+  var MOTION_OK = "(prefers-reduced-motion: no-preference)";
+  var EMPTY_CLASS = `${CLASS_PREFIX}empty`;
+  var ENTERING_CLASS = `${CLASS_PREFIX}entering`;
+  var HELD_CURSOR_CLASS = `${CLASS_PREFIX}holding-cursor`;
+  var HELD_CURSOR_VAR = "--text-anywhere-held-cursor";
+  var BOARD_NOTES_CLASS = `${CLASS_PREFIX}board`;
+  var SCREEN_NOTES_CLASS = `${CLASS_PREFIX}screen`;
+  var ACTIVE_CLASS = `${CLASS_PREFIX}active`;
+  var HANDLE_CLASS = `${CLASS_PREFIX}resize`;
+  var SELECTION_CLASS = `${CLASS_PREFIX}selection`;
+  var NUDGING_CLASS = `${CLASS_PREFIX}nudging`;
+  var HOVERED_CLASS = `${CLASS_PREFIX}hovered`;
+  var GUIDE_CLASS = `${CLASS_PREFIX}snap-guide`;
+  var GUIDE_PX = 1;
+  var SELECTION_OUTLINE_PX = 2;
+  var SELECTION_OFFSET_PX = 2;
+  var OPEN_OUTLINE_CLASS = `${CLASS_PREFIX}open-outline`;
+  var HANDLE_PX = 11;
+  var RECTANGLE_CLASS = `${CLASS_PREFIX}selection-rectangle`;
+  var TRAY_CLASS = `${CLASS_PREFIX}tray`;
+  var SLIDERS_CLASS = `${CLASS_PREFIX}sliders`;
+  var SLIDER_ROW_CLASS = `${CLASS_PREFIX}slider`;
+  var SLIDER_ROWS_CLASS = `${CLASS_PREFIX}slider-rows`;
+  var HIDE_ALL_CLASS = `${CLASS_PREFIX}hide-all`;
+  var HIDDEN_CLASS = `${CLASS_PREFIX}hidden`;
+  var SIZE_SLIDER = `${CLASS_PREFIX}size`;
+  var OPACITY_SLIDER = `${CLASS_PREFIX}opacity`;
+  var SIZE_LABEL = "Size";
+  var OPACITY_LABEL = "Opacity";
+  var COLORS_STYLE_ID = `${CLASS_PREFIX}colors`;
+  var PANEL_STYLE_ID = `${CLASS_PREFIX}style`;
+  var TOOL_BUTTON_STYLE_ID = `${CLASS_PREFIX}button-style`;
+  var OK_LABEL = "OK";
+  var HIT_MARGIN_PX = 4;
+  var TEXT_GLYPH = '<path d="M8 16.5l4-8 4 8M9.5 14h5"/>';
+  var STICKY_NOTE = '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/>';
+  var BUTTON_ICON = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${STICKY_NOTE}</svg>`;
+
+  // lib/slider-row.js
+  var SLIDER_TRACK_REM = 0.8;
+  var SLIDER_THUMB_REM = 1.1;
+  var SLIDER_THUMB_RING_REM = 0.2;
+  var SLIDER_ROW_HEIGHT_REM = 1.4;
+  var WEDGE_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'><polygon points='0,4.5 100,1.5 100,8.5 0,5.5' fill='${SUDOKUPAD_PURPLE}'/></svg>`;
+  var WEDGE_PICTURE = `url("data:image/svg+xml,${encodeURIComponent(WEDGE_SVG)}") center / 100% 100% no-repeat`;
+  var FADE_PICTURE = `linear-gradient(to right, color-mix(in srgb, ${SUDOKUPAD_PURPLE} 8%, transparent), ${SUDOKUPAD_PURPLE})`;
+  var TRACK_SHAPE = `height: ${SLIDER_TRACK_REM}rem; border: none; border-radius: ${SLIDER_TRACK_REM / 2}rem;`;
+  var THUMB_SHAPE = `box-sizing: border-box; width: ${SLIDER_THUMB_REM}rem; height: ${SLIDER_THUMB_REM}rem; border-radius: 50%; background: #fff; border: ${SLIDER_THUMB_RING_REM}rem solid ${SUDOKUPAD_PURPLE};`;
+  function sliderRowMarkup(sliderRow, shown, { id, label, range, value }) {
+    return shown ? `<div class="${sliderRow}" title="${label}"><input type="range" id="${id}" aria-label="${label}" tabindex="-1" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}"></div>` : `<div class="${sliderRow}" data-empty></div>`;
+  }
+  function sliderCss({ sliderRow, wedgeSlider, fadeSlider }) {
+    return [
+      `.${sliderRow} { display: flex; align-items: center; gap: 0.4rem; height: ${SLIDER_ROW_HEIGHT_REM}rem; }`,
+      `.${sliderRow} input { flex: 1; min-width: 0; margin: 0; height: ${SLIDER_ROW_HEIGHT_REM}rem; background: transparent; outline: none; -webkit-appearance: none; appearance: none; }`,
+      `.${sliderRow} input::-webkit-slider-runnable-track { ${TRACK_SHAPE} }`,
+      `.${sliderRow} input::-moz-range-track { ${TRACK_SHAPE} }`,
+      `#${wedgeSlider}::-webkit-slider-runnable-track { background: ${WEDGE_PICTURE}; }`,
+      `#${wedgeSlider}::-moz-range-track { background: ${WEDGE_PICTURE}; }`,
+      ...fadeSlider ? [`#${fadeSlider}::-webkit-slider-runnable-track { background: ${FADE_PICTURE}; }`, `#${fadeSlider}::-moz-range-track { background: ${FADE_PICTURE}; }`] : [],
+      `.${sliderRow} input::-webkit-slider-thumb { -webkit-appearance: none; margin-top: ${rem((SLIDER_TRACK_REM - SLIDER_THUMB_REM) / 2)}rem; ${THUMB_SHAPE} }`,
+      `.${sliderRow} input::-moz-range-thumb { ${THUMB_SHAPE} }`
+    ];
+  }
+  function installSliderGuards(sliders, doc = document, win = window) {
+    doc.addEventListener("mousemove", (event) => {
+      if (
+        /** @type {Element} */
+        event.target.closest(sliders)
+      ) event.stopPropagation();
+    }, true);
+    doc.addEventListener("mousedown", (event) => {
+      if (
+        /** @type {Element} */
+        event.target.closest(sliders)
+      ) event.stopPropagation();
+    });
+    win.addEventListener("pointerup", () => {
+      const focused = (
+        /** @type {HTMLElement | null} */
+        doc.activeElement
+      );
+      if (focused && focused.matches(`${sliders} input`)) focused.blur();
+    }, true);
+  }
+
+  // src/text-anywhere/features.js
+  var toolNamesFor = (names, event) => event && event.type === "keydown" && event.eventPhase !== 0 ? names.filter((name) => name !== TOOL_NAME) : names;
+  var LETTER_MODE_CLASS = "input-letter";
+  var TEXT_KEY = "t";
+  var wantsTextTool = (event, { tool, letterMode, dialogOpen, inField }) => typeof event.key === "string" && event.key.toLowerCase() === TEXT_KEY && !hasChord(event) && !event.isComposing && tool !== TOOL_NAME && !letterMode && !dialogOpen && !inField;
+
+  // lib/note-keys.js
+  var KEY_PREFIX = "TextAnywhere_";
+  var NOTES_PREFIX = KEY_PREFIX + "notes_";
+  var INDEX_KEY = KEY_PREFIX + "index";
+  var CHANGES_PREFIX = KEY_PREFIX + "changes_";
+  var COLORS_KEY = KEY_PREFIX + "colors";
+  var OUTLINE_KEY = KEY_PREFIX + "outline";
+  var BOX_KEY = KEY_PREFIX + "box";
+  var FRAME_KEY = KEY_PREFIX + "frame";
+  var FONT_KEY = KEY_PREFIX + "font";
+
+  // src/text-anywhere/keys.js
+  var OLD_KEY_PREFIX = "DrawTool_";
+  var COLOR_KEY = KEY_PREFIX + "color";
+  var WIDTH_KEY = KEY_PREFIX + "width";
+  var OPACITY_KEY = KEY_PREFIX + "opacity";
+  var SIZE_SHOWN_KEY = KEY_PREFIX + "sizeShown";
+  var OPACITY_SHOWN_KEY = KEY_PREFIX + "opacityShown";
+  var BACKGROUND_KEY = KEY_PREFIX + "background";
+  var OLD_NOTES_PREFIX = OLD_KEY_PREFIX + "drawing_";
+  var RESTARTED_PREFIX = KEY_PREFIX + "restarted_";
+  var notesKey = (key) => NOTES_PREFIX + key;
+  var restartedKey = (key) => RESTARTED_PREFIX + key;
+  var changesKey = (key) => CHANGES_PREFIX + key;
+  var oldKey = (key) => {
+    if (key.startsWith(NOTES_PREFIX)) return OLD_NOTES_PREFIX + key.slice(NOTES_PREFIX.length);
+    return OLD_KEY_PREFIX + key.slice(KEY_PREFIX.length);
+  };
+  var newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX + key.slice(OLD_KEY_PREFIX.length) : key;
+  var withNewKeys = (data) => Object.fromEntries(Object.entries(data).filter(([key]) => newKey(key) === key || !Object.hasOwn(data, newKey(key))).map(([key, value]) => [newKey(key), value]));
+
+  // lib/panel.js
+  var TRAY_COLOR = "#efeaf4";
+  var PANEL_BUTTON_REM = 4;
+  var COLOR_BUTTON_REM = 2.5;
+  var PANEL_BUTTON_MARGIN_REM = 0.15;
+  var PANEL_CELL_REM = rem(PANEL_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
+  var COLOR_CELL_REM = rem(COLOR_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM);
+  var PANEL_HEIGHT_REM = 4 * PANEL_CELL_REM;
+  var PANEL_COLUMNS = 3;
+  var COLOR_ROWS = 3;
+  var CONTROLS_ROW = COLOR_ROWS + 1;
+  var SLIDERS_ROW = CONTROLS_ROW + 1;
+  var CONTROLS_GAP_REM = 0.75;
+  var TRAY_RADIUS_PX = 14;
+  var SELECTED_RING_PX = 3;
+  var PICKER_INSET_PX = 4;
+  var PRESS_SCALE = 0.97;
+  var PRESS_MS = 120;
+  var TRAY_REACH_REM = 0.25;
+  var TRAY_PADDING_REM = 0.4;
+  var TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM);
+  function panelCss({ panel, colorButton, controlButtons, pressButtons, tray, sliders, sliderRow, picker, wedgeSlider, fadeSlider }) {
+    const rows = [[1, 2, 3, COLOR_ROWS], [7, 8, 9, 1]];
+    const pressable = [`${panel} ${colorButton}`, controlButtons, ...pressButtons ? [pressButtons] : []].join(", ");
+    const pressed = `:is(${pressable}):active`;
+    return [
+      `${panel} { display: grid !important; grid-template-columns: repeat(${PANEL_COLUMNS}, ${PANEL_CELL_REM}rem); grid-template-rows: repeat(${COLOR_ROWS}, ${COLOR_CELL_REM}rem) ${rem(CONTROLS_GAP_REM + PANEL_CELL_REM)}rem 1fr; height: ${PANEL_HEIGHT_REM}rem !important; padding: 0 !important; box-sizing: border-box; justify-items: center; align-items: center; position: relative; }`,
+      `${panel} > .button-row { display: contents !important; }`,
+      `${panel} button[data-key="0"], ${panel} button[data-control="delete"] { display: none !important; }`,
+      // Each color button keeps `position: relative`, since its color line is its `::after`.
+      `${panel} ${colorButton} { position: relative; width: ${PANEL_BUTTON_REM}rem !important; height: ${COLOR_BUTTON_REM}rem !important; min-width: 0 !important; margin: ${PANEL_BUTTON_MARGIN_REM}rem !important; }`,
+      // The selected color keeps a white face and takes a ring, since a dark color vanishes on SudokuPad's purple fill. An inset shadow takes no room, so no button moves.
+      `${panel} ${colorButton}.current { background-color: #fff; box-shadow: inset 0 0 0 ${SELECTED_RING_PX}px ${SUDOKUPAD_PURPLE}; }`,
+      `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
+      `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
+      `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
+      // Firefox's hit test misses a pixel along the left and top edges the tray is drawn on, and one or two inside its corners, so a press there would land behind it. The tray's own area reaches a pixel further.
+      `.${tray}::before { content: ''; position: absolute; inset: -1px 0 0 -1px; border-radius: inherit; }`,
+      // With no sliders the tray ends under the controls, as far past their margin as the other sides: an absolutely placed box needs its end line, or it runs to the panel's edge.
+      `${panel}:not(:has(.${sliders})) .${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW}; margin-bottom: -${rem(TRAY_PADDING_REM - PANEL_BUTTON_MARGIN_REM)}rem; }`,
+      // SudokuPad's Keypad Flipped swaps the first and third rows of colors with a transform on each `.button-row`, which has no box here, so the rows are swapped by grid row.
+      ...rows.flatMap(([a, b, c, row]) => [a, b, c].map((key) => `.setting-flipkeypad ${panel} button[data-key="${key}"] { grid-row: ${row} / span 1; }`)),
+      `.${sliders} { grid-row: ${SLIDERS_ROW}; grid-column: 1 / ${PANEL_COLUMNS + 1}; justify-self: stretch; align-self: stretch; position: relative; z-index: 1; box-sizing: border-box; margin: ${PANEL_BUTTON_MARGIN_REM}rem ${PANEL_BUTTON_MARGIN_REM}rem ${TRAY_PADDING_REM}rem; }`,
+      `${pressable} { transition: transform ${PRESS_MS}ms ease-out; }`,
+      `${pressed} { transform: scale(${PRESS_SCALE}); }`,
+      `@media (prefers-reduced-motion: reduce) { ${pressable} { transition: none; } ${pressed} { transform: none; } }`,
+      `.${sliders} { padding: 0 0.8rem; display: flex; flex-direction: column; justify-content: space-evenly; color: ${SUDOKUPAD_PURPLE}; }`,
+      ...sliderCss({ sliderRow, wedgeSlider, fadeSlider })
+    ];
+  }
+  var SETTINGS_ICON_VIEWBOX = "-1.51 -2.63 27.882 27.882";
+  var SETTINGS_ICON = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
+  var SETTINGS_ICON_SVG = `<svg viewBox="${SETTINGS_ICON_VIEWBOX}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SETTINGS_ICON}</svg>`;
+  var SLIDER_STEP_KEYS = { "+": 1, "=": 1, "-": -1 };
+  var steppedSlider = ({ min, max, step }, value, direction) => Math.min(max, Math.max(min, value + direction * step));
+  var onSliderStep = ({ min, max, step }, value) => typeof value === "number" && value >= min && value <= max && Number.isInteger((value - min) / step);
+  var savedSliderValue = (range, data) => onSliderStep(range, data) ? data : void 0;
+  var sliderReadout = ({ unit = "" }, value) => `${value}${unit}`;
+  var HELD_REPEAT_MS = 300;
+  var HELD_RAMP_MS = 1500;
+  var HELD_TICK_MS = 50;
+  var HELD_SLIDER_MAX_STEPS = 4;
+  function heldRamp(heldMs, from, to) {
+    if (heldMs < HELD_REPEAT_MS) return 0;
+    return Math.round(from + (to - from) * Math.min(1, (heldMs - HELD_REPEAT_MS) / HELD_RAMP_MS));
+  }
+  var heldSliderSteps = (heldMs) => heldRamp(heldMs, 1, HELD_SLIDER_MAX_STEPS);
+  function sliderKeyHold(onTick) {
+    let hold = null;
+    const stop = () => {
+      clearInterval(hold?.timer);
+      hold = null;
+    };
+    return {
+      stop,
+      press(code, direction) {
+        stop();
+        hold = { code, direction, start: Date.now(), timer: setInterval(() => onTick(hold), HELD_TICK_MS) };
+      },
+      release(code) {
+        if (hold?.code === code) stop();
+      }
+    };
+  }
+
+  // src/text-anywhere/geometry.js
+  var cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  var segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
   var inBox = ([x, y], box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   var grownBox = (box, margin) => ({ left: box.left - margin, right: box.right + margin, top: box.top - margin, bottom: box.bottom + margin });
   var noteAtPoint = (boxes, point, margin) => boxes.findLastIndex((box) => inBox(point, grownBox(box, margin)));
@@ -2039,19 +2164,8 @@ ${stack}`;
     const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]];
     return Math.abs(bx - ax) < RECTANGLE_CLICK_PX && Math.abs(by - ay) < RECTANGLE_CLICK_PX;
   };
-  var isNumber = (value) => typeof value === "number" && Number.isFinite(value);
 
   // src/text-anywhere/note-look.js
-  var HALO_SHADOWS = 16;
-  function haloShadow(outline, color) {
-    const reach = OUTLINE_EM[outline];
-    if (reach === 0) return "none";
-    const em = (value) => Math.round(value * 1e3) / 1e3;
-    return Array.from({ length: HALO_SHADOWS }, (_, k) => {
-      const angle = 2 * Math.PI * k / HALO_SHADOWS;
-      return `${em(reach * Math.cos(angle))}em ${em(reach * Math.sin(angle))}em 0 ${color}`;
-    }).join(", ");
-  }
   var noteBackdrop = (middle, lit) => inBox(middle, lit) ? PAGE_BACKGROUND : MARGIN_COLOR;
   var MIN_CONTRAST = 4.5;
   function readableShade(own, behind) {
@@ -2070,45 +2184,12 @@ ${stack}`;
     if (!bg) return page;
     return Object.hasOwn(BOXES, boxColor) ? BOXES[boxColor].ground({ ink, page, light }) : boxColor;
   }
-  function tintGround({ ink, light }) {
-    const [own, ground] = [ink, light].map(parseColor);
-    if (!own || !ground) return null;
-    return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)));
-  }
-  function savedColorNumber(value) {
-    const n = typeof value === "string" && /^[0-9]$/.test(value) ? Number(value) : value;
-    return Number.isInteger(n) && n >= 1 && n <= NOTE_COLOR_COUNT ? n : void 0;
-  }
   var readColor = (saved) => savedColorNumber(saved) ?? DEFAULT_COLOR;
   var readWidth = (saved) => savedSliderValue(WIDTH_RANGE, saved) ?? DEFAULT_WIDTH;
-  var readFlag = (saved) => saved === true;
   var readBackground = readFlag;
-  var BOXES = {
-    page: { label: "Page", fill: (_noteColor, backdrop) => backdrop, ground: ({ page }) => page },
-    white: { label: "White", fill: () => BOX_WHITE, ground: () => null },
-    yellow: { label: "Yellow", fill: () => BOX_YELLOW, ground: () => null },
-    tint: { label: "Tint", fill: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`, ground: tintGround }
-  };
-  var BOX_PRESETS = Object.fromEntries(Object.entries(BOXES).map(([name, { label }]) => [name, label]));
   var BOX_CUSTOM = "custom";
   var BOX_CUSTOM_LABEL = "Own";
-  var BOX_WHITE = "#ffffff";
-  var DEFAULT_BOX_COLOR = "page";
-  var BOX_YELLOW = "#fff4b0";
-  var BOX_TINT_PERCENT = 15;
-  var readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR;
   var boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM;
-  var boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => Object.hasOwn(BOXES, setting) ? BOXES[setting].fill(noteColor, backdrop) : setting;
-  var FRAME_COLOR = "#c4c4c4";
-  var readFrame = readFlag;
-  var frameShadow = (on) => on ? `0 0 0 var(${PIXEL_VAR}, 1px) ${FRAME_COLOR}` : "none";
-  var FONT_PROPORTIONAL = "proportional";
-  var FONT_FIXED = "fixed";
-  var FONTS = { [FONT_PROPORTIONAL]: "Proportional", [FONT_FIXED]: "Fixed width" };
-  var DEFAULT_FONT = FONT_PROPORTIONAL;
-  var FIXED_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
-  var readFont = (saved) => Object.hasOwn(FONTS, saved) ? saved : DEFAULT_FONT;
-  var noteFontFamily = (font, boardFont) => font === FONT_FIXED ? FIXED_FONT_STACK : boardFont;
   var renderFontChoice = (font) => `<select data-role="font-choice" aria-label="Font">${Object.entries(FONTS).map(([value, label]) => `<option value="${value}"${value === font ? " selected" : ""}>${label}</option>`).join("")}</select>`;
   var HALO_CELL_COLOR = "#8fb8e8";
   var SAMPLE_BOX_STYLE = `display:inline-block;${BOX_SHAPE_CSS}`;
@@ -2165,39 +2246,7 @@ ${stack}`;
   }
   var steppedNote = (note, direction, gridSize) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction, gridSize)) });
   var widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH;
-  var noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY;
-  var noteOpacity = (note) => noteOpacityPercent(note) / 100;
   var readOpacity = (saved) => savedSliderValue(OPACITY_RANGE, saved) ?? DEFAULT_OPACITY;
-  var noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`;
-  function noteStyle(note, [x, y], scale, backdrop, look, ink = noteColorCss(note.color)) {
-    const px = (units) => `${roundToTenth(units * scale)}px`;
-    const [width, height] = note.box ? note.box.map(px) : ["", ""];
-    const limit = note.box ? "none" : "";
-    const pad = notePadding(note, look.outline);
-    const [padX, padY] = pad.map(px);
-    const own = noteColorCss(note.color);
-    return {
-      left: `${rem(x - pad[0] * scale)}px`,
-      top: `${rem(y - pad[1] * scale)}px`,
-      caretColor: ink,
-      fontSize: px(note.size),
-      width,
-      height,
-      maxWidth: limit,
-      maxHeight: limit,
-      color: ink,
-      opacity: String(noteOpacity(note)),
-      [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
-      [NOTE_COLOR_VAR]: ink,
-      [NOTE_OWN_COLOR_VAR]: own,
-      backgroundColor: note.bg ? boxFill(look.boxColor, own, backdrop) : "transparent",
-      boxShadow: note.bg ? frameShadow(look.frame) : "none",
-      textShadow: note.bg ? "none" : haloShadow(look.outline, backdrop),
-      padding: `${padY} ${padX}`,
-      borderRadius: note.bg ? px(BACKGROUND_RADIUS * note.size) : "0"
-    };
-  }
-  var flagStyle = (run) => ({ ...run.bold && { fontWeight: "bold" }, ...run.italic && { fontStyle: "italic" }, ...run.underline && { textDecoration: "underline" } });
 
   // lib/store.js
   var STORE_VERSION = 0;
@@ -2502,12 +2551,6 @@ ${stack}`;
     const { left, top, right, bottom } = frame.getBoundingClientRect();
     return { left, top, right, bottom };
   }
-  function applyNoteStyle(element, style) {
-    for (const [name, value] of Object.entries(style)) {
-      if (name.startsWith("--")) element.style.setProperty(name, value);
-      else Object.assign(element.style, { [name]: value });
-    }
-  }
   var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
   var SCROLL = /* @__PURE__ */ Symbol("scroll");
   var cornerPoint = (box, corner, opposite = false) => [0, 1].map((i) => corner[i] < 0 !== opposite ? [box.left, box.top][i] : [box.right, box.bottom][i]);
@@ -2744,9 +2787,7 @@ ${stack}`;
     // away, so they blur with it and take no pointer.
     `body.overlay-visible #${LAYER_ID} { filter: blur(${DIALOG_BLUR_PX}px); }`,
     `body.overlay-visible #${LAYER_ID} * { pointer-events: none !important; }`,
-    // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
-    // SudokuPad sizes every box border-box; a note's sizes are its text's, as its hit box is, with the padding around them.
-    `.${TEXT_CLASS} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
+    ...NOTE_TEXT_CSS,
     // A thin bar whose room is kept whether it shows or not, so the text does not wrap again as it appears.
     // A closed note that scrolls always shows it, in the note's own color, so a solver sees there is more text; it fades with the note.
     // The open box's bar stays out of the way until the pointer is over it.
@@ -2767,14 +2808,6 @@ ${stack}`;
     `  .${HANDLE_CLASS} { transition: opacity ${FADE_IN_MS}ms ${FADE_IN_EASE}; }`,
     "}",
     `.${HANDLE_CLASS}.${ENTERING_CLASS} { opacity: 0; }`,
-    `.${CHECK_CLASS} { display: inline-block; box-sizing: border-box; width: 0.8em; height: 0.8em; border: 2px solid currentColor; border-radius: 3px; vertical-align: -0.05em; position: relative; }`,
-    `.${CODE_CLASS} { font-family: ${FIXED_FONT_STACK}; font-size: 0.9em; background: color-mix(in srgb, currentColor 15%, transparent); border-radius: 0.25em; padding: 0.05em 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
-    // A struck run is a stacking context of its own, so its lines paint with it: a note drawn later still covers them.
-    `.${STRIKE_CLASS} { isolation: isolate; }`,
-    `.${STRIKE_PIECE_CLASS} { position: relative; }`,
-    `.${STRIKE_PIECE_CLASS}::after { content: ''; position: absolute; left: 0; right: 0; top: 52%; height: 0.07em; background: currentColor; }`,
-    `.${CODE_BLOCK_CLASS} { display: block; ${BOX_SHAPE_CSS} }`,
-    `.${CHECK_DONE_CLASS}::after { content: ''; position: absolute; left: 0.2em; top: -0.1em; width: 0.25em; height: 0.5em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }`,
     `.${ACTIVE_CLASS} .${TEXT_CLASS}:not(.${TEXT_BOX_CLASS}) .${CHECK_CLASS} { cursor: pointer; }`,
     `:is(.${BOARD_NOTES_CLASS}, .${SCREEN_NOTES_CLASS}) { position: absolute; left: 0; top: 0; transform-origin: 0 0; }`,
     // The outline is a box of its own in the layer, since a note's opacity would fade an outline drawn on the note itself.
@@ -2821,67 +2854,6 @@ ${stack}`;
       const backdrop = backdropOf(note, map);
       applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, state.look, noteInk(note, backdrop)));
       element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
-    }
-    function struckPieces(text) {
-      return text.split(/(\s+)/).filter(Boolean).map((part) => {
-        const piece = document.createElement("span");
-        piece.className = STRIKE_PIECE_CLASS;
-        piece.textContent = part;
-        return piece;
-      });
-    }
-    function runElement(run) {
-      if (!FLAGS.some((flag) => run[flag])) return run.text;
-      const element = document.createElement("span");
-      if (run.strike) element.append(...struckPieces(run.text));
-      else element.textContent = run.text;
-      element.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(" ");
-      Object.assign(element.style, flagStyle(run));
-      return element;
-    }
-    function checkBox(checked, lineIndex) {
-      const box = document.createElement("span");
-      box.className = checked ? `${CHECK_CLASS} ${CHECK_DONE_CLASS}` : CHECK_CLASS;
-      box.dataset.line = String(lineIndex);
-      return box;
-    }
-    function bulletElement([mark, ...runs], lineIndex) {
-      const line = document.createElement("div");
-      const indent = markerIndentEm(mark);
-      Object.assign(line.style, { marginLeft: `${levelIndentEm(mark)}em`, paddingLeft: `${indent}em`, textIndent: `-${indent}em` });
-      const bullet = document.createElement("span");
-      if (mark.checked === void 0) bullet.textContent = mark.text;
-      else {
-        bullet.append(checkBox(mark.checked, lineIndex));
-        if (mark.checked) line.style.opacity = String(DONE_OPACITY);
-      }
-      Object.assign(bullet.style, { display: "inline-block", width: `${indent}em`, textIndent: "0" });
-      line.append(bullet, ...runs.map((run) => runElement(mark.checked ? { ...run, strike: true } : run)));
-      return line;
-    }
-    function sizedLineElement([mark, ...runs]) {
-      const line = document.createElement("div");
-      Object.assign(line.style, { fontSize: `${lineScale([mark])}em`, ...mark.header ? { fontWeight: "bold" } : { opacity: String(SUBTEXT_OPACITY) } });
-      line.append(...runs.map(runElement));
-      return line;
-    }
-    function codeBlockElement(lines) {
-      const block = document.createElement("div");
-      block.className = `${CODE_CLASS} ${CODE_BLOCK_CLASS}`;
-      block.textContent = lines.join("\n") + (lines[lines.length - 1] === "" ? "\n" : "");
-      return block;
-    }
-    const PIECE_BUILDERS = {
-      code: (piece) => [codeBlockElement(piece.lines)],
-      bullet: (piece) => [bulletElement(piece.runs, piece.index)],
-      sized: (piece) => [sizedLineElement(piece.runs)],
-      plain: (piece) => piece.runs.map(runElement)
-    };
-    const notePieces = (lines) => pieceKinds(lines).map((piece) => ({ block: piece.block, empty: piece.empty, content: PIECE_BUILDERS[piece.kind](piece) }));
-    const breaksBefore = (piece, previous) => piece.block ? previous.empty : !previous.block;
-    function noteContent(text) {
-      const pieces = notePieces(parsedText(text));
-      return pieces.flatMap((piece, i) => [...i && breaksBefore(piece, pieces[i - 1]) ? ["\n"] : [], ...piece.content]);
     }
     function newTextBox(note, map) {
       const element = document.createElement("div");
@@ -3422,7 +3394,7 @@ ${stack}`;
       textBox: null,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
-      /** @type {import('./types.js').TextNote[]} */
+      /** @type {TextNote[]} */
       puzzleNotes: [],
       /** @type {number[]} */
       selected: [],
@@ -3440,7 +3412,7 @@ ${stack}`;
       /** @type {{ rebuilt: boolean } | null} */
       markShow: null,
       // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
-      /** @type {{ saved: import('./types.js').TextNote[], record: import('./types.js').MarkRecord } | null} */
+      /** @type {{ saved: TextNote[], record: import('./types.js').MarkRecord } | null} */
       loadedMarks: null,
       // The tool a double click on a note switched from, which the box's closing goes back to; null when the solver is in the tool on their own.
       /** @type {string | null} */
@@ -4077,19 +4049,7 @@ ${stack}`;
 
   // src/text-anywhere/notes-store.js
   var textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...background ? { bg: true } : {}, text, at: [roundToTenth(x), roundToTenth(y)] });
-  var isStoredOpacity = (value) => value === void 0 || isNumber(value) && value > 0 && value <= 100;
-  var isStoredSize = (value) => Number.isInteger(value) && value > 0;
-  var isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber);
-  var isBox = (box) => isPoint(box) && box.every((side) => side > 0);
-  var isText = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== void 0 && isStoredOpacity(note.opacity) && (note.bg === void 0 || note.bg === true) && (note.box === void 0 || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === "string" && note.text.length > 0 && (isPoint(note.at) ? note.fixed === void 0 : note.at === void 0 && isPoint(note.fixed));
   var isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind);
-  function readNotes(saved) {
-    if (saved === null || saved === void 0) return { notes: [], kept: [] };
-    if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`);
-    const read = { notes: [], kept: [] };
-    for (const entry of saved) (isText(entry) ? read.notes : read.kept).push(entry);
-    return read;
-  }
   function loadNotes(store, key) {
     const { value, unreadable } = loadEnveloped(store, { key: notesKey(key), read: readNotes });
     return { ...value ?? { notes: [], kept: [] }, unreadable };

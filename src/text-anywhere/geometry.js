@@ -1,10 +1,7 @@
 import { rem } from '../../lib/basics.js'
-import { BACKGROUND_PAD_X, BACKGROUND_PAD_Y, BOX_LINES, BOX_WIDTH_EM, CHAR_WIDTH, CLICK_SLOP, GRABBABLE_EM, LINE_HEIGHT, MIN_BOX_EM, OUTLINE_EM, RECTANGLE_CLICK_PX } from './constants.js'
-import { lineChars, lineScale, parsedText } from './markdown.js'
-/** @import { TextNote, Rect, PointMap } from './types.js' */
-
-/** @param {number} value */
-export const roundToTenth = (value) => Math.round(value * 10) / 10
+import { CLICK_SLOP, GRABBABLE_EM, MIN_BOX_EM, RECTANGLE_CLICK_PX } from './constants.js'
+import { noteBox, roundToTenth } from '../../lib/note-render.js'
+/** @import { Rect, PointMap } from './types.js' */
 
 /**
  * @param {number[]} a
@@ -19,47 +16,6 @@ const cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay
  * @param {number[]} d
  */
 const segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
-
-// The size a note was last drawn at, in board units, kept on the note under a symbol, which a spread copies and JSON leaves out, so no save stores it.
-export const DRAWN_SIZE = Symbol('drawn size')
-
-/** @param {TextNote} note */
-function noteSize (note) {
-  if (note.box) return note.box
-  if (note[DRAWN_SIZE]) return note[DRAWN_SIZE]
-  const lines = parsedText(note.text)
-  const widths = lines.map((runs) => Math.max(1, lineChars(runs)) * CHAR_WIDTH)
-  const rows = widths.reduce((sum, width, i) => sum + Math.ceil(width / BOX_WIDTH_EM) * lineScale(lines[i]), 0)
-  return [Math.min(BOX_WIDTH_EM, Math.max(...widths)) * note.size, Math.min(BOX_LINES, rows) * LINE_HEIGHT * note.size]
-}
-
-/** @param {TextNote} note */
-export function textRect (note) {
-  const [width, height] = noteSize(note)
-  const [x, y] = note.at
-  return { left: x, right: x + width, top: y, bottom: y + height }
-}
-
-/** @param {TextNote} note */
-const backgroundPadding = (note) => [BACKGROUND_PAD_X, BACKGROUND_PAD_Y].map((share) => share * note.size)
-
-/**
- * @param {TextNote} note
- * @param {string} outline
- */
-export function notePadding (note, outline) {
-  return note.bg ? backgroundPadding(note) : Array(2).fill(OUTLINE_EM[outline] * note.size)
-}
-
-/**
- * @param {TextNote} note
- * @param {string} outline
- */
-export function noteBox (note, outline) {
-  const box = textRect(note)
-  const [padX, padY] = notePadding(note, outline)
-  return { left: box.left - padX, right: box.right + padX, top: box.top - padY, bottom: box.bottom + padY }
-}
 
 /**
  * @param {number[]} point
@@ -232,6 +188,3 @@ export const isSmallRectangle = (points) => {
   const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]]
   return Math.abs(bx - ax) < RECTANGLE_CLICK_PX && Math.abs(by - ay) < RECTANGLE_CLICK_PX
 }
-
-/** @param {any} value */
-export const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)

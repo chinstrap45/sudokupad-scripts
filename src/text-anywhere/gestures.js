@@ -1,10 +1,10 @@
 import { darkPageColor } from '../../lib/page-style-watch.js'
 import { GUIDE_CLASS, GUIDE_PX, HIT_MARGIN_PX, MOVING_OPACITY, RECTANGLE_CLASS, SELECTION_OFFSET_PX, SELECTION_OUTLINE_PX } from './constants.js'
 import { CELL_UNITS, SETTLE_SLACK_MS, SPEED_WINDOW_MS, axisLocked, gridLines, isPlacing, lockedAxis, snapAxis } from './drag.js'
-import { boardView, drawnPoint, grownBox, isClick, isSmallRectangle, noteScreenBox, notesTouched, roundToTenth, screenPoint, touchesBox } from './geometry.js'
-import { noteOpacity } from './note-look.js'
+import { boardView, drawnPoint, grownBox, isClick, isSmallRectangle, noteScreenBox, notesTouched, screenPoint, touchesBox } from './geometry.js'
 import { NOTE_ELEMENT, boardMap, eventPoint, holdCursor, notesLayer, placeOver } from './page.js'
 import { dropGesture, gestureOf, startGesture } from './state.js'
+import { noteOpacity, roundToTenth } from '../../lib/note-render.js'
 /** @import { Drag, BoardMap, Rect } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */

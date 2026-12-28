@@ -6,10 +6,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
-const {
-  LOOKS, READERS, readLooks, copiedSettings, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BOX_KEY,
-  FRAME_KEY, FONT_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, FEATURES
-} = require('../src/text-anywhere/text-anywhere.js')
+const { LOOKS, READERS, readLooks, copiedSettings, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, FEATURES } = require('../src/text-anywhere/text-anywhere.js')
+const { COLORS_KEY, OUTLINE_KEY, BOX_KEY, FRAME_KEY, FONT_KEY } = require('../lib/note-keys.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { changedRows, pasteReaders, tableKeys } = require('../lib/settings-table.js')
 

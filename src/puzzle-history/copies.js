@@ -1,5 +1,6 @@
 /* global Replay */
 import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
+import { readNotes } from '../../lib/note-render.js'
 import { isNoMove, isSelectionEntry, isWaitEntry } from '../../lib/replay-entries.js'
 import { PROGRESS_PREFIX, readProgress, savedTime } from '../../lib/saved-progress.js'
 import { puzzleKey, isKeptSlot } from '../../lib/store.js'
@@ -57,17 +58,24 @@ export function savedMoves (text) {
 /** @param {string} text */
 export const hasNoMoves = (text) => replayActions(readProgress(text)?.replay)?.every(isNoMove) ?? false
 
-// How many notes a saved value of Text Anywhere's holds: a list in its versioned envelope. Null when it cannot be read.
-/** @param {string | null} text @returns {number | null} */
-export function noteCount (text) {
-  if (text === null) return 0
+// The list a saved value of Text Anywhere's holds in its versioned envelope: empty for none. Null when it cannot be read.
+/** @param {string | null} text @returns {unknown[] | null} */
+function savedList (text) {
+  if (text === null) return []
   try {
     const notes = JSON.parse(text)?.data
-    return Array.isArray(notes) ? notes.length : null
+    return Array.isArray(notes) ? notes : null
   } catch {
     return null
   }
 }
+
+/** @param {string | null} text @returns {number | null} */
+export const noteCount = (text) => savedList(text)?.length ?? null
+
+// A note an earlier version put at a point of the screen (`fixed`) has no place on a board.
+/** @param {string | null} text */
+export const drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at)
 
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */

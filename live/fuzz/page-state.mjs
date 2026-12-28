@@ -12,7 +12,8 @@ import { rulesPaneFits } from './rules.mjs'
 
 const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../src/auto-color-cells/auto-color-cells.js')
 const { PICK_PREFIX } = createRequire(import.meta.url)('../../src/adjustable-grid-labels/adjustable-grid-labels.js')
-const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
+const { noteBackdrop } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
+const { boxFill, readBoxColor, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../lib/note-render.js')
 // A note whose middle is this close to the board's edge may be read on either side of it: the page's box and the script's own differ by a fraction of a pixel.
 const EDGE_PX = 2
 
