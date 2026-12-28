@@ -12,7 +12,7 @@ const SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`
 const NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`
 export const NOTE_COLORS_KEY = `svencodes_${COLORS_KEY}`
 
-/** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes, when it was copied) */
+/** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes and note colors, when it was copied) */
 
 /** @param {string} key a localStorage key */
 export const isCopied = (key) => key === NOTES_INDEX_KEY || key === NOTE_COLORS_KEY ||

@@ -12025,8 +12025,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var BACKDROP = "#fff";
   var savedData = (key) => Framework.getData(key);
   var noteLooks = () => ({ outline: readOutline(savedData(OUTLINE_KEY)), boxColor: readBoxColor(savedData(BOX_KEY)), frame: readFrame(savedData(FRAME_KEY)), noteFont: readFont(savedData(FONT_KEY)) });
-  function colorsOf(notes, kept2) {
-    const saved = savedColorSet(savedData(COLORS_KEY2), []) ?? kept2;
+  function colorsOf(notes, keptColors) {
+    const saved = savedColorSet(savedData(COLORS_KEY2), []) ?? keptColors;
     return new Map([...new Set(notes.map(({ color }) => color))].map((n) => [n, saved?.colors[n] ?? hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
   }
   function noteLayer(notes, { rows, cols, cell, cellPx, hidden }, keptColors, svgDocument) {
@@ -12166,7 +12166,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     onBoard(own, () => fog.renderFog(true));
     played.replayPlaying = true;
   }
-  function pictureOfBoard({ app: own }, svgText, notes, noteColors) {
+  function pictureOfBoard({ app: own }, svgText, notes, keptColors) {
     if (!fogReady()) throw new Error("the board's fog is not whole");
     const svg = parse(svgText);
     CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren());
@@ -12199,7 +12199,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       const at = hasFog(own) ? cellUnder(note, cellSize, rows, cols) : null;
       return at !== null && own.grid.getCell(...at).hideclue === true;
     };
-    const layer2 = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, noteColors, svg.ownerDocument);
+    const layer2 = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, keptColors, svg.ownerDocument);
     if (layer2) svg.append(layer2);
     return scanBoard(serialize(svg), { rows, cols, cell: cellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
       const out = canvasOf(right - left, bottom - top);
@@ -12360,8 +12360,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     });
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
     const sides = [
-      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey2), noteColors: null },
-      { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey2)?.text ?? null, noteColors: noteColorsOf(latestCopyOf(NOTE_COLORS_KEY)?.text ?? null) }
+      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey2), keptColors: null },
+      { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey2)?.text ?? null, keptColors: noteColorsOf(latestCopyOf(NOTE_COLORS_KEY)?.text ?? null) }
     ];
     const show = feature.bind(() => {
       if (signal.aborted) return;
@@ -12384,15 +12384,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
         for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
       }, 50);
     });
-    const countBoard = ({ side, text, notesSaved: stored2, noteColors }) => {
+    const countBoard = ({ side, text, notesSaved: stored2, keptColors }) => {
       const board = playBoard(text);
       side.counts.textContent = countsText(board, noteCount(stored2));
-      return { side, board, notes: drawableNotes(stored2), noteColors };
+      return { side, board, notes: drawableNotes(stored2), keptColors };
     };
     const drawBoards = async (boards) => {
       const svg = await boardSvgText();
-      for (const { side: { picture, counts }, board, notes, noteColors } of boards) {
-        const canvas = await pictureOfBoard(board, svg, notes, noteColors);
+      for (const { side: { picture, counts }, board, notes, keptColors } of boards) {
+        const canvas = await pictureOfBoard(board, svg, notes, keptColors);
         canvas.setAttribute("role", "img");
         canvas.setAttribute("aria-label", `The board: ${counts.textContent}`);
         picture.replaceChildren(canvas);

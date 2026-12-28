@@ -1386,6 +1386,8 @@ const gmBytes = (p, include = '', exclude = '\0') => p.evaluate(([prefix, wanted
     .filter(([key]) => key.startsWith(prefix) && key.includes(wanted) && !key.slice(prefix.length).startsWith(left))
     .reduce((sum, [key, value]) => sum + size(key.slice(prefix.length)) + size(JSON.stringify(value)), 0)
 }, [GM_PREFIX, include, exclude])
+const COLORS = 'svencodes_TextAnywhere_colors'
+const savedColors = (p) => p.evaluate((key) => window.localStorage.getItem(key), COLORS)
 const setDifficulty = (p, name, difficulty) => p.evaluate(([prefix, id, saved]) => window.localStorage.setItem(`${prefix}difficulty_${id}`, JSON.stringify({ v: 0, data: saved })), [GM_PREFIX, `history-${name}`, difficulty])
 
 describe('Puzzle History: files', { concurrency: 3 }, () => {
@@ -1423,6 +1425,7 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     assert.equal(/data:image|picture/.test(text), false, 'no picture is in the file')
     const ann = JSON.parse(text).puzzles.find(({ id }) => id === 'history-ann')
     assert.deepEqual([ann.record.title, ann.record.setter, ann.difficulty, typeof ann.progress.text, typeof ann.notes.text], ['Ann\'s', 'Annika', { level: 4, estimated: true }, 'string', 'string'])
+    assert.deepEqual(JSON.parse(text).noteColors.text, await savedColors(p))
     assert.match(await said(p), /^Saved 2 puzzles/)
     assert.deepEqual(await gmEntries(p), before)
     await search(p).fill('')
@@ -1457,6 +1460,8 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
       assert.equal(await other.locator(`${ROWS} img`).count(), 0)
       assert.equal(await other.locator(`${ROWS} .puzzle-history-tick`).count(), 1)
       assert.deepEqual(await siteEntries(other), site)
+      const copied = Object.fromEntries(await gmEntries(other))[GM_PREFIX + COLORS]
+      assert.deepEqual(JSON.parse(copied).data, JSON.parse(text).noteColors, 'the file\'s note colors are the copy here')
       await other.reload({ waitUntil: 'load' })
       await startPuzzle(other)
       await openDialog(other)

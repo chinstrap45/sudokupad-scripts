@@ -401,8 +401,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     return window.getComputedStyle(note).color.match(/\d+/g).slice(0, 3).map(Number)
   }, text)
   // Two notes in two colors are lost with the board, and the pictures are taken before they are restored: the colors they show on the restored board are the ones the pictures must hold.
-  // `kept`: storage entries that outlast the loss, as a setting a player saved.
-  const lostNotes = async (p, url, notes, kept = {}) => {
+  // `savedSince`: settings another window saves once the offer is made, too late for this one's copier to have them.
+  const lostNotes = async (p, url, notes, savedSince = {}) => {
     await goto(p, url)
     await startPuzzle(p)
     await pickTool(p, 'textanywhere')
@@ -414,7 +414,13 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     const inksOf = () => Promise.all(notes.map(([, , text]) => noteInk(p, text)))
     const played = await inksOf()
     await loseSave(p)
-    await p.evaluate((entries) => Object.entries(entries).forEach(([key, value]) => window.localStorage.setItem(`svencodes_${key}`, JSON.stringify(value))), kept)
+    await p.addInitScript((entries) => {
+      const { showModal } = window.HTMLDialogElement.prototype
+      window.HTMLDialogElement.prototype.showModal = function () {
+        Object.entries(entries).forEach(([key, value]) => window.localStorage.setItem(`svencodes_${key}`, JSON.stringify(value)))
+        return showModal.call(this)
+      }
+    }, savedSince)
     await goto(p, url)
     await drawn(p)
     const pictures = [await pixelsOf(p, 0), await pixelsOf(p, 1)]

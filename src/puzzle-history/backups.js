@@ -136,7 +136,7 @@ export function entryOf (id) {
 }
 
 // Newest played first, each whole or not at all, stopping before the one that would pass the warning's size. A removed puzzle's marker goes, so it comes back. SudokuPad's own storage is not touched.
-// The file's note colors are taken only where there is no copy of this browser's own.
+// The file's note colors are taken only where there is no copy of this browser's own, and are left out, as a puzzle is, when they would pass that size.
 /** @param {PuzzleEntry[]} puzzles @param {Copy} [noteColors] @returns {{ loaded: number, total: number }} */
 export function loadPuzzles (puzzles, noteColors) {
   if (noteColors && !latestCopyOf(NOTE_COLORS_KEY)) gmStore.write(NOTE_COLORS_KEY, { v: STORE_VERSION, data: noteColors }, WARN_BYTES)

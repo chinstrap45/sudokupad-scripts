@@ -328,9 +328,9 @@ Behavior: `docs/puzzle-history.md`.
   fog hid then. A puzzle in **Older** keeps none.
 - **puzzle file** — the `puzzle-history-<date>.json` that **Save all** or the bar's **Save n to a file** writes from the **puzzle list**
   and **Load a file** reads back: each puzzle's **backup copy** with its notes, title, setter, link, solved mark and **difficulty**, and
-  no **picture**. A load stops before the puzzle that would take the script past 40 MB.
+  no **picture**, and one set of Text Anywhere's **note colors** for all of them. A load stops before the puzzle that would take the script past 40 MB.
 - **Puzzle History** — the script `puzzle-history.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
-  Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
+  Text Anywhere's notes, and one copy of its **note colors** for all puzzles together, outside the browser's site data, so clearing that data loses nothing it has copied.
   _Avoid_: Progress Backup.
 - **puzzle list** — Puzzle History's list of the puzzles that have a **backup copy** of their saved progress, each with what is
   known of it: its title and setter, whether it is solved, its **difficulty** and when it was last played.

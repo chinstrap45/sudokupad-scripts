@@ -14,11 +14,11 @@ const BACKDROP = '#fff'
 const savedData = (/** @type {string} */ key) => Framework.getData(key)
 const noteLooks = () => ({ outline: readOutline(savedData(OUTLINE_KEY)), boxColor: readBoxColor(savedData(BOX_KEY)), frame: readFrame(savedData(FRAME_KEY)), noteFont: readFont(savedData(FONT_KEY)) })
 
-// The color of each note color the notes use, as Text Anywhere has them: the set it saved, else `kept`, else the pen colors the page has.
+// The color of each note color the notes use, as Text Anywhere has them: the set it saved, else `keptColors`, else the pen colors the page has.
 // Not read from the variables Text Anywhere sets on the page, which are there only once it has started.
-/** @param {TextNote[]} notes @param {ColorSet | null} kept */
-function colorsOf (notes, kept) {
-  const saved = savedColorSet(savedData(COLORS_KEY), []) ?? kept
+/** @param {TextNote[]} notes @param {ColorSet | null} keptColors */
+function colorsOf (notes, keptColors) {
+  const saved = savedColorSet(savedData(COLORS_KEY), []) ?? keptColors
   return new Map([...new Set(notes.map(({ color }) => color))].map((n) => [n, saved?.colors[n] ?? hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
 }
 
