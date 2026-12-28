@@ -182,6 +182,45 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     assert.deepEqual(await counts(p), ['Empty board', '1 digit'])
   }))
 
+  it('an offer left unanswered in a second window does not stop the first from backing up its new play (#2266)', () => withPage(async ({ p, url, window: open }) => {
+    await goto(p, url)
+    await startPuzzle(p)
+    await typeRow(p, 0, COLS)
+    await save(p)
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    // The player restarts the puzzle here: its save is gone, and the backup of the play before stays.
+    await p.evaluate(() => window.localStorage.removeItem('progress_restore-one'))
+    const other = await open()
+    await goto(other, url)
+    await other.locator(DIALOG).waitFor()
+    await goto(other, EMPTY_PAGE)
+    await typeRow(p, 0, [3, 4, 5])
+    await placeNote(p, NOTE_AT, 'kept')
+    await p.click('#control-normal')
+    await loseSave(p)
+    await goto(p, url)
+    await drawn(p)
+    assert.deepEqual(await counts(p), ['Empty board', `6 digits · 1 note${NO_NOTE}`])
+  }))
+
+  it('after Keep on a copy dated ahead of the clock, new play is backed up and offered when it is lost (#2266)', () => withPage(async ({ p, url }) => {
+    await playAndLose(p, url)
+    await p.evaluate((prefix) => {
+      const key = `${prefix}progress_restore-one`
+      const held = JSON.parse(window.localStorage.getItem(key))
+      const time = Date.now() + 24 * 60 * 60 * 1000
+      held.data = { text: JSON.stringify({ ...JSON.parse(held.data.text), time }), time }
+      window.localStorage.setItem(key, JSON.stringify(held))
+    }, GM_PREFIX)
+    await goto(p, url)
+    await pressKeep(p)
+    await typeRow(p, 4, [0, 1])
+    await loseSave(p)
+    await goto(p, url)
+    await drawn(p)
+    assert.deepEqual(await counts(p), ['Empty board', '2 digits'])
+  }))
+
   // What an older version left where moves were made under its bar: a save, and the waiting copy.
   for (const [answer, press, digits, notes] of /** @type {[string, (p: Page) => Promise<void>, number, string[]][]} */ ([['Restore', pressRestore, 3, ['kept']], ['Keep', pressKeep, 1, ['mine']]])) {
     it(`over a save, both boards are shown, leaving changes neither, and ${answer} gives the one it names`, () => withPage(async ({ p, url }) => {

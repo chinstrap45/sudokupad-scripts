@@ -177,7 +177,12 @@ const savedTimeOf = (key) => { const text = savedText(key); return text === null
 /** @param {string} puzzleId */
 export function awaitsAnswer (puzzleId) {
   const waiting = pendingTime(puzzleId)
-  return waiting !== undefined && waiting === latestCopyOf(progressKey(puzzleId))?.time
+  const key = progressKey(puzzleId)
+  if (waiting === undefined || waiting !== latestCopyOf(key)?.time) return false
+  // A save that is newer and holds a move is play in a window with no offer (the player restarted there): the offer is stale and the play is copied (#2266).
+  const saved = savedText(key)
+  const savedAt = saved === null ? null : savedTime(saved)
+  return !(savedAt !== null && savedAt > waiting && !hasNoMoves(/** @type {string} */ (saved)))
 }
 
 // A function that copies every saved value that has changed since its last run.
@@ -201,8 +206,11 @@ export function copier () {
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
       if (!removal && seen.get(key) === text) continue
       if (isHeld(key)) continue
-      const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal)
+      const answered = isProgress(key) ? dismissedTime(key) : 0
+      const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, answered)
       if (next) gmStore.save(key, next)
+      // A copy that is no later than the one dismissed (that one was dated ahead of the clock) is offered when it is lost, as any new play is (#2266).
+      if (next && isProgress(key) && next.time <= answered) gmStore.remove(dismissedKey(key))
       if (removal && next && isProgress(key)) {
         gmStore.remove(removedKey(removal.id))
         dropped = true

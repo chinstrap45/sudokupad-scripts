@@ -1381,11 +1381,12 @@ ${stack}`;
     const last = keyList(newer);
     return last && JSON.stringify([...(keyList(older) ?? []).filter((key) => !last.includes(key)), ...last]);
   }
-  function nextCopy(key, text, held, now, removal) {
+  function nextCopy(key, text, held, now, removal, answered = 0) {
     if (isProgress(key)) {
       const time = savedTime(text);
       const removed = removal !== void 0 && (time === null || time <= removal.time || removal.moves != null && movesMark(text) === movesMark(removal.moves));
-      return time === null || held && time <= held.time || removed || hasNoMoves(text) ? null : { text, time };
+      const guarded = held !== void 0 && time !== null && time <= held.time && held.time > answered;
+      return time === null || guarded || held?.text === text || removed || hasNoMoves(text) ? null : { text, time };
     }
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
@@ -1779,7 +1780,14 @@ ${stack}`;
   };
   function awaitsAnswer(puzzleId) {
     const waiting = pendingTime(puzzleId);
-    return waiting !== void 0 && waiting === latestCopyOf(progressKey(puzzleId))?.time;
+    const key = progressKey(puzzleId);
+    if (waiting === void 0 || waiting !== latestCopyOf(key)?.time) return false;
+    const saved = savedText(key);
+    const savedAt = saved === null ? null : savedTime(saved);
+    return !(savedAt !== null && savedAt > waiting && !hasNoMoves(
+      /** @type {string} */
+      saved
+    ));
   }
   function copier() {
     const seen = /* @__PURE__ */ new Map();
@@ -1797,8 +1805,10 @@ ${stack}`;
         const removal = covered.get(key);
         if (!removal && seen.get(key) === text) continue;
         if (isHeld(key)) continue;
-        const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal);
+        const answered = isProgress(key) ? dismissedTime(key) : 0;
+        const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, answered);
         if (next) gmStore.save(key, next);
+        if (next && isProgress(key) && next.time <= answered) gmStore.remove(dismissedKey(key));
         if (removal && next && isProgress(key)) {
           gmStore.remove(removedKey(removal.id));
           dropped = true;
