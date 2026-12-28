@@ -170,6 +170,7 @@ for (const scripts of [[SCRIPT_FILE, UI_TWEAKS_FILE], [UI_TWEAKS_FILE, SCRIPT_FI
 
     it('a wheel moves the board by its deltas with UI Tweaks there', async () => {
       await zoomedIn(p)
+      await p.evaluate(() => { const f = Framework.features.largepuzzle; f.panPos = [0, 0]; f.rawUpdateTransform() })
       const before = await state(p)
       await overBoard(p)
       await p.mouse.wheel(0, 20)
