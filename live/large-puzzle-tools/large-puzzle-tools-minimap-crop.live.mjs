@@ -174,8 +174,9 @@ describe('a board with empty rows below and empty columns at the left', { concur
   })
 
   it('a map that opens with a digit in an empty row shows it, and shrinks when it is taken away', async () => {
-    await wheel(p, 100)
-    assert.equal(await p.locator(MAP).isVisible(), false)
+    // Over the board and clear of the map, wherever the presses before this left the view.
+    await p.mouse.move(150, 150)
+    assert.equal(await settle(async () => { await p.mouse.wheel(0, 100); return p.locator(MAP).isVisible() }, false), false)
     await act(p, [14, 5], { type: 'value', arg: '3' })
     await wheel(p, -100)
     await assertShows(p, GROWN)
