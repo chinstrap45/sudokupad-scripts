@@ -1,7 +1,7 @@
 import { trackRestartUndo } from './restart-undo.js'
 import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, planCellColors, planClear, planSwitch, profileOfBoard, replayFromOpening, toPlanCell } from './color-plan.js'
 import { isNoMove, isSelectionEntry } from '../../lib/replay-entries.js'
-import { groupKeys, sameGroups } from './groups.js'
+import { sameGroups } from './groups.js'
 import { activeGroups, cellProfile, withCellProfile } from './profiles.js'
 import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'
 
@@ -91,7 +91,7 @@ function recolor (session, app, makeOps) {
  */
 const colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)))
 
-// A puzzle opened or reloaded shows the current choice, whatever profile its saved board was colored with: that profile's colors come off every cell with a digit or center marks, and with coloring on the active profile's go on.
+// A puzzle opened or reloaded shows the current choice, whatever profile its saved board was colored with: that profile's colors come off its pure cells, and with coloring on the active profile's go on.
 // A color in no profile's group, and any color on a cell with no digit and no center marks, stays. A board no saved profile colored (or whose profile was deleted or edited since) has only the active profile's colors put on.
 /**
  * @param {Session} session
@@ -100,15 +100,15 @@ const colorEnteredCells = (session, app) => recolor(session, app, (plans) => pla
  */
 function colorOpenedBoard (session, app) {
   const { loadState, restoredAt, mode } = session
-  /** @type {string[] | undefined} */
-  let boardKeys
+  /** @type {Group[] | undefined} */
+  let boardGroups
   return recolor(session, app, (plans) => {
     const state = loadState()
     const found = profileOfBoard(state.profiles, state.active, plans)
     // The profile is read off the first board only: the second pass of `recolor` sees the first one's colors.
-    boardKeys ??= found < 0 ? [] : groupKeys(state.profiles[found].groups)
-    const groups = mode.on ? activeGroups(state) : []
-    return planCellColors(plans, groups, enteredIndices(plans), [...new Set([...groupKeys(groups), ...boardKeys])], restoredAt)
+    // One already in the active profile's colors has no old profile: it is colored as turning on does, which also takes off what an edit of the groups made elsewhere left.
+    boardGroups ??= found < 0 || (mode.on && found === state.active) ? [] : state.profiles[found].groups
+    return planSwitch(plans, boardGroups, mode.on ? activeGroups(state) : [], restoredAt)
   })
 }
 
@@ -176,7 +176,7 @@ export function setMode (session, app, next) {
   showMode(next)
   recordingModeStep(session, app, was, next, () => {
     if (next.on && !was.on) colorEnteredCells(session, app)
-    if (!next.on && was.on) recolor(session, app, (plans) => planClear(plans, groupKeys(loadGroups()), restoredAt))
+    if (!next.on && was.on) recolor(session, app, (plans) => planClear(plans, loadGroups(), restoredAt))
   })
 }
 

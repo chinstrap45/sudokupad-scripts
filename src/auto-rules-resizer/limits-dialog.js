@@ -6,14 +6,15 @@ import { LIMITS, limitFromBox, saveChangedLimits, READERS, copiedSettings } from
 /** @typedef {import('./limits.js').Limit} Limit */
 
 // A restore that throws turns the fit off, as does `fitPage` catching its own throw inside it, so the fit being off afterwards means the reset failed.
+// A saved size the browser would not remove turns the sizing store off instead (#2213), and the old size is back on the next load.
 /**
  * @param {Element} dialog
- * @param {{ rulesFit: Feature, guard: Guard, restoreSizing: () => void }} parts
+ * @param {{ rulesFit: Feature, savedSizing: Feature, guard: Guard, restoreSizing: () => void }} parts
  */
-function resetSizeIn (dialog, { rulesFit, guard, restoreSizing }) {
+function resetSizeIn (dialog, { rulesFit, savedSizing, guard, restoreSizing }) {
   const reset = rulesFit.run(() => {
     restoreSizing()
-    return !rulesFit.off
+    return !rulesFit.off && !savedSizing.off
   }, () => false)
   if (reset) setDialogStatus(dialog, 'This puzzle\'s size was reset.')
   else {
@@ -24,9 +25,9 @@ function resetSizeIn (dialog, { rulesFit, guard, restoreSizing }) {
 
 /**
  * `state.limits` is the limits in force; `restoreSizing` puts this puzzle's saved size back to the default.
- * @param {{ guard: Guard, state: { limits: Record<string, unknown> }, rulesFit: Feature, savedMaxSize: Feature, settingsEntry: Feature, name: string, version: string, fitPage: () => unknown, restoreSizing: () => void }} context
+ * @param {{ guard: Guard, state: { limits: Record<string, unknown> }, rulesFit: Feature, savedSizing: Feature, savedMaxSize: Feature, settingsEntry: Feature, name: string, version: string, fitPage: () => unknown, restoreSizing: () => void }} context
  */
-function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
+function createLimitsDialog ({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const dialogs = guard.dialogsFor(settingsEntry)
   // Through the store of the feature that reads the limits at startup; they are written only from the dialog, so a failed write reaches its status line with the feature still on.
@@ -111,7 +112,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
     })
     if (!body) return
     const dialog = body.closest('.dialog')
-    const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, guard, restoreSizing })
+    const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, savedSizing, guard, restoreSizing })
     body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto 1fr;gap:6px 8px;align-items:center">' +
       LIMITS.map(row).join('') +
       '</div><small>Empty means no limit. A corner drag can go past both.</small>'

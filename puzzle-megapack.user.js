@@ -3234,7 +3234,7 @@ ${stack}`;
     const standing = undoStack.map(String).filter((act) => !isPause(act)).map((act) => `${act}/0`);
     return [`${first.split("/")[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing];
   }
-  function planCellColors(cells, groups, indices, managedKeys = groupKeys(groups), alsoAt = () => []) {
+  function planCellColors(cells, groups, indices, managedAt = () => groupKeys(groups)) {
     const keyOfDigit = keyOfDigitMap(groups);
     const removals = /* @__PURE__ */ new Map();
     const additions = /* @__PURE__ */ new Map();
@@ -3243,7 +3243,7 @@ ${stack}`;
       const cell = cells[index];
       const want = pureKey(cell, keyOfDigit);
       const held = cell.colours;
-      new Set([...managedKeys, ...alsoAt(index)].filter((key) => key !== want && held.includes(key))).forEach((key) => push(removals, key, index));
+      new Set(managedAt(index).filter((key) => key !== want && held.includes(key))).forEach((key) => push(removals, key, index));
       if (want !== void 0 && !held.includes(want)) push(additions, want, index);
     });
     return [
@@ -3251,7 +3251,6 @@ ${stack}`;
       ...[...additions].map(([key, list]) => ({ action: "add", key, indices: list }))
     ];
   }
-  var planClear = (cells, keys, alsoAt) => planCellColors(cells, [], everyIndex(cells), keys, alsoAt);
   function colorSteps(cells, ops) {
     const removed = /* @__PURE__ */ new Map();
     ops.filter((op) => op.action === "remove").forEach(({ key, indices }) => indices.forEach((i) => removed.set(i, [...removed.get(i) || [], key])));
@@ -3272,9 +3271,17 @@ ${stack}`;
     const fogged = isFogged(cell);
     return { fogged, given: fogged ? "" : String(cell.given || ""), value: String(cell.value || ""), colours: cell.colours || [], centre: readCentreMarks(cell) };
   }
-  function planSwitch(cells, oldGroups, newGroups, alsoAt) {
-    return planCellColors(cells, newGroups, everyIndex(cells), [.../* @__PURE__ */ new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt);
+  function planSwitch(cells, oldGroups, newGroups, alsoAt = () => []) {
+    const oldKeyOfDigit = keyOfDigitMap(oldGroups);
+    const oldKeys = groupKeys(oldGroups);
+    const newKeys = groupKeys(newGroups).filter((key) => !oldKeys.includes(key));
+    const entered = new Set(enteredIndices(cells));
+    return planCellColors(cells, newGroups, everyIndex(cells), (index) => {
+      const oldKey2 = pureKey(cells[index], oldKeyOfDigit);
+      return [...entered.has(index) ? newKeys : [], ...oldKey2 === void 0 ? [] : [oldKey2], ...alsoAt(index)];
+    });
   }
+  var planClear = (cells, groups, alsoAt) => planSwitch(cells, groups, [], alsoAt);
   function profileOfBoard(profiles, active, cells) {
     const entered = enteredIndices(cells);
     const margin = (groups) => {
@@ -3586,13 +3593,12 @@ ${stack}`;
   var colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)));
   function colorOpenedBoard(session, app) {
     const { loadState, restoredAt, mode } = session;
-    let boardKeys;
+    let boardGroups;
     return recolor(session, app, (plans) => {
       const state = loadState();
       const found = profileOfBoard(state.profiles, state.active, plans);
-      boardKeys ??= found < 0 ? [] : groupKeys(state.profiles[found].groups);
-      const groups = mode.on ? activeGroups(state) : [];
-      return planCellColors(plans, groups, enteredIndices(plans), [.../* @__PURE__ */ new Set([...groupKeys(groups), ...boardKeys])], restoredAt);
+      boardGroups ??= found < 0 || mode.on && found === state.active ? [] : state.profiles[found].groups;
+      return planSwitch(plans, boardGroups, mode.on ? activeGroups(state) : [], restoredAt);
     });
   }
   function whenProgressLoaded(session, app, fn) {
@@ -3629,7 +3635,7 @@ ${stack}`;
     showMode(next);
     recordingModeStep(session, app, was, next, () => {
       if (next.on && !was.on) colorEnteredCells(session, app);
-      if (!next.on && was.on) recolor(session, app, (plans) => planClear(plans, groupKeys(loadGroups()), restoredAt));
+      if (!next.on && was.on) recolor(session, app, (plans) => planClear(plans, loadGroups(), restoredAt));
     });
   }
   function followUndo(session, app, type) {
@@ -5792,10 +5798,10 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/limits-dialog.js
-  function resetSizeIn(dialog, { rulesFit, guard, restoreSizing }) {
+  function resetSizeIn(dialog, { rulesFit, savedSizing, guard, restoreSizing }) {
     const reset = rulesFit.run(() => {
       restoreSizing();
-      return !rulesFit.off;
+      return !rulesFit.off && !savedSizing.off;
     }, () => false);
     if (reset) setDialogStatus(dialog, "This puzzle's size was reset.");
     else {
@@ -5803,7 +5809,7 @@ ${stack}`;
       setDialogStatus(dialog, "Could not reset this puzzle's size.", { error: true });
     }
   }
-  function createLimitsDialog({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
+  function createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
     const DIALOG_ID8 = `${CLASS_PREFIX3}dialog`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const limitStore = guard.storeFor(savedMaxSize);
@@ -5881,7 +5887,7 @@ ${stack}`;
       });
       if (!body) return;
       const dialog = body.closest(".dialog");
-      const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, guard, restoreSizing });
+      const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, savedSizing, guard, restoreSizing });
       body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto 1fr;gap:6px 8px;align-items:center">' + LIMITS.map(row).join("") + "</div><small>Empty means no limit. A corner drag can go past both.</small>";
     }
     return { dialogs, openDialog: openDialog3 };
@@ -5952,7 +5958,7 @@ ${stack}`;
     const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
     const state = { limits: noLimits() };
     const sizingStore = guard.storeFor(savedSizing);
-    const { dialogs, openDialog: openDialog3 } = createLimitsDialog({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
+    const { dialogs, openDialog: openDialog3 } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
     let watchedPane = null;
     let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() };

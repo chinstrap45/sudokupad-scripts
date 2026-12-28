@@ -19,7 +19,7 @@ function pureKey (cell, keyOfDigit) {
 /** @param {unknown[]} cells */
 const everyIndex = (cells) => cells.map((_, i) => i)
 
-// An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off.
+// An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off as coloring goes on.
 /** @param {PlanCell[]} cells */
 export const enteredIndices = (cells) => cells.flatMap((cell, index) => (!cell.fogged && placedDigit(cell) === '' && cell.centre.length === 0 ? [] : [index]))
 
@@ -63,15 +63,14 @@ export function replayFromOpening (coloring, replay, undoStack) {
   return [`${first.split('/')[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing]
 }
 
-// `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too, and `alsoAt` names more colors to manage on one cell.
+// `managedAt` names the colors that come off a cell unless its own group has them.
 /**
  * @param {PlanCell[]} cells
  * @param {Group[]} groups
  * @param {number[]} indices
- * @param {string[]} [managedKeys]
- * @param {(index: number) => string[]} [alsoAt]
+ * @param {(index: number) => string[]} [managedAt]
  */
-export function planCellColors (cells, groups, indices, managedKeys = groupKeys(groups), alsoAt = () => []) {
+export function planCellColors (cells, groups, indices, managedAt = () => groupKeys(groups)) {
   const keyOfDigit = keyOfDigitMap(groups)
   const removals = new Map()
   const additions = new Map()
@@ -85,7 +84,7 @@ export function planCellColors (cells, groups, indices, managedKeys = groupKeys(
     const cell = cells[index]
     const want = pureKey(cell, keyOfDigit)
     const held = cell.colours
-    new Set([...managedKeys, ...alsoAt(index)].filter((key) => key !== want && held.includes(key))).forEach((key) => push(removals, key, index))
+    new Set(managedAt(index).filter((key) => key !== want && held.includes(key))).forEach((key) => push(removals, key, index))
     if (want !== undefined && !held.includes(want)) push(additions, want, index)
   })
   return [
@@ -93,13 +92,6 @@ export function planCellColors (cells, groups, indices, managedKeys = groupKeys(
     ...[...additions].map(([key, list]) => ({ action: 'add', key, indices: list }))
   ]
 }
-
-/**
- * @param {PlanCell[]} cells
- * @param {string[]} keys
- * @param {(index: number) => string[]} [alsoAt]
- */
-export const planClear = (cells, keys, alsoAt) => planCellColors(cells, [], everyIndex(cells), keys, alsoAt)
 
 // With Multi-color off a color toggle first clears a cell that holds another color (SudokuPad's Cell.toggleColour), so a cell losing a color is cleared and has its kept colors put back: the same actions leave the same cell under either setting, so undo and redo do too. Removals come first, as planned.
 /**
@@ -136,15 +128,30 @@ export function toPlanCell (cell) {
   return { fogged, given: fogged ? '' : String(cell.given || ''), value: String(cell.value || ''), colours: cell.colours || [], centre: readCentreMarks(cell) }
 }
 
+// An old group's color comes off only that group's pure cells, one the new groups share too: the script puts it on no other cell, so there it is the player's. The colors of the new groups alone are managed as turning on manages them.
 /**
  * @param {PlanCell[]} cells
  * @param {Group[]} oldGroups
  * @param {Group[]} newGroups
  * @param {(index: number) => string[]} [alsoAt]
  */
-export function planSwitch (cells, oldGroups, newGroups, alsoAt) {
-  return planCellColors(cells, newGroups, everyIndex(cells), [...new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt)
+export function planSwitch (cells, oldGroups, newGroups, alsoAt = () => []) {
+  const oldKeyOfDigit = keyOfDigitMap(oldGroups)
+  const oldKeys = groupKeys(oldGroups)
+  const newKeys = groupKeys(newGroups).filter((key) => !oldKeys.includes(key))
+  const entered = new Set(enteredIndices(cells))
+  return planCellColors(cells, newGroups, everyIndex(cells), (index) => {
+    const oldKey = pureKey(cells[index], oldKeyOfDigit)
+    return [...(entered.has(index) ? newKeys : []), ...(oldKey === undefined ? [] : [oldKey]), ...alsoAt(index)]
+  })
 }
+
+/**
+ * @param {PlanCell[]} cells
+ * @param {Group[]} groups
+ * @param {(index: number) => string[]} [alsoAt]
+ */
+export const planClear = (cells, groups, alsoAt) => planSwitch(cells, groups, [], alsoAt)
 
 // The index of the profile whose colors the board's digits hold, or -1. A profile counts the cells it gives a color: it fits when most of them hold it, so one color taken off by hand
 // does not hide it, and one color put on by hand does not make it. Of profiles that fit equally (two that color a board alike), the active one wins, else the first listed.
