@@ -414,7 +414,7 @@ function factsOf (record, { wasThere, passingStyle }) {
   }
   // No style rule reads the press claim these scripts keep on <html>.
   if (!element || element.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) return { ...facts, ignored: true }
-  // Auto Rules Resizer's hover classes on <body> come and go with the pointer, and no rule of the halo reads them.
+  // Auto Rules Resizer's hover classes on <body> or <html> come and go with the pointer, and no rule of the halo reads them.
   if (attributeName === 'class' && (element === document.body || element === document.documentElement) && onlyPrefixedClasses(record.oldValue, element.getAttribute('class'), RULES_RESIZER_CLASS_PREFIX)) return { ...facts, ignored: true }
   // Not this script's own styles, nor a picture's: they change no text.
   const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))

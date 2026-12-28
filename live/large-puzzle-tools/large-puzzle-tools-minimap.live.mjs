@@ -303,11 +303,11 @@ describe('the picture follows the board', { concurrency: false }, () => {
     await pictureDrawn(p)
     await wheel(p, 100)
     assert.equal(await settle(() => mapShown(p), false), false)
-    await p.waitForTimeout(PAST_THE_WAIT_MS)
+    await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
     await countDraws(p)
     await zoomIn(p)
     assert.equal(await settle(() => mapShown(p), true), true)
-    await p.waitForTimeout(PAST_THE_WAIT_MS)
+    await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
     assert.equal((await draws(p)).calls, 0, 'the picture it had is shown again')
     assert.equal(await pictureDrawn(p), 255, 'and it is on the canvas')
     await wheel(p, 100)
@@ -315,8 +315,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
     const [row, col] = await lastEmptyCell(p)
     await enter(p, row, col, '8')
     await zoomIn(p)
-    await p.waitForTimeout(PAST_THE_WAIT_MS)
-    assert.equal((await draws(p)).calls, 1, 'a change made while it was hidden draws once on its return')
+    assert.equal(await settle(async () => (await draws(p)).calls, 1, SETTLE_MS, Infinity), 1, 'a change made while it was hidden draws once on its return')
   })
 })
 

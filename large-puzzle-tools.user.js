@@ -2127,6 +2127,7 @@ ${stack}`;
           warned = true;
         }
         looked = true;
+        if (!drawn) stale = true;
         canvas.style.display = drawn ? "block" : "none";
         if (drawn && shown) pictured = true;
         moveBox();
@@ -2159,19 +2160,18 @@ ${stack}`;
     const tilingOnly = (record) => record.type === "attributes" && record.attributeName === TILED_ATTR;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
+    const markStale = () => {
+      stale = true;
+      if (shown) schedule();
+    };
     const watcher = new window.MutationObserver(feature.bind((records) => {
+      if (!shown && stale) return;
       const changes = records.filter(matters);
       mapFrame.drawingsChanged(changes);
-      if (changes.length || styleChanged()) {
-        stale = true;
-        if (shown) schedule();
-      }
+      if (changes.length || styleChanged()) markStale();
     }));
     const headWatcher = new window.MutationObserver(feature.bind(() => {
-      if (styleChanged()) {
-        stale = true;
-        if (shown) schedule();
-      }
+      if (styleChanged()) markStale();
     }));
     function build() {
       writeStyle(MINIMAP_STYLE_ID, CSS);
@@ -2207,10 +2207,11 @@ ${stack}`;
         if (!shown) {
           shown = true;
           root.hidden = false;
-          if (watched !== boardSvg()) {
+          const board = boardSvg();
+          if (watched !== board) {
             watcher.disconnect();
-            watched = boardSvg();
-            watcher.observe(watched, { subtree: true, attributes: true, childList: true, characterData: true });
+            watched = board;
+            watcher.observe(board, { subtree: true, attributes: true, childList: true, characterData: true });
             stale = true;
           }
           if (!pictured || stale || styleChanged()) {

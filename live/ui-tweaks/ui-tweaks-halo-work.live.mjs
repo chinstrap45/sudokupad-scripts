@@ -135,6 +135,8 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
   it('reads no style when Auto Rules Resizer\'s classes come and go on <body>, and still reads one for another class', async () => {
     await p.evaluate(() => {
       /** @type {any} */ (window).__styleReads = 0
+      const holder = /** @type {any} */ (window)
+      holder.__stockStyle = window.getComputedStyle
       const stock = window.getComputedStyle
       window.getComputedStyle = function (...args) { /** @type {any} */ (window).__styleReads++; return stock.apply(this, args) }
     })
@@ -146,7 +148,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     await p.evaluate(() => document.body.classList.add('halo-work-probe-2'))
     await afterFrames(p)
     assert.ok(await p.evaluate(() => /** @type {any} */ (window).__styleReads) > 0, 'a class that may restyle a text is still read')
-    await p.evaluate(() => document.body.classList.remove('halo-work-probe-2'))
+    await p.evaluate(() => { document.body.classList.remove('halo-work-probe-2'); window.getComputedStyle = /** @type {any} */ (window).__stockStyle })
     assert.equal(await copies(p), TEXTS)
   })
 
