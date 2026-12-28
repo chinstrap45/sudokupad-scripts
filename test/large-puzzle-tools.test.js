@@ -695,8 +695,8 @@ test('the quick checks are wrapped, answer in place of SudokuPad\'s while Speed 
 })
 
 test('wheelPixels counts a line as 16 px and a page as the window\'s height', () => {
-  assert.equal(wheelPixels(30), 30)
-  assert.equal(wheelPixels(3, 1), 48)
+  assert.equal(wheelPixels(30, 0, 700), 30)
+  assert.equal(wheelPixels(3, 1, 700), 48)
   assert.equal(wheelPixels(-1, 2, 700), -700)
 })
 

@@ -2034,6 +2034,10 @@ ${stack}`;
 #${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
   var windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight });
   var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
+  var boardView = () => {
+    const view = boardSvg().viewBox.baseVal;
+    return { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height } };
+  };
   var rectOf = (element) => {
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { left, top, right, bottom };
@@ -2125,8 +2129,7 @@ ${stack}`;
         atOnce = true;
         schedule();
       }
-      const view = boardSvg().viewBox.baseVal;
-      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: mapFrame.current(), size };
+      const geometry = { ...boardView(), frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
       const place = boxOf(geometry, windowArea());
       Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
@@ -2206,10 +2209,8 @@ ${stack}`;
     function panBy(dx, dy) {
       const lp = largePuzzle();
       lp.rawUpdateTransform();
-      const svgRect = rectOf(boardSvg());
-      const view = boardSvg().viewBox.baseVal;
-      const frame = { x: view.x, y: view.y, width: view.width, height: view.height };
-      const geometry = { svgRect, viewBox: frame, frame, size: { width: svgRect.right - svgRect.left, height: svgRect.bottom - svgRect.top } };
+      const { svgRect, viewBox } = boardView();
+      const geometry = { svgRect, viewBox, frame: viewBox, size: { width: svgRect.right - svgRect.left, height: svgRect.bottom - svgRect.top } };
       const room = viewRoom();
       const spot = [(room.left + room.right) / 2 + dx - svgRect.left, (room.top + room.bottom) / 2 + dy - svgRect.top];
       lp.panPos = panToCentre(geometry, room, [...lp.panPos], spot[0], spot[1], { left: 0, right: 0, top: 0, bottom: 0 }, boardEdges());
@@ -2278,7 +2279,7 @@ ${stack}`;
   // src/large-puzzle-tools/board-wheel.js
   var LINE_PX = 16;
   var ZOOM_PER_PX = 35e-4;
-  var wheelPixels = (delta, mode = 0, page = 800) => mode === 1 ? delta * LINE_PX : mode === 2 ? delta * page : delta;
+  var wheelPixels = (delta, mode, page) => mode === 1 ? delta * LINE_PX : mode === 2 ? delta * page : delta;
   var zoomFactor = (deltaPx) => Math.exp(-deltaPx * ZOOM_PER_PX);
   var zoomSteps = (factor, zoomStep) => (factor - 1) / zoomStep;
   function createBoardWheel(guard, { options, panBy }) {
@@ -2296,6 +2297,7 @@ ${stack}`;
       if (event.shiftKey || event.ctrlKey) {
         const delta = wheelPixels(event.deltaY || event.deltaX, event.deltaMode, page);
         const lp = largePuzzle();
+        if (!Number.isFinite(lp.zoomStep)) throw new Error("SudokuPad's Large Puzzle feature has no zoom step");
         lp.handleZoomInOut(zoomSteps(zoomFactor(delta), lp.zoomStep), [event.clientX, event.clientY]);
       } else {
         panBy(wheelPixels(event.deltaX, event.deltaMode, page), wheelPixels(event.deltaY, event.deltaMode, page));

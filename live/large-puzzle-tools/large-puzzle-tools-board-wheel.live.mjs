@@ -38,6 +38,8 @@ async function pinch (p, deltaY, events) {
   for (let i = 0; i < events; i++) await p.mouse.wheel(0, deltaY)
   await p.keyboard.up('Control')
 }
+// Where the pointer is on the board's drawing, as a share of its width and height: a zoom about the pointer leaves it where it was.
+const boardFractionAt = (p) => p.evaluate(() => { const r = Framework.app.svgRenderer.getElem().getBoundingClientRect(); return [(270 - r.left) / r.width, (110 - r.top) / r.height] })
 const stillAt = async (p) => { let last = ''; return settle(async () => { const now = JSON.stringify(await state(p)); const same = now === last; last = now; return same }, true) }
 const zoomedIn = async (p) => {
   await pinch(p, -NOTCH / 2, 8)
@@ -53,14 +55,13 @@ describe('Two-finger scroll alone', { concurrency: false }, () => {
   it('a run of small Ctrl+wheel events zooms about the pointer, and the page does not zoom', async () => {
     await overBoard(p)
     await forgetWheels(p)
-    const levels = []
+    const spot = await boardFractionAt(p)
     await p.keyboard.down('Control')
-    for (let i = 0; i < 6; i++) {
-      await p.mouse.wheel(0, -12)
-      levels.push(await settle(async () => (await state(p)).zoomLevel, levels.at(-1) ?? 1).catch(() => null))
-    }
+    for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -12)
     await p.keyboard.up('Control')
     await stillAt(p)
+    const after = await boardFractionAt(p)
+    assert.ok(Math.abs(after[0] - spot[0]) < 0.01 && Math.abs(after[1] - spot[1]) < 0.01, `the point under the pointer stayed under it: ${spot} to ${after}`)
     const { zoomLevel } = await state(p)
     assert.ok(zoomLevel > 1, `zoomed in to ${zoomLevel}`)
     assert.ok(zoomLevel < 1.3, `smoothly, by about 6 x 4% and not a step of 30% a time: ${zoomLevel}`)
@@ -152,11 +153,12 @@ for (const scripts of [[SCRIPT_FILE, UI_TWEAKS_FILE], [UI_TWEAKS_FILE, SCRIPT_FI
 
     it('over the zoomed board a wheel moves the board and changes no tool, and Shift+wheel zooms', async () => {
       await zoomedIn(p)
-      const before = await { tool: await tool(p), ...await state(p) }
+      const before = { tool: await tool(p), ...await state(p) }
       await overBoard(p)
-      await p.mouse.wheel(0, 20)
+      // A whole notch: UI Tweaks changes the tool at 100 px, so a smaller turn could not tell its guard from none.
+      await p.mouse.wheel(0, NOTCH)
       await stillAt(p)
-      await p.mouse.wheel(0, -20)
+      await p.mouse.wheel(0, -NOTCH)
       await stillAt(p)
       const after = await state(p)
       assert.equal(await tool(p), before.tool, 'no tool changed')

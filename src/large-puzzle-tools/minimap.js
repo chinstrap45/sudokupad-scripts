@@ -36,6 +36,11 @@ const CSS = `
 const windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight })
 // What UI Tweaks has put on the board that the picture shows: the two styles its options write and whether its halo layer is in the SVG. A change in it is a change to the picture.
 const styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? '').join('|')}|${document.getElementById(HALO_LAYER_ID) ? 'halo' : ''}`
+// Where the board's SVG is on the screen and the part of the board it shows.
+const boardView = () => {
+  const view = boardSvg().viewBox.baseVal
+  return { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height } }
+}
 /** @param {Element} element */
 const rectOf = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
 
@@ -147,8 +152,7 @@ export function createMinimap (guard, { options }) {
   function moveBox () {
     // A map not yet drawn has its first picture waiting; one that is drawn and has changed size draws again at once.
     if (placeMap() && pictured) { atOnce = true; schedule() }
-    const view = boardSvg().viewBox.baseVal
-    const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: mapFrame.current(), size }
+    const geometry = { ...boardView(), frame: mapFrame.current(), size }
     held = { geometry, pan: [...largePuzzle().panPos] }
     const place = boxOf(geometry, windowArea())
     Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` })
@@ -238,10 +242,8 @@ export function createMinimap (guard, { options }) {
     const lp = largePuzzle()
     // SudokuPad draws a zoom up to a frame or two after `zoomLevel` and `panPos` change: drawn now, so the move reads the board where they put it (#2242).
     lp.rawUpdateTransform()
-    const svgRect = rectOf(boardSvg())
-    const view = boardSvg().viewBox.baseVal
-    const frame = { x: view.x, y: view.y, width: view.width, height: view.height }
-    const geometry = { svgRect, viewBox: frame, frame, size: { width: svgRect.right - svgRect.left, height: svgRect.bottom - svgRect.top } }
+    const { svgRect, viewBox } = boardView()
+    const geometry = { svgRect, viewBox, frame: viewBox, size: { width: svgRect.right - svgRect.left, height: svgRect.bottom - svgRect.top } }
     const room = viewRoom()
     const spot = [(room.left + room.right) / 2 + dx - svgRect.left, (room.top + room.bottom) / 2 + dy - svgRect.top]
     lp.panPos = panToCentre(geometry, room, [...lp.panPos], spot[0], spot[1], { left: 0, right: 0, top: 0, bottom: 0 }, boardEdges())

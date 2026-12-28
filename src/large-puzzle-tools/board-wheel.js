@@ -12,10 +12,10 @@ const ZOOM_PER_PX = 0.0035
 /**
  * One wheel event's delta in px of the screen.
  * @param {number} delta
- * @param {number} [mode] the event's `deltaMode`: 0 px, 1 lines, 2 pages
- * @param {number} [page] a page's height in px
+ * @param {number} mode the event's `deltaMode`: 0 px, 1 lines, 2 pages
+ * @param {number} page a page's height in px
  */
-export const wheelPixels = (delta, mode = 0, page = 800) => (mode === 1 ? delta * LINE_PX : mode === 2 ? delta * page : delta)
+export const wheelPixels = (delta, mode, page) => (mode === 1 ? delta * LINE_PX : mode === 2 ? delta * page : delta)
 
 // The factor a delta zooms by: a turn the other way undoes it, so the many small events of a pinch add up to one zoom.
 /** @param {number} deltaPx */
@@ -55,6 +55,8 @@ export function createBoardWheel (guard, { options, panBy }) {
       // A held Shift turns a wheel sideways in Chrome on Windows, so the delta is whichever one is set.
       const delta = wheelPixels(event.deltaY || event.deltaX, event.deltaMode, page)
       const lp = largePuzzle()
+      // A SudokuPad without a zoom step would zoom by NaN and break the board's place: the guard turns the feature off instead.
+      if (!Number.isFinite(lp.zoomStep)) throw new Error('SudokuPad\'s Large Puzzle feature has no zoom step')
       lp.handleZoomInOut(zoomSteps(zoomFactor(delta), lp.zoomStep), [event.clientX, event.clientY])
     } else {
       panBy(wheelPixels(event.deltaX, event.deltaMode, page), wheelPixels(event.deltaY, event.deltaMode, page))
