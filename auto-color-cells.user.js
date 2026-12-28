@@ -1633,7 +1633,8 @@ ${stack}`;
   }
   function planSwitch(cells, oldGroups, newGroups, alsoAt = () => []) {
     const oldKeyOfDigit = keyOfDigitMap(oldGroups);
-    const newKeys = groupKeys(newGroups);
+    const oldKeys = groupKeys(oldGroups);
+    const newKeys = groupKeys(newGroups).filter((key) => !oldKeys.includes(key));
     const entered = new Set(enteredIndices(cells));
     return planCellColors(cells, newGroups, everyIndex(cells), (index) => {
       const oldKey = pureKey(cells[index], oldKeyOfDigit);
@@ -1999,7 +2000,7 @@ ${stack}`;
     return recolor(session, app, (plans) => {
       const state = loadState();
       const found = profileOfBoard(state.profiles, state.active, plans);
-      boardGroups ??= found < 0 ? [] : state.profiles[found].groups;
+      boardGroups ??= found < 0 || mode.on && found === state.active ? [] : state.profiles[found].groups;
       return planSwitch(plans, boardGroups, mode.on ? activeGroups(state) : [], restoredAt);
     });
   }

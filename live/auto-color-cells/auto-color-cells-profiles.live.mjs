@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
-import { selectCell } from '../board.mjs'
+import { enter, selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { chromiumOnly, scriptSource, IS_FIREFOX, useBrowser } from '../session.mjs'
@@ -305,12 +305,13 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
   })
 
   it('with Multi-color off, a pick that takes one color off a cell holding two leaves it its group color', async () => {
-    // r4c1 is a given 4: color 2 in Odd/Even, color 1 in Low/5/High. Its own color is toggled off and on again, so color 2 is the last one toggled.
-    const colours = () => t.read(() => [...Framework.app.grid.getCell(3, 0).colours].sort())
+    // r9c6 takes a 4: color 2 in Odd/Even, color 1 in Low/5/High. Not a given: an Undo in an earlier test left the script the givens' colors to take off. Color 2 is toggled off and on again, so it is the last one toggled.
+    await enter(p, 8, 5, '4')
+    const colours = () => t.read(() => [...Framework.app.grid.getCell(8, 5).colours].sort())
     await t.read(() => {
       Framework.setSetting('multicolour', true)
       const a = Framework.app
-      const cell = a.grid.getCell(3, 0)
+      const cell = a.grid.getCell(8, 5)
       ;['2', '1', '2'].forEach((key) => { a.deselect(); a.select(cell); a.act({ type: 'colour', arg: key }) })
       a.deselect()
     })

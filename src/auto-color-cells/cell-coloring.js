@@ -91,7 +91,7 @@ function recolor (session, app, makeOps) {
  */
 const colorEnteredCells = (session, app) => recolor(session, app, (plans) => planCellColors(plans, session.loadGroups(), enteredIndices(plans)))
 
-// A puzzle opened or reloaded shows the current choice, whatever profile its saved board was colored with: that profile's colors come off the cells whose digit or center marks ask for them, and with coloring on the active profile's go on.
+// A puzzle opened or reloaded shows the current choice, whatever profile its saved board was colored with: that profile's colors come off its pure cells, and with coloring on the active profile's go on.
 // A color in no profile's group, and any color on a cell with no digit and no center marks, stays. A board no saved profile colored (or whose profile was deleted or edited since) has only the active profile's colors put on.
 /**
  * @param {Session} session
@@ -106,7 +106,8 @@ function colorOpenedBoard (session, app) {
     const state = loadState()
     const found = profileOfBoard(state.profiles, state.active, plans)
     // The profile is read off the first board only: the second pass of `recolor` sees the first one's colors.
-    boardGroups ??= found < 0 ? [] : state.profiles[found].groups
+    // One already in the active profile's colors has no old profile: it is colored as turning on does, which also takes off what an edit of the groups made elsewhere left.
+    boardGroups ??= found < 0 || (mode.on && found === state.active) ? [] : state.profiles[found].groups
     return planSwitch(plans, boardGroups, mode.on ? activeGroups(state) : [], restoredAt)
   })
 }

@@ -113,6 +113,12 @@ describe('Colors given by hand in a group\'s color while coloring is on (#2282)'
     await becomes(['2,5', '1', '1', '2'], 'Low/5/High')
   })
 
+  it('on a cell with a digit goes when the puzzle is opened again with the same profile, as turning on takes it off; the empty cells keep theirs', async () => {
+    await flushSave(p)
+    await reloadSession(p, script)
+    await becomes(['1', '2', '1', '2'], 'reopened')
+  })
+
   it('stay when the puzzle is opened again after Off was pressed in another', async () => {
     await flushSave(p)
     await p.evaluate(([key, mode]) => Framework.setData(key, mode), /** @type {[string, unknown]} */ ([MODE_KEY, SAVED_MODE.Off]))

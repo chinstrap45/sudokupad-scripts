@@ -29,7 +29,7 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   (wrapping) and Tab move through the items, Enter or Space picks one, and the button has the focus again once the menu
   closes. A menu opened with the mouse takes no focus, so the keyboard stays with the puzzle. In a window too short for the menu,
   its profile rows scroll, with Edit profiles… still in view. Pick a profile and it becomes active at once and the menu closes.
-  While coloring is on, the old profile's colors come off as when turning off, and the new one's go on as when turning on, as one undo
+  While coloring is on, the old profile's colors come off as when turning off, one the new profile also uses included, and the new one's go on, as one undo
   step, which Undo and Redo also take the active profile back and forward with. Edit profiles… (left out while the settings dialog is off because
   SudokuPad changed) opens the settings dialog, where you reorder profiles by dragging the handle or, for the selected one, with
   **Move up** and **Move down** under the list, delete one with ×, and click a row to select it (a row's handle and × show while
@@ -106,7 +106,9 @@ group's color and keeps it in step as you solve. The button turns coloring on an
 - Turning off takes a group color off a cell only where the script itself would put it: the cell holds a digit of that group, or
   only center marks of that group. All of it is one undo step. A color you gave by hand stays on a cell with no digit and no
   center marks, and so does one that is not the color the cell's digit or marks ask for, a group color or not. A color you gave
-  a cell that is also the one its digit or marks ask for comes off, since the script cannot tell it from its own. A group
+  a cell that is also the one its digit or marks ask for comes off, since the script cannot tell it from its own. The groups are read as they
+  are now, so when another tab or puzzle moved a digit to another group after this board was colored, that digit's old color stays;
+  turning on and off again takes it off. A group
   color you remove by hand while on stays off until that cell's digit or center marks change, or until turning on, a restart,
   or a reload with coloring on and no moves to redo recolors the cell.
 - With the Multi-color setting off, SudokuPad replaces a cell's color when a group color is added, so a color in no group stays only with Multi-color on.

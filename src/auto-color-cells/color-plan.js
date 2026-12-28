@@ -19,7 +19,7 @@ function pureKey (cell, keyOfDigit) {
 /** @param {unknown[]} cells */
 const everyIndex = (cells) => cells.map((_, i) => i)
 
-// An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off.
+// An empty cell with no centre marks is left alone, so a group color painted by hand stays; a fogged given is not: a color put on it before the fog was honored comes off as coloring goes on.
 /** @param {PlanCell[]} cells */
 export const enteredIndices = (cells) => cells.flatMap((cell, index) => (!cell.fogged && placedDigit(cell) === '' && cell.centre.length === 0 ? [] : [index]))
 
@@ -63,7 +63,7 @@ export function replayFromOpening (coloring, replay, undoStack) {
   return [`${first.split('/')[0]}/${time}`, ...rest, ...replay.filter(isPause), ...standing]
 }
 
-// `managedAt` names the colors that come off a cell that does not ask for them.
+// `managedAt` names the colors that come off a cell unless its own group has them.
 /**
  * @param {PlanCell[]} cells
  * @param {Group[]} groups
@@ -128,7 +128,7 @@ export function toPlanCell (cell) {
   return { fogged, given: fogged ? '' : String(cell.given || ''), value: String(cell.value || ''), colours: cell.colours || [], centre: readCentreMarks(cell) }
 }
 
-// An old group's color comes off only a cell that asks for it: the script never puts it on any other, so there it is the player's. The new groups go on as turning on puts them.
+// An old group's color comes off only that group's pure cells, one the new groups share too: the script puts it on no other cell, so there it is the player's. The colors of the new groups alone are managed as turning on manages them.
 /**
  * @param {PlanCell[]} cells
  * @param {Group[]} oldGroups
@@ -137,7 +137,8 @@ export function toPlanCell (cell) {
  */
 export function planSwitch (cells, oldGroups, newGroups, alsoAt = () => []) {
   const oldKeyOfDigit = keyOfDigitMap(oldGroups)
-  const newKeys = groupKeys(newGroups)
+  const oldKeys = groupKeys(oldGroups)
+  const newKeys = groupKeys(newGroups).filter((key) => !oldKeys.includes(key))
   const entered = new Set(enteredIndices(cells))
   return planCellColors(cells, newGroups, everyIndex(cells), (index) => {
     const oldKey = pureKey(cells[index], oldKeyOfDigit)
