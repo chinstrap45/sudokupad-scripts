@@ -3,7 +3,7 @@ import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, cellColorsOn, coloredCountOn, GIVEN_COUNT, givensColoredOn, group, MODE_STORAGE_KEY, ODD_EVEN, openSession, pickProfileOn, PLANTED_PROFILES, playerColorsOn, pressTo, r1c3DigitOn, reloadSession, SAVED_MODE, savedProfiles, watch } from './auto-color-cells-fixtures.mjs'
 import { flushSave } from '../all-scripts.mjs'
-import { colorCell, enter, markMode, screenshotOf, undoDepth } from '../board.mjs'
+import { colorCell, enter, markMode, screenshotOf } from '../board.mjs'
 import { restartPuzzle } from '../page.mjs'
 import { openPuzzleStarted, puzzleData } from '../puzzles.mjs'
 import { AUTO_COLOR_LAYER, cellColorsOf } from '../scripts.mjs'
@@ -162,6 +162,15 @@ describe('The script\'s color on a cell', { concurrency: false }, () => {
 // A board as versions before the layer left it: the script's colors put on the cells as the player's are.
 describe('A puzzle saved with the colors of an earlier version', { concurrency: false }, () => {
   const HAND = '3'
+  // What one Undo each takes back: a group, or an action outside one.
+  const steps = (/** @type {Page} */ p) => p.evaluate(() => {
+    let group = 0
+    return Framework.app.puzzle.undoStack.map(String).filter((entry) => {
+      const opens = /^gs(?![a-z])/.test(entry)
+      if (/^ge(?![a-z])/.test(entry)) { group--; return false }
+      return (opens ? group++ : group) === 0 && !/^(sl|ds|hl)(?![a-z])/.test(entry)
+    }).length
+  })
   // Plays the board with no script and saves it, then sets when the first version with the layer ran, `after` ms past that save, and opens the puzzle with the script.
   /** @param {{ groups?: { key: string, digits: string[] }[], after?: number, saved?: Record<string, unknown> }} [options] */
   async function openOld ({ groups = ODD_EVEN, after = 60000, saved = SAVED_ON } = {}) {
@@ -192,7 +201,7 @@ describe('A puzzle saved with the colors of an earlier version', { concurrency: 
       const { time } = JSON.parse(window.localStorage.getItem(`progress_${Framework.app.puzzle.puzzleId}`))
       window.localStorage.setItem(sinceKey, JSON.stringify(time + after))
     }, /** @type {const} */ ([saved, LAYER_SINCE_KEY, after]))
-    const before = { colors: await playerColorsOn(p), depth: await undoDepth(p) }
+    const before = { colors: await playerColorsOn(p), steps: await steps(p) }
     await reloadSession(p, script)
     return { p, before }
   }
@@ -202,7 +211,7 @@ describe('A puzzle saved with the colors of an earlier version', { concurrency: 
   it('loses them once, in one undo step, and keeps every other color; the board looks as it did', async () => {
     const { p, before } = await openOld()
     assert.deepEqual(await settle(() => mine(p), PLAYERS), PLAYERS)
-    assert.equal(await undoDepth(p), before.depth + 1)
+    assert.equal(await steps(p), before.steps + 1)
     // r1c6 has the center marks 1 and 3.
     assert.deepEqual((await cellColorsOn(p)).slice(0, 6).map((colours) => colours.join()), ['3', '1', '2', '1', '1', '1'])
     await undo(p)
@@ -217,7 +226,7 @@ describe('A puzzle saved with the colors of an earlier version', { concurrency: 
     assert.deepEqual(await settle(() => mine(p), PLAYERS), PLAYERS)
     await reloadSession(p, script)
     assert.deepEqual(await watch(() => mine(p)), [PLAYERS])
-    assert.equal(await undoDepth(p), before.depth + 1)
+    assert.equal(await steps(p), before.steps + 1)
   })
 
   const LEFT_ALONE = /** @type {[string, Parameters<typeof openOld>[0]][]} */ ([
@@ -228,7 +237,7 @@ describe('A puzzle saved with the colors of an earlier version', { concurrency: 
     it(`keeps every color when ${why}`, async () => {
       const { p, before } = await openOld(options)
       assert.deepEqual(await watch(() => playerColorsOn(p)), [before.colors])
-      assert.equal(await undoDepth(p), before.depth)
+      assert.equal(await steps(p), before.steps)
     })
   }
 })

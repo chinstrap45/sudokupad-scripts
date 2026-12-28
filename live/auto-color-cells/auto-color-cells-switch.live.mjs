@@ -42,7 +42,7 @@ const SKIPS = [/^color-by-digit: cell coloring skipped /]
 const breakBoard = (p) => p.evaluate(() => {
   Object.defineProperty(Framework.app.puzzle, 'cells', { get () { throw new Error('board gone') }, configurable: true })
   const puzzle = /** @type {any} */ (Framework.app.puzzle)
-  puzzle.trigger('start')
+  puzzle.trigger('replaydone')
 })
 
 describe('Auto Color Cells when a throw turns cell coloring off', { concurrency: false }, () => {

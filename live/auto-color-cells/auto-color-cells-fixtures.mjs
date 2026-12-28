@@ -270,8 +270,8 @@ export async function wrongColorCountOn (p, expected) {
 
 /** @type {(p: Page, groups: Group[]) => Promise<number>} */
 export const wrongCountOn = (p, groups) => wrongColorCountOn(p, (x) => {
-  const digit = String(x.given || x.value || '')
-  return digit === '' ? [] : [keyOf(groups, digit)]
+  const key = keyOf(groups, String(x.given || x.value || ''))
+  return key === undefined ? [] : [key]
 })
 
 /** @param {Page} p @param {number} from @param {number} to @returns {Promise<{ start: [number, number], end: [number, number] }>} */
