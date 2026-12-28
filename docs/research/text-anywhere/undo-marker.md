@@ -61,7 +61,7 @@ that call is Chris's.
 Date: 2026-12-06, run on the recording with every script, as `live/text-anywhere/text-anywhere-undo-marks-clash.live.mjs`. All of it holds, with no fix to the script:
 
 - **A fogged r1c1.** The mark stores on the fogged cell, undoes and redoes, and the cell stays fogged. The pen layer holds one element for it, a path with no `d`, which draws nothing.
-- **Delete on an empty r1c1.** In the pen tool it clears the mark (one Undo step brings it back, the notes stay). In the normal tool it clears no pen value: the mark stays and the notes stay.
+- **Delete on an empty r1c1.** In the pen tool it clears the mark (one Undo step brings it back, the notes stay). In the normal tool it clears no pen value: the mark stays and the notes stay. (That run had Auto Color Cells' color on r1c1, which Delete took first. Since #2283 that color is not in the cell, and Delete clears the mark in any tool.)
 - **Pen Tool Extras' right-drag erase** (corrected from the item 5 reading above) finds nothing to erase in an r1c1 that holds only the mark: the mark stays and no step is added. It reaches only the values it knows how to hit, so `ß` is never taken. Over r1c1's own line it erases the line, leaves the mark, and one Undo brings the line back with its color.
 - **r1c1's own pen marks** keep their values and colors through marks, Undo, Redo and a reload.
 - **Replays.** A replay with marks plays in a page without the script with no page error and nothing drawn; with the script the notes follow.
