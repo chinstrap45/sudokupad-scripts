@@ -147,7 +147,7 @@ for (const scripts of [[SCRIPT_FILE, UI_TWEAKS_FILE], [UI_TWEAKS_FILE, SCRIPT_FI
       const before = await tool(p)
       await overBoard(p)
       await p.mouse.wheel(0, NOTCH)
-      assert.notEqual(await settle(() => tool(p), before), before)
+      assert.equal(await settle(async () => (await tool(p)) !== before, true), true, 'the tool changed')
       await p.click('#control-normal')
     })
 
@@ -187,7 +187,7 @@ for (const scripts of [[SCRIPT_FILE, UI_TWEAKS_FILE], [UI_TWEAKS_FILE, SCRIPT_FI
       await over(p, '#control-undo')
       await over(p, '#control-normal')
       await p.mouse.wheel(0, NOTCH)
-      assert.notEqual(await settle(() => tool(p), before), before)
+      assert.equal(await settle(async () => (await tool(p)) !== before, true), true, 'the tool changed')
     })
 
     it('the page raised no error', () => { assert.deepEqual(errors, []) })
@@ -208,6 +208,6 @@ describe('with UI Tweaks\' wheel option on and the switch off', { concurrency: f
     await stillAt(p)
     const before = await tool(p)
     await p.mouse.wheel(0, NOTCH)
-    assert.notEqual(await settle(() => tool(p), before), before)
+    assert.equal(await settle(async () => (await tool(p)) !== before, true), true, 'the tool changed')
   })
 })
