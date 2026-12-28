@@ -1940,7 +1940,7 @@ ${stack}`;
 
   // src/large-puzzle-tools/minimap-frame.js
   var CELL_LINES = ".cell-grid";
-  var PLAY_LAYERS = ["cell-colors", ...SOLVER_LAYER_IDS, HALO_LAYER_ID, PEN_HINT_LAYER_ID].map((id) => `#${id}`).join(", ");
+  var PLAY_LAYERS = ["cell-colors", ...SOLVER_LAYER_IDS, PEN_HINT_LAYER_ID].map((id) => `#${id}`).join(", ");
   var PLAY_PROPS = ["normal", "centre", "corner", "colour"];
   var SCANLESS_LAYERS = `${PLAY_LAYERS}, #cell-givens, #fog-fogcover`;
   var NO_MARGINS = [0, 0, 0, 0];

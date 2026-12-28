@@ -3,7 +3,6 @@
 import { scanBoard } from '../../lib/board-picture.js'
 import { PEN_HINT_LAYER_ID } from '../../lib/pen-marks.js'
 import { SOLVER_LAYER_IDS } from '../../lib/sudokupad.js'
-import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
 import { SCAN_CELL_PX, cellsOf, croppedFrame, filledCells, frameOfPixels, gridFrame, reachPastGrid, scanMargins, snapToGrid } from './minimap-geometry.js'
 /** @import { Area, Frame } from './minimap-geometry.js' */
 
@@ -11,8 +10,8 @@ import { SCAN_CELL_PX, cellsOf, croppedFrame, filledCells, frameOfPixels, gridFr
 
 // The path SudokuPad draws the lines between all cells with.
 export const CELL_LINES = '.cell-grid'
-// What the player puts on the board, with the copies and previews of it. It is read off the cells, not the pixels, so a digit asks for no scan.
-const PLAY_LAYERS = ['cell-colors', ...SOLVER_LAYER_IDS, HALO_LAYER_ID, PEN_HINT_LAYER_ID].map((id) => `#${id}`).join(', ')
+// What the player puts on the board, with the preview of a pen line. It is read off the cells, not the pixels, so a digit asks for no scan. UI Tweaks' halo needs no place here: it is the paper's white, which a scan does not see.
+const PLAY_LAYERS = ['cell-colors', ...SOLVER_LAYER_IDS, PEN_HINT_LAYER_ID].map((id) => `#${id}`).join(', ')
 const PLAY_PROPS = ['normal', 'centre', 'corner', 'colour']
 // Layers in which a change asks for no scan: a loaded puzzle's givens change only their look, and the cells say which of them the fog hides.
 const SCANLESS_LAYERS = `${PLAY_LAYERS}, #cell-givens, #fog-fogcover`
