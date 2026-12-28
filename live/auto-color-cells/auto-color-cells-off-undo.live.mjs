@@ -420,13 +420,9 @@ describe('coloring turned off after some moves', { concurrency: false }, () => {
     await colorCell(p, BLANK, GROUP_KEY)
     // The progress is saved before the Off, which asks for no save of its own.
     await flushSave(p)
-    await p.evaluate(() => {
-      const { puzzle } = Framework.app
-      const trigger = puzzle.trigger.bind(puzzle)
-      puzzle.trigger = (/** @type {string} */ name, /** @type {any[]} */ ...args) => name === 'progresssaved' ? undefined : trigger(name, ...args)
-    })
     await pressTo(p, 'Off')
     await staysOff(p)
+    assert.equal((await p.evaluate(() => Object.keys(window.localStorage).filter((key) => key.includes('ColorByDigit_hidden_')))).length, 1, 'the Off saves whose color is whose')
     await p.evaluate(([key, state]) => Framework.setData(key, state), /** @type {const} */ ([PROFILES_KEY, { profiles: [TWO[1]], active: 0 }]))
     await reloadSession(p, script)
     await staysOff(p)
