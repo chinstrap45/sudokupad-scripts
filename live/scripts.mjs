@@ -41,6 +41,29 @@ export const labelOn = async (p) => {
   const label = await p.locator(AUTO_COLOR_CELLS_BUTTON).getAttribute('aria-label')
   return label?.startsWith(LABEL_PREFIX) ? label.slice(LABEL_PREFIX.length) : label
 }
+// The layer Auto Color Cells paints in, one path a cell, which starts at the cell's middle.
+export const AUTO_COLOR_LAYER = '#auto-color-cells-layer'
+const CELL_PX = 64
+/** @param {number} row @param {number} col */
+export const autoColorAt = (row, col) => `${AUTO_COLOR_LAYER} path[d^="M${((col + 0.5) * CELL_PX).toFixed(2)} ${((row + 0.5) * CELL_PX).toFixed(2)}"]`
+// The colors on the cells themselves, the player's, and the one Auto Color Cells paints on each cell, by index: '' for none, and every path's when a cell has two.
+/** @type {(p: import('playwright').Page) => Promise<{ player: string[][], painted: string[] }>} */
+export const cellColorsOf = (p) => p.evaluate(([layer, size]) => {
+  const { cells } = Framework.app.puzzle
+  const keys = new Map()
+  document.querySelectorAll(`${layer} path`).forEach((path) => {
+    const [x, y] = path.getAttribute('d').slice(1).split(' ').map((n) => Math.floor(parseFloat(n) / Number(size)))
+    const at = `${y},${x}`
+    keys.set(at, `${keys.get(at) ?? ''}${/cell-color color-(\S+)/.exec(path.getAttribute('class'))[1]}`)
+  })
+  return { player: cells.map((c) => [...(c.colours || [])].map(String)), painted: cells.map((c) => keys.get(`${c.row},${c.col}`) ?? '') }
+}, /** @type {const} */ ([AUTO_COLOR_LAYER, CELL_PX]))
+// What the board shows: a cell with both would show the script's color through the player's, so it reads as both here.
+/** @type {(p: import('playwright').Page) => Promise<string[][]>} */
+export const shownColorsOf = async (p) => {
+  const { player, painted } = await cellColorsOf(p)
+  return player.map((colours, i) => painted[i] === '' ? colours : [...colours, painted[i]])
+}
 const LETTER_TOGGLE = 'button[data-control="toggleletter"]'
 
 const settingsEntry = async (p, text) => {
@@ -75,7 +98,7 @@ export const SCRIPTS = [
     ready: (p) => p.locator(AUTO_COLOR_CELLS_BUTTON).waitFor({ state: 'attached' }),
     control: (p) => p.locator(AUTO_COLOR_CELLS_BUTTON).waitFor({ state: 'visible' }),
     act: async (p) => {
-      const colored = () => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).some((c) => (c.colours || []).length > 0))
+      const colored = async () => (await shownColorsOf(p)).some((colours) => colours.length > 0)
       assert.equal(await labelOn(p), 'Off')
       assert.equal(await colored(), false, 'a fresh install colored nothing')
       await p.click(AUTO_COLOR_CELLS_BUTTON)

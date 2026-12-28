@@ -110,6 +110,8 @@ Behavior: `docs/auto-color-cells.md`.
   digits; its old install address is its **handover**.
 - **brush** — the palette color picked in the dialog, which a click on a **digit key** paints with.
 - **chips** — a **profile**'s colors drawn as a run of joined square board cells, each with its **shown digit**.
+- **color layer** — where Auto Color Cells draws its colors: a group of its own under the colors the player gave cells, in no
+  undo step and no saved progress.
 - **digit key** — one of the ten buttons in the dialog's pad, filled with its digit's group color.
 - **group** — the digits that share one palette color in a profile. A digit is in at most one group.
 - **mode** — Auto Color Cells' saved setting, on or off, as the button's tooltip says it and the **button switch** shows. The
@@ -307,6 +309,7 @@ Behavior: `docs/large-puzzle-tools.md`.
 - **minimap** — Large Puzzle Tools' small picture of the board, without the empty rows and columns at its edges, in a corner of the window, with a box round the part on screen, shown while Test Large Puzzle UI is zoomed in. It is a guard feature of its own and starts on. Its switch is Minimap when zoomed in; **Corner** and **Minimap size** place it. It shows UI Tweaks' digit halo and redraws when the halo's styles change.
 - **Speed fixes** — Large Puzzle Tools' one switch for its speed-ups, on at first, in Copy, Paste and Restore defaults. Each is a guard feature: `fastReopen` skips the full conflict check while saved progress replays unseen; `quickChecks` keeps the cells each cell sees, so the check after each action and the finished test are quick; `quickText` skips SudokuPad's measurement of each text that never uses it; `quickDrag` ends the wait for a press and hold once a right-drag pans; `markTiles` draws copies of the center and corner marks in **mark tiles**. Switched off, SudokuPad does its own work.
 - **turn-on marker** — Large Puzzle Tools' saved note that it has turned on Test Large Puzzle UI once. It is no setting: Copy settings leaves it out and Restore defaults keeps it, so a solver who turns the setting off keeps it off.
+- **two-finger scroll** — Large Puzzle Tools' switch, off at first, that lets a touchpad scroll or a mouse wheel move the zoomed board and a pinch, Ctrl+wheel or Shift+wheel zoom it about the pointer. It is the `boardWheel` guard feature. With UI Tweaks' wheel option on too, the two agree through a sign on the page's root and `wheelClaimed` (`lib/board-wheel.js`), whichever loaded first.
 
 ## Puzzle History
 

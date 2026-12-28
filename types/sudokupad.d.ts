@@ -3,7 +3,6 @@
 
 interface SudokuPadApp {
   act: any
-  check: any
   changeTool: any
   constructor: any
   currentPuzzle: any

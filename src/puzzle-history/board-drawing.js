@@ -2,7 +2,7 @@
 // Draws the board as a saved progress has it, without loading it: the moves are played on a grid and puzzle of their own, made with SudokuPad's own classes, which save nothing and
 // are in no page. Their marks go into a parsed copy of the board's SVG. Kept only as a raster, since the SVG's text can hold clues the fog hides.
 import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
-import { readProgress } from './copies.js'
+import { readProgress } from '../../lib/saved-progress.js'
 
 // The longer side of a picture, in px, and the most px one cell gets.
 const MAX_SIDE_PX = 900

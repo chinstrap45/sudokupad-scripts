@@ -4,7 +4,7 @@ import { hiddenRowClass, hiddenRowRule, switchRow, rangeRow, choiceRow, rowRules
 import { CLASS_PREFIX } from './names.js'
 import { largePuzzleNote } from './first-run.js'
 import { MINIMAP_CORNERS } from './minimap-geometry.js'
-import { SPEED_FIXES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, optionsTable, sizeText } from './options.js'
+import { SPEED_FIXES, WHEEL_MOVES, MINIMAP, MINIMAP_CORNER, MINIMAP_SIZE, MINIMAP_SIZE_RANGE, OPTION_ROWS, optionsTable, sizeText } from './options.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -15,10 +15,11 @@ const DIALOG_CSS = [`#${DIALOG_ID} p { margin: 6px 0; }`, hiddenRowRule(`#${DIAL
 /** @type {Record<string, string>} */
 const CORNER_LABELS = { 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', 'top-left': 'Top left', 'top-right': 'Top right' }
 
-const SWITCHES = [SPEED_FIXES, MINIMAP]
+const SWITCHES = [SPEED_FIXES, WHEEL_MOVES, MINIMAP]
 
 const BODY = `<p ${NOTE_ATTRIBUTE}></p>` +
   switchRow(CLASS_PREFIX, { id: SPEED_FIXES, label: 'Speed fixes', hint: 'Very large puzzles open and check faster.' }) +
+  switchRow(CLASS_PREFIX, { id: WHEEL_MOVES, label: 'Two-finger scroll moves the board', hint: 'When zoomed in, a touchpad scroll or a mouse wheel moves the board, and a pinch or Ctrl+wheel zooms it.' }) +
   switchRow(CLASS_PREFIX, { id: MINIMAP, label: 'Minimap when zoomed in', hint: 'Shows a small copy of the board. Press it to move there.' }) +
   choiceRow(CLASS_PREFIX, MINIMAP_CORNER, 'Corner', MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) +
   rangeRow(CLASS_PREFIX, { name: MINIMAP_SIZE, label: 'Minimap size', hint: 'It shrinks to fit a small window.', range: MINIMAP_SIZE_RANGE })

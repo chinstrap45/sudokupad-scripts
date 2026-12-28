@@ -2,7 +2,7 @@
 // One digit makes SudokuPad's conflict check once with coloring on, and what the board then shows is what a check of it shows (#2151; docs/research/large-puzzle-speed.md § One check for a digit).
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, openSession, PLANTED_PROFILES, SAVED_MODE, savedProfiles, MODE_STORAGE_KEY } from './auto-color-cells-fixtures.mjs'
+import { BUTTON, cellColorsOn, openSession, PLANTED_PROFILES, SAVED_MODE, savedProfiles, MODE_STORAGE_KEY } from './auto-color-cells-fixtures.mjs'
 import { captureConsoleErrors, startPuzzle } from '../page.mjs'
 import { addScripts, scriptSource, useBrowser } from '../session.mjs'
 import { answerTagManager, CLASSIC_SOLUTION, dialogWith, puzzleData, puzzleIdFor } from '../puzzles.mjs'
@@ -52,7 +52,7 @@ describe('Auto Color Cells and SudokuPad\'s conflict check', { concurrency: fals
     cells: Framework.app.puzzle.cells.filter((c) => c.error()).map((c) => c.toRC()),
     marks: [...document.querySelectorAll('#svgrenderer .conflict')].map((mark) => mark.outerHTML)
   }))
-  const colors = () => p.evaluate(() => [[0, 2], [0, 6], [1, 1]].map(([r, c]) => Framework.app.grid.getCell(r, c).colours.join()))
+  const colors = async () => { const shown = await cellColorsOn(p); return [[0, 2], [0, 6], [1, 1]].map(([r, c]) => shown[r * 9 + c].join()) }
   // The board's conflicts, held against a check made now, and the colors of the three cells.
   const shown = async () => {
     const now = await conflicts()
@@ -104,9 +104,10 @@ describe('Auto Color Cells and SudokuPad\'s conflict check', { concurrency: fals
       a.deselect()
       a.select(a.grid.getCell(0, 2))
       a.act({ type: 'value', arg: last })
-      return { completed: a.puzzle.isCompleted(), errors: a.puzzle.cells.filter((c) => c.error()).length > 0, color: a.grid.getCell(0, 2).colours.join() }
+      return { completed: a.puzzle.isCompleted(), errors: a.puzzle.cells.filter((c) => c.error()).length > 0 }
     }, CLASSIC_SOLUTION[2])
-    assert.deepEqual(seen, { completed: true, errors: true, color: '1' })
+    assert.deepEqual(seen, { completed: true, errors: true })
+    assert.deepEqual((await cellColorsOn(p))[2], ['1'])
     assert.equal(await dialogWith(p, 'Congrats').count(), 0)
     assert.deepEqual(errors, [])
   })

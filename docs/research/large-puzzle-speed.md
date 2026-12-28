@@ -462,6 +462,7 @@ Question: can a digit on a board full of conflicts cost at most 1.5 times what i
 
 - **Auto Color Cells makes one check a digit** (`inOneUndoStep`, `src/auto-color-cells/cell-coloring.js`). It puts the entry and its colors in one undo step, and SudokuPad checked after the entry, after each color and at the step's end.
   Now `App.check` is held back until the end. A color never makes or ends a conflict, so the last check says what the board shows. A step SudokuPad opened itself (a paste) and an Undo are as before, and no check is held on a finished board, where SudokuPad's Check on Finish needs the one after the entry.
+  Since #2283 Auto Color Cells' colors are in a layer of its own and take no action of SudokuPad's, so there is no extra check to hold back and this code is gone; the live test below still holds a digit to one check.
 - **The halo's copies do not have the class `conflict`** (`copyText`, `src/ui-tweaks/halo.js`), so a check writes nothing on them and there is nothing to put back. A shape style that a rule on `.conflict` gives a mark is written on its copy, as for any rule that does not reach a copy.
 - **The halo asks an attribute record for no lists of nodes** (`pictureWork`).
 

@@ -1,5 +1,5 @@
 import { backupOf, recordOf, saveRecord } from './backups.js'
-import { progressKey } from './copies.js'
+import { progressKey } from '../../lib/saved-progress.js'
 
 // Returns a function that writes the open puzzle's record again when it has a copy and no record with a link: Remove deletes the record, and a
 // move made since brings the copy back but loads nothing that would write it (#1945). A removed puzzle with no copy keeps no record.

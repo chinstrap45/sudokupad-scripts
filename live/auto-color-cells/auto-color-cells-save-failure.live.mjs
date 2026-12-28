@@ -22,28 +22,21 @@ describe('Auto Color Cells\'s Save and Paste are all-or-nothing', { concurrency:
   it('a Save that throws after the profiles were stored leaves the stored profiles as they were, and says Not saved', async () => {
     const before = await stored(PROFILES_KEY)
     const modeBefore = await stored(MODE_KEY)
-    // Once the profiles are written, the next JSON.stringify throws, once: the comparison of the old and new groups, which no guard wraps.
+    // SudokuPad's write of the profiles goes through and then throws, once.
     await p.evaluate((key) => {
       const set = Framework.setData
-      const stringify = JSON.stringify
-      let armed = false
       Framework.setData = (k, v) => {
         const result = set.call(Framework, k, v)
-        if (k === key && !armed) {
-          armed = true
-          JSON.stringify = (...args) => {
-            JSON.stringify = stringify
-            throw new Error('groups unreadable')
-          }
-        }
-        return result
+        if (k !== key) return result
+        Framework.setData = set
+        throw new Error('write went wrong')
       }
     }, PROFILES_KEY)
     await openEditorOn(p)
     await p.hover(`${ROWS}:nth-child(2)`)
     await p.click(`${ROWS}:nth-child(2) button[data-act=delete]`)
     await dialogButton(p, 'Save').click()
-    await p.locator('.dialog [data-role="settings-status"]').filter({ hasText: 'Not saved: groups unreadable' }).waitFor()
+    await p.locator('.dialog [data-role="settings-status"]').filter({ hasText: 'Not saved: write went wrong' }).waitFor()
     assert.deepEqual(await stored(PROFILES_KEY), before)
     assert.deepEqual(await stored(MODE_KEY), modeBefore)
     await dialogButton(p, 'Cancel').click()

@@ -7,7 +7,7 @@ const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, thro
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { mergeProfiles, restoredColoring, strippedGivens, replayFromOpening, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
+const { mergeProfiles, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, shownColors, oldColorSteps, pressedMode, modeWord, startingMode, storedMode, toPlanCell, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, profileOfBoard, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -18,17 +18,15 @@ const { mockApp } = require('./auto-color-cells-board.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 
 const groups = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['3'] }]
-const planCellOf = (cell = {}) => ({ fogged: false, given: '', value: '', colours: [], centre: [], ...cell })
-const plan = (cells, g = groups) => planCellColors(cells.map(planCellOf), g, cells.map((_, i) => i))
-  .filter((op) => op.action === 'add')
-  .flatMap((op) => op.indices.map((index) => ({ index, key: op.key })))
-  .sort((a, b) => a.index - b.index)
+/** @param {Record<string, any>} [cell] */
+const cellOf = ({ given = '', value = '', colours = [], centre = [], ...rest } = {}) => ({ given, value, colours, propVisible: () => true, propGet: () => centre, ...rest })
+const plan = (cells, g = groups) => shownColors(cells.map((cell) => toPlanCell(cellOf(cell))), g).flatMap((key, index) => key === undefined ? [] : [{ index, key }])
 
 test('a cell with both a given and an entered value is colored by the given', () => {
   assert.deepEqual(plan([{ given: '1', value: '3' }]), [{ index: 0, key: 'a' }])
 })
 
-test('empty cells are never touched', () => {
+test('empty cells show no color', () => {
   const cells = [{}, { value: '' }, { value: '', centre: [] }]
   assert.deepEqual(plan(cells), [])
 })
@@ -57,45 +55,27 @@ test('a given or entered digit decides the color and its centre marks are ignore
   assert.deepEqual(centre(['1'], { given: '7' }), [])
 })
 
-test('a cell with centre marks that already holds the key is skipped, and one holding another color still gets it', () => {
-  assert.deepEqual(centre(['1'], { colours: ['a'] }), [])
-  assert.deepEqual(centre(['1'], { colours: ['b'] }), [{ index: 0, key: 'a' }])
-})
-
-test('readCentreMarks gives the visible centre marks, and none for a cell whose centre marks are hidden', () => {
-  const cell = (visible, marks) => ({ propVisible: (p) => p === 'centre' && visible, propGet: (p) => (p === 'centre' ? marks : []) })
-  assert.deepEqual(readCentreMarks(cell(true, ['6', '7', '9'])), ['6', '7', '9'])
-  assert.deepEqual(readCentreMarks(cell(false, ['6'])), [])
+test('a cell with a color of the player\'s shows none of the script\'s, be it the group\'s own, another, or a transparent one', () => {
+  for (const colours of [['a'], ['b'], ['z', 'a'], ['transparent']]) {
+    assert.deepEqual(plan([{ value: '1', colours }, { given: '1', colours }, { centre: ['1'], colours }, { value: '1' }]), [{ index: 3, key: 'a' }], colours.join())
+  }
 })
 
 test('toPlanCell keeps the digit, colors and visible centre marks, and drops corner marks', () => {
-  const cell = { given: null, value: '', colours: ['a'], pencilmarks: ['1', '2'], propVisible: () => true, propGet: () => ['3'] }
-  assert.deepEqual(toPlanCell(cell), { fogged: false, given: '', value: '', colours: ['a'], centre: ['3'] })
-  assert.deepEqual(plan([toPlanCell({ ...cell, colours: [], propGet: () => [] })]), [])
+  assert.deepEqual(toPlanCell(cellOf({ value: '4', colours: ['a'], pencilmarks: ['1', '2'], centre: ['3'] })), { digit: '4', colours: ['a'], centre: ['3'] })
 })
 
 test('toPlanCell gives no centre marks for a cell that hides them, so its hidden marks color nothing', () => {
-  const hidden = { value: '', colours: [], propVisible: () => false, propGet: () => ['1'] }
-  assert.deepEqual(plan([toPlanCell(hidden)], centreGroups), [])
+  assert.deepEqual(plan([{ centre: ['1'], propVisible: (tool) => tool !== 'centre' }, { centre: ['1'] }], centreGroups), [{ index: 1, key: 'a' }])
 })
 
-test('toPlanCell hides the digit of a given the fog covers, so it gets no color', () => {
-  const given = { given: '1', value: '', colours: [], hideclue: true, propVisible: () => true, propGet: () => [] }
-  assert.deepEqual(plan([toPlanCell(given)]), [])
-  assert.deepEqual(plan([toPlanCell({ ...given, hideclue: false })]), [{ index: 0, key: 'a' }])
+test('a given the fog covers gets no color until the fog lifts, and a digit entered in the fog gets its own', () => {
+  assert.deepEqual(plan([{ given: '1', hideclue: true }, { value: '3', hideclue: true }, { given: '1', value: '3', hideclue: true }]), [{ index: 1, key: 'b' }, { index: 2, key: 'b' }])
+  assert.deepEqual(plan([{ given: '1', hideclue: false }]), [{ index: 0, key: 'a' }])
 })
 
-test('toPlanCell always gives the one shape: a digit, a given, colors and centre marks, each present', () => {
-  const bare = toPlanCell({ propVisible: () => true, propGet: () => [] })
-  assert.deepEqual(bare, { fogged: false, given: '', value: '', colours: [], centre: [] })
-  assert.deepEqual(plan([bare]), [])
-})
-
-test('a fogged given is among the cells to recolor, so a color put on it before is taken off', () => {
-  const fogged = toPlanCell({ given: '1', value: '', colours: ['a'], hideclue: true, propVisible: () => true, propGet: () => [] })
-  const bare = toPlanCell({ given: null, value: '', colours: [], propVisible: () => true, propGet: () => [] })
-  assert.deepEqual(enteredIndices([bare, fogged]), [1])
-  assert.deepEqual(planCellColors([fogged], groups, [0]), [{ action: 'remove', key: 'a', indices: [0] }])
+test('toPlanCell always gives the one shape: a digit, colors and centre marks, each present', () => {
+  assert.deepEqual(toPlanCell({ propVisible: () => true, propGet: () => [] }), { digit: '', colours: [], centre: [] })
 })
 
 test('digits in no group are skipped', () => {
@@ -109,10 +89,6 @@ test('values other than digits 0 to 9 are ignored even when a group lists them',
 
 test('a numeric value that is a single digit counts as that digit', () => {
   assert.deepEqual(plan([{ value: 1 }]), [{ index: 0, key: 'a' }])
-})
-
-test('a cell already holding its key is skipped', () => {
-  assert.deepEqual(plan([{ value: '1', colours: ['a'] }, { value: '1', colours: ['b', 'a'] }]), [])
 })
 
 test('an empty list of groups plans nothing', () => {
@@ -474,36 +450,12 @@ test('renderChips labels a group of only 0 with 0 and a group with no digits wit
   assert.deepEqual(cells.map((c) => c.digit), ['0', '', '5'])
 })
 
-const manyCells = [
-  { given: '1' }, { value: '1', colours: ['a'] }, { value: '5', colours: ['b', 'z'] }, { centre: ['2'], colours: ['a'] }, { colours: ['a', 'b'] }, {}
-].map(planCellOf)
-const oldProfile = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['5'] }]
-const newProfile = [{ key: 'c', digits: ['1', '8'] }, { key: 'a', digits: ['2'] }]
-
-test('planSwitch takes each old group\'s color off its pure cells and gives every pure cell its new color, removals first', () => {
-  const ops = planSwitch(manyCells, oldProfile, newProfile)
-  assert.deepEqual(ops.map((o) => o.action), ['remove', 'remove', 'add'])
-  assert.deepEqual(ops.filter((o) => o.action === 'remove').map((o) => [o.key, o.indices]), [['a', [1]], ['b', [2]]])
-  assert.deepEqual(ops.filter((o) => o.action === 'add').map((o) => [o.key, o.indices]), [['c', [0, 1]]])
-})
-
-test('planSwitch leaves a color outside both profiles alone, and plans nothing when the profiles are the same', () => {
-  const ops = planSwitch(manyCells, oldProfile, newProfile)
-  assert.equal(ops.some((o) => o.key === 'z'), false)
-  assert.deepEqual(planSwitch(/** @type {Parameters<typeof planSwitch>[0]} */ (/** @type {unknown} */ ([{ given: '1', colours: ['a'] }])), oldProfile, oldProfile), [])
-})
-
-test('planSwitch to a profile with a key the old one also uses keeps that color on a cell that stays pure', () => {
-  const ops = planSwitch(/** @type {Parameters<typeof planSwitch>[0]} */ (/** @type {unknown} */ ([{ given: '2', colours: ['a'] }])), oldProfile, newProfile)
-  assert.deepEqual(ops, [])
-})
-
 const boardProfiles = [
   { name: 'Odd/Even', groups: [{ key: 'a', digits: ['1', '3'] }, { key: 'b', digits: ['2', '4'] }] },
   { name: 'Low/High', groups: [{ key: 'c', digits: ['1', '2'] }, { key: 'd', digits: ['3', '4'] }] },
   { name: 'Same as Odd/Even', groups: [{ key: 'a', digits: ['1', '3'] }, { key: 'b', digits: ['2', '4'] }] }
 ]
-const boardOf = (...pairs) => pairs.map(([given, ...colours]) => planCellOf({ given, colours }))
+const boardOf = (...pairs) => pairs.map(([given, ...colours]) => toPlanCell(cellOf({ given, colours })))
 
 test('profileOfBoard names the profile whose colors the digits hold, and none when no profile\'s colors are there', () => {
   assert.equal(profileOfBoard(boardProfiles, 0, boardOf(['1', 'c'], ['2', 'c'], ['3', 'd'], ['4', 'd'])), 1)
@@ -528,6 +480,45 @@ test('profileOfBoard counts only the cells a profile gives a color', () => {
 
 test('profileOfBoard takes one hand-colored digit for no profile\'s coloring', () => {
   assert.equal(profileOfBoard(boardProfiles, 1, boardOf(['1', 'a'], ['2'], ['3'], ['4'])), -1)
+})
+
+// Which cells lose a color, and what each is left with, as SudokuPad would run the steps.
+const withoutOldColors = (cells, active = 0, profiles = boardProfiles) => {
+  const board = cells.map((cell) => toPlanCell(cellOf(cell)))
+  const colours = board.map((cell) => cell.colours)
+  for (const { type, arg, indices } of oldColorSteps(profiles, active, board)) {
+    for (const i of indices) colours[i] = type === 'clear' ? [] : [...colours[i], arg]
+  }
+  return colours
+}
+
+test('oldColorSteps takes off exactly the color each cell\'s digit or center marks ask for under the profile the board fits', () => {
+  assert.deepEqual(withoutOldColors([{ given: '1', colours: ['c'] }, { value: '2', colours: ['c'] }, { centre: ['3', '4'], colours: ['d'] }, { given: '4', colours: ['d'] }]), [[], [], [], []])
+})
+
+test('oldColorSteps leaves every color of the player\'s: on an empty cell, in another group\'s color, beside the script\'s own, and on marks of two groups', () => {
+  const fits = [{ given: '1', colours: ['a'] }, { given: '2', colours: ['b'] }, { given: '3', colours: ['a'] }, { given: '4', colours: ['b'] }, { given: '1', colours: ['a'] }, { given: '2', colours: ['b'] }]
+  const byHand = [{ colours: ['a'] }, { value: '1', colours: ['b'] }, { value: '1', colours: ['a', 'y', 'z'] }, { centre: ['1', '2'], colours: ['a'] }, { value: '9', colours: ['a'] }]
+  assert.deepEqual(withoutOldColors([...fits, ...byHand]).slice(fits.length), [['a'], ['b'], ['y', 'z'], ['a'], ['a']])
+})
+
+test('oldColorSteps changes nothing on a board that fits no profile, or that holds none of its colors', () => {
+  const byHand = [{ given: '1', colours: ['a'] }, { given: '2' }, { given: '3' }, { given: '4' }]
+  assert.deepEqual(oldColorSteps(boardProfiles, 0, byHand.map((cell) => toPlanCell(cellOf(cell)))), [])
+  assert.deepEqual(oldColorSteps(boardProfiles, 0, boardOf(['1'], [''])), [])
+})
+
+test('oldColorSteps leaves out a cell that lacks the color its digit asks for', () => {
+  const [clear, ...rest] = oldColorSteps(boardProfiles, 0, boardOf(['1', 'a'], ['1', 'z'], ['3', 'a'], ['1', 'a'], ['3', 'a']))
+  assert.deepEqual(clear.indices, [0, 2, 3, 4])
+  assert.deepEqual(rest.map(({ indices }) => indices), [])
+})
+
+test('oldColorSteps clears the cells and puts their other color back, with no toggle of the one that goes', () => {
+  assert.deepEqual(oldColorSteps(boardProfiles, 0, boardOf(['1', 'a', 'z'], ['3', 'a'], ['2', 'b', 'z'])), [
+    { type: 'clear', arg: 'colour', indices: [0, 1, 2] },
+    { type: 'colour', arg: 'z', indices: [0, 2] }
+  ])
 })
 
 test('swatchWithKey finds the swatch of a key holding a quote or a backslash, and none for a key not shown', () => {
@@ -561,79 +552,6 @@ test('normalizeGroups keeps a digit in only its first group', () => {
     normalizeGroups([{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['2', '3'] }]),
     [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['3'] }]
   )
-})
-
-const cellPlan = (cells, indices = cells.map((_, i) => i), g = groups, managedAt) => planCellColors(cells.map(planCellOf), g, indices, managedAt)
-
-test('cell coloring: a pure cell gets its group color', () => {
-  assert.deepEqual(cellPlan([{ value: '1' }, { centre: ['3'] }]), [
-    { action: 'add', key: 'a', indices: [0] },
-    { action: 'add', key: 'b', indices: [1] }
-  ])
-})
-
-test('cell coloring: a pure cell loses another group\'s color and gets its own, removals first', () => {
-  assert.deepEqual(cellPlan([{ value: '1', colours: ['b'] }]), [
-    { action: 'remove', key: 'b', indices: [0] },
-    { action: 'add', key: 'a', indices: [0] }
-  ])
-})
-
-test('cell coloring: a pure cell that already holds its color and no other group color changes nothing', () => {
-  assert.deepEqual(cellPlan([{ value: '1', colours: ['a'] }]), [])
-})
-
-test('cell coloring: a cell that is not pure loses every group color, whoever painted it', () => {
-  assert.deepEqual(cellPlan([{ colours: ['a', 'b'] }, { value: '7', colours: ['a'] }, { centre: ['1', '3'], colours: ['b'] }]), [
-    { action: 'remove', key: 'a', indices: [0, 1] },
-    { action: 'remove', key: 'b', indices: [0, 2] }
-  ])
-})
-
-test('cell coloring: a color in no group stays, on a pure cell and on one that is not', () => {
-  assert.deepEqual(cellPlan([{ value: '1', colours: ['z'] }, { colours: ['z'] }]), [{ action: 'add', key: 'a', indices: [0] }])
-})
-
-test('cell coloring: only the listed cells are planned', () => {
-  assert.deepEqual(cellPlan([{ value: '1' }, { value: '1' }], [1]), [{ action: 'add', key: 'a', indices: [1] }])
-})
-
-test('cell coloring: a color managed on one cell comes off that cell alone, in a group or not', () => {
-  assert.deepEqual(cellPlan([{ value: '1', colours: ['old'] }, { colours: ['old', 'z'] }], undefined, groups, (index) => (index === 0 ? ['old'] : [])), [
-    { action: 'remove', key: 'old', indices: [0] },
-    { action: 'add', key: 'a', indices: [0] }
-  ])
-})
-
-test('cell coloring: groupKeys lists each group\'s key once', () => {
-  assert.deepEqual(groupKeys([{ key: 'a', digits: [] }, { key: 'b', digits: [] }, { key: 'a', digits: [] }]), ['a', 'b'])
-})
-
-test('cell coloring: digits, centre marks and clears of them are edits; corner marks, colors, pen and undo are not', () => {
-  const edit = (type, arg) => isEntryAction({ type, arg })
-  assert.equal(edit('value', '4'), true)
-  assert.equal(edit('candidates', '4'), true)
-  assert.equal(edit('clear', 'normal'), true)
-  assert.equal(edit('clear', 'centre'), true)
-  assert.equal(edit('pencilmarks', '4'), false)
-  assert.equal(edit('colour', '1'), false)
-  assert.equal(edit('clear', 'colour'), false)
-  assert.equal(edit('clear', 'pen'), false)
-  assert.equal(edit('undo'), false)
-  assert.equal(isEntryAction('vl:4'), false)
-  assert.equal(isEntryAction(undefined), false)
-})
-
-test('cell coloring: the edit signature moves with the digit and the centre marks, not their order, and ignores corner marks and colors', () => {
-  assert.equal(entrySignature(planCellOf({ centre: ['2', '1'] })), entrySignature(planCellOf({ centre: ['1', '2'] })))
-  assert.notEqual(entrySignature(planCellOf({ value: '1' })), entrySignature(planCellOf({ value: '2' })))
-  assert.notEqual(entrySignature(planCellOf({ centre: ['1'] })), entrySignature(planCellOf({ centre: ['1', '2'] })))
-  assert.equal(entrySignature(planCellOf({ value: '1', colours: ['a'], pencilmarks: ['5'] })), entrySignature(planCellOf({ value: '1' })))
-})
-
-test('cell coloring: changedIndices lists the positions whose signature differs', () => {
-  assert.deepEqual(changedIndices(['a', 'b', 'c'], ['a', 'x', 'y']), [1, 2])
-  assert.deepEqual(changedIndices(['a'], ['a']), [])
 })
 
 const colorFor = (key) => (key === 'a' ? 'rgb(10, 10, 10)' : 'rgb(240, 240, 240)')
@@ -687,36 +605,6 @@ test('mode: a saved mode that is no mode, or old ticks that tick nothing, read a
     assert.deepEqual(startingMode(bad, 'digit', null), OFF, JSON.stringify(bad))
     assert.deepEqual(startingMode(bad, 'cell', null), ON, JSON.stringify(bad))
   }
-})
-
-test('mode: planClear takes a group color off that group\'s pure cells alone', () => {
-  const pure = [{ value: '1', colours: ['a', 'z'] }, { given: '3', colours: ['a', 'b'] }, { centre: ['1', '2'], colours: ['a'] }]
-  const byHand = [{ colours: ['a', 'z'] }, { value: '3', colours: ['a'] }, { value: '9', colours: ['a'] }, { centre: ['1', '3'], colours: ['a', 'b'] }, { colours: ['z'] }, {}]
-  assert.deepEqual(planClear([...pure, ...byHand].map(planCellOf), groups), [
-    { action: 'remove', key: 'a', indices: [0, 2] },
-    { action: 'remove', key: 'b', indices: [1] }
-  ])
-})
-
-test('planSwitch keeps a color of either profile on a cell with no digit and no center marks, and one of the old profile on a cell of another group, in the new profile too or not', () => {
-  const cells = [{ colours: ['a', 'b', 'c'] }, { value: '1', colours: ['a', 'b'] }, { value: '5', colours: ['a', 'b'] }].map(planCellOf)
-  assert.deepEqual(planSwitch(cells, oldProfile, newProfile), [{ action: 'remove', key: 'a', indices: [1] }, { action: 'remove', key: 'b', indices: [2] }, { action: 'add', key: 'c', indices: [1] }])
-})
-
-test('planSwitch takes a color of the new profile alone off a digit of another group, as turning on does', () => {
-  assert.deepEqual(planSwitch([planCellOf({ value: '5', colours: ['c'] })], oldProfile, newProfile), [{ action: 'remove', key: 'c', indices: [0] }])
-})
-
-test('colorSteps clears a cell that loses a color and puts back the colors it keeps, then adds; a cell that loses nothing is only added to', () => {
-  const cells = [{ colours: ['a', 'z'] }, { colours: ['a'] }, { colours: ['b', 'y', 'z'] }, { colours: [] }].map(planCellOf)
-  const ops = [{ action: 'remove', key: 'a', indices: [0, 1] }, { action: 'remove', key: 'b', indices: [2] }, { action: 'add', key: 'c', indices: [1, 3] }]
-  assert.deepEqual(colorSteps(cells, ops), [
-    { type: 'clear', arg: 'colour', indices: [0, 1, 2] },
-    { type: 'colour', arg: 'z', indices: [0, 2] },
-    { type: 'colour', arg: 'y', indices: [2] },
-    { type: 'colour', arg: 'c', indices: [1, 3] }
-  ])
-  assert.deepEqual(colorSteps(cells, []), [])
 })
 
 const profileState = { profiles: [{ name: 'Low <b>', groups: LOW }, { name: 'Odd/Even', groups: ODD }], active: 1 }
@@ -870,12 +758,7 @@ const pageWindow = () => ({ getComputedStyle: () => ({ getPropertyValue: () => '
 test('entry point: wires the settings entry, the button, refreshControls, saves no mode at load, and a press on the button turns coloring on and saves it', async () => {
   const calls = []
   const app = {
-    puzzle: { cells: [{ given: '1', colours: [], propVisible: () => false, propGet: () => [] }], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress: () => {}, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} },
-    act: (a) => calls.push(['act', a.type]),
-    check: () => [],
-    deselect: () => {},
-    select: () => {},
-    on: () => {},
+    ...mockApp([{ given: '1' }]),
     refreshControls: () => calls.push(['refresh'])
   }
   const Framework = {
@@ -889,7 +772,7 @@ test('entry point: wires the settings entry, the button, refreshControls, saves 
     closeDialog: () => {},
     app: { tools: { colour: {} } }
   }
-  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async () => {
+  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(app.boardDocument), window: pageWindow(), Framework }, async () => {
     await new Promise((resolve) => setImmediate(resolve))
     const order = calls.map((c) => c[0])
     assert.ok(order.includes('setting'), `no setting in ${order}`)
@@ -915,7 +798,7 @@ async function startedOn (stored, fn, app = mockApp([{ given: '1' }])) {
     closeDialog: () => {},
     app: { tools: { colour: {} } }
   }
-  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async () => {
+  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(app.boardDocument), window: pageWindow(), Framework }, async () => {
     await new Promise((resolve) => setImmediate(resolve))
     await fn(app, stored)
   })
@@ -924,7 +807,7 @@ async function startedOn (stored, fn, app = mockApp([{ given: '1' }])) {
 test('fresh install: coloring starts off and colors nothing', async () => {
   await startedOn({}, async (app, stored) => {
     assert.equal(app.buttonTitle, 'Auto Color Cells: Off')
-    assert.deepEqual(app.puzzle.cells[0].colours, [])
+    assert.deepEqual(app.shown(), [''])
     assert.equal(stored.ColorByDigit_ticks, undefined)
   })
 })
@@ -933,7 +816,7 @@ test('no saved mode: an install with saved profiles or groups stays on', async (
   for (const saved of [{ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 } }, { ColorByDigit_groups: ODD }]) {
     await startedOn({ ...saved }, async (app) => {
       assert.equal(app.buttonTitle, 'Auto Color Cells: On', JSON.stringify(saved))
-      assert.notDeepEqual(app.puzzle.cells[0].colours, [], JSON.stringify(saved))
+      assert.deepEqual(app.shown(), ['1'], JSON.stringify(saved))
     })
   }
 })
@@ -947,7 +830,7 @@ test('fresh install: a profile pick saves the mode with the profiles, so a reloa
   })
   await startedOn(stored, async (app) => {
     assert.equal(app.buttonTitle, 'Auto Color Cells: Off')
-    assert.deepEqual(app.puzzle.cells[0].colours, [])
+    assert.deepEqual(app.shown(), [''])
   })
 })
 
@@ -967,7 +850,7 @@ test('entry point: a Framework without getApp turns off the features that need a
   const Framework = { getData: () => null, setData () {}, removeData () {}, addSetting: () => calls.push('setting'), showDialog () {}, closeDialog () {}, app: { tools: { colour: {} } } }
   await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async ({ warnings }) => {
     await new Promise((resolve) => setImmediate(resolve))
-    assert.deepEqual(warnings, ['color-by-digit: cell coloring, opening coloring outside undo, mode button, colors after loading skipped because SudokuPad has no Framework.getApp'])
+    assert.deepEqual(warnings, ['color-by-digit: cell coloring, old colors in saved puzzles, mode button, colors after loading skipped because SudokuPad has no Framework.getApp'])
     assert.deepEqual(calls, ['setting'])
   })
 })
@@ -975,73 +858,66 @@ test('entry point: a Framework without getApp turns off the features that need a
 const startedWith = (app, fn, stored = {}) => startedOn({ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 }, ...stored }, fn, app)
 
 const select = (app, i) => app.select(app.puzzle.cells[i])
-const types = (app) => app.calls.map((c) => c.split(':')[0])
+const repainted = () => new Promise((resolve) => setImmediate(resolve))
 
-test('cell coloring: a digit entry is one group with its color change inside it', async () => {
+test('cell coloring: a digit entered shows its color, and SudokuPad gets the entry alone, the cell none of the script\'s colors', async () => {
   await startedWith(mockApp([{}, {}]), async (app) => {
     select(app, 0)
     app.calls.length = 0
     app.act({ type: 'value', arg: '1' })
-    assert.deepEqual(types(app), ['groupstart', 'value', 'colour', 'groupend'])
-    assert.deepEqual(app.puzzle.cells[0].colours, ['1'])
-    assert.equal(app.puzzle.inGroup, false)
-  })
-})
-
-test('cell coloring: with Multi-color off, taking a second color off a cell that clears it still leaves the cell its group color', async () => {
-  await startedWith(mockApp([{ colours: ['1', '2'] }], { single: true }), async (app) => {
-    select(app, 0)
-    app.act({ type: 'value', arg: '3' })
-    assert.deepEqual(app.puzzle.cells[0].colours, ['1'])
-    assert.equal(app.puzzle.inGroup, false)
-  })
-})
-
-test('cell coloring: an entry SudokuPad already runs in a group adds its colors to that group, never opens another', async () => {
-  await startedWith(mockApp([{}]), async (app) => {
-    select(app, 0)
-    app.act({ type: 'groupstart' })
-    app.calls.length = 0
+    await repainted()
+    assert.deepEqual(app.shown(), ['1', ''])
     app.act({ type: 'value', arg: '2' })
-    assert.equal(types(app).includes('groupstart'), false)
-    assert.equal(types(app).includes('groupend'), false)
-    assert.equal(app.puzzle.inGroup, true)
-    assert.deepEqual(app.puzzle.cells[0].colours, ['2'])
+    await repainted()
+    assert.deepEqual(app.shown(), ['2', ''])
+    assert.deepEqual([app.calls, app.puzzle.cells.map((c) => c.colours)], [['value:1', 'value:2'], [[], []]])
   })
 })
 
-test('cell coloring: anything that is not a digit or centre mark entry passes straight through', async () => {
-  await startedWith(mockApp([{}]), async (app) => {
+test('cell coloring: a color the player puts on hides the script\'s, and taking it off shows it again', async () => {
+  await startedWith(mockApp([{ given: '1' }]), async (app) => {
     select(app, 0)
-    app.calls.length = 0
-    app.act({ type: 'colour', arg: '9' })
-    app.act({ type: 'pencilmarks', arg: '1' })
-    app.act({ type: 'clear', arg: 'colour' })
-    assert.deepEqual(app.calls, ['colour:9', 'pencilmarks:1', 'clear:colour'])
+    const seen = [app.shown()]
+    for (let i = 0; i < 2; i++) {
+      app.act({ type: 'colour', arg: '1' })
+      await repainted()
+      seen.push(app.shown())
+    }
+    assert.deepEqual(seen, [['1'], [''], ['1']])
   })
 })
 
-test('cell coloring: a clear with nothing to clear, and a digit on a given, open no group', async () => {
-  await startedWith(mockApp([{}, { given: '5' }]), async (app) => {
-    select(app, 0)
-    app.calls.length = 0
-    app.act({ type: 'clear', arg: 'normal' })
+test('cell coloring: a board SudokuPad drew anew, its layers emptied, shows every color again', async () => {
+  await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
+    app.emptyLayers()
+    app.fire('loaded')
+    await repainted()
+    assert.deepEqual(app.shown(), ['1', '2'])
+  })
+})
+
+test('cell coloring turned off by an error of its own takes the script\'s colors off the board', async () => {
+  await startedWith(mockApp([{ given: '1' }, {}]), async (app) => {
+    const layer = app.boardDocument.getElementById('auto-color-cells-layer')
+    let removed = 0
+    layer.remove = () => { removed++ }
+    app.svgRenderer.renderCellWedge = () => { throw new Error('no wedge') }
     select(app, 1)
-    app.act({ type: 'value', arg: '3' })
-    assert.deepEqual(app.calls, ['clear:normal', 'value:3'])
+    app.act({ type: 'value', arg: '1' })
+    await repainted()
+    assert.equal(removed, 1)
   })
 })
 
-test('mode: in Off, saved or from auto mode saved off, a digit entry passes straight through and loading colors nothing', async () => {
+test('mode: in Off, saved or from auto mode saved off, neither loading, a digit nor a new board shows a color', async () => {
   for (const saved of [{ ColorByDigit_mode: 'off' }, { ColorByDigit_auto: false }]) {
     await startedWith(mockApp([{}, { given: '1' }]), async (app) => {
-      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [[], []])
+      assert.deepEqual(app.shown(), ['', ''])
       select(app, 0)
-      app.calls.length = 0
       app.act({ type: 'value', arg: '1' })
-      assert.deepEqual(app.calls, ['value:1'])
-      app.handlers.restarted.forEach((fn) => fn())
-      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [[], []])
+      app.fire('start')
+      await repainted()
+      assert.deepEqual(app.shown(), ['', ''])
     }, saved)
   }
 })
@@ -1049,7 +925,7 @@ test('mode: in Off, saved or from auto mode saved off, a digit entry passes stra
 test('mode: on, profiles with no mode saved or auto mode saved on, loading colors the givens', async () => {
   for (const saved of [{}, { ColorByDigit_auto: true }, { ColorByDigit_mode: 'cell', ColorByDigit_auto: false }]) {
     await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
-      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
+      assert.deepEqual(app.shown(), ['1', '2'])
     }, saved)
   }
 })
@@ -1066,7 +942,7 @@ test('upgrade: saved ticks, an old mode word, auto mode or digit colors off load
   for (const [saved, mode, word] of /** @type {Array<[Record<string, unknown>, typeof ON, string]>} */ (cases)) {
     await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
       assert.equal(app.buttonTitle, `Auto Color Cells: ${mode.on ? 'On' : 'Off'}`, word)
-      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), mode.on ? [['1'], ['2']] : [[], []], word)
+      assert.deepEqual(app.shown(), mode.on ? ['1', '2'] : ['', ''], word)
       assert.deepEqual(app.stored.ColorByDigit_ticks, mode, word)
       press()
       assert.deepEqual(app.stored.ColorByDigit_ticks, pressedMode(mode), word)
@@ -1091,49 +967,37 @@ test('upgrade: an on/off mode saved wins over an older word, and is not saved ag
   }
 })
 
-test('press: turning on colors the cells in one undo step', async () => {
-  await startedWith(mockApp([{ value: '1' }, { value: '4' }]), async (app) => {
-    assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [[], []])
+test('press: turning on shows the colors and turning off hides them, with no action sent to SudokuPad and the player\'s own color left', async () => {
+  await startedWith(mockApp([{ value: '1' }, { value: '4' }, { value: '3', colours: ['1'] }]), async (app) => {
     app.calls.length = 0
-    press()
-    assert.deepEqual(app.stored.ColorByDigit_ticks, ON)
-    assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
-    assert.deepEqual(types(app).filter((t) => t.startsWith('group')), ['groupstart', 'groupend'])
+    const seen = [app.shown()]
+    for (const mode of [ON, OFF]) {
+      press()
+      assert.deepEqual(app.stored.ColorByDigit_ticks, mode)
+      seen.push(app.shown())
+    }
+    assert.deepEqual(seen, [['', '', ''], ['1', '2', ''], ['', '', '']])
+    assert.deepEqual([app.calls, app.puzzle.cells.map((c) => c.colours)], [[], [[], [], ['1']]])
   }, { ColorByDigit_ticks: OFF })
 })
 
-test('cell coloring: a restart colors the givens again', async () => {
-  await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
-    app.puzzle.cells.forEach((c) => { c.colours = [] })
-    app.handlers.restarted.forEach((fn) => fn())
-    assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
-    assert.equal(app.puzzle.inGroup, false)
+test('cell coloring: a restart that clears the entered digits leaves the givens their colors', async () => {
+  await startedWith(mockApp([{ given: '1' }, { value: '2' }]), async (app) => {
+    app.puzzle.cells[1].value = ''
+    app.fire('start')
+    await repainted()
+    assert.deepEqual(app.shown(), ['1', ''])
   })
 })
 
 test('a profile pick while on recolors the cells: a 6 goes from Odd/Even\'s even color to Low/5/High\'s high one', async () => {
   await startedWith(mockApp([{ value: '6' }]), async (app) => {
-    assert.deepEqual(app.puzzle.cells[0].colours, ['2'])
+    assert.deepEqual(app.shown(), ['2'])
+    app.calls.length = 0
     pickRow('cells', 1)
     assert.equal(app.stored.ColorByDigit_profiles.data.active, 1)
-    assert.deepEqual(app.puzzle.cells[0].colours, ['q'])
+    assert.deepEqual([app.shown(), app.calls], [['q'], []])
   }, { ColorByDigit_ticks: ON, ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0 } })
-})
-
-test('mode: leaving cell coloring keeps a hand color in no group on a cell that held a group color too, Multi-color on or off, in one undo step', async () => {
-  for (const single of [false, true]) {
-    await startedWith(mockApp([{ value: '1' }, { value: '4' }], { single }), async (app) => {
-      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
-      // A hand color in no group of Odd/Even, painted while Multi-color was on.
-      app.puzzle.cells[0].colours = ['1', '9']
-      app.calls.length = 0
-      press()
-      assert.deepEqual(app.stored.ColorByDigit_ticks, OFF)
-      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['9'], []], `single ${single}`)
-      assert.deepEqual(types(app).filter((t) => t.startsWith('group')), ['groupstart', 'groupend'], `single ${single}`)
-      assert.equal(app.puzzle.inGroup, false)
-    }, { ColorByDigit_mode: 'both' })
-  }
 })
 
 test('Each digit: an install already offered it keeps the Each digit it has, on the first page\'s keys, and gets no second one', async () => {
@@ -1649,7 +1513,7 @@ test('cellChips shows one digit per group of the profile, its first three, each 
 })
 
 const completeRoots = () => {
-  const app = { act () {}, check () {}, select () {}, deselect () {}, on () {}, refreshControls () {}, puzzle: { cells: [], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], stateStack: [], createState () {}, logReplayAct () {}, replayPlay () {}, saveProgress () {}, isCompleted () {}, on () {}, addEventListener () {}, removeEventListener () {} } }
+  const app = { act () {}, select () {}, deselect () {}, refreshControls () {}, svgRenderer: { renderCellWedge () {} }, puzzle: { cells: [], selectedCells: [], redoStack: [], saveProgress () {}, on () {}, addEventListener () {}, removeEventListener () {} } }
   return { Framework: { getApp () {}, getData () {}, setData () {}, removeData () {}, addControlButton () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { tools: { colour: {} } } }, app }
 }
 
@@ -1660,12 +1524,11 @@ test('Auto Color Cells declares each SudokuPad internal it calls, and a complete
 test('without one internal, only the features that need it are lacking', () => {
   /** @type {Array<[string, string[]]>} */
   const cases = [
-    ['app.act', ['cells']], ['app.check', ['cells']], ['app.select', ['cells']], ['app.deselect', ['cells']], ['app.on', ['cells']],
-    ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells', 'opening']], ['app.puzzle.redoStack', ['cells', 'opening']], ['app.puzzle.replayStack', ['cells', 'opening']], ['app.puzzle.saveProgress', ['cells']], ['app.puzzle.isCompleted', ['cells']],
-    ['app.puzzle.stateStack', ['opening']], ['app.puzzle.createState', ['opening']], ['app.puzzle.logReplayAct', ['opening']], ['app.puzzle.replayPlay', ['opening']], ['app.puzzle.on', ['cells', 'opening']],
+    ['app.svgRenderer.renderCellWedge', ['cells']], ['app.puzzle.cells', ['cells', 'oldColors', 'loading']], ['app.puzzle.on', ['cells']],
+    ['app.act', ['oldColors']], ['app.select', ['oldColors']], ['app.deselect', ['oldColors']], ['app.puzzle.selectedCells', ['oldColors']], ['app.puzzle.redoStack', ['oldColors']], ['app.puzzle.saveProgress', ['oldColors']],
     ['app.puzzle.addEventListener', ['loading']], ['app.puzzle.removeEventListener', ['loading']],
     ['app.refreshControls', ['button']], ['Framework.addControlButton', ['button']],
-    ['Framework.getApp', ['cells', 'opening', 'button', 'loading']],
+    ['Framework.getApp', ['cells', 'oldColors', 'button', 'loading']],
     ['Framework.getData', ['saved', 'editor']], ['Framework.setData', ['saved', 'editor']], ['Framework.removeData', ['saved']],
     ['Framework.addSetting', ['editor']], ['Framework.showDialog', ['editor']], ['Framework.closeDialog', ['editor']], ['Framework.app.tools.colour', ['palette']]
   ]
@@ -1836,154 +1699,6 @@ test('gridTarget: arrows move by one along a row and by a row down a column, ski
   assert.equal(gridTarget('a', 0, usable, 3), null)
 })
 
-const IN_FORCE = { from: { name: 'A' }, to: { name: 'A' } }
-// Session modes, `{ on }` (OFF above), each its own object: the history hands one back as it was given, so a test compares one by identity (`assert.equal`), which `deepEqual` does not.
-const assertStep = (target, mode, profile) => {
-  assert.equal(target.mode, mode)
-  assert.deepEqual({ profile: target.profile, pageOnly: target.pageOnly }, { profile, pageOnly: false })
-}
-const CELL = { on: true }
-const DIGIT = { on: true }
-const BOTH = { on: true }
-
-test('createModeHistory: Undo to a length below a step gives the mode before the earliest step taken back, Redo the mode after the latest put back', () => {
-  const history = createModeHistory()
-  history.record(6, OFF, CELL, IN_FORCE)
-  history.record(12, CELL, DIGIT, IN_FORCE)
-  history.record(18, DIGIT, BOTH, IN_FORCE)
-  assert.equal(history.undo(18), undefined)
-  assert.equal(history.undo(5).mode, OFF)
-  assert.equal(history.redo(5), undefined)
-  assert.equal(history.redo(18).mode, BOTH)
-  assert.equal(history.undo(11).mode, CELL)
-  assert.equal(history.undo(0).mode, OFF)
-})
-
-test('createModeHistory: Undo gives the cell profile before the earliest step taken back, Redo the one after the latest put back, across several steps at once', () => {
-  const history = createModeHistory()
-  const a = { name: 'A' }
-  const b = { name: 'B' }
-  const c = { name: 'C' }
-  history.record(6, CELL, CELL, { from: a, to: b })
-  history.record(12, CELL, CELL, { from: b, to: c })
-  assert.deepEqual(history.undo(5).profile, a)
-  assert.deepEqual(history.redo(12).profile, c)
-  assert.deepEqual(history.undo(11).profile, b)
-  assert.deepEqual(history.redo(12).profile, c)
-})
-
-test('createModeHistory: an Undo given the profile in force makes it the one a Redo of the latest step taken back puts back, so a pick outside the history survives the Undo and Redo', () => {
-  const history = createModeHistory()
-  const a = { name: 'A' }
-  const b = { name: 'B' }
-  history.record(6, CELL, CELL, { from: a, to: a })
-  history.record(12, CELL, DIGIT, { from: a, to: a })
-  assertStep(history.undo(6, b), CELL, a)
-  assertStep(history.redo(12), DIGIT, b)
-  assertStep(history.undo(0, b), CELL, a)
-  assertStep(history.redo(6), CELL, a)
-  assertStep(history.redo(12), DIGIT, b)
-})
-
-test('createModeHistory: an Undo given the profile the step already names keeps the step\'s groups, so a Redo of a Save puts the saved groups back', () => {
-  const history = createModeHistory()
-  const before = { name: 'A', groups: [{ key: 'a', digits: ['1'] }] }
-  const saved = { name: 'A', groups: [{ key: 'b', digits: ['1'] }] }
-  history.record(6, CELL, CELL, { from: before, to: saved })
-  assert.deepEqual(history.undo(0, { name: 'A' }).profile, before)
-  assert.deepEqual(history.redo(6).profile, saved)
-})
-
-test('createModeHistory and withCellProfile: an Undo across a mode step keeps the groups a Save in Digit mode gave the profile, since that Save left no undo step', () => {
-  const ones = [{ key: 'a', digits: ['1'] }]
-  const edited = [{ key: 'b', digits: ['1'] }]
-  const history = createModeHistory()
-  history.record(12, CELL, DIGIT, { from: { name: 'A' }, to: { name: 'A' } })
-  const state = { profiles: [{ name: 'A', groups: edited }, { name: 'B', groups: ones }], active: 0 }
-  const target = history.undo(6, { name: 'A' })
-  assert.equal(target.mode, CELL)
-  assert.deepEqual(withCellProfile(state, target.profile).profiles[0].groups, edited)
-  assert.deepEqual(withCellProfile(state, history.redo(12).profile).profiles[0].groups, edited)
-})
-
-test('withCellProfile: makes the named profile active, with its groups put back when the step holds them, and leaves the others', () => {
-  const state = { profiles: [{ name: 'A', groups: [{ key: 'a', digits: ['1'] }] }, { name: 'B', groups: [{ key: 'b', digits: ['2'] }] }], active: 1 }
-  const named = withCellProfile(state, { name: 'A' })
-  assert.equal(named.active, 0)
-  assert.deepEqual(named.profiles, state.profiles)
-  const put = withCellProfile(state, { name: 'A', groups: [{ key: 'x', digits: ['9'] }] })
-  assert.equal(put.active, 0)
-  assert.deepEqual(put.profiles[0].groups, [{ key: 'x', digits: ['9'] }])
-  assert.deepEqual(put.profiles[1], state.profiles[1])
-})
-
-test('withCellProfile: finds the profile by name after a Save moved or deleted others, and prefers the same-named one holding the step\'s groups', () => {
-  const ones = [{ key: 'a', digits: ['1'] }]
-  const twos = [{ key: 'b', digits: ['2'] }]
-  const moved = { profiles: [{ name: 'C', groups: twos }, { name: 'B', groups: twos }, { name: 'A', groups: ones }], active: 1 }
-  assert.equal(withCellProfile(moved, { name: 'A', groups: ones }).active, 2)
-  assert.deepEqual(withCellProfile(moved, { name: 'A', groups: ones }).profiles, moved.profiles)
-  const twins = { profiles: [{ name: 'A', groups: twos }, { name: 'A', groups: ones }], active: 0 }
-  assert.equal(withCellProfile(twins, { name: 'A', groups: ones }).active, 1)
-})
-
-test('withCellProfile: a name no profile bears leaves the state as it is', () => {
-  const state = { profiles: [{ name: 'A', groups: [{ key: 'a', digits: ['1'] }] }], active: 0 }
-  assert.deepEqual(withCellProfile(state, { name: 'Gone', groups: [] }), state)
-})
-
-test('createModeHistory: a new step or forgetRedo drops the steps that could have been redone', () => {
-  const history = createModeHistory()
-  history.record(6, OFF, CELL, IN_FORCE)
-  history.undo(0)
-  history.forgetRedo()
-  assert.equal(history.redo(99), undefined)
-  history.record(6, OFF, CELL, IN_FORCE)
-  history.undo(0)
-  history.record(4, OFF, BOTH, IN_FORCE)
-  assert.equal(history.redo(99), undefined)
-})
-
-test('createModeHistory: forget leaves no step to undo, to redo or to bring back past a Restart', () => {
-  const history = createModeHistory()
-  history.record(3, CELL, DIGIT, IN_FORCE)
-  history.forget()
-  assert.equal(history.undo(0), undefined)
-  history.record(3, CELL, DIGIT, IN_FORCE)
-  history.undo(0)
-  history.forget()
-  assert.equal(history.redo(3), undefined)
-  history.record(3, CELL, DIGIT, IN_FORCE)
-  history.restart(false)
-  history.forget()
-  history.restoreBeforeRestart()
-  assert.equal(history.undo(0), undefined)
-})
-
-test('createModeHistory: a restart sets the steps aside, and the Undo that loads the board from before it brings them back', () => {
-  const history = createModeHistory()
-  history.record(6, OFF, CELL, IN_FORCE)
-  history.restart(true)
-  assert.equal(history.undo(0), undefined)
-  history.restoreBeforeRestart()
-  assert.equal(history.undo(0).mode, OFF)
-  history.restart(true)
-  history.restart(true)
-  history.restoreBeforeRestart()
-  assert.equal(history.redo(99).mode, CELL)
-})
-
-test('createModeHistory: a Restart after something was entered since the last one sets aside what the second Restart left, not the steps from before the first', () => {
-  const history = createModeHistory()
-  history.record(5, OFF, CELL, IN_FORCE)
-  history.restart(true)
-  // Something was entered, so SudokuPad's board from before the second Restart is the one with that entry, and the Off step is not on it.
-  history.restart(false)
-  history.restoreBeforeRestart()
-  assert.equal(history.undo(0), undefined)
-  assert.equal(history.redo(99), undefined)
-})
-
 test('unreadableSlots: every slot holding a copy of an unreadable value for the key, in order, and none for a key with none', () => {
   const key = 'ColorByDigit_profiles'
   const store = fakeStore({ [key]: 'garbage' })
@@ -2053,61 +1768,6 @@ for (const [name, selector, index, types] of /** @type {Array<[string, string, n
     })
   }
 }
-
-test('strippedGivens: the givens that take a group color lost it, all of them', () => {
-  const bare = [planCellOf({ given: '1' }), planCellOf({ given: '3' }), planCellOf({ value: '1' }), planCellOf({ given: '9' })]
-  const colored = [planCellOf({ given: '1', colours: ['a'] }), planCellOf({ given: '3', colours: ['b'] }), planCellOf({ value: '1' }), planCellOf({ given: '9' })]
-  assert.equal(strippedGivens(colored, bare, groups), true)
-  assert.equal(strippedGivens(bare, bare, groups), false, 'bare before the Undo too')
-  assert.equal(strippedGivens(colored, [colored[0], bare[1], bare[2], bare[3]], groups), false, 'one given still colored')
-  assert.equal(strippedGivens(colored, colored, groups), false)
-  assert.equal(strippedGivens([bare[2], bare[3]], [bare[2], bare[3]], groups), false, 'no given takes a color')
-})
-
-test('restoredColoring: the colors an Undo put on each given as it took a group color off one and colored each digit alike', () => {
-  const given = (digit, ...colours) => planCellOf({ given: digit, colours })
-  const before = [given('1', 'a'), given('1', 'a'), given('3', 'b'), given('9'), planCellOf({ value: '1', colours: ['a'] })]
-  const after = [given('1', 'x'), given('1', 'x'), given('3', 'b'), given('9', 'y'), planCellOf({ value: '1', colours: ['z'] })]
-  assert.deepEqual(restoredColoring(before, after, groups), [{ index: 0, keys: ['x'] }, { index: 1, keys: ['x'] }, { index: 3, keys: ['y'] }], 'givens alone')
-  assert.deepEqual(restoredColoring(after, before, groups), [], 'no group color came off a given')
-  assert.deepEqual(restoredColoring(before, [given('1', 'x'), given('1'), after[2], after[3], after[4]], groups), [], 'one 1 colored and one not, as by hand')
-  const fogged = planCellOf({ given: '1', fogged: true })
-  assert.deepEqual(restoredColoring([...before, fogged], [...after, fogged], groups).length, 3, 'a fogged given takes no color, so it is not compared')
-})
-
-test('planClear and planSwitch: a color named for one cell comes off that cell and no other, and once', () => {
-  const cells = [planCellOf({ given: '1', colours: ['x', 'a'] }), planCellOf({ colours: ['x'] })]
-  const alsoAt = (index) => (index === 0 ? ['x', 'a'] : [])
-  assert.deepEqual(planClear(cells, groups, alsoAt), [{ action: 'remove', key: 'a', indices: [0] }, { action: 'remove', key: 'x', indices: [0] }])
-  assert.deepEqual(planSwitch(cells, groups, [], alsoAt).filter((op) => op.key === 'x'), [{ action: 'remove', key: 'x', indices: [0] }])
-})
-
-test('replayFromOpening: the coloring, then the selections as they are, and with an Undo among them only those that stand, with the pauses and all the time kept', () => {
-  const coloring = ['gs/2', 'co:5/0', 'ge/0']
-  assert.deepEqual(replayFromOpening(coloring, ['up:5/0', 'sl:r1c1/300', 'ds:r1c1/20'], ['sl:r1c1', 'ds:r1c1']), [...coloring, 'up:5/0', 'sl:r1c1/300', 'ds:r1c1/20'])
-  assert.deepEqual(replayFromOpening(coloring, ['up:5/0', 'sl:r1c1/300', 'ud/200', 'sl:r2c2/40'], ['up:5', 'sl:r2c2']), ['gs/542', 'co:5/0', 'ge/0', 'up:5/0', 'sl:r2c2/0'])
-  assert.deepEqual(replayFromOpening(coloring, ['sl:r1c1/300', 'ud/200', 'wt/50'], []), ['gs/502', 'co:5/0', 'ge/0', 'wt/50'])
-  assert.deepEqual(replayFromOpening([], ['sl:r1c1/300', 'ud/200'], []), ['sl:r1c1/300', 'ud/200'], 'a board with nothing to color')
-})
-
-test('createModeHistory: a step taken back that was never recorded is put back by the Redo that reaches its length', () => {
-  const history = createModeHistory()
-  history.record(20, OFF, CELL, IN_FORCE)
-  history.undo(8)
-  history.tookBack(8, OFF, CELL, IN_FORCE)
-  assert.equal(history.redo(5), undefined)
-  assert.equal(history.redo(8).mode, CELL)
-})
-
-test('createModeHistory: a step taken back that was never recorded moves this page only, in its Redo and in the Undo after it, and a recorded step does not (#2128)', () => {
-  const history = createModeHistory()
-  history.record(4, OFF, CELL, IN_FORCE)
-  history.tookBack(8, OFF, CELL, IN_FORCE)
-  assert.equal(history.redo(8).pageOnly, true)
-  assert.equal(history.undo(7).pageOnly, true)
-  assert.equal(history.redo(8).pageOnly, true)
-  assert.equal(history.undo(2).pageOnly, false, 'the recorded step is the earliest of the two')
-})
 
 // #2101: a Save puts only this dialog's changes on the profiles saved now.
 const profileNamed = (name, key = '1') => ({ name, groups: [{ key, digits: ['1'] }] })

@@ -6,7 +6,7 @@ import { actionBarCss, offerWelcomeBar, showActionBar, welcomeBarFeature } from 
 import { writeStyle } from '../../lib/basics.js'
 import { copier, forgetTotal, hasRefused } from './backups.js'
 import { createBudget, LIMIT_BYTES, storedSize, WARN_BYTES } from './budget.js'
-import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, savedTime } from './copies.js'
+import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves } from './copies.js'
 import { createDialog, FULL_LINE } from './dialog.js'
 import { fileName, fileText, mergePuzzle, PROBLEMS, readFile } from './file.js'
 import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
@@ -67,7 +67,7 @@ function removeTopButton () {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The built file's module.exports holds these names.
-export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
+export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
 
 function startBackups () {
   const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features

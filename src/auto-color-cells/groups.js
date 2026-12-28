@@ -26,9 +26,6 @@ export const keyOfDigitMap = (groups) => {
   return keyOfDigit
 }
 
-/** @param {Group[]} groups */
-export const groupKeys = (groups) => [...new Set(groups.map((g) => g.key))]
-
 // Groups order 0 after 9, but a group's own digits list 0 first, as the preloads save them.
 /** @param {string} digit */
 const digitRank = (digit) => (digit === '0' ? 10 : Number(digit))

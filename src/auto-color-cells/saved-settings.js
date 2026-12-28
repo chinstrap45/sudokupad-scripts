@@ -10,6 +10,8 @@ export const MODE_KEY = 'ColorByDigit_ticks'
 // The mode word saved before the ticks, and auto mode's on/off before that: read only to pick the starting mode when none is saved.
 const MODE_WORD_KEY = 'ColorByDigit_mode'
 const AUTO_KEY = 'ColorByDigit_auto'
+// When the first version that colors in a layer of its own first ran, in ms since 1970: every progress saved before that can hold the colors of an earlier one (`old-colors.js`).
+export const LAYER_SINCE_KEY = 'ColorByDigit_layerSince'
 export const DEFAULT_MODE = { on: false }
 // The old modes: Cell and Both colored the cells, so they read as on; Digit and Off did not.
 /** @type {Record<string, Mode>} */
@@ -76,6 +78,9 @@ export function savesOldMode (store) {
 }
 /** @param {Pick<Store, 'getData'>} store */
 const hasSavedProfilesOrGroups = (store) => store.getData(PROFILES_KEY) != null || store.getData(LEGACY_GROUPS_KEY) != null
+// Every version saves an added-preload mark as it first starts, or is older than the marks and saved the rest.
+/** @param {Pick<Store, 'getData'>} store */
+export const hasRunBefore = (store) => hasSavedProfilesOrGroups(store) || [MODE_KEY, MODE_WORD_KEY, AUTO_KEY, ...PRELOAD_ROWS.map(({ key }) => key)].some((key) => store.getData(key) != null)
 /** @param {Pick<Store, 'getData'>} store */
 export const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { hasProfilesOrGroups: hasSavedProfilesOrGroups(store) })
 /** @param {Store} store */

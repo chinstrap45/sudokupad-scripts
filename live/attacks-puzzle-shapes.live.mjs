@@ -9,6 +9,7 @@ import { boardOf, CLASSIC_GIVENS, installAll, NOTE_POINT, openPuzzleId, puzzleDa
 import { plantOddEvenCells } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { readUntil, settle } from './settle.mjs'
 import { useBrowser } from './session.mjs'
+import { shownColorsOf } from './scripts.mjs'
 
 // Long enough that the pane overflows at SudokuPad's own font in every shape here, so only Auto Rules Resizer makes it fit.
 const RULES = 'Normal sudoku rules apply. ' + 'Digits in a region may not repeat, and neither may digits in a row or a column of the grid. '.repeat(6)
@@ -86,7 +87,10 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
   }
 
   const colorsByDigit = async ({ odd, even, enter, digit }) => {
-    const colorOf = ([row, col]) => p.evaluate(([r, c]) => Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c).colours.join(), [row, col])
+    const colorOf = async ([row, col]) => {
+      const index = await p.evaluate(([r, c]) => Framework.app.puzzle.cells.findIndex((x) => x.row === r && x.col === c), [row, col])
+      return (await shownColorsOf(p))[index].join()
+    }
     const groups = []
     for (const group of [odd, even]) {
       const colors = await Promise.all(group.map(colorOf))
@@ -145,7 +149,11 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
   describe('attack 68', () => {
     const FOG_LIT = [[0, 0], [0, 1], [1, 0], [1, 1]]
     const openFog = () => open(puzzleData({ id: 'attack-fog', givens: CLASSIC_GIVENS, foglight: FOG_LIT, metadata: { title: 'fog', rules: RULES } }))
-    const fogged = () => p.evaluate(() => Framework.app.puzzle.cells.filter((c) => c.given).map((c) => ({ row: c.row, col: c.col, digit: c.given, hidden: c.hideclue === true, colours: (c.colours || []).length, colour: (c.colours || []).join() })))
+    const fogged = async () => {
+      const colors = await shownColorsOf(p)
+      const cells = await p.evaluate(() => Framework.app.puzzle.cells.map((c) => ({ row: c.row, col: c.col, digit: c.given, hidden: c.hideclue === true })))
+      return cells.map((cell, i) => ({ ...cell, colours: colors[i].length, colour: colors[i].join() })).filter((cell) => cell.digit)
+    }
 
     it('attack 68: a fog-of-war puzzle: only the lit cells show their clues, and pen marks, a note, a digit and a color work in the fog', async () => {
       await openFog()

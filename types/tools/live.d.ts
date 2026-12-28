@@ -2,6 +2,7 @@
 // that reads one of them still fails its own check.
 
 interface SudokuPadApp {
+  check: any
   getReplay: any
   loadCTCPuzzle: any
   loadReplay: any

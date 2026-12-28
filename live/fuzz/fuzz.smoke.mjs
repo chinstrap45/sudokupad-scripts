@@ -234,7 +234,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('cages 9x9'), steps: [['slider keys', [0, 0, 2]], ['reload', null]] })
   })
 
-  it('a reload after Undo back to the start took the colors off the givens goes back to the saved Auto Color Cells mode (#1600)', async () => {
+  it('a reload after Undo back to the start on a board Auto Color Cells colors changes nothing the player sees (#1600)', async () => {
     // Seed 1557's shrink.
     const puzzle = puzzleByName('16x16')
     const at = (row, col) => targetAt(puzzle, row - 1, col - 1)
