@@ -7,7 +7,7 @@ const { join } = require('node:path')
 const { fakeStore } = require('./fake-store.js')
 const { guardId } = require('../script-registry.js')
 const ta = require('../src/text-anywhere/text-anywhere.js')
-const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
+const { COLORS_KEY, INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 const { readIndex } = require('../lib/puzzle-index.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { tableKeys } = require('../lib/settings-table.js')
@@ -32,7 +32,7 @@ test('the tool, the guard id and every saved key are Text Anywhere\'s', () => {
   const id = guardId(readFileSync(join(__dirname, '..', SCRIPT), 'utf8'))
   assert.equal(id, 'text-anywhere')
   assert.equal(ta.TOOL_NAME, 'textanywhere')
-  for (const key of [ta.COLOR_KEY, ta.BACKGROUND_KEY, ta.COLORS_KEY, ...tableKeys(ta.LOOKS), INDEX_KEY, NOTES_PREFIX, ta.RESTARTED_PREFIX]) assert.match(key, /^TextAnywhere_/)
+  for (const key of [ta.COLOR_KEY, ta.BACKGROUND_KEY, COLORS_KEY, ...tableKeys(ta.LOOKS), INDEX_KEY, NOTES_PREFIX, ta.RESTARTED_PREFIX]) assert.match(key, /^TextAnywhere_/)
 })
 
 test('a board saved by 0.44.14 starts with its notes and settings under the new keys, and the old keys stay', () => {
@@ -45,7 +45,7 @@ test('a board saved by 0.44.14 starts with its notes and settings under the new 
   assert.deepEqual(ta.readLooks(store), NEW_LOOKS)
   assert.equal(ta.readColor(store.getData(ta.COLOR_KEY)), 4)
   assert.equal(ta.readBackground(store.getData(ta.BACKGROUND_KEY)), true)
-  assert.deepEqual(ta.readNoteColorSet(store.getData(ta.COLORS_KEY)).colors, COLORS)
+  assert.deepEqual(ta.readNoteColorSet(store.getData(COLORS_KEY)).colors, COLORS)
   for (const [key, value] of Object.entries(OLD_BOARD)) assert.deepEqual(saved[key], value, `${key} stays`)
 
   // A puzzle cleared after the start is not brought back from its old notes at the next one.

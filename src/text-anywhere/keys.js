@@ -3,18 +3,13 @@ import { CHANGES_PREFIX, KEY_PREFIX, NOTES_PREFIX } from '../../lib/note-keys.js
 // Every key was saved under this prefix before 0.45.0. Each is copied to its new name and kept, so a rolled-back version still finds it.
 export const OLD_KEY_PREFIX = 'DrawTool_'
 export const COLOR_KEY = KEY_PREFIX + 'color'
-export const COLORS_KEY = KEY_PREFIX + 'colors'
 
 export const WIDTH_KEY = KEY_PREFIX + 'width'
-export const OUTLINE_KEY = KEY_PREFIX + 'outline'
 export const OPACITY_KEY = KEY_PREFIX + 'opacity'
 // The slider boxes: whether each slider shows in the panel, as Pen Tool Extras' "Slider in panel" boxes.
 export const SIZE_SHOWN_KEY = KEY_PREFIX + 'sizeShown'
 export const OPACITY_SHOWN_KEY = KEY_PREFIX + 'opacityShown'
 export const BACKGROUND_KEY = KEY_PREFIX + 'background'
-export const BOX_KEY = KEY_PREFIX + 'box'
-export const FRAME_KEY = KEY_PREFIX + 'frame'
-export const FONT_KEY = KEY_PREFIX + 'font'
 
 const OLD_NOTES_PREFIX = OLD_KEY_PREFIX + 'drawing_'
 // Where a version before undo marks kept the notes a Restart cleared; a load removes a leftover, and nothing else reads it.

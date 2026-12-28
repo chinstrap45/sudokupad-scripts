@@ -19,7 +19,8 @@ test('a delete cancels any live press: one that moves notes, a Shift press and o
 
 // Custom is 'custom' in memory in both scripts (lib/color-set.js).
 test('Text Anywhere\'s note colors are one record, so a pasted set replaces every part of it and an edit makes the set Custom', () => {
-  const { readNoteColorSet, READERS, COLORS_KEY } = textAnywhere
+  const { readNoteColorSet, READERS } = textAnywhere
+  const { COLORS_KEY } = require('../lib/note-keys.js')
   const hexes = (hex) => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, hex]))
   const pasted = readNoteColorSet(READERS[COLORS_KEY]({ ...hexes('#112233'), preset: 'page-2' }))
   assert.deepEqual(pasted, { colors: hexes('#112233'), preset: 'page-2', missing: [], fromPreset: null })

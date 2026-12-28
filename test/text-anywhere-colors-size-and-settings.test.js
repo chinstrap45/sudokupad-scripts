@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
+const { noteOpacityPercent, readNotes } = require('../lib/note-render.js')
 const { HELD_RAMP_MS, HELD_REPEAT_MS, HELD_SLIDER_MAX_STEPS, heldSliderSteps } = require('../lib/panel.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 
@@ -21,11 +22,11 @@ test('Text Anywhere\'s Size slider range and text size, a missing opacity read a
 
   const text = { ...textAnywhere.textNote([32, 32], '15', 4, textAnywhere.textSizeFor(2.5)), opacity: 40 }
   const oldText = { kind: 'text', color: 1, size: 20, text: '7', at: [64, 64] }
-  assert.deepEqual(textAnywhere.readNotes([text]).notes, [text])
-  assert.deepEqual([text, oldText].map(textAnywhere.noteOpacityPercent), [40, 100])
+  assert.deepEqual(readNotes([text]).notes, [text])
+  assert.deepEqual([text, oldText].map(noteOpacityPercent), [40, 100])
   // Read against the stored format only, so an opacity off today's slider still reads, and one that is not a percentage is kept, not drawn.
-  assert.deepEqual(textAnywhere.readNotes([{ ...text, opacity: 10 }]).notes, [{ ...text, opacity: 10 }])
-  assert.deepEqual(textAnywhere.readNotes([{ ...text, opacity: 0 }]), { notes: [], kept: [{ ...text, opacity: 0 }] })
+  assert.deepEqual(readNotes([{ ...text, opacity: 10 }]).notes, [{ ...text, opacity: 10 }])
+  assert.deepEqual(readNotes([{ ...text, opacity: 0 }]), { notes: [], kept: [{ ...text, opacity: 0 }] })
 
   // A saved value with no usable color counts as nothing saved, as in Pen Tool Extras (ruled by Chris 2026-11-17).
   assert.equal(textAnywhere.readNoteColorSet(null), null)

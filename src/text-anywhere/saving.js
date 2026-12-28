@@ -1,9 +1,10 @@
 import { UNDO_MARK, applyChange, createMarkTimeline, diffItems, sameItems, sendUndoMark } from './undo-marks.js'
 import { OK_LABEL } from './constants.js'
-import { parsedTexts } from './markdown.js'
+import { parsedTexts } from '../../lib/note-markdown.js'
 import { noteHold } from './note-changes.js'
-import { noteSession, readNotes } from './notes-store.js'
+import { noteSession } from './notes-store.js'
 import { pressOf } from './state.js'
+import { readNotes } from '../../lib/note-render.js'
 /** @import { TextNote, MarkRecord } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */

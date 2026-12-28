@@ -33,7 +33,8 @@ const { THICKNESS, DASH, ARROW_SPACING } = createRequire(import.meta.url)('../..
 const UI_TWEAKS = createRequire(import.meta.url)('../../src/ui-tweaks/ui-tweaks.js')
 const DARK_PAGE = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
 const AUTO_RULES_RESIZER = createRequire(import.meta.url)('../../src/auto-rules-resizer/auto-rules-resizer.js')
-const { BOX_LINES, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
+const { SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
+const { BOX_LINES } = createRequire(import.meta.url)('../../lib/note-render.js')
 const { HELD_REPEAT_MS } = createRequire(import.meta.url)('../../lib/panel.js')
 const { pastedSettings } = createRequire(import.meta.url)('../../lib/settings-dialog.js')
 

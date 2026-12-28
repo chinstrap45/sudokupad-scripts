@@ -188,10 +188,17 @@ test('the counts name what a board holds, and say what cannot be read', async ()
   const { noteCount } = await import('../src/puzzle-history/copies.js')
   const board = (digits, marked) => ({ digits, marked, empty: digits + marked === 0 })
   assert.equal(countsText(board(0, 0), 0), 'Empty board')
-  assert.equal(countsText(board(1, 1), 1), '1 digit · 1 cell with pencil marks · 1 note (not pictured)')
+  assert.equal(countsText(board(1, 1), 1), '1 digit · 1 cell with pencil marks · 1 note')
   assert.equal(countsText(board(0, 2), 0), '0 digits · 2 cells with pencil marks')
   assert.equal(countsText(board(0, 0), noteCount('{"data":')), '0 digits · notes that cannot be read')
   assert.deepEqual([null, JSON.stringify(env([1, 2])), '{"data":7}', 'x'].map(noteCount), [0, 2, null, null])
+})
+
+test('the notes a saved value holds are the ones that can be drawn, and none when it cannot be read', async () => {
+  const { drawableNotes } = await import('../src/puzzle-history/copies.js')
+  const note = { kind: 'text', color: 2, size: 20, text: 'sum', at: [64, 128] }
+  assert.deepEqual(drawableNotes(JSON.stringify(env([note, { kind: 'stroke' }, { ...note, text: '' }]))), [note])
+  assert.deepEqual([null, '{"data":7}', 'x'].map(drawableNotes), [[], [], []])
 })
 
 test('a save that cannot be read is not called none', async (t) => {
@@ -360,7 +367,7 @@ for (const counts of [true, false]) {
     await draw()
     assert.deepEqual(texts().filter((text) => /^(Nothing saved|Saved |No picture|Drawing)/.test(text)).map((text) => text.slice(0, 13)), ['Nothing saved', 'No picture of', `Saved ${new Date(100).toLocaleString()}`.slice(0, 13), 'No picture of'])
     assert.deepEqual(skipped, counts ? ['counts', 'counts'] : [])
-    assert.ok(texts().includes('1 note (not pictured)'), 'the notes need no board to be counted')
+    assert.ok(texts().includes('1 note'), 'the notes need no board to be counted')
     press('restore')
     assert.equal(siteHas()[0], COPY)
   })

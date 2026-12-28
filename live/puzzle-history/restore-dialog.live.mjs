@@ -18,7 +18,6 @@ import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 
 const SCRIPTS = ['puzzle-history.user.js', 'text-anywhere.user.js']
 const NOTE_AT = [6.5, 2.5]
-const NO_NOTE = ' (not pictured)'
 const COLS = [0, 1, 2]
 
 const browser = useBrowser()
@@ -105,10 +104,11 @@ const opensWith = async (p, url, digits, notes) => {
   await offersNothing(p)
   await shows(p, digits, notes)
 }
-// How many pixels of a picture's cell are near a color.
-/** @param {Page} p @param {number} picture @param {number[]} cell @param {number[]} color */
-const inkIn = async (p, picture, [row, col], color) => {
-  const { width, height, data } = await canvasPixels(p, `${DIALOG} .puzzle-history-restore-board:nth-child(${picture + 1}) canvas`)
+// A picture's pixels, and how many of them in one of its cells are near a color.
+/** @param {Page} p @param {number} picture */
+const pixelsOf = (p, picture) => canvasPixels(p, `${DIALOG} .puzzle-history-restore-board:nth-child(${picture + 1}) canvas`)
+/** @param {{ width: number, height: number, data: ArrayLike<number> }} pixels @param {number[]} cell @param {number[]} color */
+const inkNear = ({ width, height, data }, [row, col], color) => {
   const [w, h] = [width / 9, height / 9]
   let near = 0
   for (let y = Math.round(row * h); y < Math.round((row + 1) * h); y++) {
@@ -118,6 +118,8 @@ const inkIn = async (p, picture, [row, col], color) => {
   }
   return near
 }
+/** @param {Page} p @param {number} picture @param {number[]} cell @param {number[]} color */
+const inkIn = async (p, picture, cell, color) => inkNear(await pixelsOf(p, picture), cell, color)
 const DIGIT_BLUE = [29, 106, 229]
 
 describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
@@ -126,7 +128,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     const { copy } = await progressOf(p)
     await goto(p, url)
     await drawn(p)
-    assert.deepEqual(await counts(p), ['Empty board', `3 digits · 1 note${NO_NOTE}`])
+    assert.deepEqual(await counts(p), ['Empty board', '3 digits · 1 note'])
     assert.deepEqual((await p.locator(`${DIALOG} h2 + p`).allTextContents()).map((text) => text.split(' ')[0]), ['Nothing', 'Saved'])
     assert.deepEqual([await inkIn(p, 0, [0, 1], DIGIT_BLUE), await inkIn(p, 1, [1, 1], DIGIT_BLUE)], [0, 0])
     assert.ok(await inkIn(p, 1, [0, 1], DIGIT_BLUE) > 20, 'the digit is in the backup\'s picture')
@@ -202,7 +204,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await loseSave(p)
     await goto(p, url)
     await drawn(p)
-    assert.deepEqual(await counts(p), ['Empty board', `6 digits · 1 note${NO_NOTE}`])
+    assert.deepEqual(await counts(p), ['Empty board', '6 digits · 1 note'])
   }))
 
   it('after Keep on a copy dated ahead of the clock, new play is backed up and offered when it is lost (#2266)', () => withPage(async ({ p, url }) => {
@@ -244,7 +246,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       for (let visit = 0; visit < 2; visit++) {
         await goto(p, url)
         await drawn(p)
-        assert.deepEqual(await counts(p), [`1 digit · 1 note${NO_NOTE}`, `3 digits · 1 note${NO_NOTE}`])
+        assert.deepEqual(await counts(p), ['1 digit · 1 note', '3 digits · 1 note'])
         // Each picture has its own board's digits and not the other's, nor those of the board under the dialog.
         const inked = async (picture) => Promise.all([[4, 0], [0, 1]].map(async (cell) => await inkIn(p, picture, cell, DIGIT_BLUE) > 20))
         assert.deepEqual([await inked(0), await inked(1)], [[true, false], [false, true]])
@@ -344,7 +346,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await goto(p, url)
     const pictures = p.locator(`${DIALOG} .puzzle-history-restore-picture`)
     await pictures.last().filter({ hasText: 'No picture of this board' }).waitFor()
-    assert.deepEqual([await pictures.allTextContents(), await counts(p)], [Array(2).fill('No picture of this board'), ['Empty board', `3 digits · 1 note${NO_NOTE}`]])
+    assert.deepEqual([await pictures.allTextContents(), await counts(p)], [Array(2).fill('No picture of this board'), ['Empty board', '3 digits · 1 note']])
     await pressRestore(p)
     await shows(p, 3, ['kept'])
   }, { expectedSkips: [/pictures in the restore dialog/] }))
@@ -392,6 +394,42 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     assert.deepEqual([await seen(0), await seen(1)], [[true, false, false], [true, true, false]])
     assert.deepEqual(await counts(p), ['Empty board', '1 digit · 1 cell with pencil marks'])
   }, { puzzle: { givens: [[7, 1, 9]], foglight: [[0, 0], [0, 1], [1, 0], [1, 1]], lines: [{ wayPoints: [[0.5, 0.5], [7.5, 7.5]], color: '#d22', thickness: 12 }] } }))
+
+  // The color a note on the page is drawn in, as [r, g, b].
+  const noteInk = (p, text) => p.evaluate((want) => {
+    const note = [...document.querySelectorAll('.text-anywhere-text')].find((each) => each.textContent === want)
+    return window.getComputedStyle(note).color.match(/\d+/g).slice(0, 3).map(Number)
+  }, text)
+  // Two notes in two colors are lost with the board, and the pictures are taken before they are restored: the colors they show on the restored board are the ones the pictures must hold.
+  const lostNotes = async (p, url, notes) => {
+    await goto(p, url)
+    await startPuzzle(p)
+    await pickTool(p, 'textanywhere')
+    for (const [key, at, text] of notes) {
+      await p.click(`.controls-input button[data-key="${key}"]`)
+      await placeNote(p, at, text)
+    }
+    await p.click('#control-normal')
+    await loseSave(p)
+    await goto(p, url)
+    await drawn(p)
+    const pictures = [await pixelsOf(p, 0), await pixelsOf(p, 1)]
+    await pressRestore(p)
+    return { pictures, inks: await Promise.all(notes.map(([, , text]) => noteInk(p, text))) }
+  }
+  it('the notes are in the backup\'s picture where they were put, in the color they have on the restored board, and not in the picture of the empty board', () => withPage(async ({ p, url }) => {
+    const { pictures: [empty, backup], inks } = await lostNotes(p, url, [[6, [1.2, 0.2], 'plain'], [4, [4.2, 0.2], 'tinted']])
+    assert.notDeepEqual(inks[0], inks[1], 'the two notes differ in color')
+    const rows = [1, 4]
+    const sum = (pixels, row, color) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [row, col], color), 0)
+    assert.deepEqual(rows.map((row, i) => sum(empty, row, inks[i])), [0, 0], 'no note in the empty board\'s picture')
+    assert.deepEqual(rows.map((row, i) => sum(backup, row, inks[i]) > 20), [true, true], 'each note is in the backup\'s picture, in its color')
+  }))
+
+  it('a note the fog hides is not in the picture, and one over what the fog has lifted from is', () => withPage(async ({ p, url }) => {
+    const { pictures: [, backup], inks: [ink] } = await lostNotes(p, url, [[4, [0.2, 0.2], 'seen'], [4, [6.2, 6.2], 'gone']])
+    assert.deepEqual([inkNear(backup, [0, 0], ink) > 20, inkNear(backup, [6, 6], ink), inkNear(backup, [6, 7], ink)], [true, 0, 0])
+  }, { puzzle: { foglight: [[0, 0], [0, 1], [1, 0], [1, 1]] } }))
 
   it('the marks Pen Tool Extras draws are in the backup\'s picture and not on the board under it', () => withPage(async ({ p, url }) => {
     await goto(p, url)

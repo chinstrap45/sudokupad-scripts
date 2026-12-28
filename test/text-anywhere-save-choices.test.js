@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const { createLooks } = require('../src/text-anywhere/looks.js')
 const { LOOKS, dialogDefaults } = require('../src/text-anywhere/saved-looks.js')
-const { BOX_PRESETS, boxFill, shadedAgainst } = require('../src/text-anywhere/note-look.js')
+const { shadedAgainst } = require('../src/text-anywhere/note-look.js')
+const { BOX_PRESETS, boxFill } = require('../lib/note-render.js')
 
 // Text Anywhere's looks over a page with a counted note redraw and slider-row draw.
 function page () {

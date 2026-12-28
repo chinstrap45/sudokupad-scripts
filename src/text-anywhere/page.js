@@ -1,7 +1,7 @@
-import { HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID, SCROLLS_CLASS, TEXT_CLASS } from './constants.js'
-import { roundToTenth } from './geometry.js'
+import { HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID } from './constants.js'
 import { GRID_LABELS_FRAME_ID } from '../../lib/grid-labels-marks.js'
 import { CONTROLS_SELECTOR, NOTICE_HOST_ID } from '../../lib/sudokupad.js'
+import { SCROLLS_CLASS, TEXT_CLASS, roundToTenth } from '../../lib/note-render.js'
 /** @import { Rect, BoardMap } from './types.js' */
 
 export const boardSvg = () => Framework.app.svgRenderer.getElem()
@@ -59,17 +59,6 @@ export function litBox () {
   if (!frame) return null
   const { left, top, right, bottom } = frame.getBoundingClientRect()
   return { left, top, right, bottom }
-}
-// A custom property needs setProperty: assigning to the style's own fields does not set it.
-/**
- * @param {HTMLElement} element
- * @param {Record<string, string>} style
- */
-export function applyNoteStyle (element, style) {
-  for (const [name, value] of Object.entries(style)) {
-    if (name.startsWith('--')) element.style.setProperty(name, value)
-    else Object.assign(element.style, { [name]: value })
-  }
 }
 // Kept on the note under symbols, which a spread copies and JSON leaves out: its element, and its scroll position (an element put back in the page starts unscrolled).
 export const NOTE_ELEMENT = Symbol('note element')

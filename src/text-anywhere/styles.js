@@ -2,9 +2,8 @@ import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
 import { pickerCss } from '../../lib/hold-to-edit.js'
 import { PANEL_COLUMNS, TRAY_COLOR, panelCss } from '../../lib/panel.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { ACTIVE_CLASS, BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, BOARD_NOTES_CLASS, BOX_LINES, BOX_SHAPE_CSS, BOX_WIDTH_EM, CHECK_CLASS, CHECK_DONE_CLASS, CLASS_PREFIX, CLEAR_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, DIALOG_BLUR_PX, EMPTY_CLASS, ENTERING_CLASS, FADE_IN_EASE, FADE_IN_MS, GUIDE_CLASS, HANDLE_CLASS, HANDLE_PX, HELD_CURSOR_CLASS, HELD_CURSOR_VAR, HIDDEN_CLASS, HIDE_ALL_CLASS, HOVERED_CLASS, LAYER_ID, LINE_HEIGHT, MOTION_OK, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NUDGING_CLASS, OPACITY_SLIDER, OPEN_OUTLINE_CLASS, RECTANGLE_CLASS, SCREEN_NOTES_CLASS, SCROLLS_CLASS, SELECTED_CLASS, SELECTION_CLASS, SELECTION_OFFSET_PX, SELECTION_OUTLINE_PX, SELECTION_TINT_PERCENT, SETTINGS_CLASS, SIZE_SLIDER, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BOX_CLASS, TEXT_CLASS, TOOL_NAME, TRAY_CLASS, colorVar } from './constants.js'
-import { roundToTenth } from './geometry.js'
-import { FIXED_FONT_STACK } from './note-look.js'
+import { ACTIVE_CLASS, BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, BOARD_NOTES_CLASS, CLEAR_CLASS, DIALOG_BLUR_PX, EMPTY_CLASS, ENTERING_CLASS, FADE_IN_EASE, FADE_IN_MS, GUIDE_CLASS, HANDLE_CLASS, HANDLE_PX, HELD_CURSOR_CLASS, HELD_CURSOR_VAR, HIDDEN_CLASS, HIDE_ALL_CLASS, HOVERED_CLASS, LAYER_ID, MOTION_OK, NUDGING_CLASS, OPACITY_SLIDER, OPEN_OUTLINE_CLASS, RECTANGLE_CLASS, SCREEN_NOTES_CLASS, SELECTED_CLASS, SELECTION_CLASS, SELECTION_OFFSET_PX, SELECTION_OUTLINE_PX, SELECTION_TINT_PERCENT, SETTINGS_CLASS, SIZE_SLIDER, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, TEXT_BOX_CLASS, TOOL_NAME, TRAY_CLASS } from './constants.js'
+import { CHECK_CLASS, CLASS_PREFIX, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NOTE_TEXT_CSS, SCROLLS_CLASS, TEXT_CLASS, colorVar } from '../../lib/note-render.js'
 
 // Above the board's digits and SudokuPad's clock and rules copy (z-index 10), below its dialogs and menu drawer (1000).
 const LAYER_Z = 20
@@ -56,9 +55,7 @@ export const PANEL_CSS = [
   // away, so they blur with it and take no pointer.
   `body.overlay-visible #${LAYER_ID} { filter: blur(${DIALOG_BLUR_PX}px); }`,
   `body.overlay-visible #${LAYER_ID} * { pointer-events: none !important; }`,
-  // A line as tall as the hit box, so a note's background box is as tall as a digit and covers one under it.
-  // SudokuPad sizes every box border-box; a note's sizes are its text's, as its hit box is, with the padding around them.
-  `.${TEXT_CLASS} { position: absolute; box-sizing: content-box; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; overflow-wrap: anywhere; width: max-content; max-width: ${BOX_WIDTH_EM}em; max-height: ${roundToTenth(BOX_LINES * LINE_HEIGHT)}em; overflow: hidden; }`,
+  ...NOTE_TEXT_CSS,
   // A thin bar whose room is kept whether it shows or not, so the text does not wrap again as it appears.
   // A closed note that scrolls always shows it, in the note's own color, so a solver sees there is more text; it fades with the note.
   // The open box's bar stays out of the way until the pointer is over it.
@@ -79,14 +76,6 @@ export const PANEL_CSS = [
   `  .${HANDLE_CLASS} { transition: opacity ${FADE_IN_MS}ms ${FADE_IN_EASE}; }`,
   '}',
   `.${HANDLE_CLASS}.${ENTERING_CLASS} { opacity: 0; }`,
-  `.${CHECK_CLASS} { display: inline-block; box-sizing: border-box; width: 0.8em; height: 0.8em; border: 2px solid currentColor; border-radius: 3px; vertical-align: -0.05em; position: relative; }`,
-  `.${CODE_CLASS} { font-family: ${FIXED_FONT_STACK}; font-size: 0.9em; background: color-mix(in srgb, currentColor 15%, transparent); border-radius: 0.25em; padding: 0.05em 0.25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
-  // A struck run is a stacking context of its own, so its lines paint with it: a note drawn later still covers them.
-  `.${STRIKE_CLASS} { isolation: isolate; }`,
-  `.${STRIKE_PIECE_CLASS} { position: relative; }`,
-  `.${STRIKE_PIECE_CLASS}::after { content: ''; position: absolute; left: 0; right: 0; top: 52%; height: 0.07em; background: currentColor; }`,
-  `.${CODE_BLOCK_CLASS} { display: block; ${BOX_SHAPE_CSS} }`,
-  `.${CHECK_DONE_CLASS}::after { content: ''; position: absolute; left: 0.2em; top: -0.1em; width: 0.25em; height: 0.5em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }`,
   `.${ACTIVE_CLASS} .${TEXT_CLASS}:not(.${TEXT_BOX_CLASS}) .${CHECK_CLASS} { cursor: pointer; }`,
   `:is(.${BOARD_NOTES_CLASS}, .${SCREEN_NOTES_CLASS}) { position: absolute; left: 0; top: 0; transform-origin: 0 0; }`,
   // The outline is a box of its own in the layer, since a note's opacity would fade an outline drawn on the note itself.

@@ -16,7 +16,7 @@ const NOTES = [
 ]
 const TRANSPARENT = 'rgba(0, 0, 0, 0)'
 
-const { noteBox, DEFAULT_OUTLINE } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
+const { noteBox, DEFAULT_OUTLINE } = createRequire(import.meta.url)('../../lib/note-render.js')
 const browser = useBrowser()
 
 const open = () => textAnywhere.open(browser(), { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })

@@ -5,7 +5,7 @@ import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { STATUS_ERROR_COLOR, TITLE_MUTED } from '../../lib/settings-dialog.js'
 import { answerPending, awaitsAnswer, dismissedTime, dismissNotes, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
-import { noteCount, puzzleCopies, puzzleSavedKeys, restoreWrites } from './copies.js'
+import { drawableNotes, noteCount, puzzleCopies, puzzleSavedKeys, restoreWrites } from './copies.js'
 
 // SudokuPad loads puzzle after puzzle in the page to draw the pictures of a pack's or Endless Puzzles' list: the dialog waits for the one that stays.
 const OPEN_AFTER_MS = 300
@@ -74,7 +74,7 @@ function boardColumn (name, answer, label) {
 /** @param {number} count @param {string} one @param {string} many */
 const counted = (count, one, many) => `${count} ${count === 1 ? one : many}`
 /** @param {number | null} notes `noteCount()` */
-const notesText = (notes) => notes === null ? 'notes that cannot be read' : notes === 0 ? '' : `${counted(notes, 'note', 'notes')} (not pictured)`
+const notesText = (notes) => notes === null ? 'notes that cannot be read' : notes === 0 ? '' : counted(notes, 'note', 'notes')
 /** @param {{ digits: number, marked: number, empty: boolean }} board @param {number | null} notes */
 export function countsText ({ digits, marked, empty }, notes) {
   if (empty && notes === 0) return 'Empty board'
@@ -167,15 +167,15 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal })
 
   const sides = [
-    { side: now, text: saved, time: saved === null ? null : savedTime(saved), notes: noteCount(savedText(notesKey)) },
-    { side: backup, text: copy.text, time: copy.time, notes: noteCount(latestCopyOf(notesKey)?.text ?? null) }
+    { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesText: savedText(notesKey) },
+    { side: backup, text: copy.text, time: copy.time, notesText: latestCopyOf(notesKey)?.text ?? null }
   ]
   const show = feature.bind(() => {
     if (signal.aborted) return
     writeStyle(`${RESTORE_DIALOG_CLASS}-style`, RESTORE_CSS)
-    for (const { side, text, time, notes } of sides) {
+    for (const { side, text, time, notesText: stored } of sides) {
       side.date.textContent = text === null ? 'Nothing saved' : time === null ? 'A save that cannot be read' : `Saved ${new Date(time).toLocaleString()}`
-      side.counts.textContent = notesText(notes)
+      side.counts.textContent = notesText(noteCount(stored))
     }
     document.body.append(dialog)
     try {
@@ -195,16 +195,16 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     }, 50)
   })
   /** @param {typeof sides[number]} shown */
-  const countBoard = ({ side, text, notes }) => {
+  const countBoard = ({ side, text, notesText: stored }) => {
     const board = playBoard(text)
-    side.counts.textContent = countsText(board, notes)
-    return { side, board }
+    side.counts.textContent = countsText(board, noteCount(stored))
+    return { side, board, notes: drawableNotes(stored) }
   }
   /** @param {ReturnType<typeof countBoard>[]} boards */
   const drawBoards = async (boards) => {
     const svg = await boardSvgText()
-    for (const { side: { picture, counts }, board } of boards) {
-      const canvas = await pictureOfBoard(board, svg)
+    for (const { side: { picture, counts }, board, notes } of boards) {
+      const canvas = await pictureOfBoard(board, svg, notes)
       canvas.setAttribute('role', 'img')
       canvas.setAttribute('aria-label', `The board: ${counts.textContent}`)
       picture.replaceChildren(canvas)

@@ -1,7 +1,7 @@
 import { CANCEL_LABEL } from '../../lib/settings-dialog.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { HIDDEN_CLASS } from './constants.js'
-import { toggledCheck } from './markdown.js'
+import { toggledCheck } from '../../lib/note-markdown.js'
 import { clearAsk, followKept, pressCancelledByDelete } from './note-changes.js'
 import { boardMap, holdCursor, notesLayer } from './page.js'
 import { dropGesture, gestureOf } from './state.js'

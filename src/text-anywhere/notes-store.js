@@ -1,12 +1,10 @@
 import { isPlainObject } from '../../lib/basics.js'
+import { DEFAULT_OPACITY, OLD_KINDS, TEXT_KIND, readNotes, roundToTenth } from '../../lib/note-render.js'
 import { INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { KEPT_PUZZLES, moveIndexed, readKeptIndex, saveIndexed, writeAt } from '../../lib/puzzle-index.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { readChanges } from './undo-marks.js'
-import { DEFAULT_OPACITY, OLD_KINDS, TEXT_KIND } from './constants.js'
-import { isNumber, roundToTenth } from './geometry.js'
 import { changesKey, notesKey, restartedKey } from './keys.js'
-import { savedColorNumber } from './note-look.js'
 /** @import { TextNote } from './types.js' */
 /**
  * @param {number[]} point
@@ -18,36 +16,8 @@ import { savedColorNumber } from './note-look.js'
  */
 export const textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...(background ? { bg: true } : {}), text, at: [roundToTenth(x), roundToTenth(y)] })
 
-// A saved note is checked against the stored format only, not the panel's slider ranges, so a later change to a slider cannot make a note saved before it unreadable.
-/** @param {any} value saved data, checked here */
-const isStoredOpacity = (value) => value === undefined || (isNumber(value) && value > 0 && value <= 100)
-/** @param {any} value saved data, checked here */
-const isStoredSize = (value) => Number.isInteger(value) && value > 0
-/** @param {any} p saved data, checked here */
-const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber)
-/** @param {any} box saved data, checked here */
-const isBox = (box) => isPoint(box) && box.every((/** @type {number} */ side) => side > 0)
-/**
- * @param {unknown} note
- * @returns {note is TextNote}
- */
-const isText = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== undefined && isStoredOpacity(note.opacity) &&
-  (note.bg === undefined || note.bg === true) && (note.box === undefined || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === 'string' && note.text.length > 0 &&
-  (isPoint(note.at) ? note.fixed === undefined : note.at === undefined && isPoint(note.fixed))
 /** @param {unknown} entry */
 const isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind)
-
-// Saved data that is not a list throws rather than read as none. An entry that is not a note, an earlier version's stroke or shape included,
-// is kept, never drawn, and saved back as it is.
-/** @param {any} saved */
-export function readNotes (saved) {
-  if (saved === null || saved === undefined) return { notes: [], kept: [] }
-  if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`)
-  /** @type {{ notes: TextNote[], kept: unknown[] }} */
-  const read = { notes: [], kept: [] }
-  for (const entry of saved) (isText(entry) ? read.notes : read.kept).push(entry)
-  return read
-}
 
 // `unreadable` is the reason when the whole saved value could not be read, and is then copied aside by `loadEnveloped`.
 /**

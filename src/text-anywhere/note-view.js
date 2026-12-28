@@ -1,12 +1,12 @@
 import { PEN_COLOR_NUMBERS } from '../../lib/pen-presets.js'
 import { readPenColor } from '../../lib/palette.js'
-import { BODY_BG_VAR, CHECK_CLASS, CHECK_DONE_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, DEFAULT_COLOR, DONE_OPACITY, MARGIN_COLOR, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BACKGROUND_CLASS, TEXT_BOX_CLASS, TEXT_CLASS } from './constants.js'
+import { DEFAULT_COLOR, TEXT_BOX_CLASS } from './constants.js'
 import { noteMiddle, screenPoint } from './geometry.js'
-import { FLAGS, SUBTEXT_OPACITY, levelIndentEm, lineScale, markerIndentEm, parsedText, pieceKinds } from './markdown.js'
-import { BOX_WHITE, flagStyle, noteBackdrop, noteColorCss, noteStyle, offBoardInk, shadedAgainst } from './note-look.js'
+import { BODY_BG_VAR, BOX_WHITE, MARGIN_COLOR, TEXT_BACKGROUND_CLASS, TEXT_CLASS, applyNoteStyle, noteColorCss, noteContent, noteStyle } from '../../lib/note-render.js'
+import { noteBackdrop, offBoardInk, shadedAgainst } from './note-look.js'
 import { darkPageColor } from '../../lib/page-style-watch.js'
-import { applyNoteStyle, litBox } from './page.js'
-/** @import { TextNote, Run, Piece, BoardMap } from './types.js' */
+import { litBox } from './page.js'
+/** @import { TextNote, BoardMap } from './types.js' */
 
 /** @param {import('./types.js').Deps} deps */
 export function createNoteView ({ state }) {
@@ -61,93 +61,6 @@ export function createNoteView ({ state }) {
     const backdrop = backdropOf(note, map)
     applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, state.look, noteInk(note, backdrop)))
     element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg))
-  }
-  // A struck run is drawn by its own line, not `text-decoration: line-through`: the browser paints a decoration's halo shadow over the letters, which hides their top half. Each word and each
-  // gap is a piece with its own line (a stylesheet rule), so the line follows the text over a wrapped line, and the text itself stays as it was.
-  /** @param {string} text */
-  function struckPieces (text) {
-    return text.split(/(\s+)/).filter(Boolean).map((part) => {
-      const piece = document.createElement('span')
-      piece.className = STRIKE_PIECE_CLASS
-      piece.textContent = part
-      return piece
-    })
-  }
-  /**
-   * @param {Run} run
-   * @returns {string | HTMLElement}
-   */
-  function runElement (run) {
-    if (!FLAGS.some((flag) => run[flag])) return run.text
-    const element = document.createElement('span')
-    if (run.strike) element.append(...struckPieces(run.text))
-    else element.textContent = run.text
-    element.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(' ')
-    Object.assign(element.style, flagStyle(run))
-    return element
-  }
-  /**
-   * @param {boolean} checked
-   * @param {number} lineIndex
-   */
-  function checkBox (checked, lineIndex) {
-    const box = document.createElement('span')
-    box.className = checked ? `${CHECK_CLASS} ${CHECK_DONE_CLASS}` : CHECK_CLASS
-    box.dataset.line = String(lineIndex)
-    return box
-  }
-  /**
-   * @param {Run[]} line
-   * @param {number} lineIndex
-   */
-  function bulletElement ([mark, ...runs], lineIndex) {
-    const line = document.createElement('div')
-    const indent = markerIndentEm(mark)
-    Object.assign(line.style, { marginLeft: `${levelIndentEm(mark)}em`, paddingLeft: `${indent}em`, textIndent: `-${indent}em` })
-    const bullet = document.createElement('span')
-    if (mark.checked === undefined) bullet.textContent = mark.text
-    else {
-      bullet.append(checkBox(mark.checked, lineIndex))
-      if (mark.checked) line.style.opacity = String(DONE_OPACITY)
-    }
-    Object.assign(bullet.style, { display: 'inline-block', width: `${indent}em`, textIndent: '0' })
-    line.append(bullet, ...runs.map((run) => runElement(mark.checked ? { ...run, strike: true } : run)))
-    return line
-  }
-  /** @param {Run[]} line */
-  function sizedLineElement ([mark, ...runs]) {
-    const line = document.createElement('div')
-    Object.assign(line.style, { fontSize: `${lineScale([mark])}em`, ...(mark.header ? { fontWeight: 'bold' } : { opacity: String(SUBTEXT_OPACITY) }) })
-    line.append(...runs.map(runElement))
-    return line
-  }
-  // A trailing empty line needs a second line feed to show, since a single one at the end of a block is dropped.
-  /** @param {string[]} lines */
-  function codeBlockElement (lines) {
-    const block = document.createElement('div')
-    block.className = `${CODE_CLASS} ${CODE_BLOCK_CLASS}`
-    block.textContent = lines.join('\n') + (lines[lines.length - 1] === '' ? '\n' : '')
-    return block
-  }
-  /** @type {Record<string, (piece: Piece) => (string | HTMLElement)[]>} */
-  const PIECE_BUILDERS = {
-    code: (piece) => [codeBlockElement(piece.lines)],
-    bullet: (piece) => [bulletElement(piece.runs, piece.index)],
-    sized: (piece) => [sizedLineElement(piece.runs)],
-    plain: (piece) => piece.runs.map(runElement)
-  }
-  /** @param {Run[][]} lines */
-  const notePieces = (lines) => pieceKinds(lines).map((piece) => ({ block: piece.block, empty: piece.empty, content: PIECE_BUILDERS[piece.kind](piece) }))
-  // A block ends its own line, so a line break goes only between two plain lines, and before a block that follows an empty line.
-  /**
-   * @param {{ block: boolean }} piece
-   * @param {{ block: boolean, empty: boolean }} previous
-   */
-  const breaksBefore = (piece, previous) => piece.block ? previous.empty : !previous.block
-  /** @param {string} text */
-  function noteContent (text) {
-    const pieces = notePieces(parsedText(text))
-    return pieces.flatMap((piece, i) => [...(i && breaksBefore(piece, pieces[i - 1]) ? ['\n'] : []), ...piece.content])
   }
   /**
    * @param {TextNote} note

@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
+const { readNotes } = require('../lib/note-render.js')
 const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 const { readIndex } = require('../lib/puzzle-index.js')
 const { puzzleKey } = require('../lib/store.js')
@@ -26,7 +27,7 @@ test('Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles
   const saved = store.data
   textAnywhere.saveNotesTo(store, 'other', [sum])
   textAnywhere.saveNotesTo(store, key, [sum], [oldStroke])
-  assert.deepEqual(textAnywhere.readNotes(JSON.parse(JSON.stringify(saved[NOTES_PREFIX + key].data))), { notes: [sum], kept: [oldStroke] })
+  assert.deepEqual(readNotes(JSON.parse(JSON.stringify(saved[NOTES_PREFIX + key].data))), { notes: [sum], kept: [oldStroke] })
   assert.deepEqual(saved[NOTES_PREFIX + 'other'], { v: 0, data: [sum] })
   assert.deepEqual(readIndex(saved[INDEX_KEY]), ['other', key])
 
@@ -36,7 +37,7 @@ test('Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles
   assert.equal(saved[INDEX_KEY].length, 50)
   assert.deepEqual(saved[INDEX_KEY].slice(0, 2), [key, 'p1'])
 
-  assert.throws(() => textAnywhere.readNotes('not a list {'), /saved notes/)
+  assert.throws(() => readNotes('not a list {'), /saved notes/)
 
   assert.deepEqual([textAnywhere.readColor(4), textAnywhere.readWidth(3)], [4, 3])
   assert.deepEqual([textAnywhere.readColor('purple'), textAnywhere.readWidth(17), textAnywhere.readBackground('yes')], [textAnywhere.DEFAULT_COLOR, textAnywhere.DEFAULT_WIDTH, false])
