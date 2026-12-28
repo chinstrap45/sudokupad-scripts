@@ -134,18 +134,18 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
   // Auto Rules Resizer toggles its classes on <body> at each `mouseover`, and no rule of the halo reads them: a style read for one made Chrome lay the whole board out (#2288).
   it('reads no style when Auto Rules Resizer\'s classes come and go on <body>, and still reads one for another class', async () => {
     await p.evaluate(() => {
-      window.__styleReads = 0
+      /** @type {any} */ (window).__styleReads = 0
       const stock = window.getComputedStyle
-      window.getComputedStyle = function (...args) { window.__styleReads++; return stock.apply(this, args) }
+      window.getComputedStyle = function (...args) { /** @type {any} */ (window).__styleReads++; return stock.apply(this, args) }
     })
     for (const on of [true, false]) {
       await p.evaluate((claimed) => { document.body.classList.toggle('rules-resizer-hovered', claimed); document.body.classList.toggle('rules-resizer-shown', claimed) }, on)
       await afterFrames(p)
     }
-    assert.equal(await p.evaluate(() => window.__styleReads), 0, 'no style read for a hover')
+    assert.equal(await p.evaluate(() => /** @type {any} */ (window).__styleReads), 0, 'no style read for a hover')
     await p.evaluate(() => document.body.classList.add('halo-work-probe-2'))
     await afterFrames(p)
-    assert.ok(await p.evaluate(() => window.__styleReads) > 0, 'a class that may restyle a text is still read')
+    assert.ok(await p.evaluate(() => /** @type {any} */ (window).__styleReads) > 0, 'a class that may restyle a text is still read')
     await p.evaluate(() => document.body.classList.remove('halo-work-probe-2'))
     assert.equal(await copies(p), TEXTS)
   })

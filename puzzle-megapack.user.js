@@ -4873,6 +4873,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/ids.js
+  var CLASS_PREFIX3 = RULES_RESIZER_CLASS_PREFIX;
   var ID = "auto-rules-resizer";
   var FONT_BAR_ID = `${ID}-font`;
 
@@ -5331,17 +5332,17 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/controls.js
-  var CORNER_CLASS = `${RULES_RESIZER_CLASS_PREFIX}corner`;
-  var SHOWN_CLASS = `${RULES_RESIZER_CLASS_PREFIX}shown`;
-  var DRAG_CLASS = `${RULES_RESIZER_CLASS_PREFIX}dragging`;
-  var HOVER_CLASS = `${RULES_RESIZER_CLASS_PREFIX}hovered`;
+  var CORNER_CLASS = `${CLASS_PREFIX3}corner`;
+  var SHOWN_CLASS = `${CLASS_PREFIX3}shown`;
+  var DRAG_CLASS = `${CLASS_PREFIX3}dragging`;
+  var HOVER_CLASS = `${CLASS_PREFIX3}hovered`;
   var PANE_PADDING_PX = 16;
   var FONT_BAR_GAP_PX = 1;
   var CORNER_PX = PANE_PADDING_PX;
   var CORNER_CURSOR = { ur: "ne-resize", dl: "sw-resize" };
   var cornerId = (corner) => `${ID}-drag-${corner}`;
   var COPY_ICON = ".rules-copy";
-  var TEXT_CLASS = `${RULES_RESIZER_CLASS_PREFIX}text`;
+  var TEXT_CLASS = `${CLASS_PREFIX3}text`;
   var SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, .${HOVER_CLASS})`;
   var HOVER_TARGETS = `.puzzle-rules, .${CORNER_CLASS}, #${FONT_BAR_ID}`;
   var STYLE = `
@@ -5478,7 +5479,7 @@ ${stack}`;
     }
   }
   function createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
-    const DIALOG_ID8 = `${RULES_RESIZER_CLASS_PREFIX}dialog`;
+    const DIALOG_ID8 = `${CLASS_PREFIX3}dialog`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const limitStore = guard.storeFor(savedMaxSize);
     const snapshotSave3 = () => snapshotStore(limitStore, tableKeys(LIMITS), () => {
@@ -5520,7 +5521,7 @@ ${stack}`;
       };
       const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
-        prefix: RULES_RESIZER_CLASS_PREFIX,
+        prefix: CLASS_PREFIX3,
         name: scriptName,
         detailsPage: "auto-rules-resizer.html",
         version: scriptVersion,
@@ -5826,11 +5827,11 @@ ${stack}`;
   var { readers: READERS4, copied: copiedSettings4 } = table2;
 
   // src/dark-page/page-css.js
-  var CLASS_PREFIX3 = "dark-page-";
-  var STYLE_ID3 = `${CLASS_PREFIX3}style`;
+  var CLASS_PREFIX4 = "dark-page-";
+  var STYLE_ID3 = `${CLASS_PREFIX4}style`;
   var BOARD_ID = "svgrenderer";
-  var BOARD_CLASS = `${CLASS_PREFIX3}board`;
-  var PAGE = `:where(.${BOARD_CLASS}) body:not(#${CLASS_PREFIX3}none)`;
+  var BOARD_CLASS = `${CLASS_PREFIX4}board`;
+  var PAGE = `:where(.${BOARD_CLASS}) body:not(#${CLASS_PREFIX4}none)`;
   var BUTTON_BG = "#2a2a2a";
   var BUTTON_ACCENT = "#d2a8f0";
   var BUTTON_BORDER = "#4a4a4a";
@@ -5891,16 +5892,16 @@ ${stack}`;
   }
 
   // src/dark-page/dialog.js
-  var DIALOG_ID3 = `${CLASS_PREFIX3}dialog`;
+  var DIALOG_ID3 = `${CLASS_PREFIX4}dialog`;
   var DIALOG_STYLE_ID3 = `${DIALOG_ID3}-style`;
-  var INPUT_ID = `${CLASS_PREFIX3}input`;
-  var SWATCH_CLASS = `${CLASS_PREFIX3}swatch`;
-  var CUSTOM_CLASS = `${CLASS_PREFIX3}custom`;
+  var INPUT_ID = `${CLASS_PREFIX4}input`;
+  var SWATCH_CLASS = `${CLASS_PREFIX4}swatch`;
+  var CUSTOM_CLASS = `${CLASS_PREFIX4}custom`;
   var DIALOG_CSS2 = [
-    `#${DIALOG_ID3} .${CLASS_PREFIX3}color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; position: relative; }`,
-    `#${DIALOG_ID3} .${CLASS_PREFIX3}color-label { display: block; }`,
-    `#${DIALOG_ID3} .${CLASS_PREFIX3}custom-wrap { position: relative; display: inline-block; }`,
-    `#${DIALOG_ID3} .${CLASS_PREFIX3}custom-wrap:focus-within { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; border-radius: 8px; }`,
+    `#${DIALOG_ID3} .${CLASS_PREFIX4}color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; position: relative; }`,
+    `#${DIALOG_ID3} .${CLASS_PREFIX4}color-label { display: block; }`,
+    `#${DIALOG_ID3} .${CLASS_PREFIX4}custom-wrap { position: relative; display: inline-block; }`,
+    `#${DIALOG_ID3} .${CLASS_PREFIX4}custom-wrap:focus-within { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; border-radius: 8px; }`,
     `#${DIALOG_ID3} .${SWATCH_CLASS} { width: 36px; height: 36px; padding: 0; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; cursor: pointer; }`,
     `#${DIALOG_ID3} .${CUSTOM_CLASS} { display: block; box-sizing: border-box; height: 36px; padding: 0 10px; line-height: 32px; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; background: #fff; color: #222; font-size: 14px; }`,
     `#${DIALOG_ID3} .${SWATCH_CLASS}[aria-pressed="true"], #${DIALOG_ID3} .${CUSTOM_CLASS}[data-marked="true"] { border-color: ${SUDOKUPAD_PURPLE}; box-shadow: 0 0 0 2px #fff, 0 0 0 4px ${SUDOKUPAD_PURPLE}; }`,
@@ -5912,7 +5913,7 @@ ${stack}`;
       let picked = page.color();
       let restored = false;
       const body = showSettingsDialog(dialogs, {
-        prefix: CLASS_PREFIX3,
+        prefix: CLASS_PREFIX4,
         name: script.name,
         detailsPage: "dark-page.html",
         version: script.version,
@@ -5943,7 +5944,7 @@ ${stack}`;
       });
       if (!body) return;
       const swatches = PAGE_SWATCHES.map((swatch) => `<button type="button" class="${SWATCH_CLASS}" data-color="${swatch.color}" title="${swatch.name}" aria-label="${swatch.name}" style="background-color: ${swatch.color}"></button>`).join("");
-      body.innerHTML = `<label class="${CLASS_PREFIX3}color-label" for="${INPUT_ID}">Page color</label><div class="${CLASS_PREFIX3}color-row">${swatches}<span class="${CLASS_PREFIX3}custom-wrap"><span class="${CUSTOM_CLASS}">Custom\u2026</span><input type="color" id="${INPUT_ID}" value="${picked}"></span></div>`;
+      body.innerHTML = `<label class="${CLASS_PREFIX4}color-label" for="${INPUT_ID}">Page color</label><div class="${CLASS_PREFIX4}color-row">${swatches}<span class="${CLASS_PREFIX4}custom-wrap"><span class="${CUSTOM_CLASS}">Custom\u2026</span><input type="color" id="${INPUT_ID}" value="${picked}"></span></div>`;
       const input = (
         /** @type {HTMLInputElement} */
         document.getElementById(INPUT_ID)
@@ -6104,9 +6105,9 @@ ${stack}`;
   // src/large-puzzle-tools/names.js
   var SCRIPT_ID5 = "large-puzzle-tools";
   var SCRIPT_NAME5 = "Large Puzzle Tools";
-  var CLASS_PREFIX4 = "large-puzzle-tools-";
+  var CLASS_PREFIX5 = "large-puzzle-tools-";
   var TILED_ATTR = "data-large-puzzle-tools-tiled";
-  var TILES_ID = `${CLASS_PREFIX4}tiles`;
+  var TILES_ID = `${CLASS_PREFIX5}tiles`;
 
   // src/large-puzzle-tools/first-run.js
   var LARGE_PUZZLE = "largepuzzle";
@@ -6312,19 +6313,19 @@ ${stack}`;
   var { read: readOptions, readers: READERS5, copied: copiedSettings5, pasted: pastedOptions } = optionsTable;
 
   // src/large-puzzle-tools/dialog.js
-  var DIALOG_ID4 = `${CLASS_PREFIX4}dialog`;
+  var DIALOG_ID4 = `${CLASS_PREFIX5}dialog`;
   var DIALOG_STYLE_ID4 = `${DIALOG_ID4}-style`;
   var NOTE_ATTRIBUTE = "data-large-puzzle-note";
   var MINIMAP_ROWS = [MINIMAP_CORNER, MINIMAP_SIZE];
-  var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, hiddenRowRule(`#${DIALOG_ID4}`, CLASS_PREFIX4), ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX4)].join("\n");
+  var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, hiddenRowRule(`#${DIALOG_ID4}`, CLASS_PREFIX5), ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX5)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var SWITCHES = [SPEED_FIXES, WHEEL_MOVES, MINIMAP];
-  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX4, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX4, { id: WHEEL_MOVES, label: "Two-finger scroll moves the board", hint: "When zoomed in, a touchpad scroll or a mouse wheel moves the board, and a pinch or Ctrl+wheel zooms it." }) + switchRow(CLASS_PREFIX4, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows a small copy of the board. Press it to move there." }) + choiceRow(CLASS_PREFIX4, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX4, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: WHEEL_MOVES, label: "Two-finger scroll moves the board", hint: "When zoomed in, a touchpad scroll or a mouse wheel moves the board, and a pinch or Ctrl+wheel zooms it." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows a small copy of the board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog2({ guard, script, dialogs, entry, saved, store: store2, setting, largePuzzleOn, options, applyOptions }) {
     return function openDialog3() {
       const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store: store2, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
       const body = showSettingsDialog(dialogs, {
-        prefix: CLASS_PREFIX4,
+        prefix: CLASS_PREFIX5,
         name: script.name,
         detailsPage: "large-puzzle-tools.html",
         version: script.version,
@@ -6347,7 +6348,7 @@ ${stack}`;
       const showDraft = (name) => {
         if (SWITCHES.includes(name)) field(name).checked = draft[name];
         else field(name).value = String(draft[name]);
-        if (name === MINIMAP) MINIMAP_ROWS.forEach((row) => field(row).closest(`.${CLASS_PREFIX4}option`).classList.toggle(hiddenRowClass(CLASS_PREFIX4), !draft[MINIMAP]));
+        if (name === MINIMAP) MINIMAP_ROWS.forEach((row) => field(row).closest(`.${CLASS_PREFIX5}option`).classList.toggle(hiddenRowClass(CLASS_PREFIX5), !draft[MINIMAP]));
         if (name === MINIMAP_SIZE) body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(draft[name]);
       };
       body.innerHTML = BODY;
@@ -6601,7 +6602,7 @@ ${stack}`;
   }
 
   // src/large-puzzle-tools/minimap.js
-  var MINIMAP_ID = `${CLASS_PREFIX4}minimap`;
+  var MINIMAP_ID = `${CLASS_PREFIX5}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
   var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
@@ -6611,7 +6612,7 @@ ${stack}`;
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
 #${MINIMAP_ID}[hidden] { display: none; }
 #${MINIMAP_ID} canvas { display: block; }
-#${MINIMAP_ID} .${CLASS_PREFIX4}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
+#${MINIMAP_ID} .${CLASS_PREFIX5}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
   var windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight });
   var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
   var boardView = () => {
@@ -6744,7 +6745,7 @@ ${stack}`;
       root.hidden = true;
       canvas = document.createElement("canvas");
       box = document.createElement("div");
-      box.className = `${CLASS_PREFIX4}minimap-box`;
+      box.className = `${CLASS_PREFIX5}minimap-box`;
       root.append(canvas, box);
       const keep = feature.bind((event) => {
         event.preventDefault();
@@ -6925,8 +6926,8 @@ ${stack}`;
   var SVG_NS2 = "http://www.w3.org/2000/svg";
   var TILE_CELLS = 14;
   var STYLE_ID4 = `${TILES_ID}-style`;
-  var MARK_CLASS = `${CLASS_PREFIX4}mark`;
-  var HALO_CLASS = `${CLASS_PREFIX4}mark-halo`;
+  var MARK_CLASS = `${CLASS_PREFIX5}mark`;
+  var HALO_CLASS = `${CLASS_PREFIX5}mark-halo`;
   var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order"];
   var COPIED_STYLES = [
     "display",
@@ -7106,7 +7107,7 @@ ${stack}`;
       if (tile) return tile;
       tile = /** @type {SVGSVGElement} */
       document.createElementNS(SVG_NS2, "svg");
-      tile.setAttribute("class", `${CLASS_PREFIX4}tile`);
+      tile.setAttribute("class", `${CLASS_PREFIX5}tile`);
       const halo = tile.appendChild(document.createElementNS(SVG_NS2, "g"));
       halo.setAttribute("data-halo-layer", "");
       for (
@@ -8793,8 +8794,8 @@ ${stack}`;
   // src/pen-tool-extras/runtime.js
   var SCRIPT_ID6 = "pen-tool-extras";
   var SCRIPT_NAME6 = "Pen Tool Extras";
-  var CLASS_PREFIX5 = "pen-tool-extras-";
-  var STYLE_ID5 = `${CLASS_PREFIX5}style`;
+  var CLASS_PREFIX6 = "pen-tool-extras-";
+  var STYLE_ID5 = `${CLASS_PREFIX6}style`;
   var GRID_SELECTOR = "#svgrenderer";
   var PEN_LAYER = "#cell-pen";
   var SVG_NAMESPACE2 = "http://www.w3.org/2000/svg";
@@ -8823,7 +8824,7 @@ ${stack}`;
   }
 
   // src/pen-tool-extras/mark-rules.js
-  var MARKS_LAYER_ID = `${CLASS_PREFIX5}marks`;
+  var MARKS_LAYER_ID = `${CLASS_PREFIX6}marks`;
   var EDGE_DIRECTIONS = { 3: [">", "<"], 4: ["^", "v"], b: [">", "<"], c: ["^", "v"] };
   var EDGES = Object.fromEntries(Object.entries(PEN_EDGE_MARKS).map(([edge, { added }]) => [edge, { added, directions: EDGE_DIRECTIONS[edge] }]));
   var EDGE_X = Object.keys(EDGES);
@@ -9094,11 +9095,11 @@ ${stack}`;
   }
   function setActiveColors(runtime, set) {
     runtime.active = set;
-    refreshPickers(CLASS_PREFIX5, (n) => set.colors[n]);
+    refreshPickers(CLASS_PREFIX6, (n) => set.colors[n]);
   }
   function installPenPickers(runtime, onSaveColor) {
     const { steps } = runtime;
-    runtime.endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX5, tool: "pen", label: "Pen color", colorOf: (n) => runtime.active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
+    runtime.endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX6, tool: "pen", label: "Pen color", colorOf: (n) => runtime.active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
   }
 
   // src/pen-tool-extras/pen-lines.js
@@ -9302,7 +9303,7 @@ ${stack}`;
   }
 
   // src/pen-tool-extras/page-look.js
-  var PAGE_BUTTON = `${CLASS_PREFIX5}page`;
+  var PAGE_BUTTON = `${CLASS_PREFIX6}page`;
   var PAGE_ATTRIBUTE = "data-pen-page";
   var swatchMask = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, "%27")}") center / 100% no-repeat`;
   var swatchRule = (n, page, svg) => {
@@ -9376,8 +9377,8 @@ ${stack}`;
   var OUTLINE_CUT = 0.05;
   var OUTLINE_CUT_SIGMAS = 1.645;
   var OUTLINE_SOFTNESS = 16;
-  var OUTLINE_FILTER_ID = `${CLASS_PREFIX5}outline-filter`;
-  var OUTLINE_HOLDER_ID = `${CLASS_PREFIX5}outline-holder`;
+  var OUTLINE_FILTER_ID = `${CLASS_PREFIX6}outline-filter`;
+  var OUTLINE_HOLDER_ID = `${CLASS_PREFIX6}outline-holder`;
   var OUTLINE_REGION = { min: -1e5, size: 2e5 };
   function markGrowthScale(thickness) {
     if (thickness <= THICKNESS.fallback) return 1;
@@ -9399,7 +9400,7 @@ ${stack}`;
   var HINT_WIDTH = 16;
   var HINT_OPACITY = 0.6;
   var HINT_ERASE_OPACITY = 0.5;
-  var HINT_ARROWS_CLASS = `${CLASS_PREFIX5}hint-arrows`;
+  var HINT_ARROWS_CLASS = `${CLASS_PREFIX6}hint-arrows`;
   function buildFeedbackCss(dash) {
     const colorsOf2 = (pages) => pages.flatMap((page) => page.chars.map((char, i) => [char, PEN_COLOR_KEYS[i]]));
     const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars);
@@ -9629,26 +9630,26 @@ ${stack}`;
   }
 
   // src/pen-tool-extras/panel-view.js
-  var THICKNESS_SLIDER = `${CLASS_PREFIX5}thickness`;
-  var OPACITY_SLIDER = `${CLASS_PREFIX5}opacity`;
-  var SLIDERS = `${CLASS_PREFIX5}sliders`;
-  var SLIDER_ROW = `${CLASS_PREFIX5}slider`;
+  var THICKNESS_SLIDER = `${CLASS_PREFIX6}thickness`;
+  var OPACITY_SLIDER = `${CLASS_PREFIX6}opacity`;
+  var SLIDERS = `${CLASS_PREFIX6}sliders`;
+  var SLIDER_ROW = `${CLASS_PREFIX6}slider`;
   var LINE_MODE_PULLDOWN = ".tool-pen .penlinemode";
   var LINE_MODE_KEY = "ToolPen_linemode";
   var LINE_MODES = [["both", "Center and edge"], ["centeronly", "Center only"], ["edgeonly", "Edge only"]];
   function normalizeLineMode(data) {
     return LINE_MODES.some(([value]) => value === data) ? data : LINE_MODES[0][0];
   }
-  var LINE_MODE_BUTTON = `${CLASS_PREFIX5}mode`;
-  var SETTINGS_BUTTON = `${CLASS_PREFIX5}settings`;
+  var LINE_MODE_BUTTON = `${CLASS_PREFIX6}mode`;
+  var SETTINGS_BUTTON = `${CLASS_PREFIX6}settings`;
   var SETTINGS_LABEL = "Pen Tool Extras settings";
-  var TRAY_CLASS = `${CLASS_PREFIX5}tray`;
+  var TRAY_CLASS = `${CLASS_PREFIX6}tray`;
   var CONTROL_BUTTONS = [LINE_MODE_BUTTON, PAGE_BUTTON, SETTINGS_BUTTON];
   var PEN_PANEL = ".tool-pen .controls-input";
   var controlButtonsSelector = CONTROL_BUTTONS.map((name) => `${PEN_PANEL} button.${name}`).join(", ");
   var PANEL_CSS = [
     `${LINE_MODE_PULLDOWN} { display: none; }`,
-    ...panelCss({ panel: PEN_PANEL, colorButton: "button[data-key]", controlButtons: controlButtonsSelector, tray: TRAY_CLASS, sliders: SLIDERS, sliderRow: SLIDER_ROW, picker: `${CLASS_PREFIX5}picker`, wedgeSlider: THICKNESS_SLIDER, fadeSlider: OPACITY_SLIDER }),
+    ...panelCss({ panel: PEN_PANEL, colorButton: "button[data-key]", controlButtons: controlButtonsSelector, tray: TRAY_CLASS, sliders: SLIDERS, sliderRow: SLIDER_ROW, picker: `${CLASS_PREFIX6}picker`, wedgeSlider: THICKNESS_SLIDER, fadeSlider: OPACITY_SLIDER }),
     // Each control has its own column, so the gear stays in the third when the page button is left out.
     ...CONTROL_BUTTONS.map((name, i) => `${PEN_PANEL} button.${name} { order: ${i + 1}; grid-column: ${i + 1}; }`),
     `.${LINE_MODE_BUTTON} svg, .${PAGE_BUTTON} svg, .${SETTINGS_BUTTON} svg { width: 2.6rem; height: 2.6rem; }`,
@@ -9860,7 +9861,7 @@ ${stack}`;
       buildPagesCss(inForce.thickness, inForce.dash),
       buildFeedbackCss(inForce.dash),
       DOT_FILL_CSS,
-      pickerCss(CLASS_PREFIX5, "pen"),
+      pickerCss(CLASS_PREFIX6, "pen"),
       steps.penPanel.off ? "" : PANEL_CSS
     ].join("\n"));
   }
@@ -10007,7 +10008,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   };
 
   // src/pen-tool-extras/dialog-view.js
-  var DIALOG_ID5 = `${CLASS_PREFIX5}editor`;
+  var DIALOG_ID5 = `${CLASS_PREFIX6}editor`;
   var DIALOG_STYLE_ID5 = `${DIALOG_ID5}-style`;
   var MARK_PICTURES = {
     x: ["16", '<path d="M3 3 L13 13 M13 3 L3 13"/>'],
@@ -10019,8 +10020,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const [width, shapes] = MARK_PICTURES[key];
     return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
   };
-  var NOTE = `${CLASS_PREFIX5}note`;
-  var { layout, sectionTitle, divider: DIVIDER } = twoColumnHtml(CLASS_PREFIX5);
+  var NOTE = `${CLASS_PREFIX6}note`;
+  var { layout, sectionTitle, divider: DIVIDER } = twoColumnHtml(CLASS_PREFIX6);
   var MARKS_LINE_COLOR = "#eee";
   var SLIDER_PX = 96;
   var MARK_CELL_PX = 28;
@@ -10030,11 +10031,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
     ["Corner", [["cornerX", "Corner X Mark"], ["cornerCircle", "Corner Circle"], null, null]],
     ["Cell", [["cellCross", "Cell Cross"], ["cellCircle", "Cell Circle"], null, ["cellDot", "Cell Dot"]]]
   ];
-  var SLIDER_COLUMNS = `${CLASS_PREFIX5}columns`;
-  var CELL = `${CLASS_PREFIX5}cell`;
+  var SLIDER_COLUMNS = `${CLASS_PREFIX6}columns`;
+  var CELL = `${CLASS_PREFIX6}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
   var EDITOR2 = `#${DIALOG_ID5}`;
-  var ROW_HIDDEN2 = hiddenRowClass(CLASS_PREFIX5);
+  var ROW_HIDDEN2 = hiddenRowClass(CLASS_PREFIX6);
   var boxTicked = (state, path) => Boolean(path.split(".").reduce((at, key) => at?.[key], state));
   var ROWS_UNDER_A_BOX = SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under);
   function syncHiddenRows(box, draft) {
@@ -10044,44 +10045,44 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   var DIALOG_CSS4 = [
     // The first column is as wide as the marks table; the pen colors fill it and never set it.
-    twoColumnCss({ editor: EDITOR2, prefix: CLASS_PREFIX5, columns: "max-content 1fr" }),
-    hiddenRowRule(EDITOR2, CLASS_PREFIX5),
+    twoColumnCss({ editor: EDITOR2, prefix: CLASS_PREFIX6, columns: "max-content 1fr" }),
+    hiddenRowRule(EDITOR2, CLASS_PREFIX6),
     `${EDITOR2} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR2} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
     // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
     // Every slider row has one label column, so the five sliders start at the same x.
     `${EDITOR2} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2.5em; column-gap: 8px; align-items: center; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}under { margin-left: ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}range { width: 100%; min-width: 0; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 2px 0 0; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}marks-table > * { display: flex; align-items: center; justify-content: center; height: ${MARK_CELL_PX}px; box-sizing: border-box; margin: 0; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}marks-table > :nth-child(${MARK_COLUMNS.length + 1}n+1) { justify-content: flex-start; padding-right: 10px; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}marks-table > :not(:nth-child(${MARK_COLUMNS.length + 1}n+1)) { border-left: 1px solid ${MARKS_LINE_COLOR}; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}marks-table > :nth-child(n+${MARK_COLUMNS.length + 2}) { border-top: 1px solid ${MARKS_LINE_COLOR}; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}under { margin-left: ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}range { width: 100%; min-width: 0; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 2px 0 0; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}marks-table > * { display: flex; align-items: center; justify-content: center; height: ${MARK_CELL_PX}px; box-sizing: border-box; margin: 0; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}marks-table > :nth-child(${MARK_COLUMNS.length + 1}n+1) { justify-content: flex-start; padding-right: 10px; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}marks-table > :not(:nth-child(${MARK_COLUMNS.length + 1}n+1)) { border-left: 1px solid ${MARKS_LINE_COLOR}; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}marks-table > :nth-child(n+${MARK_COLUMNS.length + 2}) { border-top: 1px solid ${MARKS_LINE_COLOR}; }`,
     // The mark's box is its whole cell, so its click area is too.
-    `${EDITOR2} .${CLASS_PREFIX5}mark { padding: 0; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}mark input { margin: 0; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}mark { padding: 0; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}mark input { margin: 0; }`,
     `${EDITOR2} .${CELL} small { width: 0; min-width: 100%; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
-    `${EDITOR2} .${CLASS_PREFIX5}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
-    colorBlockCss(CLASS_PREFIX5, EDITOR2)
+    `${EDITOR2} .${CLASS_PREFIX6}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
+    `${EDITOR2} .${CLASS_PREFIX6}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
+    colorBlockCss(CLASS_PREFIX6, EDITOR2)
   ].join("\n");
   function renderEditor2(state) {
     const colorBlock = renderColorBlock({
-      prefix: CLASS_PREFIX5,
+      prefix: CLASS_PREFIX6,
       label: "Pen color preset",
       options: presetChoices(state.preset, state.presets, PRESET_LABELS),
       swatches: PEN_COLOR_KEYS.map((n) => ({ key: String(n), value: state.colors[n], label: `Pen color ${n}` }))
     });
-    const markBox = (key, name) => `<label title="${name}" class="${CLASS_PREFIX5}mark"><input type="checkbox" data-box="marks.${key}" aria-label="${name}" title="${name}"${state.marks[key] ? " checked" : ""}></label>`;
+    const markBox = (key, name) => `<label title="${name}" class="${CLASS_PREFIX6}mark"><input type="checkbox" data-box="marks.${key}" aria-label="${name}" title="${name}"${state.marks[key] ? " checked" : ""}></label>`;
     const sliderRow2 = (key) => {
       const { range, dialog: { label, under } } = SETTINGS[key];
       const value = state[key];
-      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN2}` : ""}"><label for="${CLASS_PREFIX5}setting-${key}" ${under ? ` class="${CLASS_PREFIX5}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX5}setting-${key}" class="${CLASS_PREFIX5}range"><output data-readout="${key}">${sliderReadout(range, value)}</output></div>`;
+      return `<div data-row="${key}" class="${SLIDER_COLUMNS}${under && !boxTicked(state, under) ? ` ${ROW_HIDDEN2}` : ""}"><label for="${CLASS_PREFIX6}setting-${key}" ${under ? ` class="${CLASS_PREFIX6}under"` : ""}>${label}</label><input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX6}setting-${key}" class="${CLASS_PREFIX6}range"><output data-readout="${key}">${sliderReadout(range, value)}</output></div>`;
     };
     const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow2).join("");
-    const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX5}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;
+    const labelled = (path, checked, text, { under = false, title = "" } = {}) => `<label${under ? ` class="${CLASS_PREFIX6}under"` : ""}${title ? ` title="${title}"` : ""}><input type="checkbox" class="${SWITCH_CLASS}" data-box="${path}"${checked ? " checked" : ""}>${text}</label>`;
     const settingRows = (name) => {
       const { range, dialog: { labels, box } } = SETTINGS[name];
       if (range) return sliderRow2(name) + (box ? labelled(`${box}.${name}`, state[box][name], "Slider in panel", { under: true, title: SETTINGS[box].dialog.title }) : "");
@@ -10090,8 +10091,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     const section = (title) => sectionTitle(title) + SETTING_NAMES.filter((name) => SETTINGS[name].dialog.section === title).map(settingRows).join("");
     const markRow = ([label, boxes]) => `<div>${label}</div>` + boxes.map((b) => b === null ? "<div></div>" : markBox(...b)).join("");
-    const columnHead = (picture) => `<div class="${CLASS_PREFIX5}mark-head">${markPicture(picture)}</div>`;
-    const marksTable = `<div class="${CLASS_PREFIX5}marks-table"><div></div>` + MARK_COLUMNS.map(columnHead).join("") + MARK_ROWS.map(markRow).join("") + "</div>";
+    const columnHead = (picture) => `<div class="${CLASS_PREFIX6}mark-head">${markPicture(picture)}</div>`;
+    const marksTable = `<div class="${CLASS_PREFIX6}marks-table"><div></div>` + MARK_COLUMNS.map(columnHead).join("") + MARK_ROWS.map(markRow).join("") + "</div>";
     return layout(
       sectionTitle("Pen colors") + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset),
       section("Line settings") + DIVIDER + section("Line styles"),
@@ -10147,7 +10148,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (!pickPreset(presets[0])) pickPreset(SUDOKUPAD_PRESET);
     };
     box = showSettingsDialog(dialogs, {
-      prefix: CLASS_PREFIX5,
+      prefix: CLASS_PREFIX6,
       name: SCRIPT_NAME6,
       version: scriptVersion,
       detailsPage: "pen-tool-extras.html",
@@ -10672,16 +10673,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // lib/note-render.js
-  var CLASS_PREFIX6 = "text-anywhere-";
-  var TEXT_CLASS2 = `${CLASS_PREFIX6}text`;
-  var TEXT_BACKGROUND_CLASS = `${CLASS_PREFIX6}text-bg`;
-  var CHECK_CLASS = `${CLASS_PREFIX6}check`;
-  var CHECK_DONE_CLASS = `${CLASS_PREFIX6}check-done`;
-  var CODE_CLASS = `${CLASS_PREFIX6}code`;
-  var STRIKE_CLASS = `${CLASS_PREFIX6}strike`;
-  var STRIKE_PIECE_CLASS = `${CLASS_PREFIX6}strike-piece`;
-  var CODE_BLOCK_CLASS = `${CLASS_PREFIX6}code-block`;
-  var SCROLLS_CLASS = `${CLASS_PREFIX6}scrolls`;
+  var CLASS_PREFIX7 = "text-anywhere-";
+  var TEXT_CLASS2 = `${CLASS_PREFIX7}text`;
+  var TEXT_BACKGROUND_CLASS = `${CLASS_PREFIX7}text-bg`;
+  var CHECK_CLASS = `${CLASS_PREFIX7}check`;
+  var CHECK_DONE_CLASS = `${CLASS_PREFIX7}check-done`;
+  var CODE_CLASS = `${CLASS_PREFIX7}code`;
+  var STRIKE_CLASS = `${CLASS_PREFIX7}strike`;
+  var STRIKE_PIECE_CLASS = `${CLASS_PREFIX7}strike-piece`;
+  var CODE_BLOCK_CLASS = `${CLASS_PREFIX7}code-block`;
+  var SCROLLS_CLASS = `${CLASS_PREFIX7}scrolls`;
   var DONE_OPACITY = 0.6;
   var LINE_HEIGHT = 1.15;
   var BOX_WIDTH_EM = 16;
@@ -12542,7 +12543,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SCRIPT_ID8 = "text-anywhere";
   var SCRIPT_NAME8 = "Text Anywhere";
   var TOOL_NAME = "textanywhere";
-  var LAYER_ID2 = `${CLASS_PREFIX6}layer`;
+  var LAYER_ID2 = `${CLASS_PREFIX7}layer`;
   var DIALOG_BLUR_PX = 8;
   var MIN_WIDTH = 1;
   var MAX_WIDTH = 16;
@@ -12562,47 +12563,47 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var GRABBABLE_EM = 0.25;
   var CLICK_SLOP = 4;
   var RECTANGLE_CLICK_PX = 8;
-  var TEXT_BOX_CLASS = `${CLASS_PREFIX6}textbox`;
-  var CLEAR_CLASS = `${CLASS_PREFIX6}clear`;
-  var SETTINGS_CLASS = `${CLASS_PREFIX6}settings`;
-  var BACKGROUND_CLASS = `${CLASS_PREFIX6}background`;
-  var BACKGROUND_FILL_CLASS = `${CLASS_PREFIX6}background-fill`;
-  var SELECTED_CLASS = `${CLASS_PREFIX6}selected`;
+  var TEXT_BOX_CLASS = `${CLASS_PREFIX7}textbox`;
+  var CLEAR_CLASS = `${CLASS_PREFIX7}clear`;
+  var SETTINGS_CLASS = `${CLASS_PREFIX7}settings`;
+  var BACKGROUND_CLASS = `${CLASS_PREFIX7}background`;
+  var BACKGROUND_FILL_CLASS = `${CLASS_PREFIX7}background-fill`;
+  var SELECTED_CLASS = `${CLASS_PREFIX7}selected`;
   var MOVING_OPACITY = 0.6;
   var FADE_IN_MS = 80;
   var FADE_IN_EASE = "cubic-bezier(0, 0, 0, 1)";
   var MOTION_OK = "(prefers-reduced-motion: no-preference)";
-  var EMPTY_CLASS = `${CLASS_PREFIX6}empty`;
-  var ENTERING_CLASS = `${CLASS_PREFIX6}entering`;
-  var HELD_CURSOR_CLASS = `${CLASS_PREFIX6}holding-cursor`;
+  var EMPTY_CLASS = `${CLASS_PREFIX7}empty`;
+  var ENTERING_CLASS = `${CLASS_PREFIX7}entering`;
+  var HELD_CURSOR_CLASS = `${CLASS_PREFIX7}holding-cursor`;
   var HELD_CURSOR_VAR = "--text-anywhere-held-cursor";
-  var BOARD_NOTES_CLASS = `${CLASS_PREFIX6}board`;
-  var SCREEN_NOTES_CLASS = `${CLASS_PREFIX6}screen`;
-  var ACTIVE_CLASS = `${CLASS_PREFIX6}active`;
-  var HANDLE_CLASS = `${CLASS_PREFIX6}resize`;
-  var SELECTION_CLASS = `${CLASS_PREFIX6}selection`;
-  var NUDGING_CLASS = `${CLASS_PREFIX6}nudging`;
-  var HOVERED_CLASS = `${CLASS_PREFIX6}hovered`;
-  var GUIDE_CLASS = `${CLASS_PREFIX6}snap-guide`;
+  var BOARD_NOTES_CLASS = `${CLASS_PREFIX7}board`;
+  var SCREEN_NOTES_CLASS = `${CLASS_PREFIX7}screen`;
+  var ACTIVE_CLASS = `${CLASS_PREFIX7}active`;
+  var HANDLE_CLASS = `${CLASS_PREFIX7}resize`;
+  var SELECTION_CLASS = `${CLASS_PREFIX7}selection`;
+  var NUDGING_CLASS = `${CLASS_PREFIX7}nudging`;
+  var HOVERED_CLASS = `${CLASS_PREFIX7}hovered`;
+  var GUIDE_CLASS = `${CLASS_PREFIX7}snap-guide`;
   var GUIDE_PX = 1;
   var SELECTION_OUTLINE_PX = 2;
   var SELECTION_OFFSET_PX = 2;
-  var OPEN_OUTLINE_CLASS = `${CLASS_PREFIX6}open-outline`;
+  var OPEN_OUTLINE_CLASS = `${CLASS_PREFIX7}open-outline`;
   var HANDLE_PX = 11;
-  var RECTANGLE_CLASS = `${CLASS_PREFIX6}selection-rectangle`;
-  var TRAY_CLASS2 = `${CLASS_PREFIX6}tray`;
-  var SLIDERS_CLASS = `${CLASS_PREFIX6}sliders`;
-  var SLIDER_ROW_CLASS = `${CLASS_PREFIX6}slider`;
-  var SLIDER_ROWS_CLASS = `${CLASS_PREFIX6}slider-rows`;
-  var HIDE_ALL_CLASS = `${CLASS_PREFIX6}hide-all`;
-  var HIDDEN_CLASS = `${CLASS_PREFIX6}hidden`;
-  var SIZE_SLIDER = `${CLASS_PREFIX6}size`;
-  var OPACITY_SLIDER2 = `${CLASS_PREFIX6}opacity`;
+  var RECTANGLE_CLASS = `${CLASS_PREFIX7}selection-rectangle`;
+  var TRAY_CLASS2 = `${CLASS_PREFIX7}tray`;
+  var SLIDERS_CLASS = `${CLASS_PREFIX7}sliders`;
+  var SLIDER_ROW_CLASS = `${CLASS_PREFIX7}slider`;
+  var SLIDER_ROWS_CLASS = `${CLASS_PREFIX7}slider-rows`;
+  var HIDE_ALL_CLASS = `${CLASS_PREFIX7}hide-all`;
+  var HIDDEN_CLASS = `${CLASS_PREFIX7}hidden`;
+  var SIZE_SLIDER = `${CLASS_PREFIX7}size`;
+  var OPACITY_SLIDER2 = `${CLASS_PREFIX7}opacity`;
   var SIZE_LABEL = "Size";
   var OPACITY_LABEL2 = "Opacity";
-  var COLORS_STYLE_ID = `${CLASS_PREFIX6}colors`;
-  var PANEL_STYLE_ID = `${CLASS_PREFIX6}style`;
-  var TOOL_BUTTON_STYLE_ID = `${CLASS_PREFIX6}button-style`;
+  var COLORS_STYLE_ID = `${CLASS_PREFIX7}colors`;
+  var PANEL_STYLE_ID = `${CLASS_PREFIX7}style`;
+  var TOOL_BUTTON_STYLE_ID = `${CLASS_PREFIX7}button-style`;
   var OK_LABEL = "OK";
   var HIT_MARGIN_PX = 4;
   var TEXT_GLYPH = '<path d="M8 16.5l4-8 4 8M9.5 14h5"/>';
@@ -12734,17 +12735,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SAMPLE_BOX_STYLE = `display:inline-block;${BOX_SHAPE_CSS}`;
   var FRAME_CHOICES2 = [["off", "None"], ["on", "Thin gray"]];
   function renderSamplePicks({ outline, box, custom, frame, textColor }) {
-    const pickButton = (role, value, label, pressed, sample) => `<button type="button" class="${CLASS_PREFIX6}pick" data-role="${role}" data-value="${value}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}">${sample}<span class="${CLASS_PREFIX6}pick-label">${escapeHtml(label)}</span></button>`;
-    const row = (title, note, buttons, after = "") => `<div class="${CLASS_PREFIX6}section-title">${title}<span class="${CLASS_PREFIX6}pick-note">${note}</span></div><div class="${CLASS_PREFIX6}pick-row">${buttons.join("")}</div>${after}`;
-    const halo = (name) => `<span class="${CLASS_PREFIX6}sample" data-cell style="background:${HALO_CELL_COLOR};color:${escapeHtml(textColor)};font-size:20px;text-shadow:${escapeHtml(haloShadow(name, PAGE_BACKGROUND))}">A</span>`;
-    const boxed2 = (fill, framed) => `<span class="${CLASS_PREFIX6}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`;
+    const pickButton = (role, value, label, pressed, sample) => `<button type="button" class="${CLASS_PREFIX7}pick" data-role="${role}" data-value="${value}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}">${sample}<span class="${CLASS_PREFIX7}pick-label">${escapeHtml(label)}</span></button>`;
+    const row = (title, note, buttons, after = "") => `<div class="${CLASS_PREFIX7}section-title">${title}<span class="${CLASS_PREFIX7}pick-note">${note}</span></div><div class="${CLASS_PREFIX7}pick-row">${buttons.join("")}</div>${after}`;
+    const halo = (name) => `<span class="${CLASS_PREFIX7}sample" data-cell style="background:${HALO_CELL_COLOR};color:${escapeHtml(textColor)};font-size:20px;text-shadow:${escapeHtml(haloShadow(name, PAGE_BACKGROUND))}">A</span>`;
+    const boxed2 = (fill, framed) => `<span class="${CLASS_PREFIX7}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`;
     const choice = boxChoice(box);
     const fillFor = (id) => id === BOX_CUSTOM ? custom : boxFill(id, textColor);
     return row("Halo round the letters", "for notes without a box", OUTLINES.map((name) => pickButton("outline-pick", name, OUTLINE_LABELS[name], outline === name, halo(name)))) + row(
       "Box color",
       "for notes with Background on",
       [...Object.keys(BOX_PRESETS), BOX_CUSTOM].map((id) => pickButton("box-pick", id, BOX_PRESETS[id] ?? BOX_CUSTOM_LABEL, choice === id, boxed2(fillFor(id), frame))),
-      choice === BOX_CUSTOM ? `<input type="color" class="${CLASS_PREFIX6}swatch" data-role="box-custom" value="${escapeHtml(custom)}" aria-label="Own box color" title="Own box color">` : ""
+      choice === BOX_CUSTOM ? `<input type="color" class="${CLASS_PREFIX7}swatch" data-role="box-custom" value="${escapeHtml(custom)}" aria-label="Own box color" title="Own box color">` : ""
     ) + row(
       "Box border",
       "the line round a note with a box",
@@ -12956,7 +12957,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `.controls-tool #control-${TOOL_NAME} { order: 1; }`
   ].join("\n");
   var PANEL_CSS2 = [
-    ...panelCss({ panel: PANEL, colorButton: "button.digit", controlButtons: CONTROL_BUTTONS2, pressButtons: HIDE_ALL, tray: TRAY_CLASS2, sliders: SLIDERS_CLASS, sliderRow: SLIDER_ROW_CLASS, picker: `${CLASS_PREFIX6}picker`, wedgeSlider: SIZE_SLIDER, fadeSlider: OPACITY_SLIDER2 }),
+    ...panelCss({ panel: PANEL, colorButton: "button.digit", controlButtons: CONTROL_BUTTONS2, pressButtons: HIDE_ALL, tray: TRAY_CLASS2, sliders: SLIDERS_CLASS, sliderRow: SLIDER_ROW_CLASS, picker: `${CLASS_PREFIX7}picker`, wedgeSlider: SIZE_SLIDER, fadeSlider: OPACITY_SLIDER2 }),
     `${PANEL} button.digit { text-indent: -999em; overflow: hidden; color: transparent; }`,
     `${PANEL} button.digit:not(.current) { background-color: var(--body-bg); }`,
     `${PANEL} button.digit::after { content: "Aa"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-indent: 0; font-size: ${COLOR_LABEL_REM}rem; font-weight: 600; line-height: 1; }`,
@@ -12974,7 +12975,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     `#${LAYER_ID2}.${HIDDEN_CLASS} { visibility: hidden; }`,
     `.${BACKGROUND_CLASS}[aria-pressed="mixed"] { outline: 2px dashed ${SUDOKUPAD_PURPLE}; }`,
     ...PEN_COLOR_NUMBERS.map((n) => `${PANEL} button[data-key="${n}"] { grid-row: ${Math.ceil(n / PANEL_COLUMNS)} / span 1; grid-column: ${(n - 1) % PANEL_COLUMNS + 1} / span 1; }`),
-    pickerCss(CLASS_PREFIX6, TOOL_NAME),
+    pickerCss(CLASS_PREFIX7, TOOL_NAME),
     `#${LAYER_ID2} { position: fixed; inset: 0; z-index: ${LAYER_Z}; pointer-events: none; overflow: hidden; }`,
     // SudokuPad blurs the board under a dialog opened with `overlayBlur` (`body.overlay-visible .boardsvg > *`), to hide the grid while paused. The notes would give the solve
     // away, so they blur with it and take no pointer.
@@ -13173,7 +13174,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function adoptColors2(next) {
       state.colorSet = next;
       showColors2();
-      refreshPickers(CLASS_PREFIX6, (n) => state.colorSet.colors[n]);
+      refreshPickers(CLASS_PREFIX7, (n) => state.colorSet.colors[n]);
     }
     function saveColors2(next, picked = PEN_COLOR_NUMBERS) {
       savedData2.setData(COLORS_KEY2, storedColorPicks(next, picked, readNoteColorSet(savedData2.getData(COLORS_KEY2))));
@@ -13266,36 +13267,36 @@ ${editor} .${prefix}divider { margin-left: 0; }
         parts.panel.showSliderRows();
         parts.panel.showPanelValues();
         parts.looks.showColors();
-        if (state.colorSet) refreshPickers(CLASS_PREFIX6, (n) => state.colorSet.colors[n]);
+        if (state.colorSet) refreshPickers(CLASS_PREFIX7, (n) => state.colorSet.colors[n]);
         parts.looks.showBoxes();
       };
     });
-    const DIALOG_ID8 = `${CLASS_PREFIX6}dialog`;
+    const DIALOG_ID8 = `${CLASS_PREFIX7}dialog`;
     const DIALOG_STYLE_ID7 = `${DIALOG_ID8}-style`;
     const DIALOG_CSS7 = [
       // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}section-title { font-weight: 600; margin: 4px 0 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}pick-note { display: inline; margin: 0 0 0 8px; font-weight: 400; font-size: 0.85em; opacity: 0.8; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}slider-setting { display: grid; grid-template-columns: 4.5em 110px 2.5em; column-gap: 8px; align-items: center; margin: 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}colors-row { display: flex; align-items: flex-start; gap: 28px; margin: 4px 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}colors-row .${CLASS_PREFIX6}color-block { margin: 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}slider-column { margin-top: 4px; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}slider-setting input { width: 100%; min-width: 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}under { margin: 0 0 10px ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; white-space: nowrap; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}font-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}font-row .${CLASS_PREFIX6}section-title { margin: 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}pick-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}pick { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px; width: auto; height: auto; min-width: 0; margin: 0; padding: 4px 4px 6px; line-height: 1.2; border: 2px solid transparent; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}pick[aria-pressed="true"] { border-color: #000; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}sample { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 64px; height: 22px; border-radius: 6px; font-weight: 600; line-height: 1; }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}sample[data-cell] { border: 1px solid rgb(0 0 0 / .25); }`,
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}pick-label { font-size: 0.85em; }`,
-      `#${DIALOG_ID8} input.${CLASS_PREFIX6}swatch[data-role="box-custom"] { display: block; margin: 0 0 6px; }`,
-      colorBlockCss(CLASS_PREFIX6, `#${DIALOG_ID8}`),
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}section-title { font-weight: 600; margin: 4px 0 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}pick-note { display: inline; margin: 0 0 0 8px; font-weight: 400; font-size: 0.85em; opacity: 0.8; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}slider-setting { display: grid; grid-template-columns: 4.5em 110px 2.5em; column-gap: 8px; align-items: center; margin: 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}colors-row { display: flex; align-items: flex-start; gap: 28px; margin: 4px 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}colors-row .${CLASS_PREFIX7}color-block { margin: 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}slider-column { margin-top: 4px; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}slider-setting input { width: 100%; min-width: 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}under { margin: 0 0 10px ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; white-space: nowrap; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}font-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}font-row .${CLASS_PREFIX7}section-title { margin: 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}pick-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}pick { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px; width: auto; height: auto; min-width: 0; margin: 0; padding: 4px 4px 6px; line-height: 1.2; border: 2px solid transparent; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}pick[aria-pressed="true"] { border-color: #000; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}sample { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 64px; height: 22px; border-radius: 6px; font-weight: 600; line-height: 1; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}sample[data-cell] { border: 1px solid rgb(0 0 0 / .25); }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}pick-label { font-size: 0.85em; }`,
+      `#${DIALOG_ID8} input.${CLASS_PREFIX7}swatch[data-role="box-custom"] { display: block; margin: 0 0 6px; }`,
+      colorBlockCss(CLASS_PREFIX7, `#${DIALOG_ID8}`),
       // The pulldowns are as wide as their longest option, not as the dialog's column (after colorBlockCss, whose rule they override).
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}color-choice { width: auto; min-width: 0; }`,
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}color-choice { width: auto; min-width: 0; }`,
       // The block is as wide as its pulldown, so the swatch grid, which takes the block's width, ends where the pulldown does.
-      `#${DIALOG_ID8} .${CLASS_PREFIX6}color-block { justify-content: start; gap: 4px; margin: 4px 0; }`
+      `#${DIALOG_ID8} .${CLASS_PREFIX7}color-block { justify-content: start; gap: 4px; margin: 4px 0; }`
     ].join("\n");
     function openDialog3() {
       const { pages, note: paletteNote } = dialogPalette2(presets.off);
@@ -13310,7 +13311,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       let restored = false;
       const looksToSave = () => restored ? LOOKS : changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
-        prefix: CLASS_PREFIX6,
+        prefix: CLASS_PREFIX7,
         name: SCRIPT_NAME8,
         version,
         detailsPage: "text-anywhere.html",
@@ -13350,10 +13351,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
         chooseEveryColor();
         draw();
       };
-      const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX6}slider-setting"><label for="${CLASS_PREFIX6}setting-${name}">${label}</label><input type="range" id="${CLASS_PREFIX6}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}"><output data-readout="${name}">${sliderReadout(range, draftLooks[name])}</output></div><label class="${CLASS_PREFIX6}under"><input type="checkbox" class="${SWITCH_CLASS}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? " checked" : ""}>Slider in panel</label>`;
+      const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX7}slider-setting"><label for="${CLASS_PREFIX7}setting-${name}">${label}</label><input type="range" id="${CLASS_PREFIX7}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}"><output data-readout="${name}">${sliderReadout(range, draftLooks[name])}</output></div><label class="${CLASS_PREFIX7}under"><input type="checkbox" class="${SWITCH_CLASS}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? " checked" : ""}>Slider in panel</label>`;
       const draw = () => {
         const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS2);
-        const html = `<div class="${CLASS_PREFIX6}section-title">Colors</div><div class="${CLASS_PREFIX6}colors-row">` + renderColorBlock({ prefix: CLASS_PREFIX6, label: "Text color preset", options, swatches: PEN_COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) + `<div class="${CLASS_PREFIX6}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join("")}</div></div>` + paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) + (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : "") + `<div class="${CLASS_PREFIX6}font-row"><span class="${CLASS_PREFIX6}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` + renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[state.color] });
+        const html = `<div class="${CLASS_PREFIX7}section-title">Colors</div><div class="${CLASS_PREFIX7}colors-row">` + renderColorBlock({ prefix: CLASS_PREFIX7, label: "Text color preset", options, swatches: PEN_COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) + `<div class="${CLASS_PREFIX7}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join("")}</div></div>` + paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) + (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : "") + `<div class="${CLASS_PREFIX7}font-row"><span class="${CLASS_PREFIX7}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` + renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[state.color] });
         redrawKeepingFocus(box, () => {
           box.innerHTML = html;
         });
@@ -13509,7 +13510,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       for (const part of shown) part.remove();
     }
     function installColorPickers() {
-      installHoldToEdit({ prefix: CLASS_PREFIX6, tool: TOOL_NAME, label: "Text color", colorOf: (n) => state.colorSet.colors[n], save: (n, value) => parts.looks.saveColors(editedColorSet(state.colorSet, Number(n), value), [n]), guard: (toggle) => textTool.run(toggle) });
+      installHoldToEdit({ prefix: CLASS_PREFIX7, tool: TOOL_NAME, label: "Text color", colorOf: (n) => state.colorSet.colors[n], save: (n, value) => parts.looks.saveColors(editedColorSet(state.colorSet, Number(n), value), [n]), guard: (toggle) => textTool.run(toggle) });
     }
     function showHideAllLook() {
       const button = (
@@ -15481,7 +15482,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   // src/ui-tweaks/names.js
   var SCRIPT_ID9 = "ui-tweaks";
   var SCRIPT_NAME9 = "UI Tweaks";
-  var CLASS_PREFIX7 = "ui-tweaks-";
+  var CLASS_PREFIX8 = "ui-tweaks-";
   var SVG_NS4 = "http://www.w3.org/2000/svg";
 
   // src/ui-tweaks/color-pages.js
@@ -15718,8 +15719,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
-  var HALO_CLASS2 = `${CLASS_PREFIX7}halo`;
-  var HALO_TOP_CLASS = `${CLASS_PREFIX7}halo-top`;
+  var HALO_CLASS2 = `${CLASS_PREFIX8}halo`;
+  var HALO_TOP_CLASS = `${CLASS_PREFIX8}halo-top`;
   var HALO_CELL_GROUPS = ["cell-givens", "cell-values", ...HALO_GROUP_ORDER];
   var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
   var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
@@ -16090,7 +16091,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const box = isFirefox() ? null : boxOfCopies(halo);
     if (box) keepInOneLayer(halo, box, PAST_COPIES);
   }
-  var OWN_STYLE = `style[id^="${CLASS_PREFIX7}"]:not(#${UI_TWEAKS_STYLE_ID})`;
+  var OWN_STYLE = `style[id^="${CLASS_PREFIX8}"]:not(#${UI_TWEAKS_STYLE_ID})`;
   var holdsHaloGroup = (node) => node instanceof window.Element && (HALO_GROUPS.includes(node.id) || node.querySelector(HALO_GROUP_IDS) !== null);
   var HALO_GROUP_IDS = HALO_GROUPS.map((id) => `#${id}`).join(", ");
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
@@ -16230,7 +16231,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   }
 
   // src/ui-tweaks/sample.js
-  var SAMPLE_ID = `${CLASS_PREFIX7}sample`;
+  var SAMPLE_ID = `${CLASS_PREFIX8}sample`;
   var SAMPLE_CELL = 64;
   var SAMPLE_COLORS = ["4", "8", "9", "r", "3"];
   var SAMPLE_TEXT_Y = 0.56 * SAMPLE_CELL;
@@ -16295,27 +16296,27 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/ui-tweaks/dialog-rows.js
-  var DIALOG_ID6 = `${CLASS_PREFIX7}dialog`;
+  var DIALOG_ID6 = `${CLASS_PREFIX8}dialog`;
   var DIALOG_STYLE_ID6 = `${DIALOG_ID6}-style`;
   var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
-  var ROW_HIDDEN3 = hiddenRowClass(CLASS_PREFIX7);
+  var ROW_HIDDEN3 = hiddenRowClass(CLASS_PREFIX8);
   var DIALOG_CSS5 = [
-    twoColumnCss({ editor: `#${DIALOG_ID6}`, prefix: CLASS_PREFIX7, columns: COLUMNS, width: "max-content" }),
+    twoColumnCss({ editor: `#${DIALOG_ID6}`, prefix: CLASS_PREFIX8, columns: COLUMNS, width: "max-content" }),
     `#${DIALOG_ID6} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
-    ...rowRules(`#${DIALOG_ID6}`, CLASS_PREFIX7),
-    hiddenRowRule(`#${DIALOG_ID6}`, CLASS_PREFIX7),
-    `#${DIALOG_ID6} .${CLASS_PREFIX7}sample-holder { margin: 6px 0 10px; }`,
+    ...rowRules(`#${DIALOG_ID6}`, CLASS_PREFIX8),
+    hiddenRowRule(`#${DIALOG_ID6}`, CLASS_PREFIX8),
+    `#${DIALOG_ID6} .${CLASS_PREFIX8}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID6} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID6} [data-color-page]:disabled { opacity: 0.5; }`,
     // The notice bars sit at the foot of the page, where this dialog's buttons reach on a laptop's height, so they go to the top while it is open.
     `${hostWithDialog(`#${DIALOG_ID6}`)} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
-  var optionRow = (option) => switchRow(CLASS_PREFIX7, option);
-  var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX7, { name, label, hint: hint2, range: SIZE_RANGES[name] });
-  var { layout: layout2, sectionTitle: sectionTitle2, divider } = twoColumnHtml(CLASS_PREFIX7);
+  var optionRow = (option) => switchRow(CLASS_PREFIX8, option);
+  var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX8, { name, label, hint: hint2, range: SIZE_RANGES[name] });
+  var { layout: layout2, sectionTitle: sectionTitle2, divider } = twoColumnHtml(CLASS_PREFIX8);
   var SWITCH_ROWS_TITLE = sectionTitle2("Keys and buttons");
-  var BOARD_TEXT_ROWS = sectionTitle2("Board text") + `<div class="${CLASS_PREFIX7}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.");
-  var COLOR_PAGE_ROWS = sectionTitle2("Color pages") + `<div class="${CLASS_PREFIX7}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>Each page adds nine cell colors. Removing one turns its cells gray.</small></div>`;
+  var BOARD_TEXT_ROWS = sectionTitle2("Board text") + `<div class="${CLASS_PREFIX8}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.");
+  var COLOR_PAGE_ROWS = sectionTitle2("Color pages") + `<div class="${CLASS_PREFIX8}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>Each page adds nine cell colors. Removing one turns its cells gray.</small></div>`;
   var dialogBody2 = () => layout2(
     SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
     BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
@@ -16358,7 +16359,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         else tool.letterMode = false;
       });
     }
-    const COLOR_STYLE_ID = `${CLASS_PREFIX7}color-pages`;
+    const COLOR_STYLE_ID = `${CLASS_PREFIX8}color-pages`;
     const writeColorRules = (palette) => writeStyle(COLOR_STYLE_ID, colorPageCss(palette));
     function showColorPages() {
       colorPages.run(() => {
@@ -16425,7 +16426,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       let pageSteps = [];
       const draftPalette = () => pages ?? currentPalette();
       const body = showSettingsDialog(dialogs, {
-        prefix: CLASS_PREFIX7,
+        prefix: CLASS_PREFIX8,
         name: SCRIPT_NAME9,
         version: scriptVersion,
         detailsPage: "ui-tweaks.html",
@@ -16465,7 +16466,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       );
       const drawSample = () => {
         previewSizes(draft);
-        const holder = body.querySelector(`.${CLASS_PREFIX7}sample-holder`);
+        const holder = body.querySelector(`.${CLASS_PREFIX8}sample-holder`);
         if (!holder) return;
         holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting("compactmarks")) });
         fitCageLabelBox(holder);
@@ -16474,7 +16475,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         if (SIZE_NAMES.includes(name)) {
           field(name).value = String(draft[name]);
           body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText2(name, draft[name]);
-          if (name === MARK_HALO) field(HALO_STRENGTH).closest(`.${CLASS_PREFIX7}option`).classList.toggle(ROW_HIDDEN3, draft[MARK_HALO] === 0);
+          if (name === MARK_HALO) field(HALO_STRENGTH).closest(`.${CLASS_PREFIX8}option`).classList.toggle(ROW_HIDDEN3, draft[MARK_HALO] === 0);
         } else field(name).checked = draft[name];
       };
       const redraftAdds = () => {
@@ -16809,18 +16810,18 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/dialog.js
-  var CLASS_PREFIX8 = "megapack-";
-  var DIALOG_ID7 = `${CLASS_PREFIX8}dialog`;
+  var CLASS_PREFIX9 = "megapack-";
+  var DIALOG_ID7 = `${CLASS_PREFIX9}dialog`;
   var SITE_NAMES = { sudokupad: "SudokuPad", "logic-masters": "Logic Masters", penpa: "Penpa+" };
   var hint = (sites) => sites.length === 1 && sites[0] === "sudokupad" ? "" : `<small>Runs on ${sites.map((site) => SITE_NAMES[site]).join(" and ")}.</small>`;
   var DIALOG_CSS6 = [
-    `#${DIALOG_ID7} .${CLASS_PREFIX8}option { display: flex; margin: 6px 0; }`,
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}option { display: flex; margin: 6px 0; }`,
     // A summary is one line at the dialog's normal width.
-    `#${DIALOG_ID7} .${CLASS_PREFIX8}option small { display: block; white-space: nowrap; }`,
-    `#${DIALOG_ID7} .${CLASS_PREFIX8}all { padding-bottom: 8px; border-bottom: 1px solid ${DIALOG_RULE}; }`,
-    `#${DIALOG_ID7} .${CLASS_PREFIX8}note { margin: 0 0 10px; }`
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}option small { display: block; white-space: nowrap; }`,
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}all { padding-bottom: 8px; border-bottom: 1px solid ${DIALOG_RULE}; }`,
+    `#${DIALOG_ID7} .${CLASS_PREFIX9}note { margin: 0 0 10px; }`
   ].join("\n");
-  var switchesHtml = (parts, on, moreNote = "") => `<p class="${CLASS_PREFIX8}note">Each switch is one script. A change takes effect after you reload the page.${moreNote ? `<br><small>${moreNote}</small>` : ""}</p><label class="${CLASS_PREFIX8}option ${CLASS_PREFIX8}all"><input type="checkbox" class="${SWITCH_CLASS}" data-all><span>All scripts</span></label>` + parts.map((part) => `<label class="${CLASS_PREFIX8}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${on.includes(part.id) ? " checked" : ""}><span>${part.name}<small>${part.summary}</small>${hint(part.sites)}</span></label>`).join("");
+  var switchesHtml = (parts, on, moreNote = "") => `<p class="${CLASS_PREFIX9}note">Each switch is one script. A change takes effect after you reload the page.${moreNote ? `<br><small>${moreNote}</small>` : ""}</p><label class="${CLASS_PREFIX9}option ${CLASS_PREFIX9}all"><input type="checkbox" class="${SWITCH_CLASS}" data-all><span>All scripts</span></label>` + parts.map((part) => `<label class="${CLASS_PREFIX9}option"><input type="checkbox" class="${SWITCH_CLASS}" data-part="${part.id}"${on.includes(part.id) ? " checked" : ""}><span>${part.name}<small>${part.summary}</small>${hint(part.sites)}</span></label>`).join("");
   function wireSwitches(body, ids) {
     const all = (
       /** @type {HTMLInputElement} */
@@ -16861,7 +16862,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     return function openDialog3() {
       let wired = null;
       const body = showSettingsDialog(dialogs, {
-        prefix: CLASS_PREFIX8,
+        prefix: CLASS_PREFIX9,
         name,
         version,
         helpLabel: "Homepage",
@@ -16882,17 +16883,17 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   }
 
   // src/puzzle-megapack/plain-dialog.js
-  var PLAIN_ID = `${CLASS_PREFIX8}plain`;
+  var PLAIN_ID = `${CLASS_PREFIX9}plain`;
   var PLAIN_CSS = [
     `#${PLAIN_ID} { font: 15px/1.4 sans-serif; color: #222; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 1px solid #aaa; border-radius: 8px; padding: 16px 20px; }`,
     `#${PLAIN_ID} h2 { margin: 0 0 10px; font-size: 18px; }`,
     `#${PLAIN_ID} small { color: #555; }`,
     // On SudokuPad the switch class draws SudokuPad's own toggle over the checkbox.
     `#${PLAIN_ID} input::after { content: none; }`,
-    `#${PLAIN_ID} .${CLASS_PREFIX8}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
-    `#${PLAIN_ID} .${CLASS_PREFIX8}buttons button { font: inherit; width: auto; height: auto; padding: 4px 14px; cursor: pointer; }`,
-    `#${PLAIN_ID} .${CLASS_PREFIX8}buttons a { align-self: center; margin-left: auto; color: #555; }`,
-    `#${PLAIN_ID} .${CLASS_PREFIX8}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons { display: flex; gap: 8px; margin-top: 14px; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons button { font: inherit; width: auto; height: auto; padding: 4px 14px; cursor: pointer; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}buttons a { align-self: center; margin-left: auto; color: #555; }`,
+    `#${PLAIN_ID} .${CLASS_PREFIX9}status { color: #b3261e; min-height: 1.4em; margin-top: 6px; }`
   ].join("\n");
   function openPlainDialog({ name, parts }) {
     if (document.getElementById(PLAIN_ID)) return;
@@ -16902,7 +16903,7 @@ ${DIALOG_CSS6}`);
     const box = document.createElement("dialog");
     box.id = PLAIN_ID;
     box.setAttribute("aria-label", name);
-    box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID7}"></div><div class="${CLASS_PREFIX8}status" role="alert"></div><div class="${CLASS_PREFIX8}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button><a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">Homepage</a></div>`;
+    box.innerHTML = `<h2>${name}</h2><div id="${DIALOG_ID7}"></div><div class="${CLASS_PREFIX9}status" role="alert"></div><div class="${CLASS_PREFIX9}buttons"><button type="button" data-act="save">Save</button><button type="button" data-act="cancel">Cancel</button><a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">Homepage</a></div>`;
     const body = (
       /** @type {HTMLElement} */
       box.querySelector(`#${DIALOG_ID7}`)
@@ -16929,7 +16930,7 @@ ${DIALOG_CSS6}`);
       try {
         writeOrRestore(snapshotChoice, () => saveChoice(ids, wired.changes()));
       } catch (error) {
-        box.querySelector(`.${CLASS_PREFIX8}status`).textContent = `Not saved: ${error?.message ?? error}`;
+        box.querySelector(`.${CLASS_PREFIX9}status`).textContent = `Not saved: ${error?.message ?? error}`;
         return;
       }
       close();
