@@ -3,7 +3,7 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, STORE_VERSION } from '../../lib/store.js'
 import { WARN_BYTES } from './budget.js'
-import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, ownerProgressKey, puzzleIdOf, puzzleSavedKeys, shortidOf } from './copies.js'
+import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, notesAreDeleted, ownerProgressKey, puzzleIdOf, puzzleSavedKeys, shortidOf, withoutDeletedNotes } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { gmStore } from './gm-store.js'
 import { readDifficulty } from './puzzle-list.js'
@@ -140,8 +140,11 @@ export function entryOf (id) {
 export function loadPuzzles (puzzles) {
   let loaded = 0
   for (const puzzle of [...puzzles].sort((a, b) => b.progress.time - a.progress.time)) {
-    const held = entryOf(puzzle.id)
-    const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle))
+    const copied = entryOf(puzzle.id)
+    const held = copied && withoutDeletedNotes(copied)
+    // Left there, they would stand beside the file's record, which may not know them.
+    if (copied?.notes && !held?.notes) gmStore.remove(puzzleSavedKeys(puzzle.id, '')[1])
+    const writes = writesFor(puzzle.id, held, mergePuzzle(held, withoutDeletedNotes(puzzle)))
     if (!gmStore.fits(writes, WARN_BYTES)) break
     writes.forEach(([key, value]) => gmStore.setData(key, value))
     gmStore.remove(removedKey(puzzle.id))
@@ -219,11 +222,25 @@ export function copier () {
     }
     return dropped
   }
+  // Notes the player deleted leave no saved value for a pass to find. Only once the copy holds the very progress that is saved: an older backup keeps the notes it was made with.
+  const dropDeletedNotes = () => {
+    for (const key of gmStore.keys()) {
+      if (!isProgress(key) || isKeptSlot(key)) continue
+      const [, notesKey, changesKey] = puzzleSavedKeys(puzzleIdOf(key), '')
+      const [progress, changes] = [savedText(key), savedText(changesKey)]
+      if (savedText(notesKey) !== null || progress === null || changes === null || !latestCopyOf(notesKey) || isHeld(key)) continue
+      if (progress !== latestCopyOf(key)?.text || !notesAreDeleted(progress, changes)) continue
+      gmStore.remove(notesKey)
+      // An Undo can bring the same notes back, which are then new to the copier.
+      seen.delete(notesKey)
+    }
+  }
   return () => {
     // A waiting write of a puzzle another tab has removed since is not tried again: the pass copies from the saved value, which reads the marker (#2147).
     const covered = coveredKeys()
     gmStore.retryWaiting(new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]))
     if (pass(covered)) pass()
+    dropDeletedNotes()
   }
 }
 

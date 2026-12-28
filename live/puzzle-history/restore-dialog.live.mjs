@@ -2,7 +2,7 @@
 /* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
+import { clickAt, clickCell, pickTool, placeNote, redoAll, TEXT_BOX, texts, undoAll } from '../board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, restartPuzzle, startPuzzle } from '../page.mjs'
 import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzleOpened, routePack } from '../puzzle-pack.mjs'
@@ -18,6 +18,8 @@ import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 
 const SCRIPTS = ['puzzle-history.user.js', 'text-anywhere.user.js']
 const NOTE_AT = [6.5, 2.5]
+const OTHER_AT = [4.3, 3.2]
+const NOTES_KEY = 'svencodes_TextAnywhere_notes_restore-one'
 const COLS = [0, 1, 2]
 
 const browser = useBrowser()
@@ -64,6 +66,9 @@ const progressOf = (p, id = 'restore-one') => p.evaluate(([prefix, key]) => {
   const held = window.localStorage.getItem(prefix + key)
   return { site: window.localStorage.getItem(key), copy: held && JSON.parse(held).data.text }
 }, [GM_PREFIX, `progress_${id}`])
+// What Tampermonkey holds for a saved value of the site, as stored, and the texts of the notes in it.
+const backupOf = (p, key) => p.evaluate((name) => window.localStorage.getItem(name), GM_PREFIX + key)
+const notesIn = (stored) => stored && JSON.parse(JSON.parse(stored).data.text).data.map((note) => note.text)
 // Without the blank-board mark of an offer (#2266), which a visit sets and drops with the saved board it was made over.
 const siteData = (p) => p.evaluate(() => Object.fromEntries(Object.entries(window.localStorage).filter(([key]) => /restore-one/.test(key) && !/loaded_copy_blank/.test(key))))
 async function loseSave (p) {
@@ -172,6 +177,67 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await startPuzzle(p)
     await shows(p, 3, [])
   }))
+
+  // `stale`: the backup an earlier version made, which kept the notes.
+  for (const stale of [false, true]) {
+    it(`undone notes are in neither the backup's count nor the restored board${stale ? ', though the backup still holds them' : ''}, and Redo shows each once (#2261)`, () => withPage(async ({ p, url }) => {
+      await goto(p, url)
+      await startPuzzle(p)
+      await typeRow(p, 0, COLS)
+      await placeNote(p, NOTE_AT, 'one')
+      await placeNote(p, OTHER_AT, 'two')
+      await p.click('#control-normal')
+      await save(p)
+      await goto(p, EMPTY_PAGE)
+      const held = await backupOf(p, NOTES_KEY)
+      assert.deepEqual(notesIn(held), ['one', 'two'])
+      await opensWith(p, url, 3, ['one', 'two'])
+      await undoAll(p)
+      await loseSave(p)
+      assert.equal(await backupOf(p, NOTES_KEY), null)
+      if (stale) await p.evaluate(([key, value]) => window.localStorage.setItem(key, value), [GM_PREFIX + NOTES_KEY, held])
+      await goto(p, url)
+      await drawn(p)
+      assert.deepEqual(await counts(p), ['Empty board', 'Empty board'])
+      await pressRestore(p)
+      await shows(p, 0, [])
+      await redoAll(p)
+      await shows(p, 3, ['one', 'two'])
+      await save(p)
+      await opensWith(p, url, 3, ['one', 'two'])
+    }))
+  }
+
+  // Closing the note, or leaving, would save it again, so the copy is made by a window on another puzzle.
+  for (const [what, before, typed, kept] of /** @type {[string, (p: Page) => Promise<unknown>, string, string[]][]} */ ([
+    ['beside another', async () => {}, 'two', ['one', 'two']],
+    ['on a puzzle whose earlier notes were all deleted', (p) => undoAll(p), 'solo', ['solo']]
+  ])) {
+    it(`a note still open ${what} when the browser loses the site's data stays in the backup once SudokuPad saves (#2261)`, () => withPage(async ({ p, url, window: open }) => {
+      const other = await open()
+      await gotoPuzzle(other)
+      const copy = () => other.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pagehide')) })
+      await goto(p, url)
+      await startPuzzle(p)
+      await placeNote(p, NOTE_AT, 'one')
+      await before(p)
+      await pickTool(p, 'textanywhere')
+      await clickAt(p, OTHER_AT)
+      await p.locator(TEXT_BOX).waitFor({ state: 'attached' })
+      await p.keyboard.type(typed)
+      const saved = () => p.evaluate((key) => window.localStorage.getItem(key), NOTES_KEY)
+      const savedNotes = async () => { const text = await saved(); return text && JSON.parse(text).data.map((note) => note.text) }
+      assert.deepEqual(await settle(savedNotes, kept), kept)
+      await save(p)
+      await copy()
+      assert.deepEqual(notesIn(await backupOf(p, NOTES_KEY)), kept)
+      await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
+      await save(p)
+      await copy()
+      assert.equal(await p.locator(TEXT_BOX).count(), 1)
+      assert.deepEqual(notesIn(await backupOf(p, NOTES_KEY)), kept)
+    }))
+  }
 
   it('after Keep that copy is not offered again, and new play is backed up and offered when it is lost, without the dismissed note', () => withPage(async ({ p, url }) => {
     await playAndLose(p, url)

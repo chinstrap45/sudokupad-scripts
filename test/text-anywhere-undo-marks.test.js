@@ -1,7 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } = require('../src/text-anywhere/undo-marks.js')
+const { applyChange, isUndoMark, readChanges, UNDO_MARK } = require('../lib/note-record.js')
+const { diffItems, unapplyChange, markEntries, sendUndoMark, createMarkTimeline } = require('../src/text-anywhere/undo-marks.js')
 
 const PEN = 'ß'
 const MARK = `pe:${PEN}1`
