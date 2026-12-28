@@ -1849,6 +1849,22 @@ ${stack}`;
     });
   }
 
+  // src/large-puzzle-tools/quick-drag.js
+  var PRESS_MEMBERS = ["specialInputPos", "longInputTimoutId", "waitingForDoubleInput"];
+  function endPressOnPan(guarded, feature, app, isOn) {
+    guarded.wrap(feature, "handleMousemove", (stock, ...args) => {
+      const panned = feature.hasPanned;
+      stock(...args);
+      if (typeof feature.hasPanned !== "boolean") throw new Error("the Large Puzzle feature has no hasPanned");
+      if (panned || !feature.hasPanned || !isOn()) return;
+      const missing = PRESS_MEMBERS.filter((member) => app[member] === void 0);
+      if (missing.length === PRESS_MEMBERS.length) return;
+      if (missing.length > 0) throw new Error(`the app has no ${missing.join(" or ")} after a press`);
+      clearTimeout(app.longInputTimoutId);
+      app.waitingForDoubleInput = false;
+    });
+  }
+
   // lib/box-around.js
   function boxAround(boxes) {
     const x = Math.min(...boxes.map((box) => box.x));
@@ -2671,7 +2687,7 @@ ${stack}`;
   var SETTINGS_POLL_MS = 100;
   var SETTINGS_WAIT_MS = 1e4;
   function runPage(guard, script) {
-    const { firstRun, boardLock, fastReopen, quickChecks, quickText, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features;
+    const { firstRun, boardLock, fastReopen, quickChecks, quickText, quickDrag, markTiles, minimap, saved, welcomeBar, settings: settingsEntry } = guard.features;
     const marker = guard.storeFor(firstRun);
     const savedStore = guard.storeFor(saved);
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -2734,6 +2750,7 @@ ${stack}`;
         wrapChecks(quickChecks, Checker, Framework.app.puzzle, quick, () => options[SPEED_FIXES]);
       });
       quickText.whenPresent(() => skipMeasurements(quickText, SvgRenderer.prototype, () => options[SPEED_FIXES]));
+      quickDrag.whenPresent(() => endPressOnPan(quickDrag, Framework.features.largepuzzle, Framework.app, () => options[SPEED_FIXES]));
       markTiles.whenPresent(() => {
         updateTiles = tiles.refresh;
         tiles.start();
@@ -2801,6 +2818,15 @@ ${stack}`;
       label: "quick text",
       late: true,
       needs: { "SvgRenderer.prototype.renderText": "function", "SvgRenderer.prototype.renderPart": "function" }
+    },
+    quickDrag: {
+      label: "quick drag",
+      late: true,
+      needs: {
+        "Framework.features.largepuzzle.handleMousemove": "function",
+        "Framework.app.handleInputdown": "function",
+        "Framework.app.handleSpecialInput": "function"
+      }
     },
     markTiles: {
       label: "mark tiles",
