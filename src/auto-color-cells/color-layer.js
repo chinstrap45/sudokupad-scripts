@@ -1,6 +1,6 @@
 import { SVG_NAMESPACE } from '../../lib/element.js'
 
-// Inside SudokuPad's own `#cell-colors`, under the player's colors, so what SudokuPad and the other scripts do to that layer (its opacity, Hide Colours, a Screenshot, the minimap's scan) holds for this one.
+// Inside SudokuPad's own `#cell-colors`, under the player's colors, so what SudokuPad and the other scripts do to that layer (its opacity, the stream effects, a Screenshot, the minimap's scan) holds for this one.
 const LAYER_ID = 'auto-color-cells-layer'
 
 /** @type {Map<number, { key: string, element: Element }>} */

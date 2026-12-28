@@ -582,3 +582,24 @@ Headless shows none of it.
 - **"Until Start could be pressed" read 8.0 to 9.5 s in three of the six new openings** and 3.2 to 3.9 in the released ones. The time until the player can play, the freezes and the page's idle time (4.6 to 6.4 s) agree in both.
   Likely the tool's reading and not the page's: it asks through Chrome's main process, busy in those seconds, and gets its answer before or after them. Not proven.
 - **With only Large Puzzle Tools**, two openings each: 3.5 / 3.8 released, 3.6 / 3.9 new; longest freeze 1.4 to 1.7 s in both.
+
+## Hitches while moving the board, 2026-12-28
+
+Chris: a very large board "still hitches as I scroll around it". The medians above hide a single slow moment, so this run logged every gap between two animation frames, with a Chrome trace and a CPU profile beside it.
+Chrome on Windows, on the main screen, a real board of 61 by 81 cells, not played, zoomed in. Two rounds of each set and one with `--force-renderer-accessibility`; released scripts (`32919bc4`) and `dev` (`2f401d1d`), run as separate scripts and not as the Megapack.
+Mouse and wheel events came over Chrome's debugging port, about 15 ms apart. Builds ran beside it in WSL (load 8 to 9 of 32 cores), and the CPU profile was on in every set.
+
+Gaps of 40 ms or more, in ms:
+
+| Cause | No scripts | Large Puzzle Tools | All, released | All, `dev` |
+|---|---|---|---|---|
+| Right-drag: SudokuPad's press and hold (#2287) | 458 to 606, in 4 of 4 drags | 404 to 659, in 3 of 4 | 527 to 566, in 4 of 4 | 499 to 534, in 4 of 4 |
+| Right-drag: the halo's style read (#2288) | none | none | 41 to 77 | 40 to 92 |
+| Right-drag: Chrome's own commit, part of it accessibility work (#2263) | none | none | 40 to 73 | 41 to 80 |
+| Zooming all the way out and in: the minimap's picture (#2288) | no map | 47 to 114 | 109 to 139 | 86 to 218 |
+| Dragging on the minimap | no map | none | none | none |
+
+- The long one is a timer of 500 ms that SudokuPad starts at every press. A right-drag that pans never moves the place it compares, so the drag counts as a press held still, and `smartSelectCell` compares the cosmetics of all cells.
+- Nothing froze while the board was left alone for 4 s.
+- With `--force-renderer-accessibility` the pauses were no longer than without it.
+- The board moved about 33 times a second in a drag. That says nothing of a real mouse: SudokuPad moves the board 16 ms after a mouse move, and the events of this run came about 15 ms apart.

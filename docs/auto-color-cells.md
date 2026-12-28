@@ -83,7 +83,7 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   - Nothing of it is saved with the puzzle, in its progress or its replay. An unplayed puzzle stays unplayed, and a puzzle opened
     where the script does not run shows your colors alone.
   - SudokuPad's double-click with the color tool, which selects every cell of a color, finds only the colors you gave.
-  - SudokuPad's Screenshot, its Hide Colours setting and Large Puzzle Tools' minimap treat the layer as they do your colors.
+  - SudokuPad's Screenshot and Large Puzzle Tools' minimap show the layer as they do your colors.
 - **A puzzle you open or reload shows the current choice**: the active profile's colors, or none when coloring is off, whatever was chosen when
   you last played it. So does each puzzle of a puzzle pack and a replay file you load.
 - **A tab keeps the profile it opened with** until it is reloaded or opens another puzzle: picking another in a second tab

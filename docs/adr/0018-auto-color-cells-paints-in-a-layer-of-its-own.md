@@ -11,8 +11,8 @@ replay and the saved progress, and could not be told from a color given by hand,
 it (#2282). Keeping the button in step with Undo, Restart, reloads and opened puzzles took a history of its own, and each part of it had
 bugs of its own.
 
-Inside `#cell-colors`, not beside it, because SudokuPad and the other scripts treat that element as the colors of the board: its opacity, Hide
-Colours, the Screenshot, and the minimap's rule that a change there asks for no new scan (`src/large-puzzle-tools/minimap-frame.js`) all hold with no code for the layer.
+Inside `#cell-colors`, not beside it, because SudokuPad and the other scripts treat that element as the colors of the board: its opacity, the stream
+effects, the Screenshot, and the minimap's rule that a change there asks for no new scan (`src/large-puzzle-tools/minimap-frame.js`) all hold with no code for the layer.
 
 Costs, accepted:
 

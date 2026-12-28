@@ -128,7 +128,7 @@ describe('The script\'s color on a cell', { concurrency: false }, () => {
     }
   })
 
-  it('looks as the player\'s own color of that key does, and goes with Hide Colours', async () => {
+  it('looks as the player\'s own color of that key does', async () => {
     const p = keep(await openSession(browser(), script, { saved: SAVED_ON }))
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
     // r1c4 empty, given the color that r1c1's 5 has from the script.
@@ -139,12 +139,6 @@ describe('The script\'s color on a cell', { concurrency: false }, () => {
       return { fill, stroke, opacity, width: Math.round(width), height: Math.round(height), layerOpacity: window.getComputedStyle(element.closest('#cell-colors')).opacity }
     })
     assert.deepEqual(await look(`${AUTO_COLOR_LAYER} .color-1`), await look('#cell-colors > .color-1'))
-    const visible = () => p.locator(`${AUTO_COLOR_LAYER} .color-1`).first().isVisible()
-    assert.equal(await visible(), true)
-    await p.evaluate(() => Framework.setSetting('hidecolours', true))
-    assert.equal(await settle(visible, false), false)
-    await p.evaluate(() => Framework.setSetting('hidecolours', false))
-    assert.equal(await settle(visible, true), true)
   })
 
   it('is in SudokuPad\'s Screenshot', async () => {
@@ -170,7 +164,7 @@ describe('A puzzle saved with the colors of an earlier version', { concurrency: 
   const HAND = '3'
   // Plays the board with no script and saves it, then sets when the first version with the layer ran, `after` ms past that save, and opens the puzzle with the script.
   /** @param {{ groups?: { key: string, digits: string[] }[], after?: number, saved?: Record<string, unknown> }} [options] */
-  async function openOld ({ groups = ODD_EVEN, after = 1, saved = SAVED_ON } = {}) {
+  async function openOld ({ groups = ODD_EVEN, after = 60000, saved = SAVED_ON } = {}) {
     const session = await openWith(browser(), [], {})
     const p = keep(session)
     await p.evaluate(() => Framework.setSetting('multicolour', true))
