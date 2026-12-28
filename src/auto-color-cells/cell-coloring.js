@@ -350,7 +350,7 @@ function createOpening (session, app) {
   const colorOpening = (hidden) => {
     hidden.putBack()
     session.openPuzzle()
-    hidden.openPuzzle({ unplayed: app.puzzle.replayStack.every(isNoMove) })
+    hidden.openPuzzle()
     // With coloring off nothing is an action, so a puzzle left with moves to redo keeps them.
     if (!session.mode.on) return hidden.refresh()
     if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app)

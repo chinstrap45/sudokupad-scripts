@@ -2002,13 +2002,11 @@ ${stack}`;
       toRender.clear();
     };
     return {
-      // A puzzle opened: whose colors its saved board and its undo steps hold is not known, but on a puzzle not played yet, and on one last saved with coloring off here.
-      /** @param {{ unplayed: boolean }} puzzle */
-      openPuzzle({ unplayed }) {
+      // A puzzle opened: whose colors its saved board and its undo steps hold is not known, but on one last saved with coloring off here.
+      openPuzzle() {
         record.open();
         const saved = session.chosenMode.on ? null : record.read();
-        if (unplayed) spans.open(null);
-        else if (saved?.depth === stackDepth()) spans.load(saved.spans);
+        if (saved?.depth === stackDepth()) spans.load(saved.spans);
         else spans.open(UNKNOWN_COLORS);
         if (session.chosenMode.on) record.forget();
       },
@@ -2024,16 +2022,12 @@ ${stack}`;
         if (stackDepth() > before) spans.set(before + 1, activeKeys());
         else nameBoard(activeKeys());
       },
-      // Coloring is off from here. `unplayed`: nothing on the undo stack holds a coloring any more.
+      // Coloring is off from here. `unplayed`: nothing on the undo stack holds a coloring any more, so there is none to take off.
       /** @param {{ unplayed: boolean }} puzzle */
       turnOff({ unplayed }) {
         nameBoard(activeKeys());
         refresh();
-        if (unplayed) {
-          forget();
-          spans.open(null);
-          return;
-        }
+        if (unplayed) forget();
         record.write({ depth: stackDepth(), spans: spans.all() });
       },
       boardHoldsColors: () => spans.at(boardDepth()) !== null,
@@ -2431,7 +2425,7 @@ ${stack}`;
     const colorOpening = (hidden) => {
       hidden.putBack();
       session.openPuzzle();
-      hidden.openPuzzle({ unplayed: app.puzzle.replayStack.every(isNoMove) });
+      hidden.openPuzzle();
       if (!session.mode.on) return hidden.refresh();
       if (!app.puzzle.redoStack.map(String).every(isNoMove)) return followOpenedBoard(session, app);
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isNoMove) && app.puzzle.redoStack.map(String).every(isSelectionEntry), () => false);

@@ -418,9 +418,10 @@ describe('coloring turned off after some moves', { concurrency: false }, () => {
     await colored(p)
     await enter(p, 0, 2, '4')
     await colorCell(p, BLANK, GROUP_KEY)
+    // The progress is saved before the Off, which asks for no save of its own.
+    await flushSave(p)
     await pressTo(p, 'Off')
     await staysOff(p)
-    await flushSave(p)
     await p.evaluate(([key, state]) => Framework.setData(key, state), /** @type {const} */ ([PROFILES_KEY, { profiles: [TWO[1]], active: 0 }]))
     await reloadSession(p, script)
     await staysOff(p)
@@ -431,6 +432,20 @@ describe('coloring turned off after some moves', { concurrency: false }, () => {
     await flushSave(p)
     await reloadWith(p, [])
     assert.equal(await coloredCountOn(p), 0)
+  })
+
+  it('then the puzzle\'s progress is loaded in place: nothing of the board before it comes back', async () => {
+    const { p } = session
+    await colored(p)
+    await enter(p, 0, 2, '4')
+    const progress = await p.evaluate(() => Framework.app.puzzle.getProgress())
+    await colorCell(p, BLANK, GROUP_KEY)
+    await pressTo(p, 'Off')
+    await p.evaluate((saved) => Framework.app.puzzle.loadProgress(saved), progress)
+    assert.equal(await settle(async () => (await entries(p))[2][0], '4'), '4')
+    await staysOff(p)
+    await enter(p, 0, 5, '6')
+    await staysOff(p)
   })
 
   it('turned on again, it colors the board, and that is an undo step: Undo turns it off, Redo on', async () => {
@@ -547,6 +562,26 @@ describe('coloring on a puzzle with no givens', { concurrency: false }, () => {
       await redoAll(p)
       assert.deepEqual((await entries(p)).slice(2, 4).map(([digit]) => digit), ['4', '5'])
       await staysOff(p)
+    })
+  })
+
+  describe('turned off after a profile pick', { concurrency: false }, () => {
+    const session = useSession(SAVED_ON)
+
+    it('then a Restart: a color of the picked profile put by hand undoes and redoes with the moves after it', async () => {
+      const { p } = session
+      const hand = [[4, 4, LOW_FIVE_HIGH[0].key]]
+      await opened(p, 'off-undo-restart')
+      await enter(p, 0, 2, '4')
+      await pickLowFiveHigh(p)
+      const picked = await undoDepth(p)
+      await pressTo(p, 'Off')
+      await restart(p)
+      await colorCell(p, [4, 4], hand[0][2])
+      for (let i = 0; i < 36 && await undoDepth(p) <= picked + 3; i++) await enter(p, 5 + Math.floor(i / 9), i % 9, '5')
+      assert.ok(await undoDepth(p) > picked + 3, 'more entries than before the Restart')
+      await undo(p)
+      await staysOff(p, hand)
     })
   })
 
