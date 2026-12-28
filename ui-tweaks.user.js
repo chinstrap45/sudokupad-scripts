@@ -2052,6 +2052,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       layer = document.createElementNS(SVG_NS, "g");
       layer.id = HALO_LAYER_ID;
       layer.setAttribute("pointer-events", "none");
+      layer.setAttribute("aria-hidden", "true");
       marks.before(layer);
     }
     const halo = childGroup(

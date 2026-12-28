@@ -2561,6 +2561,7 @@ ${stack}`;
       tile.setAttribute("class", `${CLASS_PREFIX}tile`);
       const halo = tile.appendChild(document.createElementNS(SVG_NS, "g"));
       halo.setAttribute("data-halo-layer", "");
+      halo.setAttribute("aria-hidden", "true");
       for (
         const [parent, attribute, ids] of
         /** @type {[Element, string, string[]][]} */

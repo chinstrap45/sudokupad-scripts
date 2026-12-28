@@ -7111,6 +7111,7 @@ ${stack}`;
       tile.setAttribute("class", `${CLASS_PREFIX5}tile`);
       const halo = tile.appendChild(document.createElementNS(SVG_NS2, "g"));
       halo.setAttribute("data-halo-layer", "");
+      halo.setAttribute("aria-hidden", "true");
       for (
         const [parent, attribute, ids] of
         /** @type {[Element, string, string[]][]} */
@@ -16032,6 +16033,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       layer2 = document.createElementNS(SVG_NS4, "g");
       layer2.id = HALO_LAYER_ID;
       layer2.setAttribute("pointer-events", "none");
+      layer2.setAttribute("aria-hidden", "true");
       marks.before(layer2);
     }
     const halo = childGroup(

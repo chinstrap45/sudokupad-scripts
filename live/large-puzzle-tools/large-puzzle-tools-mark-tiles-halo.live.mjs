@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { lateHides } from '../page.mjs'
 import { settle } from '../settle.mjs'
 import { TILES, TILE_MARK, PUZZLES, open, play, tilesUp, pictures, SAME_PIXELS, UI_TWEAKS_HALO, HALO_STEPS } from './large-puzzle-tools-mark-tiles-helpers.mjs'
 
@@ -36,6 +37,27 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
       }
     })
   }
+
+  it('hides each tile\'s halo from accessibility tools from the moment it is added, and not the marks (#2296)', async () => {
+    const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
+    try {
+      await tilesUp(p)
+      const late = await lateHides(p, TILES)
+      assert.equal(await p.locator(`${TILES} [data-halo-layer]`).count(), 0, 'no tile is made yet')
+      await play(p, { seed: 7, steps: 100 })
+      const hidden = () => p.evaluate(([tiles, mark]) => ({
+        halos: [...document.querySelectorAll(`${tiles} [data-halo-layer]`)].map((halo) => halo.getAttribute('aria-hidden')),
+        marks: [...document.querySelectorAll(mark)].map((el) => el.closest('[aria-hidden="true"]') !== null)
+      }), [TILES, TILE_MARK])
+      assert.equal(await settle(async () => (await hidden()).marks.length > 10, true), true, 'the tiles hold marks')
+      const { halos, marks } = await hidden()
+      assert.deepEqual(halos, Array(4).fill('true'), 'one halo for each of the four tiles')
+      assert.ok(!marks.includes(true), 'no mark is hidden')
+      assert.equal(await late(), 0)
+    } finally {
+      await context.close()
+    }
+  })
 
   it('draws the halo of a mark in its tile and leaves none of it in the board', async () => {
     const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
