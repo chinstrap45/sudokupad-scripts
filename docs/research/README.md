@@ -312,6 +312,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   #1258, map #1256). Each fact marked read or run.
 - `docs/research/tooling/redraw-probe.mjs` — Times each handler a script runs and counts the page's mutations,
   for the two redraw-cost measurements (#432, 2026-11-07).
+- `docs/research/tooling/key-press-test.html` — A page that logs each key press with how long it was held and the gap since the last release
+  (2026-12-27). A gap under 60 ms marks a keyboard that sends one press as several, which SudokuPad shows as a mark going on and off.
 - `docs/research/tooling/progress-backup-storage-limit.md` — How much can one script keep with `GM_setValue`? (2026-12-15, #1693).
   About 64 MB; past it the script no longer runs at all. See `docs/research/tooling/progress-backup-more-storage.md`.
 - `docs/research/tooling/progress-backup-storage-probe.mjs` — Takes that measurement in a real Tampermonkey.

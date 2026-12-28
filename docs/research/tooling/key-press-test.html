@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Key press test</title><style>
+body{font:20px/1.5 system-ui;max-width:760px;margin:40px auto;padding:0 20px;color:#222;background:#fff}h1{font-size:28px}#v{font-size:26px;font-weight:600;padding:14px 18px;border-radius:8px;background:#eee}#v.bad{background:#ffd9d6}td,th{padding:2px 18px 2px 0;text-align:left}tr.bad{background:#ffd9d6}</style></head><body>
+<h1>Key press test</h1><p>Click this page, then tap 3 about 20 times, one tap at a time.</p><p id="v">Presses: 0</p>
+<table><thead><tr><th>Press</th><th>Key</th><th>Held for</th><th>After last release</th><th>Repeats while held</th></tr></thead><tbody id="t"></tbody></table>
+<script>
+let n=0,bad=0,up=null,cur=null
+const row=(c)=>{c.tr.innerHTML=`<td>${c.n}</td><td>${c.key}</td><td>${c.held??''}${c.held===undefined?'':' ms'}</td><td>${c.gap===null?'':c.gap+' ms'}</td><td>${c.reps}</td>`}
+addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey)return;if(e.repeat){if(cur){cur.reps++;row(cur)}return}
+const gap=up===null?null:Math.round(e.timeStamp-up),tr=document.createElement('tr');cur={n:++n,key:e.key,gap,reps:0,at:e.timeStamp,tr};if(gap!==null&&gap<60){tr.className='bad';bad++}
+row(cur);t.prepend(tr);v.textContent=`Presses: ${n}`+(bad?`. ${bad} came less than 60 ms after the last release: too fast for a finger.`:'');v.className=bad?'bad':''})
+addEventListener('keyup',e=>{up=e.timeStamp;if(cur){cur.held=Math.round(e.timeStamp-cur.at);row(cur)}})
+</script></body></html>
