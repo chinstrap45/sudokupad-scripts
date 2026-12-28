@@ -9,6 +9,7 @@ import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { SCRIPTS } from '../scripts.mjs'
 import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
 import { settle } from '../settle.mjs'
+import { fetchRetrying, Outage } from './fetch-retry.mjs'
 import { checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const readFile = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
@@ -36,6 +37,8 @@ const onMain = (file) => {
   }
 }
 const updated = []
+// Set by the first file GitHub stays out for: the tests after it say they were not run for that, and do not ask again.
+let outage
 const offers = new Map()
 
 it('every SudokuPad script has a check that it ran', () => {
@@ -55,8 +58,9 @@ describe('Tampermonkey', { concurrency: false }, () => {
   })
 
   for (const file of PUBLISHED_FILES) {
-    it(`${file}: main's copy installs, and the checkout's installs over it as an update; with no copy on main, the checkout's installs fresh`, async () => {
-      const main = await fetch(RAW + file, { method: 'HEAD' })
+    it(`${file}: main's copy installs, and the checkout's installs over it as an update; with no copy on main, the checkout's installs fresh`, async (t) => {
+      if (outage) return t.skip(`not run: ${outage.message}`)
+      const main = await fetchRetrying(RAW + file, { method: 'HEAD' }).catch((e) => { if (e instanceof Outage) outage = e; throw e })
       const there = main.status === 404 ? onMain(file) : undefined
       if (main.status === 404 && !there) {
         assert.equal(await installScript(tm, served.url + file), 'Install', 'Tampermonkey did not offer the checkout\'s copy as a new script')
@@ -77,14 +81,16 @@ describe('Tampermonkey', { concurrency: false }, () => {
     assert.notEqual(updated.length, 0, 'every file answered 404 at RAW: the update path ran for none')
   })
 
-  it('the dashboard lists each script once, at the checkout\'s @version', async () => {
+  it('the dashboard lists each script once, at the checkout\'s @version', async (t) => {
+    if (outage) return t.skip(`not run: ${outage.message}`)
     const byName = (a, b) => a.name.localeCompare(b.name)
     const expected = PUBLISHED_FILES.map((f) => ({ name: headerField(publishedSource(f), 'name'), version: headerVersion(publishedSource(f)) })).sort(byName)
     assert.deepEqual((await installedScripts(tm)).sort(byName), expected)
   })
 
   for (const script of SCRIPTS) {
-    it(`${script.file} runs on the puzzle page`, async () => {
+    it(`${script.file} runs on the puzzle page`, async (t) => {
+      if (outage) return t.skip(`not run: ${outage.message}`)
       const { p, errors } = await newPage(tm.context)
       try {
         await gotoPuzzle(p)
@@ -113,7 +119,7 @@ describe(`${OLD_FILE} hands over to ${NEW_FILE}`, { concurrency: false }, () => 
   })
 
   it(`a copy installed from ${OLD_FILE} updates to the handover there, then to the checkout's ${NEW_FILE}, in one row`, async () => {
-    const response = await fetch(LAST_OLD_COPY)
+    const response = await fetchRetrying(LAST_OLD_COPY)
     assert.equal(response.ok, true, `${LAST_OLD_COPY} answered ${response.status}`)
     const old = await response.text()
     assert.equal(headerField(old, 'updateURL'), RAW + OLD_FILE, 'the old copy updates from the old address')
