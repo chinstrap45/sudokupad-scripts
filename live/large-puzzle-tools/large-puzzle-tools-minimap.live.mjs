@@ -7,7 +7,7 @@ import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCas
 import { FRAME_PASSED_MS, withClockStopped } from '../clock.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
-import { plant } from './large-puzzle-tools-fixtures.mjs'
+import { MAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, rectOf, roomArea, windowArea } from './large-puzzle-tools-fixtures.mjs'
 import { turnOnLargePuzzle } from '../large-puzzle.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
@@ -17,15 +17,12 @@ const { REDRAW_WAIT_MS } = createRequire(import.meta.url)('../../src/large-puzzl
 /** @typedef {import('../session.mjs').Script} Script */
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const DIALOG = LARGE_PUZZLE_TOOLS_DIALOG
-const MAP = '#large-puzzle-tools-minimap'
 const HALO_LAYER = '#ui-tweaks-halo-layer'
 const HALO_SLIDER = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
-const BOX = `${MAP} .large-puzzle-tools-minimap-box`
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in a window this small, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
 // Zoom is capped at 2 less the board's own scale and floored at 1: this many notches reach either end.
 const NOTCHES = 8
-const TOLERANCE_PX = 2
 
 const browser = useBrowser()
 
@@ -55,39 +52,6 @@ const zoomIn = async (p) => {
 const mapShown = (p) => p.locator(MAP).isVisible()
 // The map's canvas as pixels: a screenshot of it would hold the frame drawn over the map as well.
 const mapPixels = async (p) => decode(Buffer.from((await p.locator(`${MAP} canvas`).evaluate((canvas) => /** @type {HTMLCanvasElement} */ (canvas).toDataURL('image/png'))).split(',')[1], 'base64'))
-
-const gridRect = (p) => p.evaluate(() => {
-  const { puzzle, grid } = Framework.app
-  const first = grid.getCell(0, 0).elem.getBoundingClientRect()
-  const last = grid.getCell(puzzle.rows - 1, puzzle.cols - 1).elem.getBoundingClientRect()
-  return { left: first.left, top: first.top, right: last.right, bottom: last.bottom }
-})
-const windowArea = (p) => p.evaluate(() => ({ left: 0, top: Math.max(0, document.querySelector('.topbar').getBoundingClientRect().bottom), right: window.innerWidth, bottom: window.innerHeight }))
-// What the board has to show in: the window below the top bar, to the controls column's left edge, where the column is drawn over the board.
-const roomArea = async (p) => ({ ...await windowArea(p), right: await p.evaluate(() => Math.min(window.innerWidth, document.querySelector('#controls').getBoundingClientRect().left)) })
-const rectOf = (p, selector) => p.locator(selector).evaluate((element) => {
-  const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
-  return { left, top, right, bottom, width, height }
-})
-
-async function expectedBox (p) {
-  const [grid, area, map] = [await gridRect(p), await windowArea(p), await rectOf(p, MAP)]
-  const inner = { width: map.width - 2, height: map.height - 2 }
-  const share = (value, low, high) => Math.min(1, Math.max(0, (value - low) / (high - low)))
-  const left = share(area.left, grid.left, grid.right) * inner.width
-  const right = share(area.right, grid.left, grid.right) * inner.width
-  const top = share(area.top, grid.top, grid.bottom) * inner.height
-  const bottom = share(area.bottom, grid.top, grid.bottom) * inner.height
-  return { left, top, width: right - left, height: bottom - top }
-}
-const boxOnMap = (p) => p.locator(BOX).evaluate((element) => ({ left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight }))
-async function assertBoxMatches (p, why) {
-  const matches = await settle(async () => {
-    const [want, got] = [await expectedBox(p), await boxOnMap(p)]
-    return Object.keys(want).every((key) => Math.abs(want[key] - got[key]) <= TOLERANCE_PX)
-  }, true)
-  assert.ok(matches, `${why}: want ${JSON.stringify(await expectedBox(p))}, got ${JSON.stringify(await boxOnMap(p))}`)
-}
 
 describe('the map while the board is zoomed', { concurrency: false }, () => {
   let context, p, errors

@@ -478,6 +478,7 @@ test('croppedFrame leaves out the rows and columns outside the filled part', () 
 test('croppedFrame keeps the empty rows and columns before a drawing past the grid', () => {
   const past = { x: -64, y: 0, width: 640, height: 704 }
   assert.deepEqual(croppedFrame(past, GRID, { left: 3, top: 2, right: 5, bottom: 6 }), { x: -64, y: 128, width: 384, height: 576 })
+  assert.deepEqual(croppedFrame({ x: 0, y: -128, width: 640, height: 704 }, GRID, { left: 3, top: 2, right: 5, bottom: 6 }), { x: 192, y: -128, width: 448, height: 512 }, 'one above and one at the right')
 })
 
 // A board of 6x6 cells in 2x3 boxes with SudokuPad's per-cell checks, and a `check` that works every cell's seen cells out each time, as SudokuPad's does.

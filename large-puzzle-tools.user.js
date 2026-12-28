@@ -212,6 +212,7 @@ var __exports = (() => {
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -1939,7 +1940,7 @@ ${stack}`;
 
   // src/large-puzzle-tools/minimap-frame.js
   var CELL_LINES = ".cell-grid";
-  var PLAY_LAYERS = `#cell-colors, #cell-highlights, #cell-errors, #cell-pen, #cell-pencilmarks, #cell-candidates, #cell-values, #${HALO_LAYER_ID}, #${PEN_HINT_LAYER_ID}`;
+  var PLAY_LAYERS = ["cell-colors", ...SOLVER_LAYER_IDS, HALO_LAYER_ID, PEN_HINT_LAYER_ID].map((id) => `#${id}`).join(", ");
   var PLAY_PROPS = ["normal", "centre", "corner", "colour"];
   var SCANLESS_LAYERS = `${PLAY_LAYERS}, #cell-givens, #fog-fogcover`;
   var NO_MARGINS = [0, 0, 0, 0];
@@ -1959,27 +1960,34 @@ ${stack}`;
     });
     return lines.length || PLAY_PROPS.some((prop) => cell.hasProp(prop)) ? [areaOfCell(cell), ...lines.map(areaOfElement)] : [];
   }
+  var litCells = () => {
+    const { cells } = Framework.app.puzzle;
+    return cells[0]?.hideclue === void 0 ? "" : cells.flatMap((cell, i) => cell.hideclue ? [] : [i]).join(",");
+  };
+  function kept() {
+    let last = null;
+    return async (from, find) => {
+      if (!last || last.from.some((value, i) => value !== from[i])) last = { from, value: await find() };
+      return last.value;
+    };
+  }
   function createMapFrame() {
     let frame = null;
-    let past = null;
-    let pastKey = null;
     let changes = 0;
-    let drawn = null;
+    const past = kept();
+    const drawn = kept();
     const current = () => frame ?? gridFrame(gridOfPuzzle());
     function drawingsChanged(records) {
       if (!records || records.some(({ target }) => target.isConnected && !(target.closest ? target : target.parentElement)?.closest?.(SCANLESS_LAYERS))) changes++;
     }
-    async function framePastGrid(text, reach, key) {
-      if (key === pastKey && past) return past;
+    function framePastGrid(text, reach) {
       const grid = gridOfPuzzle();
-      past = await scanBoard(text, { ...grid, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds, view, scale }) => snapToGrid(frameOfPixels(bounds, view, scale), grid));
-      pastKey = key;
-      return past;
+      return scanBoard(text, { ...grid, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds, view, scale }) => snapToGrid(frameOfPixels(bounds, view, scale), grid));
     }
     async function findDrawn(text, reach) {
       const grid = gridOfPuzzle();
-      const regions = regionAreas();
-      const covered = filledCells(grid, regions);
+      const covered = filledCells(grid, regionAreas());
+      const regions = covered ? [covered] : [];
       if (covered && !covered.left && !covered.top && covered.right === grid.cols && covered.bottom === grid.rows) return { areas: regions, rim: [] };
       const margins = reach ? scanMargins(reach) : NO_MARGINS;
       const seen = await scanBoard(
@@ -1987,21 +1995,20 @@ ${stack}`;
         { ...grid, cellPx: SCAN_CELL_PX, margins, omit: `${CELL_LINES}, ${PLAY_LAYERS}`, atLeastGrid: false },
         ({ bounds, view, scale }) => Number.isFinite(bounds[0]) ? [cellsOf(frameOfPixels(bounds, view, scale), grid.cell)] : []
       );
-      const areas = [...regions, ...seen, ...[...boardSvg().querySelectorAll("image")].map(areaOfElement)];
+      const pictures = [...boardSvg().querySelectorAll("image")].filter((image) => !image.closest("defs"));
+      const areas = [...regions, ...seen, ...pictures.map(areaOfElement)];
       const inner = filledCells(grid, areas);
       const rim = Framework.app.puzzle.cells.filter(({ row, col }) => !inner || row <= inner.top || row >= inner.bottom - 1 || col <= inner.left || col >= inner.right - 1);
       return { areas, rim };
     }
     async function find(text) {
       const grid = gridOfPuzzle();
-      const { puzzle } = Framework.app;
-      const revealed = puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
-      const from = { puzzle: puzzle.currentPuzzle, changes, revealed };
-      const bounds = boardSvg().getBBox();
-      const reach = reachPastGrid(bounds, grid);
-      const outer = reach ? await framePastGrid(text, reach, `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`) : gridFrame(grid);
-      if (drawn?.from.puzzle !== from.puzzle || drawn.from.changes !== from.changes || drawn.from.revealed !== from.revealed) drawn = { from, ...await findDrawn(text, reach) };
-      frame = croppedFrame(outer, grid, filledCells(grid, [...drawn.areas, ...drawn.rim.flatMap(areasOfPlay)]));
+      const [changesNow, lit] = [changes, litCells()];
+      const { x, y, width, height } = boardSvg().getBBox();
+      const reach = reachPastGrid({ x, y, width, height }, grid);
+      const outer = reach ? await past([...[x, y, x + width, y + height].map(Math.round), lit], () => framePastGrid(text, reach)) : gridFrame(grid);
+      const { areas, rim } = await drawn([changesNow, lit], () => findDrawn(text, reach));
+      frame = croppedFrame(outer, grid, filledCells(grid, [...areas, ...rim.flatMap(areasOfPlay)]));
       return frame;
     }
     return { current, find, drawingsChanged };

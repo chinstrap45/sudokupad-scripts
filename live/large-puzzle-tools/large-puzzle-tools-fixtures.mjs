@@ -1,8 +1,13 @@
 // What the Large Puzzle Tools live files share (#2063): the minimap's selectors, the saved settings planted before the page loads and the seeded numbers a page script plays with.
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 
+import assert from 'node:assert/strict'
+import { settle } from '../settle.mjs'
+
 export const MAP = '#large-puzzle-tools-minimap'
 export const MINIMAP = `${MAP} canvas`
+export const BOX = `${MAP} .large-puzzle-tools-minimap-box`
+export const TOLERANCE_PX = 2
 const PICK = 5
 
 /**
@@ -23,4 +28,48 @@ export const plant = (saved) => (p) => p.addInitScript((entries) => {
 export const seededNumbers = (seed, steps) => {
   let state = seed
   return Array.from({ length: steps * PICK }, () => { state = (state * 1103515245 + 12345) % 2147483648; return Math.floor(state / 65536) })
+}
+
+/** The cells a map shows: the first row and column, and the ones past the last. @typedef {{ top: number, left: number, bottom: number, right: number }} Shown */
+
+// Where the cells `shown` lie on the screen: the whole grid unless given.
+/** @param {import('playwright').Page} p @param {Shown} [shown] */
+export const gridRect = (p, shown) => p.evaluate((cells) => {
+  const { puzzle, grid } = Framework.app
+  const { top, left, bottom, right } = cells ?? { top: 0, left: 0, bottom: puzzle.rows, right: puzzle.cols }
+  const first = grid.getCell(top, left).elem.getBoundingClientRect()
+  const last = grid.getCell(bottom - 1, right - 1).elem.getBoundingClientRect()
+  return { left: first.left, top: first.top, right: last.right, bottom: last.bottom }
+}, shown)
+/** @param {import('playwright').Page} p */
+export const windowArea = (p) => p.evaluate(() => ({ left: 0, top: Math.max(0, document.querySelector('.topbar').getBoundingClientRect().bottom), right: window.innerWidth, bottom: window.innerHeight }))
+// What the board has to show in: the window below the top bar, to the controls column's left edge, where the column is drawn over the board.
+/** @param {import('playwright').Page} p */
+export const roomArea = async (p) => ({ ...await windowArea(p), right: await p.evaluate(() => Math.min(window.innerWidth, document.querySelector('#controls').getBoundingClientRect().left)) })
+/** @param {import('playwright').Page} p @param {string} selector */
+export const rectOf = (p, selector) => p.locator(selector).evaluate((element) => {
+  const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
+  return { left, top, right, bottom, width, height }
+})
+
+/** @param {import('playwright').Page} p @param {Shown} [shown] */
+async function expectedBox (p, shown) {
+  const [grid, area, map] = [await gridRect(p, shown), await windowArea(p), await rectOf(p, MAP)]
+  const inner = { width: map.width - 2, height: map.height - 2 }
+  const share = (/** @type {number} */ value, /** @type {number} */ low, /** @type {number} */ high) => Math.min(1, Math.max(0, (value - low) / (high - low)))
+  const left = share(area.left, grid.left, grid.right) * inner.width
+  const right = share(area.right, grid.left, grid.right) * inner.width
+  const top = share(area.top, grid.top, grid.bottom) * inner.height
+  const bottom = share(area.bottom, grid.top, grid.bottom) * inner.height
+  return { left, top, width: right - left, height: bottom - top }
+}
+/** @param {import('playwright').Page} p */
+export const boxOnMap = (p) => p.locator(BOX).evaluate((/** @type {HTMLElement} */ element) => ({ left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight }))
+/** @param {import('playwright').Page} p @param {string} why @param {Shown} [shown] the cells the map shows, the whole grid unless given */
+export async function assertBoxMatches (p, why, shown) {
+  const matches = await settle(async () => {
+    const [want, got] = [await expectedBox(p, shown), await boxOnMap(p)]
+    return /** @type {(keyof typeof want)[]} */ (Object.keys(want)).every((key) => Math.abs(want[key] - got[key]) <= TOLERANCE_PX)
+  }, true)
+  assert.ok(matches, `${why}: want ${JSON.stringify(await expectedBox(p, shown))}, got ${JSON.stringify(await boxOnMap(p))}`)
 }

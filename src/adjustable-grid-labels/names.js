@@ -13,8 +13,6 @@ export const R1C1_COL_ATTR = 'data-r1c1-col'
 export const SUDOKUPAD_LABELS_ID = 'labels-rowcol'
 // The board SVG's layer of the pen's marks: the label bands go under it.
 export const PEN_LAYER_ID = 'cell-pen'
-// The board SVG's layers that hold the solver's own marks, not the puzzle's drawing: a pen stroke or a digit never moves the labels.
-export const SOLVER_LAYER_IDS = ['cell-highlights', 'cell-errors', PEN_LAYER_ID, 'cell-pencilmarks', 'cell-candidates', 'cell-values']
 // The board SVG's layer of the puzzle's givens, which also holds an outside clue's text.
 export const GIVENS_LAYER_ID = 'cell-givens'
 // The board SVG's layer of the grid lines, the outer border among them.

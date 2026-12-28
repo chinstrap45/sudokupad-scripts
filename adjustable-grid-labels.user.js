@@ -231,6 +231,7 @@ var __exports = (() => {
 
   // lib/sudokupad.js
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -1886,7 +1887,6 @@ ${stack}`;
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var PEN_LAYER_ID = "cell-pen";
-  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", PEN_LAYER_ID, "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
   var GRID_LAYER_ID = "cell-grids";
   var SVG_NS = "http://www.w3.org/2000/svg";

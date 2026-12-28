@@ -1,8 +1,9 @@
 import { LIGHT_TEXT, isTransparent, parseColor, textColorFor } from '../../lib/color-math.js'
 import { darkPageColor } from '../../lib/page-style-watch.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
+import { SOLVER_LAYER_IDS } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
-import { GIVENS_LAYER_ID, GRID_LAYER_ID, GROUP_ID, NUMBERS_ID, PEN_LAYER_ID, SOLVER_LAYER_IDS, SUDOKUPAD_LABELS_ID, SVG_NS } from './names.js'
+import { GIVENS_LAYER_ID, GRID_LAYER_ID, GROUP_ID, NUMBERS_ID, PEN_LAYER_ID, SUDOKUPAD_LABELS_ID, SVG_NS } from './names.js'
 
 // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
 export function darkPage () {
@@ -77,6 +78,7 @@ function membersOf (elements, hidden = '') {
 export function drawnBoxes (svg, { rows, cols }, cellSize) {
   const toBoard = svg.getScreenCTM()?.inverse()
   if (!toBoard) return []
+  // A pen stroke or a digit never moves the labels.
   const skipped = [GROUP_ID, NUMBERS_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, HALO_LAYER_ID, ...SOLVER_LAYER_IDS]
   // A `getBBox` leaves the stroke out, so `half` its width is added on every side.
   /**

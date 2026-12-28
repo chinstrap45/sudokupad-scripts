@@ -192,6 +192,7 @@ var __exports = (() => {
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -1897,7 +1898,6 @@ ${stack}`;
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var PEN_LAYER_ID = "cell-pen";
-  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", PEN_LAYER_ID, "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
   var GRID_LAYER_ID = "cell-grids";
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -4290,8 +4290,8 @@ ${stack}`;
     const clear = `<button type="button" class="${CLASS_PREFIX2}button" data-act="clear">Clear all</button>`;
     const noColors = paletteNoteHtml(paletteNote, "digits cannot be painted", `${CLASS_PREFIX2}note`) || `<div class="${CLASS_PREFIX2}note">No palette colors found: digits cannot be painted.</div>`;
     const paint = colors.length === 0 ? noColors + renderPad(groups, colors) : renderPaint(groups, pages, shown, brush, colors);
-    const kept = unreadable.length ? `<div class="${CLASS_PREFIX2}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadable.join(" and ")}.</div>` : "";
-    return `${kept}${confirmHtml}${pulldownsHtml}<div class="${CLASS_PREFIX2}columns ${CLASS_PREFIX2}divider"><div class="${CLASS_PREFIX2}column">${profilesHtml}</div><div class="${CLASS_PREFIX2}column">${heading("Colors", clear)}${paint}</div></div>`;
+    const kept2 = unreadable.length ? `<div class="${CLASS_PREFIX2}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadable.join(" and ")}.</div>` : "";
+    return `${kept2}${confirmHtml}${pulldownsHtml}<div class="${CLASS_PREFIX2}columns ${CLASS_PREFIX2}divider"><div class="${CLASS_PREFIX2}column">${profilesHtml}</div><div class="${CLASS_PREFIX2}column">${heading("Colors", clear)}${paint}</div></div>`;
   }
 
   // src/auto-color-cells/button.js
@@ -4515,11 +4515,11 @@ ${stack}`;
       if (d === void 0) return;
       items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d, latestIndex: at });
     });
-    const kept = (
+    const kept2 = (
       /** @type {number[]} */
       origins.filter((o) => o !== null)
     );
-    if (kept.some((o, i) => i > 0 && o < kept[i - 1])) {
+    if (kept2.some((o, i) => i > 0 && o < kept2[i - 1])) {
       const slots = items.flatMap((item, i) => item.draftIndex === null ? [] : [i]);
       const ordered = slots.map((i) => items[i]).sort((a, b) => (
         /** @type {number} */
@@ -5918,11 +5918,11 @@ ${stack}`;
     }
     return box.height > 0 ? box.top : null;
   }
-  function keepReadingPlace(rules, kept) {
-    if (!kept) return;
-    const line = lineTop(kept);
+  function keepReadingPlace(rules, kept2) {
+    if (!kept2) return;
+    const line = lineTop(kept2);
     if (line === null) return;
-    rules.scrollTop += (line - (contentTop(rules) - kept.above)) / paneScale(rules);
+    rules.scrollTop += (line - (contentTop(rules) - kept2.above)) / paneScale(rules);
   }
   var paneScale = (rules) => rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1;
   function readableWidth(rules, fontPx) {
@@ -6006,7 +6006,7 @@ ${stack}`;
         }
         const board = document.getElementById("board");
         const now = currentSizing();
-        const kept = given === void 0 ? readingPlace(rules) : given;
+        const kept2 = given === void 0 ? readingPlace(rules) : given;
         rules.classList.add(TEXT_CLASS);
         const applied = fitRulesPane({
           rules,
@@ -6028,7 +6028,7 @@ ${stack}`;
           fitted = now.applied = applied;
           grayFontButtons(applied.fontEnds);
         }
-        keepReadingPlace(rules, kept);
+        keepReadingPlace(rules, kept2);
         rulesRefit.run(() => watchText(rules));
         showControls(Boolean(applied));
         if (applied) placeControls(rules, barKept);
@@ -6086,13 +6086,13 @@ ${stack}`;
       rulesRefit.run(() => rulesRefit.wrap(app, "resize", (stock, ...args) => {
         const rules = rulesPane();
         const controls = controlsColumn();
-        const kept = rules ? readingPlace(rules) : null;
+        const kept2 = rules ? readingPlace(rules) : null;
         barKept = false;
         if (rules && controls) takeOffFit(rules, controls);
         try {
           return stock(...args);
         } finally {
-          fitPage(kept);
+          fitPage(kept2);
         }
       }));
       const refitSoon = makeTrailing(fitPage, RESIZE_MS);
@@ -6833,7 +6833,7 @@ ${stack}`;
 
   // src/large-puzzle-tools/minimap-frame.js
   var CELL_LINES = ".cell-grid";
-  var PLAY_LAYERS = `#cell-colors, #cell-highlights, #cell-errors, #cell-pen, #cell-pencilmarks, #cell-candidates, #cell-values, #${HALO_LAYER_ID}, #${PEN_HINT_LAYER_ID}`;
+  var PLAY_LAYERS = ["cell-colors", ...SOLVER_LAYER_IDS, HALO_LAYER_ID, PEN_HINT_LAYER_ID].map((id) => `#${id}`).join(", ");
   var PLAY_PROPS = ["normal", "centre", "corner", "colour"];
   var SCANLESS_LAYERS = `${PLAY_LAYERS}, #cell-givens, #fog-fogcover`;
   var NO_MARGINS = [0, 0, 0, 0];
@@ -6853,27 +6853,34 @@ ${stack}`;
     });
     return lines.length || PLAY_PROPS.some((prop) => cell.hasProp(prop)) ? [areaOfCell(cell), ...lines.map(areaOfElement)] : [];
   }
+  var litCells = () => {
+    const { cells } = Framework.app.puzzle;
+    return cells[0]?.hideclue === void 0 ? "" : cells.flatMap((cell, i) => cell.hideclue ? [] : [i]).join(",");
+  };
+  function kept() {
+    let last = null;
+    return async (from, find) => {
+      if (!last || last.from.some((value, i) => value !== from[i])) last = { from, value: await find() };
+      return last.value;
+    };
+  }
   function createMapFrame() {
     let frame = null;
-    let past = null;
-    let pastKey = null;
     let changes = 0;
-    let drawn = null;
+    const past = kept();
+    const drawn = kept();
     const current = () => frame ?? gridFrame(gridOfPuzzle());
     function drawingsChanged(records) {
       if (!records || records.some(({ target }) => target.isConnected && !(target.closest ? target : target.parentElement)?.closest?.(SCANLESS_LAYERS))) changes++;
     }
-    async function framePastGrid(text, reach, key) {
-      if (key === pastKey && past) return past;
+    function framePastGrid(text, reach) {
       const grid = gridOfPuzzle();
-      past = await scanBoard(text, { ...grid, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds, view, scale }) => snapToGrid(frameOfPixels(bounds, view, scale), grid));
-      pastKey = key;
-      return past;
+      return scanBoard(text, { ...grid, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds, view, scale }) => snapToGrid(frameOfPixels(bounds, view, scale), grid));
     }
     async function findDrawn(text, reach) {
       const grid = gridOfPuzzle();
-      const regions = regionAreas();
-      const covered = filledCells(grid, regions);
+      const covered = filledCells(grid, regionAreas());
+      const regions = covered ? [covered] : [];
       if (covered && !covered.left && !covered.top && covered.right === grid.cols && covered.bottom === grid.rows) return { areas: regions, rim: [] };
       const margins = reach ? scanMargins(reach) : NO_MARGINS;
       const seen2 = await scanBoard(
@@ -6881,21 +6888,20 @@ ${stack}`;
         { ...grid, cellPx: SCAN_CELL_PX, margins, omit: `${CELL_LINES}, ${PLAY_LAYERS}`, atLeastGrid: false },
         ({ bounds, view, scale }) => Number.isFinite(bounds[0]) ? [cellsOf(frameOfPixels(bounds, view, scale), grid.cell)] : []
       );
-      const areas = [...regions, ...seen2, ...[...boardSvg().querySelectorAll("image")].map(areaOfElement)];
+      const pictures = [...boardSvg().querySelectorAll("image")].filter((image) => !image.closest("defs"));
+      const areas = [...regions, ...seen2, ...pictures.map(areaOfElement)];
       const inner = filledCells(grid, areas);
       const rim = Framework.app.puzzle.cells.filter(({ row, col }) => !inner || row <= inner.top || row >= inner.bottom - 1 || col <= inner.left || col >= inner.right - 1);
       return { areas, rim };
     }
     async function find(text) {
       const grid = gridOfPuzzle();
-      const { puzzle } = Framework.app;
-      const revealed = puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
-      const from = { puzzle: puzzle.currentPuzzle, changes, revealed };
-      const bounds = boardSvg().getBBox();
-      const reach = reachPastGrid(bounds, grid);
-      const outer = reach ? await framePastGrid(text, reach, `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`) : gridFrame(grid);
-      if (drawn?.from.puzzle !== from.puzzle || drawn.from.changes !== from.changes || drawn.from.revealed !== from.revealed) drawn = { from, ...await findDrawn(text, reach) };
-      frame = croppedFrame(outer, grid, filledCells(grid, [...drawn.areas, ...drawn.rim.flatMap(areasOfPlay)]));
+      const [changesNow, lit] = [changes, litCells()];
+      const { x, y, width, height } = boardSvg().getBBox();
+      const reach = reachPastGrid({ x, y, width, height }, grid);
+      const outer = reach ? await past([...[x, y, x + width, y + height].map(Math.round), lit], () => framePastGrid(text, reach)) : gridFrame(grid);
+      const { areas, rim } = await drawn([changesNow, lit], () => findDrawn(text, reach));
+      frame = croppedFrame(outer, grid, filledCells(grid, [...areas, ...rim.flatMap(areasOfPlay)]));
       return frame;
     }
     return { current, find, drawingsChanged };
@@ -7764,13 +7770,13 @@ ${stack}`;
     if (candidates.length === 0) return null;
     if (candidates.every((puzzle) => puzzle === current)) return { only: true };
     let pool = candidates.filter((puzzle) => !offered.includes(puzzle));
-    let kept = offered;
+    let kept2 = offered;
     if (pool.length === 0) {
       pool = candidates.filter((puzzle) => puzzle !== current);
-      kept = [];
+      kept2 = [];
     }
     const id = pool[Math.floor(random() * pool.length)];
-    return { only: false, id, offered: [...kept, id] };
+    return { only: false, id, offered: [...kept2, id] };
   }
 
   // src/logic-masters-list-tools/lists.js
@@ -13793,8 +13799,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       shownNotes.set(element2, { ...shown, note, text: note.text, drawn });
     }
     function orderNotes(notes) {
-      const kept = new Set(notes.map(({ element: element2 }) => element2));
-      for (const group of [groups.board, groups.screen]) for (const child of [...group.children]) if (!kept.has(child)) child.remove();
+      const kept2 = new Set(notes.map(({ element: element2 }) => element2));
+      for (const group of [groups.board, groups.screen]) for (const child of [...group.children]) if (!kept2.has(child)) child.remove();
       const inserted = [];
       for (const group of [groups.board, groups.screen]) {
         let next = group.firstChild;
@@ -14027,16 +14033,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
       redraw2();
     }
     function keepNotes(keep) {
-      const kept = [];
+      const kept2 = [];
       const stillSelected = [];
       const keptFlags = state.puzzleNotes.map((note, i) => keep(note, i));
       state.puzzleNotes.forEach((note, i) => {
         if (!keptFlags[i]) return;
-        if (state.selected.includes(i)) stillSelected.push(kept.length);
-        kept.push(note);
+        if (state.selected.includes(i)) stillSelected.push(kept2.length);
+        kept2.push(note);
       });
-      const removed = kept.length !== state.puzzleNotes.length;
-      state.puzzleNotes = kept;
+      const removed = kept2.length !== state.puzzleNotes.length;
+      state.puzzleNotes = kept2;
       state.selected = stillSelected;
       if (removed) keepMarked(keptFlags);
       return removed;
@@ -14255,12 +14261,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       return result;
     }
-    function load({ start: loaded = [], changes: kept = [] } = {}) {
+    function load({ start: loaded = [], changes: kept2 = [] } = {}) {
       beforeRestart = null;
       changesStale = false;
       rebuildDue = false;
       startSet = loaded.slice();
-      markChanges = kept.slice();
+      markChanges = kept2.slice();
       positions = [];
       applied = 0;
       length = 0;
@@ -14364,8 +14370,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function leaveIndexWhenBare(store2, key) {
     if (store2.getData(notesKey(key)) == null && store2.getData(changesKey(key)) == null) store2.setData(INDEX_KEY, readKeptIndex(store2, NOTES_INDEX).filter((k) => k !== key));
   }
-  function saveNotesTo(store2, key, notes, kept = []) {
-    const entries = [...notes, ...kept];
+  function saveNotesTo(store2, key, notes, kept2 = []) {
+    const entries = [...notes, ...kept2];
     if (entries.length > 0) {
       saveIndexed(store2, NOTES_INDEX, key, entries);
       return;
@@ -14385,10 +14391,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var UNSAVABLE_MESSAGE = "This puzzle's saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.";
   function noteSession({ store: store2, report }) {
     let key = null;
-    let kept = [];
+    let kept2 = [];
     let savable = true;
     const reportKept = () => {
-      const unread = kept.filter((entry) => !isOldEntry(entry)).length;
+      const unread = kept2.filter((entry) => !isOldEntry(entry)).length;
       if (unread > 0) report(`${unread} of this puzzle's saved notes could not be read, so Text Anywhere does not show them and keeps them as they are.`, `kept ${key}`);
     };
     function dropLeftoverRestarted() {
@@ -14413,7 +14419,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         key = puzzle;
         dropLeftoverRestarted();
         const loaded = loadNotes(store2, key);
-        kept = loaded.kept;
+        kept2 = loaded.kept;
         savable = loaded.unreadable === void 0;
         if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
         reportKept();
@@ -14429,7 +14435,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           return;
         }
         try {
-          saveNotesTo(store2, key, notes, kept);
+          saveNotesTo(store2, key, notes, kept2);
         } catch (err) {
           report(`Text Anywhere could not save this puzzle's notes: ${err.message}`);
         }
@@ -14918,16 +14924,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function unresizedSize(element2, unit, scale) {
       const { style } = element2;
       const names = ["width", "height", "maxWidth", "maxHeight"];
-      const kept = names.map((name) => (
+      const kept2 = names.map((name) => (
         /** @type {const} */
         [name, style[name]]
       ));
       const { scrollTop } = element2;
-      kept.forEach(([name]) => {
+      kept2.forEach(([name]) => {
         style[name] = "";
       });
       const box = contentBox(element2, unit);
-      kept.forEach(([name, value]) => {
+      kept2.forEach(([name, value]) => {
         style[name] = value;
       });
       element2.scrollTop = scrollTop;
@@ -15038,15 +15044,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
       Object.assign(d, { move: null, rectangle: null, pending: [], cancelled: true });
       parts.noteList.redraw();
     }
-    function endGesture(kept = false) {
+    function endGesture(kept2 = false) {
       parts.keyHolds.endHolds();
       parts.board.flushFrame();
       dropGesture(state, gestureOf(state, "erase"));
-      if (!kept) state.pressHeld = false;
+      if (!kept2) state.pressHeld = false;
       const drag = gestureOf(state, "drag");
-      if (drag && !kept && !drag.cancelled) cancelDrag();
+      if (drag && !kept2 && !drag.cancelled) cancelDrag();
       if (drag) endDrag();
-      if (gestureOf(state, "resize")) kept ? parts.resize.endResize() : parts.resize.loseResize();
+      if (gestureOf(state, "resize")) kept2 ? parts.resize.endResize() : parts.resize.loseResize();
     }
     function begin(record) {
       parts.keyHolds.endHolds();
@@ -15859,8 +15865,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return event.deltaMode === 1 ? delta * WHEEL_LINE : event.deltaMode === 2 ? Math.sign(delta) * WHEEL_NOTCH : delta;
   }
   function accumulateWheel({ rest, at }, delta, now) {
-    const kept = now - at > WHEEL_PAUSE_MS || Math.sign(rest) === -Math.sign(delta) ? 0 : rest;
-    const total = kept + delta;
+    const kept2 = now - at > WHEEL_PAUSE_MS || Math.sign(rest) === -Math.sign(delta) ? 0 : rest;
+    const total = kept2 + delta;
     const steps = Math.trunc(total / WHEEL_NOTCH) || 0;
     return { steps, state: { rest: total - steps * WHEEL_NOTCH, at: now } };
   }
@@ -16156,11 +16162,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
       const mixed = HALO_MIXED_GROUPS.includes(id);
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      const kept = only && !mixed ? haloCopies.get(id) : void 0;
+      const kept2 = only && !mixed ? haloCopies.get(id) : void 0;
       const copies = [];
       for (const text of texts) {
         const looks = reading.text(source, text);
-        if (kept?.get(text)?.markup === text.outerHTML) continue;
+        if (kept2?.get(text)?.markup === text.outerHTML) continue;
         copies.push([text, looks && !(mixed && isCovered(
           /** @type {SVGGraphicsElement} */
           text,
