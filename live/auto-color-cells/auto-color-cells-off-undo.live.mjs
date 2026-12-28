@@ -420,6 +420,11 @@ describe('coloring turned off after some moves', { concurrency: false }, () => {
     await colorCell(p, BLANK, GROUP_KEY)
     // The progress is saved before the Off, which asks for no save of its own.
     await flushSave(p)
+    await p.evaluate(() => {
+      const { puzzle } = Framework.app
+      const trigger = puzzle.trigger.bind(puzzle)
+      puzzle.trigger = (/** @type {string} */ name, /** @type {any[]} */ ...args) => name === 'progresssaved' ? undefined : trigger(name, ...args)
+    })
     await pressTo(p, 'Off')
     await staysOff(p)
     await p.evaluate(([key, state]) => Framework.setData(key, state), /** @type {const} */ ([PROFILES_KEY, { profiles: [TWO[1]], active: 0 }]))
@@ -580,8 +585,10 @@ describe('coloring on a puzzle with no givens', { concurrency: false }, () => {
       await colorCell(p, [4, 4], hand[0][2])
       for (let i = 0; i < 36 && await undoDepth(p) <= picked + 3; i++) await enter(p, 5 + Math.floor(i / 9), i % 9, '5')
       assert.ok(await undoDepth(p) > picked + 3, 'more entries than before the Restart')
-      await undo(p)
-      await staysOff(p, hand)
+      while ((await entries(p))[45][0] === '5') {
+        await undo(p)
+        await staysOff(p, hand)
+      }
     })
   })
 
