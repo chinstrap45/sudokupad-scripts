@@ -4,10 +4,10 @@ import { keepInOneLayer } from '../../lib/one-layer.js'
 import { PRESS_CLAIM_ATTRIBUTE } from '../../lib/press-claim.js'
 import { SVG_NS, CLASS_PREFIX, STYLE_ID, HALO_STYLE_ID } from './names.js'
 import { HALO_LAYER_ID } from '../../lib/ui-tweaks-halo.js'
-import { writeStyle } from '../../lib/basics.js'
+import { RULES_RESIZER_CLASS_PREFIX, writeStyle } from '../../lib/basics.js'
 import { HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR, buildHaloCss } from './board-css.js'
 import { MARK_HALO } from './options.js'
-import { changesOf, planOf, wholeBoard } from './halo-changes.js'
+import { changesOf, onlyPrefixedClasses, planOf, wholeBoard } from './halo-changes.js'
 
 // A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn (its Screenshot copies only some of the page's rules:
 // docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline; its shape only when a rule that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
@@ -414,6 +414,8 @@ function factsOf (record, { wasThere, passingStyle }) {
   }
   // No style rule reads the press claim these scripts keep on <html>.
   if (!element || element.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) return { ...facts, ignored: true }
+  // Auto Rules Resizer's hover classes on <body> come and go with the pointer, and no rule of the halo reads them.
+  if (attributeName === 'class' && (element === document.body || element === document.documentElement) && onlyPrefixedClasses(record.oldValue, element.getAttribute('class'), RULES_RESIZER_CLASS_PREFIX)) return { ...facts, ignored: true }
   // Not this script's own styles, nor a picture's: they change no text.
   const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node))
   if (type === 'childList' && changed.length === 0) return { ...facts, noChange: true }
@@ -493,8 +495,8 @@ function watchHaloCopies (on, digitHalo) {
   const roots = new window.MutationObserver(keepInStep)
   haloWatches = [board, page, roots]
   // <html> and <body> by their own attributes only; the document by what is added or removed; the head by every change.
-  roots.observe(document.documentElement, { attributes: true })
-  if (document.body) roots.observe(document.body, { attributes: true })
+  roots.observe(document.documentElement, { attributes: true, attributeOldValue: true })
+  if (document.body) roots.observe(document.body, { attributes: true, attributeOldValue: true })
   page.observe(document.documentElement, { subtree: true, childList: true })
   page.observe(document.head, { subtree: true, childList: true, attributes: true, characterData: true })
   const watchBoard = () => {

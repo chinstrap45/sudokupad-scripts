@@ -2074,8 +2074,10 @@ ${stack}`;
     let atOnce = false;
     let pictured = false;
     let looked = false;
+    let stale = true;
     let held = null;
     let warned = false;
+    let watched = null;
     let pictureStyle = "";
     const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1;
     async function drawPicture() {
@@ -2116,6 +2118,7 @@ ${stack}`;
       try {
         if (!shown) return;
         atOnce = false;
+        stale = false;
         let drawn = false;
         try {
           drawn = await drawPicture();
@@ -2159,10 +2162,16 @@ ${stack}`;
     const watcher = new window.MutationObserver(feature.bind((records) => {
       const changes = records.filter(matters);
       mapFrame.drawingsChanged(changes);
-      if (changes.length || styleChanged()) schedule();
+      if (changes.length || styleChanged()) {
+        stale = true;
+        if (shown) schedule();
+      }
     }));
     const headWatcher = new window.MutationObserver(feature.bind(() => {
-      if (shown && styleChanged()) schedule();
+      if (styleChanged()) {
+        stale = true;
+        if (shown) schedule();
+      }
     }));
     function build() {
       writeStyle(MINIMAP_STYLE_ID, CSS);
@@ -2189,11 +2198,8 @@ ${stack}`;
         if (!wanted()) {
           if (shown) {
             shown = false;
-            pictured = false;
-            watcher.disconnect();
             clearTimeout(timer);
             root.hidden = true;
-            canvas.style.display = "none";
           }
           return;
         }
@@ -2201,9 +2207,16 @@ ${stack}`;
         if (!shown) {
           shown = true;
           root.hidden = false;
-          mapFrame.drawingsChanged();
-          watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
-          schedule();
+          if (watched !== boardSvg()) {
+            watcher.disconnect();
+            watched = boardSvg();
+            watcher.observe(watched, { subtree: true, attributes: true, childList: true, characterData: true });
+            stale = true;
+          }
+          if (!pictured || stale || styleChanged()) {
+            mapFrame.drawingsChanged();
+            schedule();
+          }
         } else if (!pictured && !running) {
           schedule();
         }
@@ -2265,6 +2278,7 @@ ${stack}`;
     }
     function remove() {
       watcher.disconnect();
+      watched = null;
       headWatcher.disconnect();
       clearTimeout(timer);
       root?.remove();

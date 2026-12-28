@@ -77,3 +77,13 @@ test('planOf: a style change redraws everything only when the page looks other t
   assert.deepEqual(plain(await planFrom(styles, () => false)), { cages: ['c'] })
   assert.equal((await planFrom([], () => { throw new Error('asked') })).size, 0)
 })
+
+test('onlyPrefixedClasses: a class change is the prefix\'s alone only when every class added or taken off starts with it', async () => {
+  const { onlyPrefixedClasses } = await load
+  assert.equal(onlyPrefixedClasses('a b', 'a b rr-x rr-y', 'rr-'), true)
+  assert.equal(onlyPrefixedClasses('a rr-x', 'a', 'rr-'), true)
+  assert.equal(onlyPrefixedClasses(null, 'rr-x', 'rr-'), true)
+  assert.equal(onlyPrefixedClasses('a', 'a other', 'rr-'), false)
+  assert.equal(onlyPrefixedClasses('a b', 'a rr-x', 'rr-'), false)
+  assert.equal(onlyPrefixedClasses('a rr-x', 'a rr-x', 'rr-'), true)
+})

@@ -46,7 +46,7 @@ var __exports = (() => {
   // src/auto-rules-resizer/auto-rules-resizer.js
   var auto_rules_resizer_exports = {};
   __export(auto_rules_resizer_exports, {
-    CLASS_PREFIX: () => CLASS_PREFIX,
+    CLASS_PREFIX: () => RULES_RESIZER_CLASS_PREFIX,
     FEATURES: () => FEATURES,
     FONT_BAR_ID: () => FONT_BAR_ID,
     HOVER_CLASS: () => HOVER_CLASS,
@@ -90,6 +90,7 @@ var __exports = (() => {
   // lib/basics.js
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var rem = (value) => Math.round(value * 100) / 100;
+  var RULES_RESIZER_CLASS_PREFIX = "rules-resizer-";
   var PRIMARY_BUTTON = 0;
   var PRIMARY_HELD = 1;
   var DIALOG_PURPLE = "#6b3fa0";
@@ -1309,7 +1310,6 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/ids.js
-  var CLASS_PREFIX = "rules-resizer-";
   var ID = "auto-rules-resizer";
   var FONT_BAR_ID = `${ID}-font`;
 
@@ -1894,17 +1894,17 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/controls.js
-  var CORNER_CLASS = `${CLASS_PREFIX}corner`;
-  var SHOWN_CLASS = `${CLASS_PREFIX}shown`;
-  var DRAG_CLASS = `${CLASS_PREFIX}dragging`;
-  var HOVER_CLASS = `${CLASS_PREFIX}hovered`;
+  var CORNER_CLASS = `${RULES_RESIZER_CLASS_PREFIX}corner`;
+  var SHOWN_CLASS = `${RULES_RESIZER_CLASS_PREFIX}shown`;
+  var DRAG_CLASS = `${RULES_RESIZER_CLASS_PREFIX}dragging`;
+  var HOVER_CLASS = `${RULES_RESIZER_CLASS_PREFIX}hovered`;
   var PANE_PADDING_PX = 16;
   var FONT_BAR_GAP_PX = 1;
   var CORNER_PX = PANE_PADDING_PX;
   var CORNER_CURSOR = { ur: "ne-resize", dl: "sw-resize" };
   var cornerId = (corner) => `${ID}-drag-${corner}`;
   var COPY_ICON = ".rules-copy";
-  var TEXT_CLASS = `${CLASS_PREFIX}text`;
+  var TEXT_CLASS = `${RULES_RESIZER_CLASS_PREFIX}text`;
   var SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, .${HOVER_CLASS})`;
   var HOVER_TARGETS = `.puzzle-rules, .${CORNER_CLASS}, #${FONT_BAR_ID}`;
   var STYLE = `
@@ -2041,7 +2041,7 @@ ${stack}`;
     }
   }
   function createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
-    const DIALOG_ID = `${CLASS_PREFIX}dialog`;
+    const DIALOG_ID = `${RULES_RESIZER_CLASS_PREFIX}dialog`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const limitStore = guard.storeFor(savedMaxSize);
     const snapshotSave = () => snapshotStore(limitStore, tableKeys(LIMITS), () => {
@@ -2083,7 +2083,7 @@ ${stack}`;
       };
       const restored = /* @__PURE__ */ new Set();
       const body = showSettingsDialog(dialogs, {
-        prefix: CLASS_PREFIX,
+        prefix: RULES_RESIZER_CLASS_PREFIX,
         name: scriptName,
         detailsPage: "auto-rules-resizer.html",
         version: scriptVersion,

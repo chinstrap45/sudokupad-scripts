@@ -74,10 +74,16 @@ export function createMinimap (guard, { options }) {
   let pictured = false
   // Whether a picture has been tried on this page: until then nothing has looked for what is drawn past the grid.
   let looked = false
+  // Whether the board has changed since the picture was last asked for. The watcher keeps running while the map is hidden, so a map that comes back over an unchanged board shows
+  // the picture and the crop it had, and one over a changed board draws once (#2288).
+  let stale = true
   // The board's place on the screen as last read, with the pan it was read at: a press works out the pan that centres a spot from these two.
   /** @type {{ geometry: Geometry, pan: number[] } | null} */
   let held = null
   let warned = false
+  // The board's SVG the watcher is set on, which it stays on while the map is hidden.
+  /** @type {Element | null} */
+  let watched = null
   // `styleKey` as the picture was last asked for: a later one that differs asks for another picture.
   let pictureStyle = ''
 
@@ -124,6 +130,7 @@ export function createMinimap (guard, { options }) {
     try {
       if (!shown) return
       atOnce = false
+      stale = false
       let drawn = false
       try {
         drawn = await drawPicture()
@@ -177,9 +184,12 @@ export function createMinimap (guard, { options }) {
   const watcher = new window.MutationObserver(feature.bind((records) => {
     const changes = records.filter(matters)
     mapFrame.drawingsChanged(changes)
-    if (changes.length || styleChanged()) schedule()
+    if (changes.length || styleChanged()) {
+      stale = true
+      if (shown) schedule()
+    }
   }))
-  const headWatcher = new window.MutationObserver(feature.bind(() => { if (shown && styleChanged()) schedule() }))
+  const headWatcher = new window.MutationObserver(feature.bind(() => { if (styleChanged()) { stale = true; if (shown) schedule() } }))
 
   function build () {
     writeStyle(MINIMAP_STYLE_ID, CSS)
@@ -199,17 +209,24 @@ export function createMinimap (guard, { options }) {
   function refresh () {
     feature.run(() => {
       if (!wanted()) {
-        if (shown) { shown = false; pictured = false; watcher.disconnect(); clearTimeout(timer); root.hidden = true; canvas.style.display = 'none' }
+        if (shown) { shown = false; clearTimeout(timer); root.hidden = true }
         return
       }
       if (!root) build()
       if (!shown) {
         shown = true
         root.hidden = false
-        // A map that opens shows the board as it is now, whatever changed while it was hidden, once the zoom that opened it has stopped.
-        mapFrame.drawingsChanged()
-        watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true })
-        schedule()
+        if (watched !== boardSvg()) {
+          watcher.disconnect()
+          watched = boardSvg()
+          watcher.observe(watched, { subtree: true, attributes: true, childList: true, characterData: true })
+          stale = true
+        }
+        // A map that opens shows the board as it is now, whatever changed while it was hidden, once the zoom that opened it has stopped; one over a board that has not changed keeps its picture.
+        if (!pictured || stale || styleChanged()) {
+          mapFrame.drawingsChanged()
+          schedule()
+        }
       } else if (!pictured && !running) {
         schedule()
       }
@@ -289,6 +306,7 @@ export function createMinimap (guard, { options }) {
   // For a feature that has turned off. The observer and the window's listeners `start` added stay, idle while the feature is off.
   function remove () {
     watcher.disconnect()
+    watched = null
     headWatcher.disconnect()
     clearTimeout(timer)
     root?.remove()
