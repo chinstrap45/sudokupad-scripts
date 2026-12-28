@@ -1,31 +1,53 @@
-/* global PuzzleTools */
+/* global Framework, PuzzleTools */
 // SudokuPad's Screenshot dialog copies the whole board SVG (`PuzzleTools.puzzleToSvg`, docs/research/sudokupad-screenshot-tool.md).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
 import { screenshotOf } from '../board.mjs'
-import { FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
+import { loadInPlace } from '../puzzles.mjs'
+import { settle } from '../settle.mjs'
+import { BUTTON, FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 
-// Read in an iframe of its own: a `<style>` in an inline SVG applies to the whole document, so the page's rule would hide the copy, not its own.
-const displays = (p) => p.evaluate(async ([ids]) => {
-  const read = (root, id) => { const el = root.querySelector(`#${id}`); return el ? window.getComputedStyle(el).display : 'absent' }
-  const svg = await PuzzleTools.puzzleToSvg({ width: 400, height: 400 })
+// The document of an iframe that holds only the picture: a `<style>` in an inline SVG applies to the whole document, so the page's rule would hide the copy, not its own.
+/** @param {import('playwright').Page} p @param {string} svg */
+const pictureDocument = (p, svg) => p.evaluateHandle(async (markup) => {
   const frame = document.createElement('iframe')
   document.body.append(frame)
-  await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body>${svg}</body></html>` })
-  const copyRoot = frame.contentDocument.querySelector('svg')
-  const result = { copyHasId: copyRoot.id, page: {}, copy: {} }
-  for (const id of ids) { result.page[id] = read(document, id); result.copy[id] = read(frame.contentDocument, id) }
-  frame.remove()
-  return result
-}, [[GROUP_ID, NUMBERS_ID, FRAME_ID]])
+  await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body>${markup}</body></html>` })
+  return frame.contentDocument
+}, svg)
 
+const displays = async (p) => {
+  const picture = await pictureDocument(p, await p.evaluate(() => PuzzleTools.puzzleToSvg({ width: 400, height: 400 })))
+  return picture.evaluate((copy, ids) => {
+    const read = (root) => Object.fromEntries(ids.map((id) => { const el = root.querySelector(`#${id}`); return [id, el ? window.getComputedStyle(el).display : 'absent'] }))
+    return { copyHasId: copy.querySelector('svg').id, page: read(document), copy: read(copy) }
+  }, [GROUP_ID, NUMBERS_ID, FRAME_ID])
+}
+
+/** @param {import('playwright').Page} p @param {string} src the dialog's picture, an SVG data URL */
+const pictureRoot = async (p, src) => {
+  const picture = await pictureDocument(p, await p.evaluate(async (url) => (await fetch(url)).text(), src))
+  return picture.evaluate((copy) => {
+    const root = copy.querySelector('svg')
+    return { classes: [...root.classList], grid: window.getComputedStyle(root.querySelector('.cell-grid')).display }
+  })
+}
+
+// Every text node right under the board, so a line break left behind counts wherever it is.
+/** @param {import('playwright').Page} p */
+const frameAndBreaks = (p) => p.evaluate((id) => ({
+  frames: document.querySelectorAll(`#${id}`).length,
+  breaks: [...Framework.app.svgRenderer.getElem().childNodes].filter((node) => node.nodeType === window.Node.TEXT_NODE).length
+}), FRAME_ID)
+
+const DARK = [FILE, 'dark-page.user.js']
 const plantFrame = (choice) => async (p) => { if (choice) await plantSaved(p, { frame: choice }) }
 
 describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: false }, () => {
-  for (const [name, files, frame, choice] of /** @type {[name: string, files: string[], frame: boolean, choice?: string][]} */ ([['a normal page', [FILE], false], ['Dark Page', [FILE, 'dark-page.user.js'], true], ['Dark Page with a Light frame', [FILE, 'dark-page.user.js'], true, 'light']])) {
+  for (const [name, files, frame, choice] of /** @type {[name: string, files: string[], frame: boolean, choice?: string][]} */ ([['a normal page', [FILE], false], ['Dark Page', DARK, true], ['Dark Page with a Light frame', DARK, true, 'light']])) {
     it(`on ${name} the copy hides the labels${frame ? ' and the frame' : ''} and the page keeps them`, async () => {
       const { context, p, errors } = await openWith(browser(), files, { seed: plantFrame(choice) })
       try {
@@ -59,4 +81,54 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
       }
     })
   }
+
+  // SudokuPad gives the picture the page's setting classes by editing the first line of the copied board, where the frame's own attributes must not be.
+  for (const setting of ['nogrid', 'dashedgrid', 'hidecolours']) {
+    it(`on Dark Page the Screenshot dialog's picture follows SudokuPad's ${setting} setting (#2303)`, async () => {
+      const { context, p, errors } = await openWith(browser(), DARK)
+      try {
+        await p.locator(`#${FRAME_ID}`).waitFor({ state: 'attached' })
+        // The dialog's PNG has no markup to read; its SVG is the same copy.
+        await p.evaluate((name) => { Framework.setData('screenshot', { type: 'SVG' }); Framework.setSetting(name, true) }, setting)
+        await p.locator(`body.setting-${setting}`).waitFor({ state: 'attached' })
+        const read = await pictureRoot(p, await screenshotOf(p))
+        assert.ok(read.classes.includes(`setting-${setting}`), `the root's classes: ${read.classes.join(' ')}`)
+        if (setting === 'nogrid') assert.equal(read.grid, 'none')
+        else assert.notEqual(read.grid, 'none')
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
+  }
+
+  it('redraws and puzzle loads keep one frame and one line break before it, and both go with the labels', async () => {
+    const { context, p, errors } = await openWith(browser(), DARK)
+    try {
+      await p.locator(`#${FRAME_ID}`).waitFor({ state: 'attached' })
+      const first = await frameAndBreaks(p)
+      for (let i = 0; i < 3; i++) {
+        const redrawn = await p.evaluate((id) => {
+          const before = document.getElementById(id)
+          Framework.app.puzzle.trigger('progressloaded')
+          return document.getElementById(id) !== before
+        }, FRAME_ID)
+        assert.equal(redrawn, true, 'the frame is drawn again')
+      }
+      assert.deepEqual(await frameAndBreaks(p), first, 'after the redraws')
+      const source = new URL(p.url()).pathname.slice(1)
+      for (let i = 0; i < 2; i++) {
+        await loadInPlace(p, undefined, { source })
+        await p.locator(`#${FRAME_ID}`).waitFor({ state: 'attached' })
+      }
+      assert.deepEqual(await settle(() => frameAndBreaks(p), first), first, 'after two loads in the tab')
+      await p.locator(BUTTON).click()
+      assert.equal(await settle(() => p.locator(`#${FRAME_ID}`).count(), 0), 0, 'the frame goes with the labels')
+      const without = await frameAndBreaks(p)
+      assert.deepEqual(first, { frames: 1, breaks: without.breaks + 1 })
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
 })

@@ -19,6 +19,12 @@ inside the script's own group, scoped with `svg:not(#svgrenderer)`, hides the gr
   `.cell-given` (UI Tweaks' Digit size, #2033), and it is dropped when nothing in the SVG matches it. The map and Puzzle History's pictures call the same function.
 - SudokuPad hides its own cell selection the same way: with Show Selection off, it adds `#cell-highlights { display: none; }` to that
   style.
+- The dialog then adds the page's classes for four settings (`nogrid`, `dashedgrid`, `hidecolours`, `selection`) to the picture's root, by a text
+  replace that runs to the last quote on the first line of the serialized board (read 2026-12-28 from SudokuPad 0.621.1, #2303). SudokuPad's own
+  board has a line break after its root tag, so that quote ends the root's `class`. An element a script puts first in the board with no line break
+  before it takes the classes in its own last attribute, and the picture shows a grid the page hides. Adjustable Grid Labels' frame under Dark
+  Page did, so it has a line break before it. A puzzle load in the tab removes the board's elements and leaves its text nodes, so the script
+  keeps hold of that line break and moves the one node.
 
 ## Run on the page
 
@@ -42,4 +48,3 @@ whose root keeps its id.
 - Whether other scripts' drawings reach the screenshot. Text Anywhere's notes, Pen Tool Extras' marks and Color by Digit's colors
   may be wanted there; nobody has ruled.
 - The PNG download path end to end (`downloadSvgToFormat`); it starts from the same `puzzleToSvg` string.
-- Dark Page's frame (`#adjustable-grid-labels-frame`): it was not in the screenshot here, since no Dark Page was installed.
