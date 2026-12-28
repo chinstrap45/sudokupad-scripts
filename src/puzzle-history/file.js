@@ -1,7 +1,7 @@
 // Everything in a file is text from outside, so a value of the wrong kind makes the file unreadable and a link is checked.
 import { isPlainObject } from '../../lib/basics.js'
+import { savedTime } from '../../lib/saved-progress.js'
 import { STORE_VERSION } from '../../lib/store.js'
-import { savedTime } from './copies.js'
 import { readDifficulty, SUDOKUPAD_HOST } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
 /** @import { Difficulty } from './puzzle-list.js' */

@@ -2,6 +2,7 @@
 
 // SudokuPad's color toggle adds the key to the cells that lack it unless every cell holds it, then takes it off them. With Multi-color off
 // (Cell.toggleColour, `single`) a cell that holds two colors, or not the key, is cleared first.
+// `boardDocument` is the board SVG's part of a document, and `shown()` the color the script shows on each cell, '' for none.
 function mockApp (cellDefs, { single = false } = {}) {
   const calls = []
   const cells = cellDefs.map((def, i) => {
@@ -10,7 +11,10 @@ function mockApp (cellDefs, { single = false } = {}) {
     cell.propGet = () => [...(def.centre || [])]
     return cell
   })
-  const puzzle = { cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => {}, isCompleted: () => false, addEventListener: () => {}, removeEventListener: () => {}, on: () => {} }
+  const handlers = {}
+  const puzzle = { puzzleId: 'made-up', cells, selectedCells: [], undoStack: [], redoStack: [], inGroup: false, replayStack: [], saveProgress: () => { calls.push('save') }, addEventListener: () => {}, removeEventListener: () => {}, on: (name, fn) => { (handlers[name] ||= []).push(fn) } }
+  let layer = null
+  const wedges = new Set()
   const app = {
     puzzle,
     calls,
@@ -29,13 +33,26 @@ function mockApp (cellDefs, { single = false } = {}) {
           c.colours = c.colours.includes(key) ? c.colours.filter((k) => k !== key) : [...c.colours, key]
         })
       }
+      app.fire('act', action.type)
     },
-    check: () => [],
     select (list) { puzzle.selectedCells = [...[].concat(list)] },
     deselect () { puzzle.selectedCells = [] },
-    on: (name, fn) => { (app.handlers[name] ||= []).push(fn) },
-    handlers: {},
-    refreshControls: () => {}
+    fire: (name, ...args) => [...(handlers[name] || [])].forEach((fn) => fn(...args)),
+    refreshControls: () => {},
+    svgRenderer: {
+      renderCellWedge ({ className, center }) {
+        const wedge = { className, col: center[1] - 0.5, parentNode: layer, remove () { wedges.delete(wedge) } }
+        wedges.add(wedge)
+        return wedge
+      }
+    },
+    // As a new board does.
+    emptyLayers () { layer = null; wedges.clear() },
+    boardDocument: {
+      createElementNS: () => ({ id: '' }),
+      getElementById: (id) => id === 'cell-colors' ? { prepend (made) { layer = made } } : id === layer?.id ? layer : null
+    },
+    shown: () => puzzle.cells.map((_, i) => [...wedges].filter(({ col }) => col === i).map(({ className }) => /color-(\S+)$/.exec(className)[1]).join())
   }
   return app
 }

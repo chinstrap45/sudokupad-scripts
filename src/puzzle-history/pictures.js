@@ -2,7 +2,8 @@
 // Drawn from SudokuPad's own `puzzleToSvg` and kept only as a raster, since the SVG's text can hold clues the fog hides. It makes no request.
 import { awaitsAnswer, backupOf, picturedIds, pictureOf, removePicture, savePicture, storageState } from './backups.js'
 import { canvasOf, fogReady, scanBoard } from '../../lib/board-picture.js'
-import { hashOf, progressKey, readProgress } from './copies.js'
+import { progressKey, readProgress } from '../../lib/saved-progress.js'
+import { hashOf } from './copies.js'
 import { isOlder } from './puzzle-list.js'
 
 // The picture's side, and the pixels of one cell while the picture's frame is found.

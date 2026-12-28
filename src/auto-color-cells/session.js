@@ -1,8 +1,7 @@
 import { saveEnveloped } from '../../lib/store.js'
 import { sameGroups } from './groups.js'
 import { ADDED_PRELOADS, PROFILES_KEY, activeGroups, setActive, stateFromStored, withAddedPreloads } from './profiles.js'
-import { DEFAULT_MODE, MODE_KEY, savedMode, storedMode } from './saved-settings.js'
-import { createModeHistory } from './undo-history.js'
+import { DEFAULT_MODE, LAYER_SINCE_KEY, MODE_KEY, hasRunBefore, savedMode, storedMode } from './saved-settings.js'
 
 /** @typedef {import('./types.js').Mode} Mode */
 /** @typedef {import('./types.js').ProfileState} ProfileState */
@@ -12,15 +11,13 @@ import { createModeHistory } from './undo-history.js'
  * @param {{ version: string }} script GM_info is absent without Tampermonkey, so the entry file's VERSION is handed in.
  */
 export function createSession (guard, { version }) {
-  const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features
+  const { saved: storage, cells: coloring, oldColors, button: modeButton, editor, palette: paletteStep, loading } = guard.features
   // The only place saved data is read and written: with no getData or setData the preloads and the starting mode show, and nothing is kept.
   const savedData = guard.storeFor(storage)
   const dialogs = guard.dialogsFor(editor)
   /** @type {Array<() => void>} */
   const modeListeners = []
-  // The colors a restored coloring put on each given, by cell index: turning coloring off or changing the cell profile takes them off that given only.
-  const restoredOn = new Map()
-  // The profile this page colors with, kept apart from the saved pick: a pick made in another tab leaves it, and a board in another profile's colors, brought back by an Undo or opened with moves to redo, moves it without saving.
+  // The profile this page colors with, kept apart from the saved pick: a pick made in another tab leaves it.
   /** @type {import('./types.js').Profile | null} */
   let pageProfile = null
   /** @param {ProfileState} state */
@@ -31,7 +28,7 @@ export function createSession (guard, { version }) {
     scriptVersion: version,
     storage,
     coloring,
-    opening,
+    oldColors,
     modeButton,
     editor,
     paletteStep,
@@ -39,10 +36,6 @@ export function createSession (guard, { version }) {
     savedData,
     dialogs,
     mode: { ...DEFAULT_MODE },
-    modeHistory: createModeHistory(),
-    restoredOn,
-    /** @param {number} index */
-    restoredAt: (index) => [...(restoredOn.get(index) ?? [])],
     /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
     onModeShown: (listener) => { modeListeners.push(listener) },
     // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
@@ -62,18 +55,20 @@ export function createSession (guard, { version }) {
       const index = same >= 0 ? same : state.profiles.findIndex((p) => p.name === name)
       return index < 0 ? state : setActive(state, index)
     },
-    // The profile at `index` of the saved profiles (the saved pick when none is given) is this page's, and saved nowhere: the saved pick as a puzzle opens, or the one the board is colored with.
-    /** @param {number} [index] */
-    holdProfile (index) {
-      const state = stateFromStored(savedData)
-      holdActive(setActive(state, index ?? state.active))
-    },
-    // A puzzle opens with the saved pick and mode, whatever an Undo moved this page to in the puzzle before it, and with none of that one's steps.
+    holdProfile () { holdActive(stateFromStored(savedData)) },
+    // A puzzle opens with the saved pick and mode, which another tab may have changed since the puzzle before it.
     openPuzzle () {
-      restoredOn.clear()
-      made.modeHistory.forget()
       made.holdProfile()
       made.showModeOnPage(storedMode(savedData))
+    },
+    // An install no earlier version ran on has no colors of the script's in any progress, so it records the start of time. Called before anything else is saved.
+    recordLayerOnce () {
+      if (savedData.getData(LAYER_SINCE_KEY) == null) savedData.setData(LAYER_SINCE_KEY, hasRunBefore(savedData) ? Date.now() : 0)
+    },
+    // When the first version with the layer first ran here, or null when that is not saved.
+    layerSince () {
+      const since = savedData.getData(LAYER_SINCE_KEY)
+      return Number.isFinite(since) ? since : null
     },
     addPreloadsOnce () {
       for (const { key, names } of ADDED_PRELOADS) {

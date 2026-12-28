@@ -1,10 +1,11 @@
 import { writeStyle } from '../../lib/basics.js'
 import { element } from '../../lib/element.js'
+import { progressKey, savedTime } from '../../lib/saved-progress.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { STATUS_ERROR_COLOR, TITLE_MUTED } from '../../lib/settings-dialog.js'
 import { answerPending, awaitsAnswer, dismissedTime, dismissNotes, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
-import { noteCount, progressKey, puzzleCopies, puzzleSavedKeys, restoreWrites, savedTime } from './copies.js'
+import { noteCount, puzzleCopies, puzzleSavedKeys, restoreWrites } from './copies.js'
 
 // SudokuPad loads puzzle after puzzle in the page to draw the pictures of a pack's or Endless Puzzles' list: the dialog waits for the one that stays.
 const OPEN_AFTER_MS = 300

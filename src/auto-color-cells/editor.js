@@ -3,14 +3,14 @@ import { trackPointer } from '../../lib/pointer-session.js'
 import { redrawKeepingFocus, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { saveTable, tableKeys } from '../../lib/settings-table.js'
 import { redraw } from './button.js'
-import { recolorProfileChange } from './cell-coloring.js'
+import { paint } from './cell-coloring.js'
 import { CLASS_PREFIX, DIALOG_ID, DIALOG_STYLE_ID, RING_PX, STYLE_CSS } from './editor-css.js'
 import { asideOf, dropIndex, gridTarget, madeHere, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
 import { mergeProfiles } from './merge-profiles.js'
 import { renderEditor, renderProfiles, renderPulldowns, renderRestoreConfirm, swatchWithKey } from './editor-view.js'
 import { SCRIPT_NAME } from './identity.js'
 import { PAGE_COLUMNS, paletteKeyColor, readPalette } from './palette-layout.js'
-import { PROFILES_KEY, activeGroups, cellProfile, preloadedState, stateFromStored } from './profiles.js'
+import { PROFILES_KEY, preloadedState, stateFromStored } from './profiles.js'
 import { PRELOAD_ROWS, READERS, SETTING_ROWS, copiedSettings, unreadableSlots } from './saved-settings.js'
 
 /** @typedef {import('./types.js').App} App */
@@ -35,22 +35,21 @@ const FOCUSABLE_SLOT = 'button'
 /**
  * @param {Session} session
  * @param {App} app
- * @param {ProfileState} oldState
  * @param {ProfileState} draft
  */
-function saveDialog (session, app, oldState, draft) {
+function saveDialog (session, app, draft) {
   const { saveState } = session
   saveState(draft)
-  const oldGroups = activeGroups(oldState)
-  const groups = activeGroups(draft)
-  const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
-  recolorProfileChange(session, app, oldGroups, groups, profiles)
+  paint(session, app)
   redraw(session)
 }
 
-// Cells a failed Save already colored or cleared stay, an undo step of their own. The mode's key is snapshotted too: a Save of the profiles writes it where none is saved (`saveState`).
-/** @param {Session} session */
-const snapshotSave = (session) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => redraw(session))
+// The mode's key is snapshotted too: a Save of the profiles writes it where none is saved (`saveState`).
+/**
+ * @param {Session} session
+ * @param {App} app
+ */
+const snapshotSave = (session, app) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => { paint(session, app); redraw(session) })
 
 /**
  * @param {Session} session
@@ -74,10 +73,10 @@ export function openDialog (session, app) {
     styleId: DIALOG_STYLE_ID,
     css: STYLE_CSS,
     changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
-    snapshot: () => snapshotSave(session),
+    snapshot: () => snapshotSave(session, app),
     feature: editor,
     // A Save puts only this dialog's changes on the profiles saved now, so a profile another tab saved since the dialog opened stays (#2101).
-    save: () => saveDialog(session, app, savedState, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
+    save: () => saveDialog(session, app, mergeProfiles(savedState, draft.state, draft.origins, stateFromStored(savedData), openedPick)),
     copyPaste: {
       // A copy with the saved settings off says so, not the defaults as if saved.
       copied: () => storage.runInDialog(() => copiedSettings(savedData)),
@@ -86,7 +85,7 @@ export function openDialog (session, app) {
         saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values)
         // Pasted marks alone leave the profiles, and this dialog's view of them, as they are: writing the dialog's copy back would undo another tab's Save.
         if (PROFILES_KEY in values) {
-          saveDialog(session, app, savedState, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick))
+          saveDialog(session, app, mergeProfiles(savedState, values[PROFILES_KEY], madeHere(values[PROFILES_KEY]), stateFromStored(savedData), openedPick))
           savedState = loadState()
           openedPick = stateFromStored(savedData).active
           edit({ type: 'paste', state: savedState })
