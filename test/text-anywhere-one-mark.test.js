@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const { createSaving } = require('../src/text-anywhere/saving.js')
 const { createNoteList } = require('../src/text-anywhere/note-list.js')
-const { isUndoMark, UNDO_MARK } = require('../src/text-anywhere/undo-marks.js')
+const { isUndoMark, UNDO_MARK } = require('../lib/note-record.js')
 
 const note = (text, x = 0) => ({ kind: 'text', color: 1, size: 20, opacity: 100, text, at: [x, 0] })
 

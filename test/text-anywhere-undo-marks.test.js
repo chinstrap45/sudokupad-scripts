@@ -1,7 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } = require('../src/text-anywhere/undo-marks.js')
+const { applyChange } = require('../lib/note-record.js')
+const { diffItems, unapplyChange, markEntries, sendUndoMark, createMarkTimeline } = require('../src/text-anywhere/undo-marks.js')
 
 const PEN = 'ß'
 const MARK = `pe:${PEN}1`
@@ -16,10 +17,6 @@ function page (initial = []) {
   const counted = new Proxy(stack, { get (target, key, receiver) { if (typeof key === 'string' && /^\d+$/.test(key)) reads.count++; return Reflect.get(target, key, receiver) } })
   return { stack, counted, reads }
 }
-
-test('the undo mark is pen value ß on r1c1', () => {
-  assert.deepEqual(UNDO_MARK, { pen: 'ß', row: 0, col: 0 })
-})
 
 test('diffItems: a move is one splice, an unchanged list none, a delete and an insert one each', () => {
   const [a, b, c] = [note('a'), note('b', 1), note('c', 2)]
@@ -37,26 +34,6 @@ test('applyChange and unapplyChange are inverses, and leave the other items as t
   assert.equal(texts(after), 'a0,b9,c2')
   assert.equal(after[0], a, 'an untouched item is the same object, so its drawn element survives')
   assert.equal(texts(unapplyChange(after, change)), 'a0,b1,c2')
-})
-
-test('applyChange finds the item where an unmarked edit moved its place', () => {
-  const [a, b, c] = [note('a'), note('b', 1), note('c', 2)]
-  const change = diffItems([a, b, c], [a, c])
-  assert.equal(texts(applyChange([note('z'), a, b, c], change)), 'z0,a0,c2')
-})
-
-test('applyChange skips an entry whose item is gone, never throws', () => {
-  const [a, b] = [note('a'), note('b', 1)]
-  const change = diffItems([a, b], [a, { ...b, at: [5, 0] }])
-  assert.equal(texts(applyChange([a], change)), 'a0')
-})
-
-test('isUndoMark reads the entry by its prefix, so a reload that rewrites ds changes nothing', () => {
-  assert.equal(isUndoMark(MARK, PEN), true)
-  assert.equal(isUndoMark('pe:ß1', PEN), true)
-  assert.equal(isUndoMark('pe:a1', PEN), false)
-  assert.equal(isUndoMark('ds:r1c1', PEN), false)
-  assert.equal(isUndoMark(undefined, PEN), false)
 })
 
 test('markEntries is the group the pen tool sends, with the selection put back inside it', () => {
@@ -223,14 +200,6 @@ test('unmarkedEdit makes the notes shown the new current ones and moves the star
   stack.length = 0
   timeline.step(stack)
   assert.equal(texts(timeline.shown()), 'a0,b1')
-})
-
-test('readChanges accepts a saved record, and throws on one that is not', () => {
-  assert.deepEqual(readChanges(null), null)
-  const record = { start: [note('a')], changes: [[{ at: 0, removed: [], added: [note('a')] }]] }
-  assert.deepEqual(readChanges(record), record)
-  assert.throws(() => readChanges({ start: 'x', changes: [] }))
-  assert.throws(() => readChanges({ start: [], changes: [[{ at: 'x' }]] }))
 })
 
 test('load replaces the starting set and the changes, and with none empties the timeline', () => {

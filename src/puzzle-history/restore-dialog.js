@@ -96,6 +96,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   const href = window.location.href
   const [, ...noteKeys] = puzzleSavedKeys(puzzleId, href)
   const [notesKey] = noteKeys
+  const copies = puzzleCopies(latestCopyOf, puzzleId, href)
   const now = boardColumn('Now', 'keep', 'Keep current')
   const backup = boardColumn('Backup', 'restore', 'Restore backup')
   const problem = element('p', { className: `${RESTORE_DIALOG_CLASS}-problem`, role: 'alert' })
@@ -168,7 +169,7 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
 
   const sides = [
     { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey), keptColors: null },
-    { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey)?.text ?? null, keptColors: noteColorsOf(latestCopyOf(NOTE_COLORS_KEY)?.text ?? null) }
+    { side: backup, text: copy.text, time: copy.time, notesSaved: new Map(copies).get(notesKey)?.text ?? null, keptColors: noteColorsOf(latestCopyOf(NOTE_COLORS_KEY)?.text ?? null) }
   ]
   const show = feature.bind(() => {
     if (signal.aborted) return

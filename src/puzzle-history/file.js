@@ -2,7 +2,7 @@
 import { isPlainObject } from '../../lib/basics.js'
 import { savedTime } from '../../lib/saved-progress.js'
 import { STORE_VERSION } from '../../lib/store.js'
-import { noteColorsOf } from './copies.js'
+import { noteColorsOf, notesAreDeleted } from './copies.js'
 import { readDifficulty, SUDOKUPAD_HOST } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
 /** @import { Difficulty } from './puzzle-list.js' */
@@ -107,7 +107,7 @@ const firstText = (...texts) => texts.find((text) => text) ?? texts.find(isText)
 
 /**
  * The newer saved progress stays, and its notes with it: when it has none, the notes the list
- * holds stay and the others are not added. Solved in either stays solved, and a title, setter, link or difficulty missing from one comes from the other.
+ * holds stay, unless the newer one's note changes say they were deleted, and the others are not added. Solved in either stays solved, and a title, setter, link or difficulty missing from one comes from the other.
  * @param {PuzzleEntry | undefined} held
  * @param {PuzzleEntry} incoming
  * @returns {PuzzleEntry}
@@ -122,7 +122,8 @@ export function mergePuzzle (held, incoming) {
   const lookup = a.lookup ?? b.lookup
   // The same progress in both: a copy dismissed at the restore dialog has lost its notes, and the file brings them back.
   const same = incoming.progress.time === held.progress.time ? incoming : undefined
-  const notes = winner.notes ?? held.notes ?? same?.notes
+  const deleted = winner === incoming && incoming.changes !== undefined && notesAreDeleted(incoming.progress.text, incoming.changes.text)
+  const notes = winner.notes ?? (deleted ? undefined : held.notes ?? same?.notes)
   const changes = winner.changes ?? held.changes ?? same?.changes
   const difficulty = winner.difficulty ?? other.difficulty
   return {

@@ -3,7 +3,7 @@ import { isRefusedWrite } from '../../lib/sudokupad.js'
 import { isPlainObject } from '../../lib/basics.js'
 import { isKeptSlot, STORE_VERSION } from '../../lib/store.js'
 import { WARN_BYTES } from './budget.js'
-import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, NOTE_COLORS_KEY, ownerProgressKey, puzzleIdOf, puzzleSavedKeys, shortidOf } from './copies.js'
+import { hasNoMoves, isCopied, isProgress, movesMark, nextCopy, NOTE_COLORS_KEY, notesAreDeleted, ownerProgressKey, puzzleIdOf, puzzleSavedKeys, shortidOf, withoutDeletedNotes } from './copies.js'
 import { compactRecord, mergePuzzle } from './file.js'
 import { gmStore } from './gm-store.js'
 import { readDifficulty } from './puzzle-list.js'
@@ -142,9 +142,13 @@ export function loadPuzzles (puzzles, noteColors) {
   if (noteColors && !latestCopyOf(NOTE_COLORS_KEY)) gmStore.write(NOTE_COLORS_KEY, { v: STORE_VERSION, data: noteColors }, WARN_BYTES)
   let loaded = 0
   for (const puzzle of [...puzzles].sort((a, b) => b.progress.time - a.progress.time)) {
-    const held = entryOf(puzzle.id)
-    const writes = writesFor(puzzle.id, held, mergePuzzle(held, puzzle))
+    const copied = entryOf(puzzle.id)
+    const held = copied && withoutDeletedNotes(copied)
+    const merged = mergePuzzle(held, withoutDeletedNotes(puzzle))
+    const writes = writesFor(puzzle.id, held, merged)
     if (!gmStore.fits(writes, WARN_BYTES)) break
+    // Left there, deleted notes would stand beside the file's note changes, which may not know them.
+    if (copied?.notes && !merged.notes) gmStore.remove(puzzleSavedKeys(puzzle.id, '')[1])
     writes.forEach(([key, value]) => gmStore.setData(key, value))
     gmStore.remove(removedKey(puzzle.id))
     loaded++
@@ -199,6 +203,8 @@ export function copier () {
   // One pass over the saved keys. True when it dropped a removal's marker: the puzzle's notes it passed by are then copied by one more.
   const pass = (covered = coveredKeys()) => {
     const storage = window.localStorage
+    // Another window's copier, or a file, can have taken away the copy of notes this one has seen: with an Undo and a Redo the same text is saved again.
+    const copied = new Set(gmStore.keys())
     let dropped = false
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
@@ -206,7 +212,7 @@ export function copier () {
       const text = storage.getItem(key)
       const removal = covered.get(key)
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
-      if (!removal && seen.get(key) === text) continue
+      if (!removal && seen.get(key) === text && (isProgress(key) || copied.has(key))) continue
       if (isHeld(key)) continue
       const dismissed = isProgress(key) ? dismissedTime(key) : 0
       const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, dismissed)
@@ -221,11 +227,23 @@ export function copier () {
     }
     return dropped
   }
+  // Notes the player deleted leave no saved value for a pass to find. Only once the copy holds the very progress that is saved: a backup of other progress keeps the notes it was made with.
+  const dropDeletedNotes = () => {
+    for (const key of gmStore.keys()) {
+      if (!isProgress(key) || isKeptSlot(key)) continue
+      const [, notesKey, changesKey] = puzzleSavedKeys(puzzleIdOf(key), '')
+      const [progress, changes] = [savedText(key), savedText(changesKey)]
+      if (savedText(notesKey) !== null || progress === null || changes === null || !latestCopyOf(notesKey) || isHeld(key)) continue
+      if (progress !== latestCopyOf(key)?.text || !notesAreDeleted(progress, changes)) continue
+      gmStore.remove(notesKey)
+    }
+  }
   return () => {
     // A waiting write of a puzzle another tab has removed since is not tried again: the pass copies from the saved value, which reads the marker (#2147).
     const covered = coveredKeys()
     gmStore.retryWaiting(new Set([...covered.keys(), ...[...covered.values()].flatMap(({ id }) => ownKeys(id))]))
     if (pass(covered)) pass()
+    dropDeletedNotes()
   }
 }
 

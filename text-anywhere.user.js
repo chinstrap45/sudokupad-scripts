@@ -3834,24 +3834,14 @@ ${stack}`;
     cornerBottomRight: { values: ["u", "x"] },
     cornerFar: { values: ["v", "y"] },
     cellDot: { values: ["z"] },
-    // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    // Text Anywhere's undo mark (`UNDO_MARK` in lib/note-record.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
 
-  // src/text-anywhere/undo-marks.js
+  // lib/note-record.js
   var UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col };
   var plainItem = (item) => JSON.parse(JSON.stringify(item));
   var sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  function diffItems(before, after) {
-    if (before.length === after.length) {
-      return before.flatMap((item, at) => sameItems(item, after[at]) ? [] : [{ at, removed: [plainItem(item)], added: [plainItem(after[at])] }]);
-    }
-    let head = 0;
-    while (head < before.length && head < after.length && sameItems(before[head], after[head])) head++;
-    let tail = 0;
-    while (tail < before.length - head && tail < after.length - head && sameItems(before[before.length - 1 - tail], after[after.length - 1 - tail])) tail++;
-    return [{ at: head, removed: before.slice(head, before.length - tail).map(plainItem), added: after.slice(head, after.length - tail).map(plainItem) }];
-  }
   var placeOf = (items, { at, removed }) => {
     if (removed.length === 0) return Math.min(at, items.length);
     const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item));
@@ -3867,8 +3857,33 @@ ${stack}`;
     }
     return next;
   }
-  var unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse());
   var isUndoMark = (entry, pen) => typeof entry === "string" && entry.startsWith(`pe:${pen}`);
+  function recordStates({ start, changes }) {
+    const states = [start];
+    for (const change of changes) states.push(applyChange(states[states.length - 1], change));
+    return states;
+  }
+  var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
+  function readChanges(saved) {
+    if (saved === null || saved === void 0) return null;
+    if (typeof saved !== "object" || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
+      throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`);
+    }
+    return saved;
+  }
+
+  // src/text-anywhere/undo-marks.js
+  function diffItems(before, after) {
+    if (before.length === after.length) {
+      return before.flatMap((item, at) => sameItems(item, after[at]) ? [] : [{ at, removed: [plainItem(item)], added: [plainItem(after[at])] }]);
+    }
+    let head = 0;
+    while (head < before.length && head < after.length && sameItems(before[head], after[head])) head++;
+    let tail = 0;
+    while (tail < before.length - head && tail < after.length - head && sameItems(before[before.length - 1 - tail], after[after.length - 1 - tail])) tail++;
+    return [{ at: head, removed: before.slice(head, before.length - tail).map(plainItem), added: after.slice(head, after.length - tail).map(plainItem) }];
+  }
+  var unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse());
   var markEntries = ({ pen, cell, selected }) => [
     { type: "groupstart" },
     { type: "deselect" },
@@ -3978,14 +3993,7 @@ ${stack}`;
       items = loaded.slice();
       expected = null;
     }
-    const someState = (test) => {
-      let shown = startSet;
-      for (let j = 0; ; j++) {
-        if (test(shown)) return true;
-        if (j >= markChanges.length) return false;
-        shown = applyChange(shown, markChanges[j]);
-      }
-    };
+    const someState = (test) => recordStates({ start: startSet, changes: markChanges }).some(test);
     return {
       shown: () => items,
       rebuild,
@@ -4038,14 +4046,6 @@ ${stack}`;
     const change = diffItems(a, b);
     return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
   };
-  var isSplice = (splice) => splice !== null && typeof splice === "object" && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added);
-  function readChanges(saved) {
-    if (saved === null || saved === void 0) return null;
-    if (typeof saved !== "object" || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
-      throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`);
-    }
-    return saved;
-  }
 
   // src/text-anywhere/notes-store.js
   var textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...background ? { bg: true } : {}, text, at: [roundToTenth(x), roundToTenth(y)] });
@@ -4278,7 +4278,8 @@ ${stack}`;
     function saveWithProgress() {
       if (state.markShow) parts.board.flushFrame();
       if (state.markShow || gestureHold.active() || pressOf(state)) return;
-      if (!state.textBox) writeNotes();
+      if (state.textBox) parts.textBox.saveOpenNote();
+      if (!state.textBox?.saved) writeNotes();
       undoMarks.run(() => {
         if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
       });

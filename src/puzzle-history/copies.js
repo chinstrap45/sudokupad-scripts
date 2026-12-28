@@ -1,10 +1,11 @@
 /* global Replay */
 import { savedColorSet } from '../../lib/color-set.js'
 import { CHANGES_PREFIX, COLORS_KEY, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
+import { UNDO_MARK, isUndoMark, readChanges, recordStates, sameItems } from '../../lib/note-record.js'
 import { readNotes } from '../../lib/note-render.js'
-import { isNoMove, isSelectionEntry, isWaitEntry } from '../../lib/replay-entries.js'
+import { isNoMove, isSelectionEntry, isWaitEntry, undoStackOf } from '../../lib/replay-entries.js'
 import { PROGRESS_PREFIX, readProgress, savedTime } from '../../lib/saved-progress.js'
-import { puzzleKey, isKeptSlot } from '../../lib/store.js'
+import { puzzleKey, isKeptSlot, readSaved } from '../../lib/store.js'
 
 // Framework.setData saves under `svencodes_` (docs/adr/0001-live-tests-type-storage-keys.md); these are Text Anywhere's notes, their change records, its index and its note colors, one set for all puzzles.
 const SAVED_NOTES = `svencodes_${NOTES_PREFIX}`
@@ -70,6 +71,41 @@ function savedList (text) {
   } catch {
     return null
   }
+}
+
+// Every state of a saved change record, but only when, with the saved progress, the record comes to no notes at all: the player undid, deleted, cleared or restarted them away. Null when it
+// has notes, or cannot tell: a text that cannot be read, or more undo marks on the stack than the record has changes. In doubt the notes are not called deleted (#2261).
+/** @param {string} progress @param {string} changes @returns {unknown[][] | null} */
+function recordStatesIfNoNotes (progress, changes) {
+  const actions = replayActions(readProgress(progress)?.replay)
+  /** @type {any} */
+  let record
+  try {
+    record = readSaved(JSON.parse(changes), readChanges)
+  } catch {
+    return null
+  }
+  if (!actions || !record) return null
+  const states = recordStates(record)
+  const marks = undoStackOf(actions).filter((entry) => isUndoMark(entry, UNDO_MARK.pen)).length
+  return states[marks]?.length === 0 ? states : null
+}
+
+// For saved values with no notes beside them.
+/** @param {string} progress @param {string} changes */
+export const notesAreDeleted = (progress, changes) => recordStatesIfNoNotes(progress, changes) !== null
+
+// A puzzle's copies without notes its own record says were deleted, which an earlier version kept. Notes the record never held stay, as a note still open when it was copied.
+/**
+ * @template {{ progress?: Copy, notes?: Copy, changes?: Copy }} C
+ * @param {C} copies
+ * @returns {C}
+ */
+export function withoutDeletedNotes (copies) {
+  const { progress, notes, changes } = copies
+  if (!progress || !notes || !changes) return copies
+  const list = savedList(notes.text)
+  return recordStatesIfNoNotes(progress.text, changes.text)?.some((state) => sameItems(state, list)) ? { ...copies, notes: undefined } : copies
 }
 
 /** @param {string | null} text @returns {number | null} */
@@ -183,7 +219,7 @@ export function puzzleSavedKeys (puzzleId, href) {
   return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey]
 }
 
-// The copies a restore of one puzzle takes: those of its own keys, its place in the notes index, and the note colors.
+// The copies a restore of one puzzle takes: those of its own keys, without notes that were deleted, its place in the notes index, and the note colors.
 /**
  * @param {(key: string) => Copy | undefined} lookUp
  * @param {string} puzzleId
@@ -192,8 +228,9 @@ export function puzzleSavedKeys (puzzleId, href) {
  */
 export function puzzleCopies (lookUp, puzzleId, href) {
   const notesKey = puzzleKey(puzzleId, href)
-  const held = puzzleSavedKeys(puzzleId, href)
-    .flatMap((key) => { const copy = lookUp(key); return copy ? [/** @type {[string, Copy]} */([key, copy])] : [] })
+  const keys = puzzleSavedKeys(puzzleId, href)
+  const [progress, savedNotes, changes] = keys.map(lookUp)
+  const held = [progress, withoutDeletedNotes({ progress, notes: savedNotes, changes }).notes, changes].flatMap((copy, i) => copy ? [/** @type {[string, Copy]} */([keys[i], copy])] : [])
   const notes = held.find(([key]) => !isProgress(key))
   if (notes) held.push([NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }])
   const colors = lookUp(NOTE_COLORS_KEY)
