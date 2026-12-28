@@ -206,7 +206,7 @@ test('a SudokuPad that keeps its press and hold elsewhere turns the quick drag o
   Object.assign(Framework.app, { specialInputPos: { x: 1, y: 1 } })
   const warnings = await run(page, { act: () => feature.handleMousemove() })
   assert.equal(page.calls.moves, 1)
-  assert.deepEqual(warnings.filter((warning) => warning.startsWith('large-puzzle-tools: quick drag skipped')).length, 1, warnings.join('\n'))
+  assert.equal(warnings.filter((warning) => warning.startsWith('large-puzzle-tools: quick drag skipped')).length, 1, warnings.join('\n'))
 })
 
 test('a board that fits in one tile gets no tiles, and a bigger one does', () => {
