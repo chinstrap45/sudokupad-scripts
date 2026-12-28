@@ -69,6 +69,50 @@ export function snapToGrid (frame, grid) {
 export const frameOfPixels = ([left, top, right, bottom], view, scale) =>
   ({ x: view.x + left / scale, y: view.y + top / scale, width: (right - left) / scale, height: (bottom - top) / scale })
 
+// The whole cells `frame` reaches into, by more than one pixel of the scan: a box line's stroke lies half in the next cell.
+/**
+ * @param {Frame} frame
+ * @param {number} cell
+ * @returns {Area}
+ */
+export function cellsOf ({ x, y, width, height }, cell) {
+  const slack = 1 / SCAN_CELL_PX
+  return { left: Math.floor(x / cell + slack), top: Math.floor(y / cell + slack), right: Math.ceil((x + width) / cell - slack), bottom: Math.ceil((y + height) / cell - slack) }
+}
+
+// The smallest area of the grid, in cells, that holds every one of `areas`, or null when none reaches into the grid.
+/**
+ * @param {{ rows: number, cols: number }} grid
+ * @param {Area[]} areas
+ * @returns {Area | null}
+ */
+export function filledCells ({ rows, cols }, areas) {
+  const hull = { left: cols, top: rows, right: 0, bottom: 0 }
+  for (const { left, top, right, bottom } of areas) {
+    hull.left = Math.min(hull.left, Math.max(0, left))
+    hull.top = Math.min(hull.top, Math.max(0, top))
+    hull.right = Math.max(hull.right, Math.min(cols, right))
+    hull.bottom = Math.max(hull.bottom, Math.min(rows, bottom))
+  }
+  return hull.left < hull.right && hull.top < hull.bottom ? hull : null
+}
+
+// `frame`, the grid with what is drawn past it, without the grid's rows and columns outside `filled`. A side with a drawing past it stays: what lies between is no edge.
+/**
+ * @param {Frame} frame
+ * @param {{ rows: number, cols: number, cell: number }} grid
+ * @param {Area | null} filled
+ * @returns {Frame}
+ */
+export function croppedFrame (frame, grid, filled) {
+  if (!filled) return frame
+  const { width, height } = gridFrame(grid)
+  const [farX, farY] = [frame.x + frame.width, frame.y + frame.height]
+  const [left, top] = [frame.x < 0 ? frame.x : filled.left * grid.cell, frame.y < 0 ? frame.y : filled.top * grid.cell]
+  const [right, bottom] = [farX > width ? farX : filled.right * grid.cell, farY > height ? farY : filled.bottom * grid.cell]
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
 // The longer side of `frame` at `long` px, cut down to fit `room`.
 /**
  * @param {Frame} frame

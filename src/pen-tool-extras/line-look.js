@@ -1,8 +1,9 @@
 /** @typedef {import('./pen-lines.js').Rc} Rc */
 /** @typedef {import('./runtime.js').Runtime} Runtime */
 /** @typedef {import('./pen-tool.js').PenTool} PenTool */
+import { PEN_HINT_LAYER_ID } from '../../lib/pen-marks.js'
 import { PRESS_END_EVENTS } from '../../lib/press-end.js'
-import { HINT_ARROWS_CLASS, HINT_LAYER_ID, HINT_WIDTH, OUTLINE_HOLDER_ID, renderOutlineFilter } from './line-css.js'
+import { HINT_ARROWS_CLASS, HINT_WIDTH, OUTLINE_HOLDER_ID, renderOutlineFilter } from './line-css.js'
 import { CELL_UNITS, arrowLineWayOf, arrowRun } from './pen-lines.js'
 import { selectedPen } from './pen-pages.js'
 import { layerIn } from './pen-tool.js'
@@ -17,7 +18,7 @@ export function adoptOutline (runtime) {
 }
 
 function hintLayer () {
-  return layerIn(HINT_LAYER_ID, true)
+  return layerIn(PEN_HINT_LAYER_ID, true)
 }
 
 // SudokuPad draws the drag highlight (`.penhint`, also the erase highlight) inside the pen layer; it moves to the layer beside it, so the pen layer's opacity and outline do not touch it.

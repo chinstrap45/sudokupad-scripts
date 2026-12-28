@@ -5,7 +5,7 @@ import { welcomeBarFeature } from '../../lib/welcome-bar.js'
 import { runPage } from './page.js'
 import { SCRIPT_ID, SCRIPT_NAME } from './names.js'
 import { LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote } from './first-run.js'
-import { MINIMAP_CORNERS, cellLinesShow, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre } from './minimap-geometry.js'
+import { MINIMAP_CORNERS, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledCells, croppedFrame, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre } from './minimap-geometry.js'
 import { skipsCheck } from './fast-reopen.js'
 import { isPerAction, createQuickChecks } from './quick-checks.js'
 import { REDRAW_WAIT_MS } from './minimap.js'
@@ -92,6 +92,6 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The built file's module.exports holds these names.
-export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, REDRAW_WAIT_MS, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, copiedSettings, pastedOptions }
+export { VERSION, READERS, FEATURES, LARGE_PUZZLE, TURNED_ON_KEY, turnsOnNow, largePuzzleNote, MINIMAP_CORNERS, MINIMAP_SIZES, cellLinesShow, gridFrame, snapToGrid, cellsOf, filledCells, croppedFrame, reachPastGrid, scanMargins, frameOfPixels, mapSize, cornerStyle, screenToMap, mapToScreen, boxOf, roomOf, coveredBy, panToCentre, REDRAW_WAIT_MS, TILE_CELLS, needsTiles, tileOf, tileKey, tileRect, kindOf, skipsCheck, isPerAction, createQuickChecks, SPEED_FIXES, DEFAULT_OPTIONS, OPTION_ROWS, readOptions, copiedSettings, pastedOptions }
 
 launch(SCRIPT_ID, () => onSudokuPad(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION })))

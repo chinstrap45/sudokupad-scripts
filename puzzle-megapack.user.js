@@ -192,6 +192,7 @@ var __exports = (() => {
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
+  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -1681,6 +1682,7 @@ ${stack}`;
   };
 
   // lib/pen-marks.js
+  var PEN_HINT_LAYER_ID = "pen-tool-extras-hint";
   var PEN_EDGE_MARKS = {
     3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
     4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },
@@ -1896,7 +1898,6 @@ ${stack}`;
   var R1C1_COL_ATTR = "data-r1c1-col";
   var SUDOKUPAD_LABELS_ID = "labels-rowcol";
   var PEN_LAYER_ID = "cell-pen";
-  var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", PEN_LAYER_ID, "cell-pencilmarks", "cell-candidates", "cell-values"];
   var GIVENS_LAYER_ID = "cell-givens";
   var GRID_LAYER_ID = "cell-grids";
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -4289,8 +4290,8 @@ ${stack}`;
     const clear = `<button type="button" class="${CLASS_PREFIX2}button" data-act="clear">Clear all</button>`;
     const noColors = paletteNoteHtml(paletteNote, "digits cannot be painted", `${CLASS_PREFIX2}note`) || `<div class="${CLASS_PREFIX2}note">No palette colors found: digits cannot be painted.</div>`;
     const paint = colors.length === 0 ? noColors + renderPad(groups, colors) : renderPaint(groups, pages, shown, brush, colors);
-    const kept = unreadable.length ? `<div class="${CLASS_PREFIX2}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadable.join(" and ")}.</div>` : "";
-    return `${kept}${confirmHtml}${pulldownsHtml}<div class="${CLASS_PREFIX2}columns ${CLASS_PREFIX2}divider"><div class="${CLASS_PREFIX2}column">${profilesHtml}</div><div class="${CLASS_PREFIX2}column">${heading("Colors", clear)}${paint}</div></div>`;
+    const kept2 = unreadable.length ? `<div class="${CLASS_PREFIX2}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadable.join(" and ")}.</div>` : "";
+    return `${kept2}${confirmHtml}${pulldownsHtml}<div class="${CLASS_PREFIX2}columns ${CLASS_PREFIX2}divider"><div class="${CLASS_PREFIX2}column">${profilesHtml}</div><div class="${CLASS_PREFIX2}column">${heading("Colors", clear)}${paint}</div></div>`;
   }
 
   // src/auto-color-cells/button.js
@@ -4514,11 +4515,11 @@ ${stack}`;
       if (d === void 0) return;
       items.push({ profile: sameProfile(base.profiles[o], draft.profiles[d]) ? profile : draft.profiles[d], draftIndex: d, latestIndex: at });
     });
-    const kept = (
+    const kept2 = (
       /** @type {number[]} */
       origins.filter((o) => o !== null)
     );
-    if (kept.some((o, i) => i > 0 && o < kept[i - 1])) {
+    if (kept2.some((o, i) => i > 0 && o < kept2[i - 1])) {
       const slots = items.flatMap((item, i) => item.draftIndex === null ? [] : [i]);
       const ordered = slots.map((i) => items[i]).sort((a, b) => (
         /** @type {number} */
@@ -5917,11 +5918,11 @@ ${stack}`;
     }
     return box.height > 0 ? box.top : null;
   }
-  function keepReadingPlace(rules, kept) {
-    if (!kept) return;
-    const line = lineTop(kept);
+  function keepReadingPlace(rules, kept2) {
+    if (!kept2) return;
+    const line = lineTop(kept2);
     if (line === null) return;
-    rules.scrollTop += (line - (contentTop(rules) - kept.above)) / paneScale(rules);
+    rules.scrollTop += (line - (contentTop(rules) - kept2.above)) / paneScale(rules);
   }
   var paneScale = (rules) => rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1;
   function readableWidth(rules, fontPx) {
@@ -6005,7 +6006,7 @@ ${stack}`;
         }
         const board = document.getElementById("board");
         const now = currentSizing();
-        const kept = given === void 0 ? readingPlace(rules) : given;
+        const kept2 = given === void 0 ? readingPlace(rules) : given;
         rules.classList.add(TEXT_CLASS);
         const applied = fitRulesPane({
           rules,
@@ -6027,7 +6028,7 @@ ${stack}`;
           fitted = now.applied = applied;
           grayFontButtons(applied.fontEnds);
         }
-        keepReadingPlace(rules, kept);
+        keepReadingPlace(rules, kept2);
         rulesRefit.run(() => watchText(rules));
         showControls(Boolean(applied));
         if (applied) placeControls(rules, barKept);
@@ -6085,13 +6086,13 @@ ${stack}`;
       rulesRefit.run(() => rulesRefit.wrap(app, "resize", (stock, ...args) => {
         const rules = rulesPane();
         const controls = controlsColumn();
-        const kept = rules ? readingPlace(rules) : null;
+        const kept2 = rules ? readingPlace(rules) : null;
         barKept = false;
         if (rules && controls) takeOffFit(rules, controls);
         try {
           return stock(...args);
         } finally {
-          fitPage(kept);
+          fitPage(kept2);
         }
       }));
       const refitSoon = makeTrailing(fitPage, RESIZE_MS);
@@ -6477,16 +6478,17 @@ ${stack}`;
     await image.decode();
     return use(image);
   }
-  function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS) }, use) {
+  function scanBoard(text, { rows, cols, cell, cellPx, margins = Array(4).fill(MARGIN_CELLS), omit, atLeastGrid = true }, use) {
     const [left, top, right, bottom] = margins.map((cells) => cells * cell);
     const view = { x: -left, y: -top, width: left + cols * cell + right, height: top + rows * cell + bottom };
     const scale = cellPx / cell;
     const [width, height] = [view.width * scale, view.height * scale];
-    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height }, (image) => {
+    return withBoardImage(text, { viewBox: [view.x, view.y, view.width, view.height], width, height, omit }, (image) => {
       const canvas = canvasOf(width, height);
       const context = canvas.getContext("2d", { willReadFrequently: true });
       context.drawImage(image, 0, 0, width, height);
-      const bounds = drawnBounds(context.getImageData(0, 0, width, height), [left * scale, top * scale, width - right * scale, height - bottom * scale]);
+      const least = atLeastGrid ? [left * scale, top * scale, width - right * scale, height - bottom * scale] : [Infinity, Infinity, -Infinity, -Infinity];
+      const bounds = drawnBounds(context.getImageData(0, 0, width, height), least);
       return use({ canvas, bounds, view, scale });
     });
   }
@@ -6514,6 +6516,28 @@ ${stack}`;
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
   var frameOfPixels = ([left, top, right, bottom], view, scale) => ({ x: view.x + left / scale, y: view.y + top / scale, width: (right - left) / scale, height: (bottom - top) / scale });
+  function cellsOf({ x, y, width, height }, cell) {
+    const slack = 1 / SCAN_CELL_PX;
+    return { left: Math.floor(x / cell + slack), top: Math.floor(y / cell + slack), right: Math.ceil((x + width) / cell - slack), bottom: Math.ceil((y + height) / cell - slack) };
+  }
+  function filledCells({ rows, cols }, areas) {
+    const hull = { left: cols, top: rows, right: 0, bottom: 0 };
+    for (const { left, top, right, bottom } of areas) {
+      hull.left = Math.min(hull.left, Math.max(0, left));
+      hull.top = Math.min(hull.top, Math.max(0, top));
+      hull.right = Math.max(hull.right, Math.min(cols, right));
+      hull.bottom = Math.max(hull.bottom, Math.min(rows, bottom));
+    }
+    return hull.left < hull.right && hull.top < hull.bottom ? hull : null;
+  }
+  function croppedFrame(frame, grid, filled) {
+    if (!filled) return frame;
+    const { width, height } = gridFrame(grid);
+    const [farX, farY] = [frame.x + frame.width, frame.y + frame.height];
+    const [left, top] = [frame.x < 0 ? frame.x : filled.left * grid.cell, frame.y < 0 ? frame.y : filled.top * grid.cell];
+    const [right, bottom] = [farX > width ? farX : filled.right * grid.cell, farY > height ? farY : filled.bottom * grid.cell];
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
   function mapSize(frame, long, room) {
     const fit = Math.min(long / Math.max(frame.width, frame.height), room.width / frame.width, room.height / frame.height);
     return { width: Math.max(1, Math.floor(frame.width * fit)), height: Math.max(1, Math.floor(frame.height * fit)) };
@@ -6618,7 +6642,7 @@ ${stack}`;
   var DIALOG_CSS3 = [`#${DIALOG_ID4} p { margin: 6px 0; }`, hiddenRowRule(`#${DIALOG_ID4}`, CLASS_PREFIX5), ...rowRules(`#${DIALOG_ID4}`, CLASS_PREFIX5)].join("\n");
   var CORNER_LABELS = { "bottom-left": "Bottom left", "bottom-right": "Bottom right", "top-left": "Top left", "top-right": "Top right" };
   var SWITCHES = [SPEED_FIXES, MINIMAP];
-  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows the whole board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
+  var BODY = `<p ${NOTE_ATTRIBUTE}></p>` + switchRow(CLASS_PREFIX5, { id: SPEED_FIXES, label: "Speed fixes", hint: "Very large puzzles open and check faster." }) + switchRow(CLASS_PREFIX5, { id: MINIMAP, label: "Minimap when zoomed in", hint: "Shows a small copy of the board. Press it to move there." }) + choiceRow(CLASS_PREFIX5, MINIMAP_CORNER, "Corner", MINIMAP_CORNERS.map((corner) => [corner, CORNER_LABELS[corner]])) + rangeRow(CLASS_PREFIX5, { name: MINIMAP_SIZE, label: "Minimap size", hint: "It shrinks to fit a small window.", range: MINIMAP_SIZE_RANGE });
   function createDialog2({ guard, script, dialogs, entry, saved, store: store2, setting, largePuzzleOn, options, applyOptions }) {
     return function openDialog3() {
       const { draft, changed, snapshot, save, restore, copyPaste } = settingsDraft({ table: optionsTable, store: store2, current: options, apply: applyOptions, show: (name) => showDraft(name), runInDialog: (read) => saved.runInDialog(read) });
@@ -6807,12 +6831,87 @@ ${stack}`;
     });
   }
 
+  // src/large-puzzle-tools/minimap-frame.js
+  var CELL_LINES = ".cell-grid";
+  var PLAY_LAYERS = ["cell-colors", ...SOLVER_LAYER_IDS, PEN_HINT_LAYER_ID].map((id) => `#${id}`).join(", ");
+  var PLAY_PROPS = ["normal", "centre", "corner", "colour"];
+  var SCANLESS_LAYERS = `${PLAY_LAYERS}, #cell-givens, #fog-fogcover`;
+  var NO_MARGINS = [0, 0, 0, 0];
+  var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
+  var boardSvg = () => Framework.app.svgRenderer.getElem();
+  var areaOfCell = ({ row, col }) => ({ left: col, top: row, right: col + 1, bottom: row + 1 });
+  var areaOfElement = (element2) => cellsOf(
+    /** @type {SVGGraphicsElement} */
+    element2.getBBox(),
+    SvgRenderer.CellSize
+  );
+  var regionAreas = () => (Framework.app.puzzle.currentPuzzle?.cages ?? []).flatMap((cage) => cage.type === "region" ? cage.parsedCells ?? [] : []).map(areaOfCell);
+  function areasOfPlay(cell) {
+    const lines = Object.entries(cell.childElems).filter(([name]) => name.startsWith("cell-pen ")).map(([, element2]) => element2).filter((element2) => {
+      const { width, height } = element2.getBBox();
+      return width || height;
+    });
+    return lines.length || PLAY_PROPS.some((prop) => cell.hasProp(prop)) ? [areaOfCell(cell), ...lines.map(areaOfElement)] : [];
+  }
+  var litCells = () => {
+    const { cells } = Framework.app.puzzle;
+    return cells[0]?.hideclue === void 0 ? "" : cells.flatMap((cell, i) => cell.hideclue ? [] : [i]).join(",");
+  };
+  function kept() {
+    let last = null;
+    return async (from, find) => {
+      if (!last || last.from.some((value, i) => value !== from[i])) last = { from, value: await find() };
+      return last.value;
+    };
+  }
+  function createMapFrame() {
+    let frame = null;
+    let changes = 0;
+    const past = kept();
+    const drawn = kept();
+    const current = () => frame ?? gridFrame(gridOfPuzzle());
+    function drawingsChanged(records) {
+      if (!records || records.some(({ target }) => target.isConnected && !(target.closest ? target : target.parentElement)?.closest?.(SCANLESS_LAYERS))) changes++;
+    }
+    function framePastGrid(text, reach) {
+      const grid = gridOfPuzzle();
+      return scanBoard(text, { ...grid, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds, view, scale }) => snapToGrid(frameOfPixels(bounds, view, scale), grid));
+    }
+    async function findDrawn(text, reach) {
+      const grid = gridOfPuzzle();
+      const covered = filledCells(grid, regionAreas());
+      const regions = covered ? [covered] : [];
+      if (covered && !covered.left && !covered.top && covered.right === grid.cols && covered.bottom === grid.rows) return { areas: regions, rim: [] };
+      const margins = reach ? scanMargins(reach) : NO_MARGINS;
+      const seen2 = await scanBoard(
+        text,
+        { ...grid, cellPx: SCAN_CELL_PX, margins, omit: `${CELL_LINES}, ${PLAY_LAYERS}`, atLeastGrid: false },
+        ({ bounds, view, scale }) => Number.isFinite(bounds[0]) ? [cellsOf(frameOfPixels(bounds, view, scale), grid.cell)] : []
+      );
+      const pictures = [...boardSvg().querySelectorAll("image")].filter((image) => !image.closest("defs"));
+      const areas = [...regions, ...seen2, ...pictures.map(areaOfElement)];
+      const inner = filledCells(grid, areas);
+      const rim = Framework.app.puzzle.cells.filter(({ row, col }) => !inner || row <= inner.top || row >= inner.bottom - 1 || col <= inner.left || col >= inner.right - 1);
+      return { areas, rim };
+    }
+    async function find(text) {
+      const grid = gridOfPuzzle();
+      const [changesNow, lit] = [changes, litCells()];
+      const { x, y, width, height } = boardSvg().getBBox();
+      const reach = reachPastGrid({ x, y, width, height }, grid);
+      const outer = reach ? await past([...[x, y, x + width, y + height].map(Math.round), lit], () => framePastGrid(text, reach)) : gridFrame(grid);
+      const { areas, rim } = await drawn([changesNow, lit], () => findDrawn(text, reach));
+      frame = croppedFrame(outer, grid, filledCells(grid, [...areas, ...rim.flatMap(areasOfPlay)]));
+      return frame;
+    }
+    return { current, find, drawingsChanged };
+  }
+
   // src/large-puzzle-tools/minimap.js
   var MINIMAP_ID = `${CLASS_PREFIX5}minimap`;
   var MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`;
   var REDRAW_WAIT_MS = 500;
   var SVG_REQUEST_PX = 96;
-  var CELL_LINES = ".cell-grid";
   var MAP_Z_INDEX = 20;
   var KEPT_EVENTS = ["pointermove", "pointerup", "mousedown", "touchstart", "touchend", "click", "dblclick", "contextmenu", "wheel"];
   var CSS = `
@@ -6820,8 +6919,6 @@ ${stack}`;
 #${MINIMAP_ID}[hidden] { display: none; }
 #${MINIMAP_ID} canvas { display: block; }
 #${MINIMAP_ID} .${CLASS_PREFIX5}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
-  var gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize });
-  var boardSvg = () => Framework.app.svgRenderer.getElem();
   var windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight });
   var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
   var rectOf = (element2) => {
@@ -6835,8 +6932,7 @@ ${stack}`;
     let canvas;
     let box;
     let shown = false;
-    let frame = null;
-    let cropKey = null;
+    const mapFrame = createMapFrame();
     let size = { width: 1, height: 1 };
     let drawnSize = "";
     let timer = null;
@@ -6849,29 +6945,12 @@ ${stack}`;
     let warned = false;
     let pictureStyle = "";
     const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1;
-    const currentFrame = () => frame ?? gridFrame(gridOfPuzzle());
-    async function frameFor(text) {
-      const grid = gridOfPuzzle();
-      const bounds = boardSvg().getBBox();
-      const reach = reachPastGrid(bounds, grid);
-      if (!reach) {
-        cropKey = null;
-        return gridFrame(grid);
-      }
-      const revealed = Framework.app.puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0);
-      const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(",")}:${revealed}`;
-      if (key === cropKey && frame) return frame;
-      const { cell: cellSize } = grid;
-      const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid));
-      cropKey = key;
-      return found;
-    }
     async function drawPicture() {
       if (!fogReady()) return false;
       pictureStyle = styleKey();
       const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: "#fff", showselection: false });
       if (!fogReady()) return false;
-      frame = await frameFor(text);
+      const frame = await mapFrame.find(text);
       placeMap();
       const omit = cellLinesShow(frame, size, SvgRenderer.CellSize) ? void 0 : CELL_LINES;
       await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height, omit }, (image) => {
@@ -6885,7 +6964,7 @@ ${stack}`;
     function placeMap() {
       const area = windowArea();
       const gap = 2 * (EDGE_PX2 + BORDER_PX);
-      size = mapSize(currentFrame(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap });
+      size = mapSize(mapFrame.current(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap });
       const sizeKey = `${size.width}x${size.height}`;
       Object.assign(root.style, { left: "", right: "", top: "", bottom: "", width: `${size.width}px`, height: `${size.height}px` }, cornerStyle(options().minimapCorner, area.top));
       if (sizeKey === drawnSize) return false;
@@ -6934,7 +7013,7 @@ ${stack}`;
         schedule();
       }
       const view = boardSvg().viewBox.baseVal;
-      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size };
+      const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
       const place2 = boxOf(geometry, windowArea());
       Object.assign(box.style, { left: `${place2.left}px`, top: `${place2.top}px`, width: `${place2.width}px`, height: `${place2.height}px` });
@@ -6946,7 +7025,9 @@ ${stack}`;
     const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.("defs, #cell-highlights") && !selectionMarksOnly(record) && !inHaloLayer(record);
     const styleChanged = () => styleKey() !== pictureStyle;
     const watcher = new window.MutationObserver(feature.bind((records) => {
-      if (records.some(matters) || styleChanged()) schedule();
+      const changes = records.filter(matters);
+      mapFrame.drawingsChanged(changes);
+      if (changes.length || styleChanged()) schedule();
     }));
     const headWatcher = new window.MutationObserver(feature.bind(() => {
       if (shown && styleChanged()) schedule();
@@ -6988,6 +7069,7 @@ ${stack}`;
         if (!shown) {
           shown = true;
           root.hidden = false;
+          mapFrame.drawingsChanged();
           watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true });
           schedule();
         } else if (!pictured && !running) {
@@ -7002,7 +7084,7 @@ ${stack}`;
         /** @type {unknown} */
         document.getElementById(id)
       )) : [boardSvg()];
-      return boxAround([currentFrame(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
+      return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function press(event) {
       if (event.button !== PRIMARY_BUTTON) return;
@@ -7688,13 +7770,13 @@ ${stack}`;
     if (candidates.length === 0) return null;
     if (candidates.every((puzzle) => puzzle === current)) return { only: true };
     let pool = candidates.filter((puzzle) => !offered.includes(puzzle));
-    let kept = offered;
+    let kept2 = offered;
     if (pool.length === 0) {
       pool = candidates.filter((puzzle) => puzzle !== current);
-      kept = [];
+      kept2 = [];
     }
     const id = pool[Math.floor(random() * pool.length)];
-    return { only: false, id, offered: [...kept, id] };
+    return { only: false, id, offered: [...kept2, id] };
   }
 
   // src/logic-masters-list-tools/lists.js
@@ -9283,12 +9365,12 @@ ${stack}`;
         out.push(select);
         continue;
       }
-      const cellsOf = (forward) => select.arg.filter((cell) => {
+      const cellsOf2 = (forward) => select.arg.filter((cell) => {
         const way = ways.get(`${cell.row},${cell.col},${draw.arg}`);
         if (way === void 0) throw new RangeError(`pen-tool-extras: no segment of the drag draws ${draw.arg} on row ${cell.row}, col ${cell.col}`);
         return way === forward;
       });
-      [true, false].map((forward) => [forward, cellsOf(forward)]).filter(([, cells]) => cells.length).forEach(([forward, cells], k) => {
+      [true, false].map((forward) => [forward, cellsOf2(forward)]).filter(([, cells]) => cells.length).forEach(([forward, cells], k) => {
         if (k) out.push({ type: "deselect" });
         out.push({ type: "select", arg: cells }, { type: "pen", arg: draw.arg + directionCharOf(pen, forward) });
       });
@@ -9392,9 +9474,9 @@ ${stack}`;
     return [...found];
   }
   function eraseActs(segments, marks, cellAt) {
-    const cellsOf = Map.groupBy(segments, ({ value }) => value);
+    const cellsOf2 = Map.groupBy(segments, ({ value }) => value);
     const groups = [
-      ...[...cellsOf].map(([value, group]) => [{ type: "select", arg: group.map(({ row, col }) => cellAt(row, col)) }, { type: "pen", arg: value }]),
+      ...[...cellsOf2].map(([value, group]) => [{ type: "select", arg: group.map(({ row, col }) => cellAt(row, col)) }, { type: "pen", arg: value }]),
       ...marks.map(({ cell, values }) => [{ type: "select", arg: [cell] }, ...values.map((arg) => ({ type: "pen", arg }))])
     ];
     return groups.flatMap((group, i) => i === 0 ? group : [{ type: "deselect" }, ...group]);
@@ -9497,7 +9579,6 @@ ${stack}`;
   var pageSwatch = (page, dash, angle) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' ${SWATCH_PAINT}>${swatchPicture(page, dash, angle)}</svg>`;
 
   // src/pen-tool-extras/line-css.js
-  var HINT_LAYER_ID = `${CLASS_PREFIX6}hint`;
   var MARK_PER_THICKNESS = 0.5;
   var MARK_GROWTH = 0.6;
   var OUTLINE_SQUARE_SHARE = 1 / 3;
@@ -9533,9 +9614,9 @@ ${stack}`;
     const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars);
     return [
       // The hint layer fades as one picture, so an arrowhead over the line shows the line's shade. The erase hint keeps its stock 0.5 overall.
-      `:root:root #${HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
-      `:root:root #${HINT_LAYER_ID} .penhint { opacity: 1; }`,
-      `:root:root #${HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
+      `:root:root #${PEN_HINT_LAYER_ID} { opacity: ${HINT_OPACITY}; }`,
+      `:root:root #${PEN_HINT_LAYER_ID} .penhint { opacity: 1; }`,
+      `:root:root #${PEN_HINT_LAYER_ID} .penhint.pencolor-erase { opacity: calc(${HINT_ERASE_OPACITY} / ${HINT_OPACITY}); }`,
       `:root:root .penhint:is(${dashed.map((char) => `.pencolor-${char}`).join(", ")}) { ${dashDeclarations(HINT_WIDTH, dash, CELL_UNITS)} }`,
       ...colorsOf(PEN_PAGES.filter((page) => page.arrowLines)).map(([char, key]) => `:root:root .${HINT_ARROWS_CLASS}.pencolor-${char} { fill: var(--puzzle-pencolor-${key}); stroke: none; }`)
     ].join("\n");
@@ -9677,7 +9758,7 @@ ${stack}`;
     if (inForce.outline) document.body.insertAdjacentHTML("beforeend", renderOutlineFilter(inForce.outlineWidth));
   }
   function hintLayer() {
-    return layerIn(HINT_LAYER_ID, true);
+    return layerIn(PEN_HINT_LAYER_ID, true);
   }
   function installHintLayer(runtime, tool) {
     const { steps } = runtime;
@@ -13718,8 +13799,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       shownNotes.set(element2, { ...shown, note, text: note.text, drawn });
     }
     function orderNotes(notes) {
-      const kept = new Set(notes.map(({ element: element2 }) => element2));
-      for (const group of [groups.board, groups.screen]) for (const child of [...group.children]) if (!kept.has(child)) child.remove();
+      const kept2 = new Set(notes.map(({ element: element2 }) => element2));
+      for (const group of [groups.board, groups.screen]) for (const child of [...group.children]) if (!kept2.has(child)) child.remove();
       const inserted = [];
       for (const group of [groups.board, groups.screen]) {
         let next = group.firstChild;
@@ -13952,16 +14033,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
       redraw2();
     }
     function keepNotes(keep) {
-      const kept = [];
+      const kept2 = [];
       const stillSelected = [];
       const keptFlags = state.puzzleNotes.map((note, i) => keep(note, i));
       state.puzzleNotes.forEach((note, i) => {
         if (!keptFlags[i]) return;
-        if (state.selected.includes(i)) stillSelected.push(kept.length);
-        kept.push(note);
+        if (state.selected.includes(i)) stillSelected.push(kept2.length);
+        kept2.push(note);
       });
-      const removed = kept.length !== state.puzzleNotes.length;
-      state.puzzleNotes = kept;
+      const removed = kept2.length !== state.puzzleNotes.length;
+      state.puzzleNotes = kept2;
       state.selected = stillSelected;
       if (removed) keepMarked(keptFlags);
       return removed;
@@ -14180,12 +14261,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       return result;
     }
-    function load({ start: loaded = [], changes: kept = [] } = {}) {
+    function load({ start: loaded = [], changes: kept2 = [] } = {}) {
       beforeRestart = null;
       changesStale = false;
       rebuildDue = false;
       startSet = loaded.slice();
-      markChanges = kept.slice();
+      markChanges = kept2.slice();
       positions = [];
       applied = 0;
       length = 0;
@@ -14289,8 +14370,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
   function leaveIndexWhenBare(store2, key) {
     if (store2.getData(notesKey(key)) == null && store2.getData(changesKey(key)) == null) store2.setData(INDEX_KEY, readKeptIndex(store2, NOTES_INDEX).filter((k) => k !== key));
   }
-  function saveNotesTo(store2, key, notes, kept = []) {
-    const entries = [...notes, ...kept];
+  function saveNotesTo(store2, key, notes, kept2 = []) {
+    const entries = [...notes, ...kept2];
     if (entries.length > 0) {
       saveIndexed(store2, NOTES_INDEX, key, entries);
       return;
@@ -14310,10 +14391,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var UNSAVABLE_MESSAGE = "This puzzle's saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.";
   function noteSession({ store: store2, report }) {
     let key = null;
-    let kept = [];
+    let kept2 = [];
     let savable = true;
     const reportKept = () => {
-      const unread = kept.filter((entry) => !isOldEntry(entry)).length;
+      const unread = kept2.filter((entry) => !isOldEntry(entry)).length;
       if (unread > 0) report(`${unread} of this puzzle's saved notes could not be read, so Text Anywhere does not show them and keeps them as they are.`, `kept ${key}`);
     };
     function dropLeftoverRestarted() {
@@ -14338,7 +14419,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         key = puzzle;
         dropLeftoverRestarted();
         const loaded = loadNotes(store2, key);
-        kept = loaded.kept;
+        kept2 = loaded.kept;
         savable = loaded.unreadable === void 0;
         if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`);
         reportKept();
@@ -14354,7 +14435,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
           return;
         }
         try {
-          saveNotesTo(store2, key, notes, kept);
+          saveNotesTo(store2, key, notes, kept2);
         } catch (err) {
           report(`Text Anywhere could not save this puzzle's notes: ${err.message}`);
         }
@@ -14843,16 +14924,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function unresizedSize(element2, unit, scale) {
       const { style } = element2;
       const names = ["width", "height", "maxWidth", "maxHeight"];
-      const kept = names.map((name) => (
+      const kept2 = names.map((name) => (
         /** @type {const} */
         [name, style[name]]
       ));
       const { scrollTop } = element2;
-      kept.forEach(([name]) => {
+      kept2.forEach(([name]) => {
         style[name] = "";
       });
       const box = contentBox(element2, unit);
-      kept.forEach(([name, value]) => {
+      kept2.forEach(([name, value]) => {
         style[name] = value;
       });
       element2.scrollTop = scrollTop;
@@ -14963,15 +15044,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
       Object.assign(d, { move: null, rectangle: null, pending: [], cancelled: true });
       parts.noteList.redraw();
     }
-    function endGesture(kept = false) {
+    function endGesture(kept2 = false) {
       parts.keyHolds.endHolds();
       parts.board.flushFrame();
       dropGesture(state, gestureOf(state, "erase"));
-      if (!kept) state.pressHeld = false;
+      if (!kept2) state.pressHeld = false;
       const drag = gestureOf(state, "drag");
-      if (drag && !kept && !drag.cancelled) cancelDrag();
+      if (drag && !kept2 && !drag.cancelled) cancelDrag();
       if (drag) endDrag();
-      if (gestureOf(state, "resize")) kept ? parts.resize.endResize() : parts.resize.loseResize();
+      if (gestureOf(state, "resize")) kept2 ? parts.resize.endResize() : parts.resize.loseResize();
     }
     function begin(record) {
       parts.keyHolds.endHolds();
@@ -15784,8 +15865,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return event.deltaMode === 1 ? delta * WHEEL_LINE : event.deltaMode === 2 ? Math.sign(delta) * WHEEL_NOTCH : delta;
   }
   function accumulateWheel({ rest, at }, delta, now) {
-    const kept = now - at > WHEEL_PAUSE_MS || Math.sign(rest) === -Math.sign(delta) ? 0 : rest;
-    const total = kept + delta;
+    const kept2 = now - at > WHEEL_PAUSE_MS || Math.sign(rest) === -Math.sign(delta) ? 0 : rest;
+    const total = kept2 + delta;
     const steps = Math.trunc(total / WHEEL_NOTCH) || 0;
     return { steps, state: { rest: total - steps * WHEEL_NOTCH, at: now } };
   }
@@ -16081,11 +16162,11 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       const gone = only ? [...only].filter((text) => !texts.includes(text)) : [];
       const mixed = HALO_MIXED_GROUPS.includes(id);
       const copiedOver = HALO_UNDER_GROUPS.includes(id);
-      const kept = only && !mixed ? haloCopies.get(id) : void 0;
+      const kept2 = only && !mixed ? haloCopies.get(id) : void 0;
       const copies = [];
       for (const text of texts) {
         const looks = reading.text(source, text);
-        if (kept?.get(text)?.markup === text.outerHTML) continue;
+        if (kept2?.get(text)?.markup === text.outerHTML) continue;
         copies.push([text, looks && !(mixed && isCovered(
           /** @type {SVGGraphicsElement} */
           text,

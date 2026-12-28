@@ -1,7 +1,7 @@
 /* global PuzzleTools, SvgRenderer */
-// The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the whole board in a corner of the window, with a box round the part on screen.
+// The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the board in a corner of the window, with a box round the part on screen.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
-import { fogReady, scanBoard, withBoardImage } from '../../lib/board-picture.js'
+import { fogReady, withBoardImage } from '../../lib/board-picture.js'
 import { boxAround } from '../../lib/box-around.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackDrag } from '../../lib/pointer-session.js'
@@ -9,10 +9,10 @@ import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
-import { BORDER_PX, EDGE_PX, SCAN_CELL_PX, boxOf, cellLinesShow, cornerStyle, frameOfPixels, gridFrame, mapSize, coveredBy, panToCentre, reachPastGrid, roomOf, scanMargins, snapToGrid } from './minimap-geometry.js'
-/** @import { Frame, Geometry } from './minimap-geometry.js' */
-
-/** @typedef {{ type: string, attributeName?: string | null, target: Node & { id?: string, closest?: Element['closest'] }, addedNodes: Iterable<Node>, removedNodes: Iterable<Node> }} BoardChange what a MutationObserver reports of the board; a text's change has a text node for its target */
+import { BORDER_PX, EDGE_PX, boxOf, cellLinesShow, cornerStyle, gridFrame, mapSize, coveredBy, panToCentre, roomOf } from './minimap-geometry.js'
+import { CELL_LINES, boardSvg, createMapFrame, gridOfPuzzle } from './minimap-frame.js'
+/** @import { Geometry } from './minimap-geometry.js' */
+/** @import { BoardChange } from './minimap-frame.js' */
 
 const MINIMAP_ID = `${CLASS_PREFIX}minimap`
 const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
@@ -20,8 +20,6 @@ const MINIMAP_STYLE_ID = `${MINIMAP_ID}-style`
 export const REDRAW_WAIT_MS = 500
 // The size asked of SudokuPad's own SVG; the picture sets its own view and size, so only the call's shape needs one.
 const SVG_REQUEST_PX = 96
-// The path SudokuPad draws the lines between all cells with.
-const CELL_LINES = '.cell-grid'
 // The layer the map sits in: over the board, under every dialog and the menu (docs/research/sudokupad-page-layers.md).
 const MAP_Z_INDEX = 20
 // Events a press or wheel on the map keeps from the board and the tools. Not `mouseup`: SudokuPad ends a drag over its board at it, wherever the drag is let go, and a press that
@@ -35,8 +33,6 @@ const CSS = `
 #${MINIMAP_ID} .${CLASS_PREFIX}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`
 
 // With no top bar, or one scrolled out of the window, the area starts at the window's top: SudokuPad's page can scroll when much is drawn below or beside the grid.
-const gridOfPuzzle = () => ({ rows: Framework.app.puzzle.rows, cols: Framework.app.puzzle.cols, cell: SvgRenderer.CellSize })
-const boardSvg = () => Framework.app.svgRenderer.getElem()
 const windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight })
 // What UI Tweaks has put on the board that the picture shows: the two styles its options write and whether its halo layer is in the SVG. A change in it is a change to the picture.
 const styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? '').join('|')}|${document.getElementById(HALO_LAYER_ID) ? 'halo' : ''}`
@@ -59,11 +55,7 @@ export function createMinimap (guard, { options }) {
   /** @type {HTMLElement} */
   let box
   let shown = false
-  // What the picture shows, in board units, and the key of what it was found from.
-  /** @type {Frame | null} */
-  let frame = null
-  /** @type {string | null} */
-  let cropKey = null
+  const mapFrame = createMapFrame()
   let size = { width: 1, height: 1 }
   let drawnSize = ''
   /** @type {number | ReturnType<typeof setTimeout> | null} */
@@ -85,27 +77,6 @@ export function createMinimap (guard, { options }) {
   let pictureStyle = ''
 
   const wanted = () => options().minimap && Framework.getSetting(LARGE_PUZZLE) && largePuzzle().zoomLevel > 1
-  const currentFrame = () => frame ?? gridFrame(gridOfPuzzle())
-
-  // The frame the picture shows: the grid, and what is drawn past it. Found again only when the board's bounds, to the unit, or the fog have changed;
-  // the scan is of the drawn pixels, so what the fog hides decides nothing but when it runs.
-  /** @param {string} text */
-  async function frameFor (text) {
-    const grid = gridOfPuzzle()
-    const bounds = boardSvg().getBBox()
-    const reach = reachPastGrid(bounds, grid)
-    if (!reach) {
-      cropKey = null
-      return gridFrame(grid)
-    }
-    const revealed = Framework.app.puzzle.cells.reduce((count, cell) => count + (cell.hideclue === false ? 1 : 0), 0)
-    const key = `${[bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height].map(Math.round).join(',')}:${revealed}`
-    if (key === cropKey && frame) return frame
-    const { cell: cellSize } = grid
-    const found = await scanBoard(text, { rows: grid.rows, cols: grid.cols, cell: cellSize, cellPx: SCAN_CELL_PX, margins: scanMargins(reach) }, ({ bounds: drawn, view, scale }) => snapToGrid(frameOfPixels(drawn, view, scale), grid))
-    cropKey = key
-    return found
-  }
 
   // Draws the board onto the canvas; false, with the canvas left alone, where the board is not to be shown (fog not all in place).
   async function drawPicture () {
@@ -114,7 +85,7 @@ export function createMinimap (guard, { options }) {
     const text = await PuzzleTools.puzzleToSvg({ width: SVG_REQUEST_PX, height: SVG_REQUEST_PX, background: '#fff', showselection: false })
     // The fog can have moved while the board's styles were read.
     if (!fogReady()) return false
-    frame = await frameFor(text)
+    const frame = await mapFrame.find(text)
     placeMap()
     const omit = cellLinesShow(frame, size, SvgRenderer.CellSize) ? undefined : CELL_LINES
     await withBoardImage(text, { viewBox: [frame.x, frame.y, frame.width, frame.height], width: size.width, height: size.height, omit }, (image) => {
@@ -131,7 +102,7 @@ export function createMinimap (guard, { options }) {
   function placeMap () {
     const area = windowArea()
     const gap = 2 * (EDGE_PX + BORDER_PX)
-    size = mapSize(currentFrame(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap })
+    size = mapSize(mapFrame.current(), options().minimapSize, { width: area.right - area.left - gap, height: area.bottom - area.top - gap })
     const sizeKey = `${size.width}x${size.height}`
     Object.assign(root.style, { left: '', right: '', top: '', bottom: '', width: `${size.width}px`, height: `${size.height}px` }, cornerStyle(options().minimapCorner, area.top))
     if (sizeKey === drawnSize) return false
@@ -177,7 +148,7 @@ export function createMinimap (guard, { options }) {
     // A map not yet drawn has its first picture waiting; one that is drawn and has changed size draws again at once.
     if (placeMap() && pictured) { atOnce = true; schedule() }
     const view = boardSvg().viewBox.baseVal
-    const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: currentFrame(), size }
+    const geometry = { svgRect: rectOf(boardSvg()), viewBox: { x: view.x, y: view.y, width: view.width, height: view.height }, frame: mapFrame.current(), size }
     held = { geometry, pan: [...largePuzzle().panPos] }
     const place = boxOf(geometry, windowArea())
     Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` })
@@ -199,7 +170,11 @@ export function createMinimap (guard, { options }) {
   /** @param {BoardChange} record */
   const matters = (record) => record.target !== boardSvg() && !tilingOnly(record) && !record.target.closest?.('defs, #cell-highlights') && !selectionMarksOnly(record) && !inHaloLayer(record)
   const styleChanged = () => styleKey() !== pictureStyle
-  const watcher = new window.MutationObserver(feature.bind((records) => { if (records.some(matters) || styleChanged()) schedule() }))
+  const watcher = new window.MutationObserver(feature.bind((records) => {
+    const changes = records.filter(matters)
+    mapFrame.drawingsChanged(changes)
+    if (changes.length || styleChanged()) schedule()
+  }))
   const headWatcher = new window.MutationObserver(feature.bind(() => { if (shown && styleChanged()) schedule() }))
 
   function build () {
@@ -228,6 +203,7 @@ export function createMinimap (guard, { options }) {
         shown = true
         root.hidden = false
         // A map that opens shows the board as it is now, whatever changed while it was hidden, once the zoom that opened it has stopped.
+        mapFrame.drawingsChanged()
         watcher.observe(boardSvg(), { subtree: true, attributes: true, childList: true, characterData: true })
         schedule()
       } else if (!pictured && !running) {
@@ -239,11 +215,11 @@ export function createMinimap (guard, { options }) {
 
   // The size and corner are placed by `moveBox`, and a map that has just opened draws itself.
 
-  // Where the board ends, for a press: the map's frame, with Adjustable Grid Labels' labels, which hide themselves from every picture. Before the first picture is tried the board's
+  // Where the board ends, for a press: the whole grid, also where the map is cropped, and what the map shows past it, with Adjustable Grid Labels' labels, which hide themselves from every picture. Before the first picture is tried the board's
   // own bounds stand in, which also count what is drawn there and shows nothing.
   function boardEdges () {
     const parts = looked ? [GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID].map((id) => /** @type {SVGGraphicsElement | null} */ (/** @type {unknown} */ (document.getElementById(id)))) : [boardSvg()]
-    return boxAround([currentFrame(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)])
+    return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)])
   }
 
   // A press on the map centres the board on that spot, and a drag keeps moving it; the board stops at the edge of the room it has (#2214).
