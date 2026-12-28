@@ -199,11 +199,11 @@ test('a SudokuPad without one of the minimap\'s internals turns off only the fea
 })
 
 // A page whose board pans at the next right-button move, after a press unless `app` leaves the press's members out.
-async function pan ({ app = {}, hasPanned = true } = {}) {
+async function pan ({ app = {}, keepsPan = true } = {}) {
   const page = sudokupad()
   const { feature, Framework } = page
   feature.zoomLevel = 2
-  feature.handleMousemove = () => { page.calls.moves++; feature.hasPanned = hasPanned }
+  feature.handleMousemove = () => { page.calls.moves++; feature.hasPanned = keepsPan ? true : undefined }
   Object.assign(Framework.app, app)
   const warnings = await run(page, { act: () => feature.handleMousemove() })
   assert.equal(page.calls.moves, 1, 'the board pans')
@@ -220,7 +220,7 @@ test('a pan ends the wait for a double press, and one before SudokuPad\'s first 
 
 test('a SudokuPad without one of the members of a press, or of a pan, turns the quick drag off at the first pan', async () => {
   for (const member of Object.keys(PRESS)) assert.equal((await pan({ app: { ...PRESS, [member]: undefined } })).skips, 1, member)
-  assert.equal((await pan({ app: PRESS, hasPanned: undefined })).skips, 1, 'hasPanned')
+  assert.equal((await pan({ app: PRESS, keepsPan: false })).skips, 1, 'hasPanned')
 })
 
 test('a board that fits in one tile gets no tiles, and a bigger one does', () => {
