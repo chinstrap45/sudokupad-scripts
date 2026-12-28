@@ -411,28 +411,31 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       await placeNote(p, at, text)
     }
     await p.click('#control-normal')
+    const inksOf = () => Promise.all(notes.map(([, , text]) => noteInk(p, text)))
+    const played = await inksOf()
     await loseSave(p)
     await p.evaluate((entries) => Object.entries(entries).forEach(([key, value]) => window.localStorage.setItem(`svencodes_${key}`, JSON.stringify(value))), kept)
     await goto(p, url)
     await drawn(p)
     const pictures = [await pixelsOf(p, 0), await pixelsOf(p, 1)]
     await pressRestore(p)
-    return { pictures, inks: await Promise.all(notes.map(([, , text]) => noteInk(p, text))) }
+    return { pictures, played, inks: await inksOf() }
   }
-  it('the notes are in the backup\'s picture where they were put, in the color they have on the restored board, and not in the picture of the empty board', () => withPage(async ({ p, url }) => {
-    const { pictures: [empty, backup], inks } = await lostNotes(p, url, [[6, [1.2, 0.2], 'plain'], [4, [4.2, 0.2], 'tinted']])
+  it('the notes are in the backup\'s picture where they were put, in the color they had before the loss and have on the restored board, and not in the picture of the empty board', () => withPage(async ({ p, url }) => {
+    const { pictures: [empty, backup], played, inks } = await lostNotes(p, url, [[6, [1.2, 0.2], 'plain'], [4, [4.2, 0.2], 'tinted']])
     assert.notDeepEqual(inks[0], inks[1], 'the two notes differ in color')
+    assert.deepEqual(inks, played, 'Text Anywhere\'s note colors came back')
     const rows = [1, 4]
     const sum = (pixels, row, color) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [row, col], color), 0)
     assert.deepEqual(rows.map((row, i) => sum(empty, row, inks[i])), [0, 0], 'no note in the empty board\'s picture')
     assert.deepEqual(rows.map((row, i) => sum(backup, row, inks[i]) > 20), [true, true], 'each note is in the backup\'s picture, in its color')
   }))
 
-  it('a note is drawn in the color Text Anywhere has saved for it', () => withPage(async ({ p, url }) => {
+  it('note colors saved since the loss are the ones in the backup\'s picture and on the restored board', () => withPage(async ({ p, url }) => {
     const purple = '#aa22cc'
-    const { pictures: [empty, backup] } = await lostNotes(p, url, [[4, [1.2, 0.2], 'plain']], { TextAnywhere_colors: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, purple])) })
+    const { pictures: [empty, backup], inks } = await lostNotes(p, url, [[4, [1.2, 0.2], 'plain']], { TextAnywhere_colors: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, purple])) })
     const sum = (pixels) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [1, col], [170, 34, 204]), 0)
-    assert.deepEqual([sum(empty), sum(backup) > 20], [0, true])
+    assert.deepEqual([sum(empty), sum(backup) > 20, inks], [0, true, [[170, 34, 204]]])
   }))
 
   it('a note the fog hides is not in the picture, and one over what the fog has lifted from is', () => withPage(async ({ p, url }) => {

@@ -1312,17 +1312,6 @@ ${stack}`;
     };
   }
 
-  // lib/note-keys.js
-  var KEY_PREFIX = "TextAnywhere_";
-  var NOTES_PREFIX = KEY_PREFIX + "notes_";
-  var INDEX_KEY = KEY_PREFIX + "index";
-  var CHANGES_PREFIX = KEY_PREFIX + "changes_";
-  var COLORS_KEY = KEY_PREFIX + "colors";
-  var OUTLINE_KEY = KEY_PREFIX + "outline";
-  var BOX_KEY = KEY_PREFIX + "box";
-  var FRAME_KEY = KEY_PREFIX + "frame";
-  var FONT_KEY = KEY_PREFIX + "font";
-
   // lib/color-math.js
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
@@ -1361,9 +1350,6 @@ ${stack}`;
   }
   var toHex = (rgb) => "#" + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, "0")).join("");
 
-  // lib/page-style-watch.js
-  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
-
   // lib/pen-presets.js
   var SUDOKUPAD_PEN_COLORS = Object.freeze({
     1: "#1f8020",
@@ -1385,6 +1371,32 @@ ${stack}`;
     [SUDOKUPAD_PRESET]: "SudokuPad colors"
   };
   var SUDOKUPAD_SET = Object.freeze({ colors: SUDOKUPAD_PEN_COLORS, preset: SUDOKUPAD_PRESET, missing: Object.freeze([]) });
+
+  // lib/color-set.js
+  var CUSTOM = "custom";
+  var hexColor = (text) => {
+    const rgb = parseColor(text);
+    return rgb ? toHex(rgb) : void 0;
+  };
+  function savedColorSet(data, presets) {
+    if (!isPlainObject(data) || !PEN_COLOR_NUMBERS.some((n) => savedHex(data[n]))) return null;
+    const colors = Object.fromEntries(PEN_COLOR_NUMBERS.map((n) => [n, savedHex(data[n]) ?? SUDOKUPAD_PEN_COLORS[n]]));
+    return { colors, preset: presets.includes(data.preset) ? data.preset : CUSTOM, missing: [], fromPreset: null };
+  }
+
+  // lib/note-keys.js
+  var KEY_PREFIX = "TextAnywhere_";
+  var NOTES_PREFIX = KEY_PREFIX + "notes_";
+  var INDEX_KEY = KEY_PREFIX + "index";
+  var CHANGES_PREFIX = KEY_PREFIX + "changes_";
+  var COLORS_KEY = KEY_PREFIX + "colors";
+  var OUTLINE_KEY = KEY_PREFIX + "outline";
+  var BOX_KEY = KEY_PREFIX + "box";
+  var FRAME_KEY = KEY_PREFIX + "frame";
+  var FONT_KEY = KEY_PREFIX + "font";
+
+  // lib/page-style-watch.js
+  var DARK_PAGE_COLOR_VAR = "--dark-page-color";
 
   // lib/note-markdown.js
   var CHAR_WIDTH = 0.6;
@@ -1753,7 +1765,8 @@ ${stack}`;
   var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
   var SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`;
   var NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`;
-  var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key);
+  var NOTE_COLORS_KEY = `svencodes_${COLORS_KEY}`;
+  var isCopied = (key) => key === NOTES_INDEX_KEY || key === NOTE_COLORS_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key);
   var isProgress = (key) => key.startsWith(PROGRESS_PREFIX);
   function replayActions(replay) {
     if (Array.isArray(replay)) return replay.map(String);
@@ -1787,6 +1800,14 @@ ${stack}`;
   }
   var noteCount = (text) => savedList(text)?.length ?? null;
   var drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at);
+  function noteColorsOf(text) {
+    if (text === null) return null;
+    try {
+      return savedColorSet(JSON.parse(text), []);
+    } catch {
+      return null;
+    }
+  }
   function hashOf(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0;
@@ -1819,6 +1840,7 @@ ${stack}`;
       const guarded = held !== void 0 && time !== null && time <= held.time && held.time > dismissed;
       return time === null || guarded || held?.text === text || removed || hasNoMoves(text) ? null : { text, time };
     }
+    if (key === NOTE_COLORS_KEY && !noteColorsOf(text)) return null;
     if (removal !== void 0 && key !== NOTES_INDEX_KEY) return null;
     const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
     return next === null || held?.text === next ? null : { text: next, time: now };
@@ -1828,7 +1850,10 @@ ${stack}`;
     const index = held.get(NOTES_INDEX_KEY);
     const merged = index && mergedIndex(index.text, read(NOTES_INDEX_KEY) ?? "[]");
     const writes = keys.map((key) => [key, held.get(key)?.text ?? null]);
-    return merged ? [...writes, [NOTES_INDEX_KEY, merged]] : writes;
+    if (merged) writes.push([NOTES_INDEX_KEY, merged]);
+    const colors = held.get(NOTE_COLORS_KEY);
+    if (colors && !noteColorsOf(read(NOTE_COLORS_KEY))) writes.push([NOTE_COLORS_KEY, colors.text]);
+    return writes;
   }
   function puzzleSavedKeys(puzzleId, href) {
     const notesKey = puzzleKey(puzzleId, href);
@@ -1844,7 +1869,9 @@ ${stack}`;
       ] : [];
     });
     const notes = held.find(([key]) => !isProgress(key));
-    return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]] : held;
+    if (notes) held.push([NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]);
+    const colors = lookUp(NOTE_COLORS_KEY);
+    return colors ? [...held, [NOTE_COLORS_KEY, colors]] : held;
   }
   function ownerProgressKey(key) {
     const prefix = [SAVED_NOTES, SAVED_CHANGES].find((each) => key.startsWith(each));
@@ -1935,7 +1962,7 @@ ${stack}`;
     const part = (number) => String(number).padStart(2, "0");
     return `puzzle-history-${day.getFullYear()}-${part(day.getMonth() + 1)}-${part(day.getDate())}.json`;
   }
-  var fileText = (puzzles, now) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles });
+  var fileText = (puzzles, now, noteColors) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles, noteColors });
   function isPuzzleLink(link) {
     try {
       const { protocol, hostname } = new URL(link);
@@ -1981,7 +2008,8 @@ ${stack}`;
     if (!isPlainObject(saved) || saved.app !== FILE_APP || !Number.isInteger(saved.v) || !Array.isArray(saved.puzzles)) return { problem: "not ours" };
     if (saved.v > STORE_VERSION) return { problem: "later version" };
     const read = saved.puzzles.map(readPuzzle);
-    if (read.includes(void 0)) return { problem: "damaged" };
+    const noteColors = filedCopy(saved.noteColors);
+    if (read.includes(void 0) || saved.noteColors !== void 0 && !noteColorsOf(noteColors?.text ?? null)) return { problem: "damaged" };
     const byId = /* @__PURE__ */ new Map();
     for (
       const puzzle of
@@ -1991,7 +2019,7 @@ ${stack}`;
       const had = byId.get(puzzle.id);
       if (!had || puzzle.progress.time > had.progress.time) byId.set(puzzle.id, puzzle);
     }
-    return { puzzles: [...byId.values()] };
+    return { puzzles: [...byId.values()], ...noteColors && { noteColors } };
   }
   var firstText = (...texts) => texts.find((text) => text) ?? texts.find(isText);
   function mergePuzzle(held, incoming) {
@@ -2173,7 +2201,8 @@ ${stack}`;
       ...difficulty && { difficulty }
     };
   }
-  function loadPuzzles(puzzles) {
+  function loadPuzzles(puzzles, noteColors) {
+    if (noteColors && !latestCopyOf(NOTE_COLORS_KEY)) gmStore.write(NOTE_COLORS_KEY, { v: STORE_VERSION, data: noteColors }, WARN_BYTES);
     let loaded = 0;
     for (const puzzle of [...puzzles].sort((a, b) => b.progress.time - a.progress.time)) {
       const held = entryOf(puzzle.id);
@@ -2543,7 +2572,7 @@ ${stack}`;
         /** @returns {PuzzleEntry | PuzzleEntry[]} */
         ({ id }) => entryOf(id) ?? []
       );
-      const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: "application/json" }));
+      const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now(), latestCopyOf(NOTE_COLORS_KEY))], { type: "application/json" }));
       const link = element("a", { href: url, download: fileName(Date.now()) });
       document.body.append(link);
       link.click();
@@ -2565,7 +2594,7 @@ ${stack}`;
       guarded(() => {
         const read = readFile(text);
         if ("problem" in read) return say(PROBLEMS[read.problem]);
-        const { loaded, total } = loadPuzzles(read.puzzles);
+        const { loaded, total } = loadPuzzles(read.puzzles, read.noteColors);
         if (loaded < total) return tellPartial(loaded, total);
         reload();
         say(`Loaded ${total} ${total === 1 ? "puzzle" : "puzzles"}`);
@@ -2923,18 +2952,6 @@ ${stack}`;
     });
   }
 
-  // lib/color-set.js
-  var CUSTOM = "custom";
-  var hexColor = (text) => {
-    const rgb = parseColor(text);
-    return rgb ? toHex(rgb) : void 0;
-  };
-  function savedColorSet(data, presets) {
-    if (!isPlainObject(data) || !PEN_COLOR_NUMBERS.some((n) => savedHex(data[n]))) return null;
-    const colors = Object.fromEntries(PEN_COLOR_NUMBERS.map((n) => [n, savedHex(data[n]) ?? SUDOKUPAD_PEN_COLORS[n]]));
-    return { colors, preset: presets.includes(data.preset) ? data.preset : CUSTOM, missing: [], fromPreset: null };
-  }
-
   // lib/palette.js
   function readRootColor(name) {
     const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -2955,15 +2972,15 @@ ${stack}`;
   var BACKDROP = "#fff";
   var savedData = (key) => Framework.getData(key);
   var noteLooks = () => ({ outline: readOutline(savedData(OUTLINE_KEY)), boxColor: readBoxColor(savedData(BOX_KEY)), frame: readFrame(savedData(FRAME_KEY)), noteFont: readFont(savedData(FONT_KEY)) });
-  function colorsOf(notes) {
-    const saved = savedColorSet(savedData(COLORS_KEY), []);
+  function colorsOf(notes, kept) {
+    const saved = savedColorSet(savedData(COLORS_KEY), []) ?? kept;
     return new Map([...new Set(notes.map(({ color }) => color))].map((n) => [n, saved?.colors[n] ?? hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
   }
-  function noteLayer(notes, { rows, cols, cell, cellPx, hidden }, svgDocument) {
+  function noteLayer(notes, { rows, cols, cell, cellPx, hidden }, keptColors, svgDocument) {
     const shown = notes.filter((note) => !hidden(note));
     if (shown.length === 0) return null;
     const look = noteLooks();
-    const colors = colorsOf(shown);
+    const colors = colorsOf(shown, keptColors);
     const wrap = document.createElement("div");
     wrap.style.cssText = `position: absolute; left: ${MARGIN_CELLS * cell}px; top: ${MARGIN_CELLS * cell}px; font-family: ${noteFontFamily(look.noteFont, window.getComputedStyle(Framework.app.svgRenderer.getElem()).fontFamily)};`;
     wrap.style.setProperty(PIXEL_VAR, `${cell / cellPx}px`);
@@ -3096,7 +3113,7 @@ ${stack}`;
     onBoard(own, () => fog.renderFog(true));
     played.replayPlaying = true;
   }
-  function pictureOfBoard({ app: own }, svgText, notes) {
+  function pictureOfBoard({ app: own }, svgText, notes, noteColors) {
     if (!fogReady()) throw new Error("the board's fog is not whole");
     const svg = parse(svgText);
     CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren());
@@ -3129,7 +3146,7 @@ ${stack}`;
       const at = hasFog(own) ? cellUnder(note, cellSize, rows, cols) : null;
       return at !== null && own.grid.getCell(...at).hideclue === true;
     };
-    const layer = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, svg.ownerDocument);
+    const layer = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, noteColors, svg.ownerDocument);
     if (layer) svg.append(layer);
     return scanBoard(serialize(svg), { rows, cols, cell: cellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
       const out = canvasOf(right - left, bottom - top);
@@ -3290,8 +3307,8 @@ ${stack}`;
     });
     for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal });
     const sides = [
-      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey) },
-      { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey)?.text ?? null }
+      { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey), noteColors: null },
+      { side: backup, text: copy.text, time: copy.time, notesSaved: latestCopyOf(notesKey)?.text ?? null, noteColors: noteColorsOf(latestCopyOf(NOTE_COLORS_KEY)?.text ?? null) }
     ];
     const show = feature.bind(() => {
       if (signal.aborted) return;
@@ -3314,15 +3331,15 @@ ${stack}`;
         for (const { picture } of [now, backup]) if (!picture.firstElementChild) picture.textContent = "No picture of this board";
       }, 50);
     });
-    const countBoard = ({ side, text, notesSaved: stored }) => {
+    const countBoard = ({ side, text, notesSaved: stored, noteColors }) => {
       const board = playBoard(text);
       side.counts.textContent = countsText(board, noteCount(stored));
-      return { side, board, notes: drawableNotes(stored) };
+      return { side, board, notes: drawableNotes(stored), noteColors };
     };
     const drawBoards = async (boards) => {
       const svg = await boardSvgText();
-      for (const { side: { picture, counts }, board, notes } of boards) {
-        const canvas = await pictureOfBoard(board, svg, notes);
+      for (const { side: { picture, counts }, board, notes, noteColors } of boards) {
+        const canvas = await pictureOfBoard(board, svg, notes, noteColors);
         canvas.setAttribute("role", "img");
         canvas.setAttribute("aria-label", `The board: ${counts.textContent}`);
         picture.replaceChildren(canvas);

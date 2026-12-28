@@ -14,25 +14,26 @@ const BACKDROP = '#fff'
 const savedData = (/** @type {string} */ key) => Framework.getData(key)
 const noteLooks = () => ({ outline: readOutline(savedData(OUTLINE_KEY)), boxColor: readBoxColor(savedData(BOX_KEY)), frame: readFrame(savedData(FRAME_KEY)), noteFont: readFont(savedData(FONT_KEY)) })
 
-// The color of each note color the notes use, as Text Anywhere has them: the set it saved, or the pen colors the page has while it has saved none.
+// The color of each note color the notes use, as Text Anywhere has them: the set it saved, else `kept`, else the pen colors the page has.
 // Not read from the variables Text Anywhere sets on the page, which are there only once it has started.
-/** @param {TextNote[]} notes */
-function colorsOf (notes) {
-  const saved = savedColorSet(savedData(COLORS_KEY), [])
+/** @param {TextNote[]} notes @param {ColorSet | null} kept */
+function colorsOf (notes, kept) {
+  const saved = savedColorSet(savedData(COLORS_KEY), []) ?? kept
   return new Map([...new Set(notes.map(({ color }) => color))].map((n) => [n, saved?.colors[n] ?? hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
 }
 
 /**
  * @param {TextNote[]} notes
  * @param {{ rows: number, cols: number, cell: number, cellPx: number, hidden: (note: TextNote) => boolean }} board `hidden`: whether the fog hides the note
+ * @param {ColorSet | null} keptColors the note colors to draw in while Text Anywhere has saved none
  * @param {Document} svgDocument the document the SVG is in
  * @returns {Element | null} the notes as a `foreignObject` for the SVG's root, or null when there is none to draw
  */
-export function noteLayer (notes, { rows, cols, cell, cellPx, hidden }, svgDocument) {
+export function noteLayer (notes, { rows, cols, cell, cellPx, hidden }, keptColors, svgDocument) {
   const shown = notes.filter((note) => !hidden(note))
   if (shown.length === 0) return null
   const look = noteLooks()
-  const colors = colorsOf(shown)
+  const colors = colorsOf(shown, keptColors)
   const wrap = document.createElement('div')
   wrap.style.cssText = `position: absolute; left: ${MARGIN_CELLS * cell}px; top: ${MARGIN_CELLS * cell}px; font-family: ${noteFontFamily(look.noteFont, window.getComputedStyle(Framework.app.svgRenderer.getElem()).fontFamily)};`
   wrap.style.setProperty(PIXEL_VAR, `${cell / cellPx}px`)

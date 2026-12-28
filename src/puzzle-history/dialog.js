@@ -6,7 +6,8 @@ import {
 import { element } from '../../lib/element.js'
 import { MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { allCopies, difficultyOf, entryOf, loadPuzzles, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
+import { allCopies, difficultyOf, entryOf, latestCopyOf, loadPuzzles, pictureOf, recordOf, removePuzzles, storageState, undoRemoval } from './backups.js'
+import { NOTE_COLORS_KEY } from './copies.js'
 import { fileName, fileText, PROBLEMS, readFile } from './file.js'
 import { filterRows, isInTab, MAX_LEVEL, puzzleRows, relativeDate, SORTS, sortRows, tabCounts, TABS } from './puzzle-list.js'
 import { lookUpTitles, needsTitle } from './titles.js'
@@ -240,7 +241,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
   const saveFile = (saved) => {
     if (saved.length === 0) return say('No puzzle to save')
     const puzzles = saved.flatMap(/** @returns {PuzzleEntry | PuzzleEntry[]} */ ({ id }) => entryOf(id) ?? [])
-    const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now())], { type: 'application/json' }))
+    const url = URL.createObjectURL(new Blob([fileText(puzzles, Date.now(), latestCopyOf(NOTE_COLORS_KEY))], { type: 'application/json' }))
     const link = element('a', { href: url, download: fileName(Date.now()) })
     document.body.append(link)
     link.click()
@@ -264,7 +265,7 @@ function showList (body, now, { findButton, titles, undoSlot, readRows, guarded,
     guarded(() => {
       const read = readFile(text)
       if ('problem' in read) return say(PROBLEMS[read.problem])
-      const { loaded, total } = loadPuzzles(read.puzzles)
+      const { loaded, total } = loadPuzzles(read.puzzles, read.noteColors)
       if (loaded < total) return tellPartial(loaded, total)
       reload()
       say(`Loaded ${total} ${total === 1 ? 'puzzle' : 'puzzles'}`)
