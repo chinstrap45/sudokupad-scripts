@@ -124,9 +124,10 @@ function liftFog (own, svg) {
  * @param {PlayedBoard} board
  * @param {string} svgText `boardSvgText()`
  * @param {TextNote[]} notes the notes to draw on the board, in the order they are drawn; one over a cell the fog hides is left out
+ * @param {ColorSet | null} keptColors the note colors to draw them in while Text Anywhere has saved none
  * @returns {Promise<HTMLCanvasElement>} the board with what is drawn round it
  */
-export function pictureOfBoard ({ app: own }, svgText, notes) {
+export function pictureOfBoard ({ app: own }, svgText, notes, keptColors) {
   if (!fogReady()) throw new Error('the board\'s fog is not whole')
   const svg = parse(svgText)
   CELL_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.replaceChildren())
@@ -157,7 +158,7 @@ export function pictureOfBoard ({ app: own }, svgText, notes) {
     const at = hasFog(own) ? cellUnder(note, cellSize, rows, cols) : null
     return at !== null && own.grid.getCell(...at).hideclue === true
   }
-  const layer = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, svg.ownerDocument)
+  const layer = noteLayer(notes, { rows, cols, cell: cellSize, cellPx, hidden }, keptColors, svg.ownerDocument)
   if (layer) svg.append(layer)
   return scanBoard(serialize(svg), { rows, cols, cell: cellSize, cellPx }, ({ canvas, bounds: [left, top, right, bottom] }) => {
     const out = canvasOf(right - left, bottom - top)

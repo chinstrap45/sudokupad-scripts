@@ -8,13 +8,14 @@ const { lmdPage, anchor, estimate } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
+const COLORS = 'svencodes_TextAnywhere_colors'
 const progress = (time, replay = 'r') => JSON.stringify({ puzzleId: 'abc', time, replay })
 // What a removal's marker saved before the moves were cut to a mark: the progress without its `time`.
 const progressWithoutTime = (text) => JSON.stringify({ ...JSON.parse(text), time: undefined })
 const reader = (saved) => (key) => (key in saved ? saved[key] : null)
 
-test('saved progress, Text Anywhere notes, changes and index are copied, and nothing else', () => {
-  for (const key of ['progress_abc', NOTES, 'svencodes_TextAnywhere_changes_abc', INDEX]) assert.equal(isCopied(key), true, key)
+test('saved progress, Text Anywhere notes, changes, index and note colors are copied, and nothing else', () => {
+  for (const key of ['progress_abc', NOTES, 'svencodes_TextAnywhere_changes_abc', INDEX, COLORS]) assert.equal(isCopied(key), true, key)
   for (const key of ['svencodes_settings', 'svencodes_TextAnywhere_color', `${NOTES}_unreadable`, 'progress_abc_unreadable2', `${INDEX}_unreadable`]) assert.equal(isCopied(key), false, key)
 })
 
@@ -501,6 +502,17 @@ test('a store already over its cap still takes a set of writes that grow nothing
 
 const entry = (id, time, extra = {}) => ({ id, progress: copyAt(time), record: {}, ...extra })
 
+test('note colors are copied only when they hold a color, and a restore writes them back only where none are saved', () => {
+  const kept = { text: '{"2":"#525252"}', time: 1 }
+  assert.deepEqual(nextCopy(COLORS, '{"2":"#aa22cc"}', kept, 9), { text: '{"2":"#aa22cc"}', time: 9 })
+  const unusable = ['{', 'null', '{}', '{"2":"red"}']
+  for (const text of unusable) assert.equal(nextCopy(COLORS, text, kept, 9), null, text)
+  const copies = puzzleCopies((key) => ({ progress_abc: copyAt(10), [COLORS]: kept })[key], 'abc', 'https://sudokupad.app/abc')
+  const colorsWritten = (saved) => restoreWrites(copies, reader(saved), []).filter(([key]) => key === COLORS)
+  for (const saved of [{}, ...unusable.map((text) => ({ [COLORS]: text }))]) assert.deepEqual(colorsWritten(saved), [[COLORS, kept.text]])
+  assert.deepEqual(colorsWritten({ [COLORS]: '{"5":"#aa22cc"}' }), [])
+})
+
 test('a file is named by the date on this computer', () => {
   assert.equal(fileName(new Date(2026, 11, 2, 23, 59).getTime()), 'puzzle-history-2026-12-02.json')
 })
@@ -509,6 +521,8 @@ test('a file read back holds the puzzles it was saved with, and nothing else', (
   const puzzles = [entry('a', 2, { notes: { text: '[1]', time: 7 }, changes: { text: '[]', time: 7 }, difficulty: { level: 3, estimated: true }, record: { title: 'A', setter: 'B', link: 'https://sudokupad.app/a', solved: true, lookup: { shortid: 's', title: 'T', setter: 'U' } } })]
   assert.deepEqual(readFile(fileText(puzzles, 0)), { puzzles })
   assert.deepEqual(readFile(fileText([], 0)), { puzzles: [] })
+  const noteColors = { text: '{"2":"#525252"}', time: 7 }
+  assert.deepEqual(readFile(fileText(puzzles, 0, noteColors)), { puzzles, noteColors })
 })
 
 test('a file that is not ours, cut short, damaged or from a later version is refused', (t) => {
@@ -525,6 +539,7 @@ test('a file that is not ours, cut short, damaged or from a later version is ref
   assert.equal(problem({ ...ours, puzzles: [{ ...ours.puzzles[0], record: { title: 7 } }] }), 'damaged')
   assert.equal(problem({ ...ours, puzzles: [{ ...ours.puzzles[0], id: '' }] }), 'damaged')
   assert.equal(problem({ ...ours, puzzles: [null] }), 'damaged')
+  assert.equal(problem({ ...ours, noteColors: { text: '{}', time: 2 } }), 'damaged')
   for (const text of Object.values(PROBLEMS)) assert.match(text, /Nothing was loaded\.$/)
 })
 

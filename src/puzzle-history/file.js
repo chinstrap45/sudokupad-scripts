@@ -2,7 +2,7 @@
 import { isPlainObject } from '../../lib/basics.js'
 import { savedTime } from '../../lib/saved-progress.js'
 import { STORE_VERSION } from '../../lib/store.js'
-import { notesAreDeleted } from './copies.js'
+import { noteColorsOf, notesAreDeleted } from './copies.js'
 import { readDifficulty, SUDOKUPAD_HOST } from './puzzle-list.js'
 /** @import { Copy } from './copies.js' */
 /** @import { Difficulty } from './puzzle-list.js' */
@@ -19,8 +19,9 @@ export function fileName (now) {
   return `puzzle-history-${day.getFullYear()}-${part(day.getMonth() + 1)}-${part(day.getDate())}.json`
 }
 
-/** @param {PuzzleEntry[]} puzzles @param {number} now */
-export const fileText = (puzzles, now) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles })
+// A version from before the note colors reads the puzzles and passes `noteColors` by.
+/** @param {PuzzleEntry[]} puzzles @param {number} now @param {Copy} [noteColors] */
+export const fileText = (puzzles, now, noteColors) => JSON.stringify({ app: FILE_APP, v: STORE_VERSION, saved: new Date(now).toISOString(), puzzles, noteColors })
 
 /** @param {string} link */
 function isPuzzleLink (link) {
@@ -78,7 +79,7 @@ function readPuzzle (saved) {
 /**
  * A puzzle listed twice counts once, the one with the newer progress.
  * @param {string} text
- * @returns {{ puzzles: PuzzleEntry[] } | { problem: 'not ours' | 'later version' | 'damaged' }}
+ * @returns {{ puzzles: PuzzleEntry[], noteColors?: Copy } | { problem: 'not ours' | 'later version' | 'damaged' }}
  */
 export function readFile (text) {
   let saved
@@ -90,13 +91,14 @@ export function readFile (text) {
   if (!isPlainObject(saved) || saved.app !== FILE_APP || !Number.isInteger(saved.v) || !Array.isArray(saved.puzzles)) return { problem: 'not ours' }
   if (saved.v > STORE_VERSION) return { problem: 'later version' }
   const read = saved.puzzles.map(readPuzzle)
-  if (read.includes(undefined)) return { problem: 'damaged' }
+  const noteColors = filedCopy(saved.noteColors)
+  if (read.includes(undefined) || (saved.noteColors !== undefined && !noteColorsOf(noteColors?.text ?? null))) return { problem: 'damaged' }
   const byId = new Map()
   for (const puzzle of /** @type {PuzzleEntry[]} */ (read)) {
     const had = byId.get(puzzle.id)
     if (!had || puzzle.progress.time > had.progress.time) byId.set(puzzle.id, puzzle)
   }
-  return { puzzles: [...byId.values()] }
+  return { puzzles: [...byId.values()], ...(noteColors && { noteColors }) }
 }
 
 // The first text a field has, an empty one only when that is all there is.

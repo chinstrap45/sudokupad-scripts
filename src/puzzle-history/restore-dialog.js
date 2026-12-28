@@ -5,7 +5,7 @@ import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
 import { STATUS_ERROR_COLOR, TITLE_MUTED } from '../../lib/settings-dialog.js'
 import { answerPending, awaitsAnswer, dismissedTime, dismissNotes, latestCopyOf, markPending, rememberDismissed, savedText, writeSaved } from './backups.js'
 import { boardSvgText, pictureOfBoard, playBoard } from './board-drawing.js'
-import { drawableNotes, noteCount, puzzleCopies, puzzleSavedKeys, restoreWrites } from './copies.js'
+import { drawableNotes, NOTE_COLORS_KEY, noteColorsOf, noteCount, puzzleCopies, puzzleSavedKeys, restoreWrites } from './copies.js'
 
 // SudokuPad loads puzzle after puzzle in the page to draw the pictures of a pack's or Endless Puzzles' list: the dialog waits for the one that stays.
 const OPEN_AFTER_MS = 300
@@ -168,8 +168,8 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
   for (const type of STOPPED_EVENTS) window.addEventListener(type, stop, { capture: true, passive: false, signal })
 
   const sides = [
-    { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey) },
-    { side: backup, text: copy.text, time: copy.time, notesSaved: new Map(copies).get(notesKey)?.text ?? null }
+    { side: now, text: saved, time: saved === null ? null : savedTime(saved), notesSaved: savedText(notesKey), keptColors: null },
+    { side: backup, text: copy.text, time: copy.time, notesSaved: new Map(copies).get(notesKey)?.text ?? null, keptColors: noteColorsOf(latestCopyOf(NOTE_COLORS_KEY)?.text ?? null) }
   ]
   const show = feature.bind(() => {
     if (signal.aborted) return
@@ -196,16 +196,16 @@ function offerCopy ({ feature, counting, pictures }, puzzleId) {
     }, 50)
   })
   /** @param {typeof sides[number]} shown */
-  const countBoard = ({ side, text, notesSaved: stored }) => {
+  const countBoard = ({ side, text, notesSaved: stored, keptColors }) => {
     const board = playBoard(text)
     side.counts.textContent = countsText(board, noteCount(stored))
-    return { side, board, notes: drawableNotes(stored) }
+    return { side, board, notes: drawableNotes(stored), keptColors }
   }
   /** @param {ReturnType<typeof countBoard>[]} boards */
   const drawBoards = async (boards) => {
     const svg = await boardSvgText()
-    for (const { side: { picture, counts }, board, notes } of boards) {
-      const canvas = await pictureOfBoard(board, svg, notes)
+    for (const { side: { picture, counts }, board, notes, keptColors } of boards) {
+      const canvas = await pictureOfBoard(board, svg, notes, keptColors)
       canvas.setAttribute('role', 'img')
       canvas.setAttribute('aria-label', `The board: ${counts.textContent}`)
       picture.replaceChildren(canvas)

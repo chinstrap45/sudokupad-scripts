@@ -88,6 +88,12 @@ async function playAndLose (p, url, { note = true } = {}) {
   await loseSave(p)
 }
 const offered = (p) => p.locator(DIALOG).evaluateAll((dialogs) => dialogs.map((dialog) => dialog.getAttribute('data-puzzle')))
+// Text Anywhere saves the notes it loaded in the page's first frame, which on a slow machine can come after the dialog: over those another window's Restore has just written.
+const openOffer = async (p, url) => {
+  await goto(p, url)
+  await p.locator(DIALOG).waitFor()
+  await p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(resolve)))
+}
 const button = (p, name) => p.locator(DIALOG).getByRole('button', { name })
 const counts = (p) => p.locator(`${DIALOG} .puzzle-history-restore-counts`).allTextContents()
 const drawn = (p) => p.locator(`${DIALOG} canvas`).nth(1).waitFor()
@@ -335,10 +341,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     it(`${answer} in one of two windows closes the dialog in the other, which loads what is saved`, () => withPage(async ({ p, url, window }) => {
       await playAndLose(p, url)
       const other = await window()
-      for (const each of [p, other]) {
-        await goto(each, url)
-        await each.locator(DIALOG).waitFor()
-      }
+      for (const each of [p, other]) await openOffer(each, url)
       const [loaded] = await Promise.all([other.waitForEvent('load'), press(p)])
       assert.ok(loaded)
       await startPuzzle(other)
@@ -367,10 +370,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       it(`the first window's play is whole when a second one behind it ${what}, the ${lastLeft === 0 ? 'first' : 'second'} left last`, () => withPage(async ({ p, url, window }) => {
         await playAndLose(p, url)
         const other = await window({ before: 'document.hasFocus = () => false' })
-        for (const each of [p, other]) {
-          await goto(each, url)
-          await each.locator(DIALOG).waitFor()
-        }
+        for (const each of [p, other]) await openOffer(each, url)
         await pressRestore(p)
         await shows(p, 3, ['kept'])
         await typeRow(p, 0, [3, 4, 5])
@@ -472,8 +472,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     return window.getComputedStyle(note).color.match(/\d+/g).slice(0, 3).map(Number)
   }, text)
   // Two notes in two colors are lost with the board, and the pictures are taken before they are restored: the colors they show on the restored board are the ones the pictures must hold.
-  // `kept`: storage entries that outlast the loss, as a setting a player saved.
-  const lostNotes = async (p, url, notes, kept = {}) => {
+  // `savedSince`: settings another window saves once the offer is made, too late for this one's copier to have them.
+  const lostNotes = async (p, url, notes, savedSince = {}) => {
     await goto(p, url)
     await startPuzzle(p)
     await pickTool(p, 'textanywhere')
@@ -482,28 +482,37 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       await placeNote(p, at, text)
     }
     await p.click('#control-normal')
+    const inksOf = () => Promise.all(notes.map(([, , text]) => noteInk(p, text)))
+    const played = await inksOf()
     await loseSave(p)
-    await p.evaluate((entries) => Object.entries(entries).forEach(([key, value]) => window.localStorage.setItem(`svencodes_${key}`, JSON.stringify(value))), kept)
+    await p.addInitScript((entries) => {
+      const { showModal } = window.HTMLDialogElement.prototype
+      window.HTMLDialogElement.prototype.showModal = function () {
+        Object.entries(entries).forEach(([key, value]) => window.localStorage.setItem(`svencodes_${key}`, JSON.stringify(value)))
+        return showModal.call(this)
+      }
+    }, savedSince)
     await goto(p, url)
     await drawn(p)
     const pictures = [await pixelsOf(p, 0), await pixelsOf(p, 1)]
     await pressRestore(p)
-    return { pictures, inks: await Promise.all(notes.map(([, , text]) => noteInk(p, text))) }
+    return { pictures, played, inks: await inksOf() }
   }
-  it('the notes are in the backup\'s picture where they were put, in the color they have on the restored board, and not in the picture of the empty board', () => withPage(async ({ p, url }) => {
-    const { pictures: [empty, backup], inks } = await lostNotes(p, url, [[6, [1.2, 0.2], 'plain'], [4, [4.2, 0.2], 'tinted']])
+  it('the notes are in the backup\'s picture where they were put, in the color they had before the loss and have on the restored board, and not in the picture of the empty board', () => withPage(async ({ p, url }) => {
+    const { pictures: [empty, backup], played, inks } = await lostNotes(p, url, [[6, [1.2, 0.2], 'plain'], [4, [4.2, 0.2], 'tinted']])
     assert.notDeepEqual(inks[0], inks[1], 'the two notes differ in color')
+    assert.deepEqual(inks, played, 'Text Anywhere\'s note colors came back')
     const rows = [1, 4]
     const sum = (pixels, row, color) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [row, col], color), 0)
     assert.deepEqual(rows.map((row, i) => sum(empty, row, inks[i])), [0, 0], 'no note in the empty board\'s picture')
     assert.deepEqual(rows.map((row, i) => sum(backup, row, inks[i]) > 20), [true, true], 'each note is in the backup\'s picture, in its color')
   }))
 
-  it('a note is drawn in the color Text Anywhere has saved for it', () => withPage(async ({ p, url }) => {
+  it('note colors saved since the loss are the ones in the backup\'s picture and on the restored board', () => withPage(async ({ p, url }) => {
     const purple = '#aa22cc'
-    const { pictures: [empty, backup] } = await lostNotes(p, url, [[4, [1.2, 0.2], 'plain']], { TextAnywhere_colors: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, purple])) })
+    const { pictures: [empty, backup], inks } = await lostNotes(p, url, [[4, [1.2, 0.2], 'plain']], { TextAnywhere_colors: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, purple])) })
     const sum = (pixels) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [1, col], [170, 34, 204]), 0)
-    assert.deepEqual([sum(empty), sum(backup) > 20], [0, true])
+    assert.deepEqual([sum(empty), sum(backup) > 20, inks], [0, true, [[170, 34, 204]]])
   }))
 
   it('a note the fog hides is not in the picture, and one over what the fog has lifted from is', () => withPage(async ({ p, url }) => {

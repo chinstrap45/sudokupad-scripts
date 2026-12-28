@@ -1,20 +1,22 @@
 /* global Replay */
-import { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
+import { savedColorSet } from '../../lib/color-set.js'
+import { CHANGES_PREFIX, COLORS_KEY, INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { UNDO_MARK, isUndoMark, readChanges, recordStates, sameItems } from '../../lib/note-record.js'
 import { readNotes } from '../../lib/note-render.js'
 import { isNoMove, isSelectionEntry, isWaitEntry, undoStackOf } from '../../lib/replay-entries.js'
 import { PROGRESS_PREFIX, readProgress, savedTime } from '../../lib/saved-progress.js'
 import { puzzleKey, isKeptSlot, readSaved } from '../../lib/store.js'
 
-// Framework.setData saves under `svencodes_` (docs/adr/0001-live-tests-type-storage-keys.md); these are Text Anywhere's notes, their change records and its index.
+// Framework.setData saves under `svencodes_` (docs/adr/0001-live-tests-type-storage-keys.md); these are Text Anywhere's notes, their change records, its index and its note colors, one set for all puzzles.
 const SAVED_NOTES = `svencodes_${NOTES_PREFIX}`
 const SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`
 const NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`
+export const NOTE_COLORS_KEY = `svencodes_${COLORS_KEY}`
 
-/** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes, when it was copied) */
+/** @typedef {{ text: string, time: number }} Copy a backup copy: the saved value as text, and when SudokuPad saved it (or, for notes and note colors, when it was copied) */
 
 /** @param {string} key a localStorage key */
-export const isCopied = (key) => key === NOTES_INDEX_KEY ||
+export const isCopied = (key) => key === NOTES_INDEX_KEY || key === NOTE_COLORS_KEY ||
   ([PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !isKeptSlot(key))
 /** @param {string} key */
 export const isProgress = (key) => key.startsWith(PROGRESS_PREFIX)
@@ -113,6 +115,17 @@ export const noteCount = (text) => savedList(text)?.length ?? null
 /** @param {string | null} text */
 export const drawableNotes = (text) => readNotes(savedList(text)).notes.filter((note) => note.at)
 
+// Null where Text Anywhere would take its note colors for not saved, so its first use would save new ones.
+/** @param {string | null} text @returns {ColorSet | null} */
+export function noteColorsOf (text) {
+  if (text === null) return null
+  try {
+    return savedColorSet(JSON.parse(text), [])
+  } catch {
+    return null
+  }
+}
+
 // A 32-bit hash of a text, for the short marks of a replay and of moves.
 /** @param {string} text */
 export function hashOf (text) {
@@ -174,13 +187,14 @@ export function nextCopy (key, text, held, now, removal, dismissed = 0) {
     const guarded = held !== undefined && time !== null && time <= held.time && held.time > dismissed
     return time === null || guarded || held?.text === text || removed || hasNoMoves(text) ? null : { text, time }
   }
+  if (key === NOTE_COLORS_KEY && !noteColorsOf(text)) return null
   if (removal !== undefined && key !== NOTES_INDEX_KEY) return null
   const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? '[]', text) : text
   return next === null || held?.text === next ? null : { text: next, time: now }
 }
 
-// What a restore writes to localStorage: the puzzle's saved progress and notes as the backup has them, null for a value it has none of, and the notes index
-// with the backup's puzzles added.
+// What a restore writes to localStorage: the puzzle's saved progress and notes as the backup has them, null for a value it has none of, the notes index
+// with the backup's puzzles added, and the backup's note colors where Text Anywhere has none.
 /**
  * @param {[string, Copy][]} copies
  * @param {(key: string) => string | null} read the saved value now
@@ -193,7 +207,10 @@ export function restoreWrites (copies, read, keys) {
   const merged = index && mergedIndex(index.text, read(NOTES_INDEX_KEY) ?? '[]')
   /** @type {[string, string | null][]} */
   const writes = keys.map((key) => [key, held.get(key)?.text ?? null])
-  return merged ? [...writes, [NOTES_INDEX_KEY, merged]] : writes
+  if (merged) writes.push([NOTES_INDEX_KEY, merged])
+  const colors = held.get(NOTE_COLORS_KEY)
+  if (colors && !noteColorsOf(read(NOTE_COLORS_KEY))) writes.push([NOTE_COLORS_KEY, colors.text])
+  return writes
 }
 
 /** @param {string} puzzleId @param {string} href */
@@ -202,7 +219,7 @@ export function puzzleSavedKeys (puzzleId, href) {
   return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey]
 }
 
-// The copies a restore of one puzzle takes: those of its own keys, without notes that were deleted, and its place in the notes index.
+// The copies a restore of one puzzle takes: those of its own keys, without notes that were deleted, its place in the notes index, and the note colors.
 /**
  * @param {(key: string) => Copy | undefined} lookUp
  * @param {string} puzzleId
@@ -215,7 +232,9 @@ export function puzzleCopies (lookUp, puzzleId, href) {
   const [progress, savedNotes, changes] = keys.map(lookUp)
   const held = [progress, withoutDeletedNotes({ progress, notes: savedNotes, changes }).notes, changes].flatMap((copy, i) => copy ? [/** @type {[string, Copy]} */([keys[i], copy])] : [])
   const notes = held.find(([key]) => !isProgress(key))
-  return notes ? [...held, [NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }]] : held
+  if (notes) held.push([NOTES_INDEX_KEY, { text: JSON.stringify([notesKey]), time: notes[1].time }])
+  const colors = lookUp(NOTE_COLORS_KEY)
+  return colors ? [...held, [NOTE_COLORS_KEY, colors]] : held
 }
 
 // The key of the saved progress a puzzle's notes, or the changes to them, belong to, or null for any other key.

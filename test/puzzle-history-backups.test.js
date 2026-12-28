@@ -11,6 +11,7 @@ const { LIMIT_BYTES, WARN_BYTES } = require('../src/puzzle-history/budget.js')
 
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
 const INDEX = 'svencodes_TextAnywhere_index'
+const COLORS = 'svencodes_TextAnywhere_colors'
 const progress = (time, replay = 'r', extra = {}) => JSON.stringify({ puzzleId: 'abc', time, replay, ...extra })
 const env = (data) => ({ v: 0, data })
 const CHANGES = 'svencodes_TextAnywhere_changes_abc'
@@ -110,6 +111,25 @@ test('a difficulty is kept under the short id of the progress, and the record me
   assert.deepEqual(gm.get('difficulty_short1'), env({ level: 2, estimated: true }))
   assert.equal(gm.has('difficulty_abc'), false)
   assert.deepEqual([backups.recordOf('abc')?.solved, backups.recordOf('abc')?.title], [true, 'T'])
+})
+
+test('the copy of the note colors outlasts the browser\'s loss of them and the puzzle\'s removal, and a file\'s are taken only where there is none', async (t) => {
+  const backups = await load()
+  t.after(() => reset(backups))
+  const mine = '{"2":"#525252"}'
+  const run = backups.copier()
+  site.set('progress_abc', progress(100))
+  site.set(COLORS, mine)
+  run()
+  site.clear()
+  run()
+  backups.removePuzzles([{ id: 'abc', href: '', time: 100 }])
+  const file = { text: '{"2":"#aa22cc"}', time: 9e15 }
+  backups.loadPuzzles([entry(200)], file)
+  assert.equal(backups.backupOf(COLORS)?.text, mine)
+  gm.delete(COLORS)
+  backups.loadPuzzles([entry(200)], file)
+  assert.deepEqual(backups.backupOf(COLORS), file)
 })
 
 test('a loaded file stops before the puzzle that would take the storage past the warning, the newest first, each puzzle whole', async (t) => {
