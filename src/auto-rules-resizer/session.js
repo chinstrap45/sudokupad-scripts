@@ -46,7 +46,7 @@ export function runPage (guard, script) {
   const state = { limits: noLimits() }
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
-  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() })
+  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() })
 
   /** @type {MutationObserver | null} */
   let textWatch = null
