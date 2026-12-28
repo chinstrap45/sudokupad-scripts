@@ -132,7 +132,7 @@ function mergedIndex (older, newer) {
 }
 
 // The copy to save for `key`, whose saved value is now `text`, or null to keep `held`. The index is merged, so an index SudokuPad's cleared
-// storage starts over never drops a puzzle from the copy. A progress older than the held copy is kept out, unless that copy's offer is answered. `removal` is the removal that covers the key: until SudokuPad saves a newer
+// storage starts over never drops a puzzle from the copy. `removal` is the removal that covers the key: until SudokuPad saves a newer
 // progress with other moves, neither the puzzle's progress nor its notes are copied.
 /**
  * @param {string} key
@@ -140,15 +140,15 @@ function mergedIndex (older, newer) {
  * @param {Copy | undefined} held
  * @param {number} now
  * @param {{ time: number, moves?: string | null }} [removal]
- * @param {number} [answered] the `time` of the copy whose offer was answered: a copy held at that time or before is no longer guarded from an older save (#2266)
+ * @param {number} [dismissed] the `time` of the copy whose offer was dismissed (#2266)
  * @returns {Copy | null}
  */
-export function nextCopy (key, text, held, now, removal, answered = 0) {
+export function nextCopy (key, text, held, now, removal, dismissed = 0) {
   if (isProgress(key)) {
     const time = savedTime(text)
     const removed = removal !== undefined && (time === null || time <= removal.time || (removal.moves != null && movesMark(text) === movesMark(removal.moves)))
-    // A copy dated ahead of the clock (one made while it was wrong) holds out every later save until its offer is answered; after that a save replaces it.
-    const guarded = held !== undefined && time !== null && time <= held.time && held.time > answered
+    // A copy dated ahead of the clock holds out every older save, until it is dismissed.
+    const guarded = held !== undefined && time !== null && time <= held.time && held.time > dismissed
     return time === null || guarded || held?.text === text || removed || hasNoMoves(text) ? null : { text, time }
   }
   if (removal !== undefined && key !== NOTES_INDEX_KEY) return null

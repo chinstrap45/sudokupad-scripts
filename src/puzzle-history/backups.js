@@ -44,7 +44,7 @@ export const allCopies = () => gmStore.keys().filter(isCopied).flatMap((key) => 
 // The keys a removal takes with a puzzle's copies. Its difficulty stays, which only a visit to Logic Masters brings, and so does the time of a dismissed
 // offer, so a copy Undo brings back is not offered again.
 /** @param {string} id */
-const ownKeys = (id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id)]
+const ownKeys = (id) => [recordKey(id), PICTURE_PREFIX + id, pendingKey(id), blankKey(id)]
 
 // A puzzle's record is a value apart from its copies, so `isCopied` passes it by.
 /** @param {string} puzzleId */
@@ -173,16 +173,15 @@ export const savedText = (key) => window.localStorage.getItem(key)
 /** @param {string} key */
 const savedTimeOf = (key) => { const text = savedText(key); return text === null ? null : savedTime(text) }
 
-// True while a puzzle's copy is offered for restore and not answered: until then nothing copies over it.
+// True while a puzzle's copy is offered for restore and not answered: until then nothing copies over it, except that play another window saves
+// while an offer over a blank board waits is copied, and the offer is dropped with the copy it was for (#2266).
 /** @param {string} puzzleId */
 export function awaitsAnswer (puzzleId) {
   const waiting = pendingTime(puzzleId)
   const key = progressKey(puzzleId)
   if (waiting === undefined || waiting !== latestCopyOf(key)?.time) return false
-  // A save that is newer and holds a move is play in a window with no offer (the player restarted there): the offer is stale and the play is copied (#2266).
-  const saved = savedText(key)
-  const savedAt = saved === null ? null : savedTime(saved)
-  return !(savedAt !== null && savedAt > waiting && !hasNoMoves(/** @type {string} */ (saved)))
+  const savedAt = savedTimeOf(key)
+  return !(gmStore.load(blankKey(puzzleId), (data) => data === true) && savedAt !== null && savedAt > waiting && !hasNoMoves(/** @type {string} */ (savedText(key))))
 }
 
 // A function that copies every saved value that has changed since its last run.
@@ -206,11 +205,11 @@ export function copier () {
       // A covered key is looked at every run: the marker can go, and then its text is new to the copier.
       if (!removal && seen.get(key) === text) continue
       if (isHeld(key)) continue
-      const answered = isProgress(key) ? dismissedTime(key) : 0
-      const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, answered)
+      const dismissed = isProgress(key) ? dismissedTime(key) : 0
+      const next = nextCopy(key, text, latestCopyOf(key), Date.now(), removal, dismissed)
       if (next) gmStore.save(key, next)
-      // A copy that is no later than the one dismissed (that one was dated ahead of the clock) is offered when it is lost, as any new play is (#2266).
-      if (next && isProgress(key) && next.time <= answered) gmStore.remove(dismissedKey(key))
+      // A copy no later than the dismissed one (which was dated ahead of the clock) is offered when it is lost, as any new play is (#2266).
+      if (next && isProgress(key) && next.time <= dismissed) gmStore.remove(dismissedKey(key))
       if (removal && next && isProgress(key)) {
         gmStore.remove(removedKey(removal.id))
         dropped = true
@@ -257,10 +256,19 @@ function putAll (writes) {
 const pendingKey = (puzzleId) => `loaded_copy_${puzzleId}`
 /** @param {string} puzzleId @returns {number | undefined} */
 const pendingTime = (puzzleId) => gmStore.loadLatest(pendingKey(puzzleId), (data) => (Number.isFinite(data) ? data : undefined))
-/** @param {string} puzzleId @param {number} time */
-export const markPending = (puzzleId, time) => gmStore.save(pendingKey(puzzleId), time)
+// `blank` is true for an offer over a board with nothing saved: a save another window makes later is new play, not a board the offer is about.
+const blankKey = (/** @type {string} */ puzzleId) => `loaded_copy_blank_${puzzleId}`
+/** @param {string} puzzleId @param {number} time @param {boolean} [blank] */
+export function markPending (puzzleId, time, blank = false) {
+  gmStore.save(pendingKey(puzzleId), time)
+  if (blank) gmStore.save(blankKey(puzzleId), true)
+  else gmStore.remove(blankKey(puzzleId))
+}
 /** @param {string} puzzleId */
-export const answerPending = (puzzleId) => gmStore.remove(pendingKey(puzzleId))
+export function answerPending (puzzleId) {
+  gmStore.remove(pendingKey(puzzleId))
+  gmStore.remove(blankKey(puzzleId))
+}
 
 // The `time` of the copy whose offer was dismissed, so the same copy is not offered at every visit: a restarted puzzle has no saved progress.
 /** @param {string} key */

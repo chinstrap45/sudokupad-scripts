@@ -48,15 +48,14 @@ test('a copy loaded from a file waits for the restore dialog: the copier leaves 
   t.after(() => reset(backups))
   backups.loadPuzzles([entry(200, { notes: { text: '[9]', time: 200 } })])
   assert.equal(backups.awaitsAnswer('abc'), true)
-  // A save older than the copy: a save newer than it holding moves is play, which is copied unanswered (#2266).
-  site.set('progress_abc', progress(150))
+  // Play saved over it, as a copy loaded from a file is no blank board's offer (#2266).
+  site.set('progress_abc', progress(300))
   site.set(NOTES, '[1]')
   const run = backups.copier()
   run()
   assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [200, '[9]'])
   backups.answerPending('abc')
   assert.equal(backups.awaitsAnswer('abc'), false)
-  site.set('progress_abc', progress(300))
   run()
   assert.deepEqual([backups.backupOf('progress_abc')?.time, backups.backupOf(NOTES)?.text], [300, '[1]'])
 })
@@ -206,7 +205,7 @@ test('an offer another window left unanswered stops guarding once play is saved 
   page.Replay = { decode: (text) => ({ actions: text.split(',') }) }
   t.after(() => { delete page.Replay })
   gm.set('progress_abc', env({ text: progress(100), time: 100 }))
-  backups.markPending('abc', 100)
+  backups.markPending('abc', 100, true)
   const run = backups.copier()
   site.set('progress_abc', progress(150, 'sl:r1c1/0'))
   run()

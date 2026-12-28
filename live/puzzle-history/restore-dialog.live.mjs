@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
-import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from '../page.mjs'
+import { gotoPuzzle, newPage, PICTURE_CONTEXT, restartPuzzle, startPuzzle } from '../page.mjs'
 import { answerTagManager, loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzleOpened, routePack } from '../puzzle-pack.mjs'
 import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '../session.mjs'
@@ -189,12 +189,13 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     await save(p)
     await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
     // The player restarts the puzzle here: its save is gone, and the backup of the play before stays.
+    await restartPuzzle(p)
     await p.evaluate(() => window.localStorage.removeItem('progress_restore-one'))
     const other = await open()
     await goto(other, url)
     await other.locator(DIALOG).waitFor()
     await goto(other, EMPTY_PAGE)
-    await typeRow(p, 0, [3, 4, 5])
+    await typeRow(p, 1, [0, 1, 2, 3, 4, 5])
     await placeNote(p, NOTE_AT, 'kept')
     await p.click('#control-normal')
     await loseSave(p)
