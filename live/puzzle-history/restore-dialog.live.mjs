@@ -217,7 +217,14 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     it(`a note still open ${what} when the browser loses the site's data stays in the backup once SudokuPad saves (#2261)`, () => withPage(async ({ p, url, window: open }) => {
       const other = await open()
       await gotoPuzzle(other)
-      const copy = () => other.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pagehide')) })
+      const siteValues = (page) => page.evaluate((keys) => keys.map((key) => window.localStorage.getItem(key)), ['progress_restore-one', NOTES_KEY, NOTES_KEY.replace('notes', 'changes')])
+      // One window's saves reach another a moment later.
+      const copiedNotes = async () => {
+        const values = await siteValues(p)
+        assert.deepEqual(await settle(() => siteValues(other), values), values)
+        await other.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pagehide')) })
+        return notesIn(await backupOf(other, NOTES_KEY))
+      }
       await goto(p, url)
       await startPuzzle(p)
       await placeNote(p, NOTE_AT, 'one')
@@ -229,13 +236,11 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       const saved = async () => noteTexts(await p.evaluate((key) => window.localStorage.getItem(key), NOTES_KEY))
       assert.deepEqual(await settle(saved, kept), kept)
       await save(p)
-      await copy()
-      assert.deepEqual(notesIn(await backupOf(p, NOTES_KEY)), kept)
+      assert.deepEqual(await copiedNotes(), kept)
       await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
       await save(p)
-      await copy()
+      assert.deepEqual(await copiedNotes(), kept)
       assert.equal(await p.locator(TEXT_BOX).count(), 1)
-      assert.deepEqual(notesIn(await backupOf(p, NOTES_KEY)), kept)
     }))
   }
 
