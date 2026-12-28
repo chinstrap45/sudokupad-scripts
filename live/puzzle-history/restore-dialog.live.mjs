@@ -88,6 +88,12 @@ async function playAndLose (p, url, { note = true } = {}) {
   await loseSave(p)
 }
 const offered = (p) => p.locator(DIALOG).evaluateAll((dialogs) => dialogs.map((dialog) => dialog.getAttribute('data-puzzle')))
+// Text Anywhere saves the notes it loaded in the page's first frame, which on a slow machine can come after the dialog: over those another window's Restore has just written.
+const openOffer = async (p, url) => {
+  await goto(p, url)
+  await p.locator(DIALOG).waitFor()
+  await p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(resolve)))
+}
 const button = (p, name) => p.locator(DIALOG).getByRole('button', { name })
 const counts = (p) => p.locator(`${DIALOG} .puzzle-history-restore-counts`).allTextContents()
 const drawn = (p) => p.locator(`${DIALOG} canvas`).nth(1).waitFor()
@@ -335,10 +341,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     it(`${answer} in one of two windows closes the dialog in the other, which loads what is saved`, () => withPage(async ({ p, url, window }) => {
       await playAndLose(p, url)
       const other = await window()
-      for (const each of [p, other]) {
-        await goto(each, url)
-        await each.locator(DIALOG).waitFor()
-      }
+      for (const each of [p, other]) await openOffer(each, url)
       const [loaded] = await Promise.all([other.waitForEvent('load'), press(p)])
       assert.ok(loaded)
       await startPuzzle(other)
@@ -367,10 +370,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       it(`the first window's play is whole when a second one behind it ${what}, the ${lastLeft === 0 ? 'first' : 'second'} left last`, () => withPage(async ({ p, url, window }) => {
         await playAndLose(p, url)
         const other = await window({ before: 'document.hasFocus = () => false' })
-        for (const each of [p, other]) {
-          await goto(each, url)
-          await each.locator(DIALOG).waitFor()
-        }
+        for (const each of [p, other]) await openOffer(each, url)
         await pressRestore(p)
         await shows(p, 3, ['kept'])
         await typeRow(p, 0, [3, 4, 5])
