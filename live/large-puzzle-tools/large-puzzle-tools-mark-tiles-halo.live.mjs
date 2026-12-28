@@ -37,6 +37,32 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
     })
   }
 
+  it('hides each tile\'s halo from accessibility tools from the moment it is added, and not the marks (#2296)', async () => {
+    const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
+    try {
+      await tilesUp(p)
+      // A halo hidden only after its tile is added makes a record here.
+      const late = await p.evaluateHandle((selector) => {
+        const seen = []
+        new window.MutationObserver((records) => seen.push(...records)).observe(document.querySelector(selector), { subtree: true, attributes: true, attributeFilter: ['aria-hidden'] })
+        return seen
+      }, TILES)
+      assert.equal(await p.locator(`${TILES} [data-halo-layer]`).count(), 0, 'no tile is made yet')
+      await play(p, { seed: 7, steps: 100 })
+      const hidden = () => p.evaluate(([tiles, mark]) => ({
+        halos: [...document.querySelectorAll(`${tiles} [data-halo-layer]`)].map((halo) => halo.getAttribute('aria-hidden')),
+        marks: [...document.querySelectorAll(mark)].map((el) => el.closest('[aria-hidden="true"]') !== null)
+      }), [TILES, TILE_MARK])
+      assert.equal(await settle(async () => (await hidden()).marks.length > 10, true), true, 'the tiles hold marks')
+      const { halos, marks } = await hidden()
+      assert.deepEqual(halos, Array(4).fill('true'), 'one halo for each of the four tiles')
+      assert.ok(!marks.includes(true), 'no mark is hidden')
+      assert.equal(await late.evaluate((seen) => seen.length), 0)
+    } finally {
+      await context.close()
+    }
+  })
+
   it('draws the halo of a mark in its tile and leaves none of it in the board', async () => {
     const { context, p } = await open(PUZZLES.plain(), { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '4' } })
     try {

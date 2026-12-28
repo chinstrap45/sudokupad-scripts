@@ -278,6 +278,8 @@ function drawHaloCopies (plan) {
     layer = document.createElementNS(SVG_NS, 'g')
     layer.id = HALO_LAYER_ID
     layer.setAttribute('pointer-events', 'none')
+    // Every copy repeats a text that is there already: described to Windows' accessibility interface too, a large board answers its first press seconds later (#2296).
+    layer.setAttribute('aria-hidden', 'true')
     marks.before(layer)
   }
   const halo = childGroup(/** @type {Element} */ (layer), HALO_CLASS)

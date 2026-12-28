@@ -244,6 +244,8 @@ export function createMarkTiles (guard, source) {
     tile.setAttribute('class', `${CLASS_PREFIX}tile`)
     const halo = tile.appendChild(document.createElementNS(SVG_NS, 'g'))
     halo.setAttribute('data-halo-layer', '')
+    // It repeats marks that are there already (#2296).
+    halo.setAttribute('aria-hidden', 'true')
     for (const [parent, attribute, ids] of /** @type {[Element, string, string[]][]} */ ([[halo, 'data-halo', HALO_GROUP_ORDER], [tile, 'data-group', MARK_GROUPS]])) {
       for (const id of ids) {
         const group = parent.appendChild(document.createElementNS(SVG_NS, 'g'))
