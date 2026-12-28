@@ -1,10 +1,9 @@
 // ==UserScript==
-// @name         SudokuPad Auto Color Cells
-// @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.74
+// @name         SudokuPad Auto Color Cells (prototype)
+// @namespace    https://github.com/chinstrap45/sudokupad-scripts/prototype-auto-color-layer
+// @version      0.0.1
 // @author       ChinStrap
-// @description  Colors cells by digit as you solve. You choose the groups of digits and their colors.
-// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
+// @description  Throwaway prototype (issue 2283): colors cells by digit in a layer of its own, apart from your colors and from Undo.
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
 // @match        https://sudokupad.app/*
@@ -13,6 +12,4 @@
 // @match        https://*.crackingthecryptic.com/*
 // @grant        none
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-color-cells.user.js
-// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-color-cells.user.js
 // ==/UserScript==

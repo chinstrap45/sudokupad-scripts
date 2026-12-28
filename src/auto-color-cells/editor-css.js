@@ -11,15 +11,15 @@ import { PAGE_COLUMNS } from './palette-layout.js'
 
 // A digit key is a swatch's size, so each row of the pad lines up with a row of swatches.
 const KEY_SIZE = `${SWATCH_PX}px`
-export const CLASS_PREFIX = 'cbd-'
+export const CLASS_PREFIX = 'aclp-'
 
 // Two columns need this much room each; the dialog's 640 px gives them two.
 const COLUMN_MIN = 270
 const PULLDOWN_LABEL_WIDTH = 64
 const DIALOG_WIDTH = 640
-export const DIALOG_ID = 'color-by-digit-editor'
-export const MENU = '#color-by-digit-menu'
-export const STYLE_ID = 'color-by-digit-style'
+export const DIALOG_ID = 'auto-color-layer-editor'
+export const MENU = '#auto-color-layer-menu'
+export const STYLE_ID = 'auto-color-layer-style'
 export const DIALOG_STYLE_ID = STYLE_ID
 
 // One chip's pixels in the dialog's list and the profile menu; a column of three is a pixel wider, for the outline's stroke straddling the run's edge.

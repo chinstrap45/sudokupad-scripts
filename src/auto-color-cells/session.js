@@ -2,7 +2,6 @@ import { saveEnveloped } from '../../lib/store.js'
 import { sameGroups } from './groups.js'
 import { ADDED_PRELOADS, PROFILES_KEY, activeGroups, setActive, stateFromStored, withAddedPreloads } from './profiles.js'
 import { DEFAULT_MODE, MODE_KEY, savedMode, storedMode } from './saved-settings.js'
-import { createModeHistory } from './undo-history.js'
 
 /** @typedef {import('./types.js').Mode} Mode */
 /** @typedef {import('./types.js').ProfileState} ProfileState */
@@ -12,14 +11,12 @@ import { createModeHistory } from './undo-history.js'
  * @param {{ version: string }} script GM_info is absent without Tampermonkey, so the entry file's VERSION is handed in.
  */
 export function createSession (guard, { version }) {
-  const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features
+  const { saved: storage, cells: coloring, button: modeButton, editor, palette: paletteStep, loading } = guard.features
   // The only place saved data is read and written: with no getData or setData the preloads and the starting mode show, and nothing is kept.
   const savedData = guard.storeFor(storage)
   const dialogs = guard.dialogsFor(editor)
   /** @type {Array<() => void>} */
   const modeListeners = []
-  // The colors a restored coloring put on each given, by cell index: turning coloring off or changing the cell profile takes them off that given only.
-  const restoredOn = new Map()
   // The profile this page colors with, kept apart from the saved pick: a pick made in another tab leaves it, and a board in another profile's colors, brought back by an Undo or opened with moves to redo, moves it without saving.
   /** @type {import('./types.js').Profile | null} */
   let pageProfile = null
@@ -31,7 +28,6 @@ export function createSession (guard, { version }) {
     scriptVersion: version,
     storage,
     coloring,
-    opening,
     modeButton,
     editor,
     paletteStep,
@@ -39,10 +35,6 @@ export function createSession (guard, { version }) {
     savedData,
     dialogs,
     mode: { ...DEFAULT_MODE },
-    modeHistory: createModeHistory(),
-    restoredOn,
-    /** @param {number} index */
-    restoredAt: (index) => [...(restoredOn.get(index) ?? [])],
     /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
     onModeShown: (listener) => { modeListeners.push(listener) },
     // Saved profiles with no usable saved mode read as on, so saving the profiles first saves the mode in force.
@@ -70,8 +62,6 @@ export function createSession (guard, { version }) {
     },
     // A puzzle opens with the saved pick and mode, whatever an Undo moved this page to in the puzzle before it, and with none of that one's steps.
     openPuzzle () {
-      restoredOn.clear()
-      made.modeHistory.forget()
       made.holdProfile()
       made.showModeOnPage(storedMode(savedData))
     },

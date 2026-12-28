@@ -4,20 +4,20 @@ import { showButtonSwitch } from '../../lib/button-switch.js'
 import { nameToolButton } from '../../lib/off-button.js'
 import { PRESS_LAYER } from '../../lib/settings-dialog.js'
 import { writeStyle } from '../../lib/basics.js'
-import { recolorProfileChange, setMode } from './cell-coloring.js'
+import { paint, setMode } from './cell-coloring.js'
 import { buttonLabel, iconHtml } from './chips.js'
 import { CLASS_PREFIX, MENU, MENU_FADE_MS, STYLE_CSS, STYLE_ID } from './editor-css.js'
 import { drawMenu, renderMenu } from './editor-view.js'
 import { cellChips } from './groups.js'
 import { paletteKeyColor } from './palette-layout.js'
-import { activeGroups, cellProfile, setActive } from './profiles.js'
+import { setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
 /** @typedef {import('./types.js').Session} Session */
 /** @typedef {import('./types.js').App} App */
 
-export const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
+export const BOTTOM_ROW_STYLE_ID = 'auto-color-layer-row'
 
 /**
  * @param {Pick<SudokuPadFramework, 'addControlButton'>} framework
@@ -27,8 +27,8 @@ export const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
  * @param {(key: string) => string} colorOf
  */
 export const installButton = (framework, app, word, chips, colorOf) =>
-  installBottomRowButton(framework, app, { name: 'colorbydigit', title: buttonLabel(word), content: iconHtml(word, chips, colorOf) })
-export const BUTTON = '#control-colorbydigit'
+  installBottomRowButton(framework, app, { name: 'autocolorlayer', title: buttonLabel(word), content: iconHtml(word, chips, colorOf) })
+export const BUTTON = '#control-autocolorlayer'
 const ARROW = `${BUTTON} [data-role="menu"]`
 const PRESSED_CLASS = `${CLASS_PREFIX}pressed`
 // The pressed look is a class, set on pointerdown: the button's `mousedown` is cancelled, and an engine may then drop `:active`.
@@ -36,11 +36,15 @@ export const BUTTON_CSS = [
   `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
   arrowMenuCss(ARROW, MENU)
 ].join('\n')
-export const BUTTON_STYLE_ID = 'color-by-digit-button'
+export const BUTTON_STYLE_ID = 'auto-color-layer-button'
 
 // The button switches the cell coloring, so it is off when that is.
 /** @param {Pick<Session, 'guard' | 'coloring'>} session */
 const buttonOffNote = ({ guard, coloring }) => guard.offNote([coloring])
+
+// The present script, alone or as the Megapack's part, by its button.
+const oldCopyRuns = () => document.querySelector('#control-colorbydigit') !== null
+const OLD_COPY_NOTE = '. The old Auto Color Cells is running too: switch it off in the Puzzle Megapack.'
 
 // SudokuPad gives the button the title it was added with and no aria-label.
 /** @param {Session} session */
@@ -51,7 +55,7 @@ export function labelButton (session) {
   showButtonSwitch(button, offNote === null && session.mode.on)
   if (offNote === null) button.setAttribute('aria-pressed', String(session.mode.on))
   else button.removeAttribute('aria-pressed')
-  nameToolButton(button, buttonLabel(modeWord(session.mode)), offNote)
+  nameToolButton(button, buttonLabel(modeWord(session.mode)) + (oldCopyRuns() ? OLD_COPY_NOTE : ''), offNote)
 }
 
 // The palette can change after the button was drawn, so the icon is redrawn.
@@ -121,7 +125,7 @@ function switchProfile (session, app, index, pickedRow) {
   if (index === state.active) return
   const next = setActive(state, index)
   saveState(next)
-  recolorProfileChange(session, app, activeGroups(state), activeGroups(next), { from: cellProfile(state), to: cellProfile(next) })
+  paint(session, app)
   redraw(session)
 }
 
@@ -155,4 +159,6 @@ export function listenForButton (session, app, openEditor) {
     }
   })
   buttonMenu.listen()
+  // The old copy can start after this one, so the tooltip is read again as the pointer reaches the button.
+  document.addEventListener('pointerover', (event) => { if (/** @type {Element} */ (event.target).closest?.(BUTTON)) labelButton(session) }, true)
 }
