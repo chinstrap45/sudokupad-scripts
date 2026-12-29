@@ -6,20 +6,14 @@ const MAX_IMAGES = 600 // about 25 MB at the usual 40-50 KB a picture; the oldes
 
 /** @returns {Promise<IDBDatabase | null>} */
 const openDb = () => new Promise((resolve) => {
-  /** @type {IDBOpenDBRequest} */
-  let open
-  try {
-    open = indexedDB.open(DB_NAME, 1)
-  } catch {
-    return resolve(null) // Firefox with all cookies blocked throws here, with no error event: work without a cache
-  }
+  const open = indexedDB.open(DB_NAME, 1)
   open.onupgradeneeded = () => {
     open.result.createObjectStore('pages')
     open.result.createObjectStore('images')
   }
   open.onsuccess = () => resolve(open.result)
   open.onerror = () => resolve(null) // private window or storage blocked: work without a cache
-})
+}).catch(() => null) // Firefox with all cookies blocked throws from open(), with no error event
 
 // Opened on first use, so a test that imports the script in Node never reaches for IndexedDB.
 // The browser closes the connection when it evicts the site's storage, and another tab's upgrade asks this one to close it; `opened` is then dropped, so the next call opens it again.
