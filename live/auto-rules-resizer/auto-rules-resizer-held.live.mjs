@@ -104,10 +104,10 @@ const open = async (viewport = WINDOW, side = SIDE) => {
   await openPuzzleStarted(p, puzzleOf(side))
   await p.locator(FONT_BAR).waitFor({ state: 'attached' })
 }
-afterEach(async () => {
+const closeClean = async () => {
   await context.close()
   assert.deepEqual(errors, [])
-})
+}
 
 /** @type {Section[]} */
 const EACH = ['short', 'middle', 'long', 'short']
@@ -116,6 +116,7 @@ const assertHeld = async (/** @type {Awaited<ReturnType<typeof layout>>} */ held
 }
 
 describe('rules that change with the selected cell', { concurrency: false }, () => {
+  afterEach(() => closeClean())
   beforeEach(() => open())
 
   it('leave the pane and the controls column where they were when the puzzle opened, and the text fits the pane or scrolls', async () => {
@@ -155,6 +156,7 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
 })
 
 describe('while the puzzle opens and after', { concurrency: false }, () => {
+  afterEach(() => closeClean())
   beforeEach(() => open())
 
   it('rules SudokuPad adds before the first press fit the pane again, and ones added after it do not', async () => {
@@ -193,6 +195,7 @@ describe('while the puzzle opens and after', { concurrency: false }, () => {
 })
 
 describe('what still fits the pane again to the rules shown', { concurrency: false }, () => {
+  afterEach(() => closeClean())
   beforeEach(() => open())
 
   it('a double-click on a corner and Reset puzzle size', async () => {
@@ -261,6 +264,7 @@ describe('what still fits the pane again to the rules shown', { concurrency: fal
 })
 
 describe('on a board zoomed in with Test Large Puzzle UI', { concurrency: false }, () => {
+  afterEach(() => closeClean())
   beforeEach(async () => {
     await open(LAPTOP, LARGE_SIDE)
     await turnOnLargePuzzle(p)

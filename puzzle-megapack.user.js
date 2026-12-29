@@ -5958,10 +5958,12 @@ ${stack}`;
         try {
           const result = stock(...args);
           again = Boolean(base && !sameColumn(base.column, controls.getBoundingClientRect()));
-          if (!again) return result;
-          base = void 0;
-          rulesFit.run(measureOwn);
-          return stock(...args);
+          if (again) {
+            base = void 0;
+            rulesFit.run(measureOwn);
+            rulesRefit.run(() => stock(...args));
+          }
+          return result;
         } finally {
           fitPage({ given: kept2, again });
         }

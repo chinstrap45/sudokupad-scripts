@@ -314,10 +314,12 @@ export function runPage (guard, script) {
         const result = stock(...args)
         // The buttons changed, so the pane is fitted again: SudokuPad lays the column out for the rules shown now, as for a resized window.
         again = Boolean(base && !sameColumn(base.column, controls.getBoundingClientRect()))
-        if (!again) return result
-        base = undefined
-        rulesFit.run(measureOwn)
-        return stock(...args)
+        if (again) {
+          base = undefined
+          rulesFit.run(measureOwn)
+          rulesRefit.run(() => stock(...args))
+        }
+        return result
       } finally {
         fitPage({ given: kept, again })
       }

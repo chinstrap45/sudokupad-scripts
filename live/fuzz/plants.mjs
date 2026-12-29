@@ -103,8 +103,8 @@ export const PLANTS = [
     file: 'auto-rules-resizer.user.js',
     kind: 'rule',
     bug: 'Auto Rules Resizer counts a size as fitting when the rules overflow by up to 200 px, so the text is left too large',
-    find: 'rules.scrollHeight <= Math.min(room, rules.clientHeight)',
-    replace: 'rules.scrollHeight <= Math.min(room, rules.clientHeight) + 200',
+    find: 'return rules.scrollHeight <= rules.clientHeight',
+    replace: 'return rules.scrollHeight <= rules.clientHeight + 200',
     expect: /rules-fit-pane/
   },
   {
