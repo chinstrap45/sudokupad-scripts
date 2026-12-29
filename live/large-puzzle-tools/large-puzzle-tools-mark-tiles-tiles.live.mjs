@@ -177,11 +177,14 @@ describe('the tiles', { concurrency: false }, () => {
   })
 
   it('follow a puzzle of another size loaded in the page, and go for a 9x9', async () => {
-    const load = (name) => async (p) => { await loadInPlace(p, `mark-tiles-${name}`, { source: await puzzleIdFor(p, PUZZLES[name]()) }) }
+    // The first puzzle is loaded again under its id, so SudokuPad brings its saved progress back. SudokuPad saves a second after the last move, which only a slow page reaches before
+    // the next load: saved at once here, so both pages get the same marks back (#2298).
+    const load = (name) => async (p) => { await p.evaluate(() => Framework.app.puzzle.saveProgress(true)); await loadInPlace(p, `mark-tiles-${name}`, { source: await puzzleIdFor(p, PUZZLES[name]()) }) }
+    const marksOnBoard = (p) => p.locator('#cell-pencilmarks > *, #cell-candidates > *').count()
     const results = await pictures('plain', [
       ['marks', (p) => play(p, { seed: 7, steps: 300 })],
       ['another size', async (p) => { await load('other')(p); await play(p, { seed: 5, steps: 300 }) }],
-      ['the first size', async (p) => { await load('plain')(p); await play(p, { seed: 3, steps: 300 }) }]
+      ['the first size', async (p) => { await load('plain')(p); assert.ok(await marksOnBoard(p) > 0, 'the first puzzle has its saved marks back'); await play(p, { seed: 3, steps: 300 }) }]
     ])
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
     const { context, p } = await open(PUZZLES.plain())
