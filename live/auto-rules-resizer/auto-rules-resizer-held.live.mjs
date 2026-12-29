@@ -111,14 +111,23 @@ const closeClean = async () => {
   assert.deepEqual(errors, [])
 }
 
-// Takes the sets from the script, so the resized window fits the pane to the rules shown alone, as a puzzle with no sets.
-async function fitToShown () {
-  await p.evaluate(() => { Framework.app.puzzle.currentPuzzle.metadata.grids = [] })
+async function resizeAndBack () {
   const size = p.viewportSize()
   for (const height of [size.height - 100, size.height]) {
     await p.setViewportSize({ ...size, height })
     await stable(() => layout(p))
   }
+}
+/** @param {string} px */
+async function saveMaxHeight (px) {
+  await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
+  await p.locator(MAX_HEIGHT_INPUT).fill(px)
+  await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
+}
+// Takes the sets from the script, so the resized window fits the pane to the rules shown alone, as a puzzle with no sets.
+async function fitToShown () {
+  await p.evaluate(() => { Framework.app.puzzle.currentPuzzle.metadata.grids = [] })
+  await resizeAndBack()
 }
 async function doubleClickCorner () {
   await hoverPane(p)
@@ -240,7 +249,6 @@ describe('a drag saved by a version that fitted the pane to the rules shown', { 
 
   it('opens where it was, and a new fit takes the longest set', async () => {
     const opened = await stable(() => layout(p))
-    await select(p, 'short')
     await fitToShown()
     const old = await draggedBy(p, 'dl', 40, -40)
     assert.equal(old.pane.width * old.pane.height < opened.pane.width * opened.pane.height, true, `${JSON.stringify(old)} is smaller than ${JSON.stringify(opened)}`)
@@ -249,6 +257,16 @@ describe('a drag saved by a version that fitted the pane to the rules shown', { 
     await doubleClickCorner()
     assert.deepEqual(await stable(() => layout(p)), opened)
     await assertHeld(opened)
+  })
+
+  it('gets the same new fit from a Save of the limits as from a resized window', async () => {
+    await fitToShown()
+    const old = await draggedBy(p, 'dl', 40, -40)
+    assert.deepEqual(await reload(p), old)
+    await saveMaxHeight('300')
+    const saved = await stable(() => layout(p))
+    await resizeAndBack()
+    assert.deepEqual(await stable(() => layout(p)), saved)
   })
 })
 
@@ -318,9 +336,7 @@ describe('what still fits the pane again, to the longest set of rules', { concur
     await dialogButton(p, 'Restore defaults').click()
     await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
     assert.deepEqual(await stable(() => layout(p)), opened)
-    await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
-    await p.locator(MAX_HEIGHT_INPUT).fill('150')
-    await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
+    await saveMaxHeight('150')
     const saved = await stable(() => layout(p))
     assert.equal(await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).offsetHeight), 150)
     await assertHeld(saved)
@@ -329,9 +345,7 @@ describe('what still fits the pane again, to the longest set of rules', { concur
   it('a Save of the limits puts a dragged pane\'s drag on a new fit, where it comes back after a reload', async () => {
     await select(p, 'long')
     const dragged = await draggedBy(p, 'dl', -90, -40)
-    await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
-    await p.locator(MAX_HEIGHT_INPUT).fill('300')
-    await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
+    await saveMaxHeight('300')
     const saved = await stable(() => layout(p))
     assert.equal(saved.pane.height < dragged.pane.height, true, `${dragged.pane.height} -> ${saved.pane.height} px`)
     assert.deepEqual(await reload(p), saved)
