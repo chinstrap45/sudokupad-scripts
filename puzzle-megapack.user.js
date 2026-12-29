@@ -8283,7 +8283,10 @@ ${stack}`;
     };
     open.onsuccess = () => resolve(open.result);
     open.onerror = () => resolve(null);
-  }).catch(() => null);
+  }).catch(() => (
+    /** @type {IDBDatabase | null} */
+    null
+  ));
   var opened = null;
   var openDatabase = null;
   var database = () => {

@@ -13,7 +13,7 @@ const openDb = () => new Promise((resolve) => {
   }
   open.onsuccess = () => resolve(open.result)
   open.onerror = () => resolve(null) // private window or storage blocked: work without a cache
-}).catch(() => null) // Firefox with all cookies blocked throws from open(), with no error event
+}).catch(() => /** @type {IDBDatabase | null} */ (null)) // Firefox with all cookies blocked throws from open(), with no error event
 
 // Opened on first use, so a test that imports the script in Node never reaches for IndexedDB.
 // The browser closes the connection when it evicts the site's storage, and another tab's upgrade asks this one to close it; `opened` is then dropped, so the next call opens it again.
