@@ -5631,7 +5631,7 @@ ${stack}`;
     const caret = document.caretPositionFromPoint?.(r.left + (parseFloat(style.paddingLeft) || 0) + 2, contentTop(rules) + 2);
     const at = caret && rules.contains(caret.offsetNode) ? { node: caret.offsetNode, offset: caret.offset } : null;
     const line = at ? lineTop(at) : null;
-    return line === null ? null : { ...at, above: contentTop(rules) - line };
+    return line === null ? { scrollTop: rules.scrollTop } : { ...at, above: contentTop(rules) - line };
   }
   function contentTop(rules) {
     return rules.getBoundingClientRect().top + rules.clientTop + (parseFloat(computedStyle(rules).paddingTop) || 0);
@@ -5654,6 +5654,10 @@ ${stack}`;
   }
   function keepReadingPlace(rules, kept2) {
     if (!kept2) return;
+    if ("scrollTop" in kept2) {
+      rules.scrollTop = kept2.scrollTop;
+      return;
+    }
     const line = lineTop(kept2);
     if (line === null) return;
     rules.scrollTop += (line - (contentTop(rules) - kept2.above)) / paneScale(rules);
@@ -5849,8 +5853,9 @@ ${stack}`;
       window.addEventListener("resize", refitSoon);
       rulesRefit.run(() => {
         textWatch = new window.MutationObserver(refitSoon);
+        const layoutSoon = makeTrailing(() => app.resize(), RESIZE_MS);
         belowWatch = new window.ResizeObserver(rulesRefit.bind(() => {
-          if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) refitSoon();
+          if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) layoutSoon();
         }));
       });
       fitPage();

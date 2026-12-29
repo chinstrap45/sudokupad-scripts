@@ -5,7 +5,7 @@ import { BOTTOM_ROW } from '../../lib/bottom-row.js'
 import { STATUS_ERROR_COLOR } from '../../lib/settings-dialog.js'
 import { addPage, addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
-import { loadInPlace } from '../puzzles.mjs'
+import { closePauseDialog, loadInPlace, pauseGame } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
@@ -31,6 +31,8 @@ const VERY_LONG_RULES = Array(40).fill(RULES).join(' ')
 const WIDE_RULES = Array(12).fill(RULES).join(' ')
 // At SudokuPad's own width the fit lands on a font between SudokuPad's and the 150% cap.
 const FILLING_RULES = Array(5).fill(RULES).join(' ')
+/** @type {(count: number) => string} */
+const ruleLines = (count) => Array(count).fill(RULES).join('\n')
 const MAX_WIDTH_KEY = 'AutoRulesResizer_maxWidth'
 const MAX_HEIGHT_KEY = 'AutoRulesResizer_maxHeight'
 // SudokuPad's own rules font is 1.1rem.
@@ -109,6 +111,7 @@ const pane = (p) => p.evaluate(() => {
     scrolls: rules.scrollHeight > rules.clientHeight
   }
 }).then((at) => ({ ...at, font: asExpected(at.font) }))
+const scrolledTo = (p) => p.evaluate(() => Math.round(document.querySelector('.puzzle-rules').scrollTop))
 const fontPx = async (p) => (await pane(p)).font
 const controlsMoved = (p) => p.evaluate(() => document.getElementById('controls').style.translate)
 const column = (p) => p.evaluate(() => {
@@ -322,21 +325,24 @@ describe('a ur corner drag that shrinks a pane, then the small A, with Auto Colo
   })
 })
 
+// The bottom row of these four is a line shorter with UI Tweaks' Hide Select on.
+const ROW_SCRIPTS = [SCRIPT_FILE, 'ui-tweaks.user.js', 'auto-color-cells.user.js', 'adjustable-grid-labels.user.js']
+const lowestButton = (p) => p.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('#controls button')].map((b) => b.getBoundingClientRect().bottom))))
+const rowHeight = (p) => p.evaluate((row) => /** @type {HTMLElement} */ (document.querySelector(row)).offsetHeight, BOTTOM_ROW)
+const hideSelect = async (p, hidden) => {
+  await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+  await paste(p, JSON.stringify({ UiTweaks_hideSelect: hidden }))
+  await closeDialogWith(p, 'Cancel', UI_TWEAKS_DIALOG)
+}
+const clipboard = { permissions: IS_FIREFOX ? undefined : ['clipboard-read', 'clipboard-write'] }
+
 // The fuzz's seed 141625782 (#1609): the bottom row grows by a line after the fit, and the lowest buttons went off the window's bottom until something else refitted the pane.
 describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
-  const SCRIPTS = [SCRIPT_FILE, 'ui-tweaks.user.js', 'auto-color-cells.user.js', 'adjustable-grid-labels.user.js']
-  const lowestButton = (p) => p.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('#controls button')].map((b) => b.getBoundingClientRect().bottom))))
-  const rowHeight = (p) => p.evaluate((row) => /** @type {HTMLElement} */ (document.querySelector(row)).offsetHeight, BOTTOM_ROW)
-  const hideSelect = async (p, hidden) => {
-    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
-    await paste(p, JSON.stringify({ UiTweaks_hideSelect: hidden }))
-    await closeDialogWith(p, 'Cancel', UI_TWEAKS_DIALOG)
-  }
   let context, p, errors
   beforeEach(async () => {
-    ;({ context, p, errors } = await rulesPage(window, undefined, RULES_TEXT, { permissions: IS_FIREFOX ? undefined : ['clipboard-read', 'clipboard-write'] }))
-    await inject(p, SCRIPTS)
+    ;({ context, p, errors } = await rulesPage(window, undefined, RULES_TEXT, clipboard))
+    await inject(p, ROW_SCRIPTS)
     await settle(async () => (await fontPx(p)) > 0, true)
     await hideSelect(p, true)
     await stable(() => pane(p))
@@ -390,6 +396,83 @@ describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start',
     assert.equal(await stable(fits), 0, 'fits after the row grew 1 px, as rounding can make it')
     await showSelect()
     assert.equal(await stable(fits), 1, 'fits after the row grew a line')
+    assert.deepEqual(errors, [])
+  })
+})
+
+// SudokuPad's own layout sets the controls' scale, so a refit of the pane alone left the text smaller than a resize would (#2318).
+describe('the bottom row gains and loses a line, with UI Tweaks\' Hide Select on at the start', { concurrency: false }, () => {
+  const window = { width: 1200, height: 900 }
+  for (const count of [14, 18]) {
+    it(`gives the layout a resize gives, every button inside the window, with ${count} rules`, async () => {
+      const { context, p, errors } = await rulesPage(window, undefined, ruleLines(count), clipboard)
+      try {
+        await inject(p, ROW_SCRIPTS)
+        await settle(async () => (await fontPx(p)) > 0, true)
+        await hideSelect(p, true)
+        const layout = async () => ({ ...await pane(p), column: await column(p) })
+        const resized = async () => {
+          await p.setViewportSize({ ...window, height: window.height - 1 })
+          await stable(layout)
+          await p.setViewportSize(window)
+          return stable(layout)
+        }
+        await resized()
+        let before = await rowHeight(p)
+        for (const hidden of [false, true]) {
+          await hideSelect(p, hidden)
+          const changed = await stable(layout)
+          const row = await rowHeight(p)
+          assert.equal(hidden ? row < before : row > before, true, `the row changed by a line: ${before} -> ${row} css px`)
+          before = row
+          const bottom = await lowestButton(p)
+          assert.equal(bottom <= window.height, true, `the lowest button ends at ${bottom} px of a ${window.height} px window`)
+          assert.deepEqual(changed, await resized(), `Hide Select ${hidden ? 'on' : 'off'}: right after, and after a resize`)
+        }
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
+  }
+})
+
+// A dialog's overlay covers the pane, so no line is found at its top (#2313).
+describe('scrolled rules when the layout changes under an open dialog', { concurrency: false }, () => {
+  const SCROLLED_PX = 250
+  let context, p, errors
+  beforeEach(async () => {
+    ;({ context, p, errors } = await rulesPage(LAPTOP, undefined, ruleLines(30)))
+    await inject(p)
+    await stable(() => pane(p))
+    await p.evaluate((top) => { document.querySelector('.puzzle-rules').scrollTop = top }, SCROLLED_PX)
+    assert.equal(await stable(() => scrolledTo(p)), SCROLLED_PX)
+  })
+  afterEach(async () => { await context.close() })
+
+  // Firefox rounds a scroll to the screen's own px, which can be one off.
+  const assertHeld = async () => {
+    const at = await stable(() => scrolledTo(p))
+    assert.equal(Math.abs(at - SCROLLED_PX) <= 1, true, `scrolled to ${at} px, and to ${SCROLLED_PX} px before`)
+  }
+
+  it('stay where they were when a tool is switched in SudokuPad\'s settings', async () => {
+    await openSettingsDialog(p)
+    await p.locator('.dialog label[for="toolpen"]').evaluate((/** @type {HTMLElement} */ label) => label.click())
+    await p.locator('#control-pen').waitFor({ state: 'visible' })
+    await dialogButton(p, 'Back').click()
+    await p.locator('.dialog').waitFor({ state: 'detached' })
+    await assertHeld()
+    assert.deepEqual(errors, [])
+  })
+
+  it('stay where they were when the window is made lower while paused', async () => {
+    const before = await column(p)
+    await pauseGame(p)
+    await p.setViewportSize({ ...LAPTOP, height: LAPTOP.height - 28 })
+    assert.notDeepEqual(await stable(() => column(p)), before, 'the lower window changed the layout')
+    await closePauseDialog(p, 'Resume')
+    await assertHeld()
     assert.deepEqual(errors, [])
   })
 })
