@@ -32,7 +32,7 @@ With the new tests in and the 16 deletions made, every bug and break with a test
 |---|---|
 | P35, P36, P37 | live: a link added on its own gets its picture, a row with two links has one box, and two rows of one puzzle ask once |
 | P42 | live: a picture that never answers shows Failed – retry, not No preview, and a click then shows the picture |
-| P54 | live: a saved picture shown again counts as used now, so the trim keeps it |
+| P54 | live: a saved picture shown again is saved as used now |
 | P55 | live: with a store that cannot be opened the pictures still show |
 | P58 | live: with a store that takes no write the pictures still show |
 | P59 | live: with a store that gives no read the pictures still show |
@@ -171,7 +171,7 @@ The suite's limit is 360 s now, and each test has 60 s of its own. That is over 
 | P51 | With the store full, the pictures seen last are dropped | caught | unit: over the limit, the least recently used images are to drop | unit: over the limit, the least recently used images are to drop |
 | P52 | The trim five seconds after opening drops every saved picture | caught | unit: under the limit, or at it, no image is to drop | unit: under the limit, or at it, no image is to drop |
 | P53 | Saved pictures are never trimmed: the browser storage fills up | caught | live: stored pictures over 600 are trimmed after a page load, the least recently used first | live: stored pictures over 600 are trimmed after a page load, the least recently used first |
-| P54 | A picture you see often is dropped as if it were old | **nothing** |  | live: a saved picture shown again counts as used now, so the trim keeps it |
+| P54 | A picture you see often is dropped as if it were old | **nothing** |  | live: a saved picture shown again is saved as used now |
 | P55 | In a private window (storage blocked) every row stays at Loading... | **nothing** |  | live: with a store that cannot be opened the pictures still show |
 | P56 | After the browser clears the site's storage rows fail until a reload: close event ignored (#1858) | nothing: no effect |  |  |
 | P57 | After the connection is closed with no event, rows fail (#1858) | caught | unit: a connection closed with no event is dropped, and the read that finds it opens a new one and succeeds | unit: a connection closed with no event is dropped, and the read that finds it opens a new one and succeeds |

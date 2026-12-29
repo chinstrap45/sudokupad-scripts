@@ -24,6 +24,7 @@ assert.ok(SOURCE.includes(GAP_LINE) && SOURCE.includes(TIMEOUT_LINE), `${GAP_LIN
 // A stuck test fails under its own name before the suite's limit cancels the tests after it (#2309). Over Playwright's own 30 s, so a wait that runs out names what it waited for.
 const SUITE_LIMIT_MS = 360000
 const TEST_LIMIT_MS = 60000
+// Node's `it` has another name here: `live/changed-tests.mjs` finds the tests by the name `it`, and would read this wrapper as one.
 /** @type {(name: string, run: () => Promise<void>) => void} */
 const it = (name, run) => { nodeIt(name, { timeout: TEST_LIMIT_MS }, run) }
 

@@ -123,7 +123,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
   return { context, page, hits, errors }
 }
 
-const retry = (page, id, name = BUSY_TEXT) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name }).click()
+const retry = (page, id) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name: BUSY_TEXT }).click()
 const times = (hits, id) => hits.filter((hit) => hit === id).length
 
 const nearIds = (page) => page.evaluate(({ margin, links }) => [...document.querySelectorAll(links)]
@@ -294,7 +294,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     })
   }
 
-  it('a saved picture shown again counts as used now, so the trim keeps it', async () => {
+  it('a saved picture shown again is saved as used now', async () => {
     const { page } = await session(null, { links: 2, rowHeight: 0 })
     await waitForShown(page, 2, 30000)
     await rewriteImages(page, (entry) => ({ ...entry, used: 1 }))
