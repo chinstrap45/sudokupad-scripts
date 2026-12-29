@@ -109,8 +109,8 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     // Only a note that changed is a new object, and only a new object is drawn again (`showNote`); the others keep their elements.
     parts.noteList.redraw()
   }
-  // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already hold it. They are then shown as an edit with no mark,
-  // and the starting set becomes what they were before the marks still on the stack, so no mark's change is applied twice.
+  // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, and one with a note open comes before it has a mark, while the saved notes already hold
+  // the change. It is then an edit with no mark (`unmarkedEdit`), so no mark's change is applied twice.
   /** @param {{ saved: TextNote[], record: MarkRecord }} loaded */
   function reconcileMarks ({ saved, record }) {
     marks.load(record)

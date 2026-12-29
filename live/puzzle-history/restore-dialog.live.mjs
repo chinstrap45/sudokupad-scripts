@@ -9,6 +9,7 @@ import { closeList, followPackLink, listDrawn, packLinkFor, pickFromList, puzzle
 import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '../session.mjs'
 import { canvasPixels } from '../pixels.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
+import { noteAt } from '../text-anywhere/text-anywhere-fixtures.mjs'
 import { EMPTY_PAGE, leaveAndClear, offersNothing, RESTORE_DIALOG as DIALOG, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
@@ -247,6 +248,26 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       await save(p)
       assert.deepEqual(await copiedNotes(), kept)
       assert.equal(await p.locator(TEXT_BOX).count(), 1)
+    }))
+  }
+
+  // `other`: another note beside it, so the notes saved are not none.
+  for (const other of [false, true]) {
+    it(`a note emptied and left open at a reload is in neither the notes nor the backup${other ? ', and the one beside it is' : ''} (#2312)`, () => withPage(async ({ p, url }) => {
+      const kept = other ? ['two'] : []
+      await goto(p, url)
+      await startPuzzle(p)
+      await typeRow(p, 0, COLS)
+      await placeNote(p, NOTE_AT, 'one')
+      if (other) await placeNote(p, OTHER_AT, 'two')
+      await save(p)
+      await p.mouse.dblclick(...await noteAt(p, NOTE_AT))
+      await p.locator(TEXT_BOX).waitFor({ state: 'attached' })
+      await p.keyboard.press('Control+a')
+      await p.keyboard.press('Backspace')
+      await opensWith(p, url, 3, kept)
+      await goto(p, EMPTY_PAGE)
+      assert.deepEqual(notesIn(await backupOf(p, NOTES_KEY)) ?? [], kept)
     }))
   }
 
