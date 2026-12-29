@@ -32,7 +32,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 
 | Script | Owner | Member | Kind | Why |
 |---|---|---|---|---|
-| `auto-rules-resizer.user.js` | `app` | `resize` | replaces | Measures the controls column with its fit off, so the taller rules pane does not shrink the column. |
+| `auto-rules-resizer.user.js` | `app` | `resize` | replaces | Measures the controls column with its fit off, so the taller rules pane does not shrink the column, and with the pane at the size it had when it was fitted, so rules that change do not rescale the column. |
 | `large-puzzle-tools.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre (the same wrap as UI Tweaks', from `lib/right-drag.js`); a second wrap ends the app's wait for a press and hold (`clearTimeout(app.longInputTimoutId)`) once a drag pans. |
 | `large-puzzle-tools.user.js` | `app` | `waitingForDoubleInput` | writes | Set to false once a right-drag pans the board, so the drag is not the first press of a double press. |
 | `large-puzzle-tools.user.js` | large puzzle feature | `handleZoomInOut` | replaces | Puts the board back at the centre when a zoom returns to 1. |
