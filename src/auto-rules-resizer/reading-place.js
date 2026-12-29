@@ -1,4 +1,4 @@
-/** @typedef {{ node: Node, offset: number, above: number }} Place The line at the top of the pane, and how far under the content's top it sits. */
+/** @typedef {{ node: Node, offset: number, above: number } | { scrollTop: number }} Place The line at the top of the pane, and how far under the content's top it sits; the scroll itself where no line is found. */
 
 /** @param {Element} el */
 const computedStyle = (el) => window.getComputedStyle(el)
@@ -15,7 +15,8 @@ function readingPlace (rules) {
   const caret = document.caretPositionFromPoint?.(r.left + (parseFloat(style.paddingLeft) || 0) + 2, contentTop(rules) + 2)
   const at = caret && rules.contains(caret.offsetNode) ? { node: caret.offsetNode, offset: caret.offset } : null
   const line = at ? lineTop(at) : null
-  return line === null ? null : { ...at, above: contentTop(rules) - line }
+  // A dialog's overlay over the pane hides its lines from the caret lookup.
+  return line === null ? { scrollTop: rules.scrollTop } : { ...at, above: contentTop(rules) - line }
 }
 
 // Below the border the fit holds the top padding in.
@@ -48,6 +49,10 @@ function lineTop ({ node, offset }) {
  */
 function keepReadingPlace (rules, kept) {
   if (!kept) return
+  if ('scrollTop' in kept) {
+    rules.scrollTop = kept.scrollTop
+    return
+  }
   const line = lineTop(kept)
   if (line === null) return
   rules.scrollTop += (line - (contentTop(rules) - kept.above)) / paneScale(rules)
