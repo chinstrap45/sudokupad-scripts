@@ -56,7 +56,11 @@ describe('Pen Tool Extras: a line whose drag ends in another tool', { concurrenc
   }
   const nextLineIsAlone = async (page = 1) => {
     const { entries } = await board()
-    await mouseDrag(p, LINE_ELSEWHERE)
+    await p.mouse.move(...await gridPoint(p, LINE_ELSEWHERE[0]))
+    await p.mouse.down()
+    assert.equal(await settle(hints, 0), 0, 'the press shows no preview of the line before it')
+    await p.mouse.move(...await gridPoint(p, LINE_ELSEWHERE[1]), { steps: 8 })
+    await p.mouse.up()
     assert.deepEqual(await settle(() => penEntries(p), [...entries, ...ELSEWHERE[page]].sort()), [...entries, ...ELSEWHERE[page]].sort())
     assert.equal(await settle(hints, 0), 0)
     await p.click('#control-undo')
