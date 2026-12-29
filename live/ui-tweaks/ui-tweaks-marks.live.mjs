@@ -1,7 +1,7 @@
 /* global Framework, PuzzleTools, Element, Node, requestAnimationFrame */
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { UI_TWEAKS_DIALOG, UI_TWEAKS_STYLE } from '../scripts.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { chromiumOnly, addScripts, openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { installShapeBox } from '../shape-box.mjs'
@@ -87,7 +87,7 @@ async function openBoard (board = BOARD) {
   return opened
 }
 
-const enter = (p, entries) => p.evaluate((entries) => {
+const enterAll = (p, entries) => p.evaluate((entries) => {
   const a = Framework.app
   for (const [row, col, type, digits] of entries) {
     a.deselect()
@@ -96,7 +96,7 @@ const enter = (p, entries) => p.evaluate((entries) => {
   }
   a.deselect()
 }, entries)
-const putMarks = (p, more = []) => enter(p, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
+const putMarks = (p, more = []) => enterAll(p, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
 
 const state = (p) => p.evaluate(([groups, setterText]) => {
   const read = (text) => {
@@ -965,7 +965,7 @@ const SAMPLE_HALO = `${SAMPLE} > .ui-tweaks-halo`
 
 // The digits of the sample's cells, on the board. The corner marks of a cell of their own come first, then those beside the cage total.
 const SAMPLE_CORNERS = '123'
-const putSampleMarks = (p) => enter(p, [
+const putSampleMarks = (p) => enterAll(p, [
   [0, 2, 'candidates', '123456789'], [1, 2, 'candidates', '4567'], [1, 1, 'pencilmarks', SAMPLE_CORNERS], [0, 0, 'pencilmarks', '12'], [3, 1, 'value', '7']
 ])
 
@@ -1380,7 +1380,7 @@ describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, (
   let context, p, errors
   before(async () => {
     ;({ context, p, errors } = await openBoard(KILLER_BOARD))
-    await enter(p, KILLER.map(([row, col, , digits]) => [row, col, 'pencilmarks', digits]))
+    await enterAll(p, KILLER.map(([row, col, , digits]) => [row, col, 'pencilmarks', digits]))
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
@@ -1390,6 +1390,7 @@ describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, (
     await p.locator(TUCK).setChecked(on)
     await closeDialogWith(p, 'Save', DIALOG)
   }
+  const ownRules = () => p.evaluate((style) => document.querySelector(style)?.textContent ?? '', UI_TWEAKS_STYLE)
   const totals = () => p.evaluate(() => [...document.querySelectorAll('#cages .cage-label, #overlay text')].map((el) => {
     const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el)
     return { tag: el.tagName, text: el.textContent, box: [x, y, width, height] }
@@ -1426,7 +1427,7 @@ describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, (
   }
 
   it('off by default: no rule is added, and two-digit totals lie over a corner mark', async () => {
-    assert.equal(await p.evaluate(() => document.querySelector('#ui-tweaks-style')?.textContent ?? ''), '')
+    assert.equal(await ownRules(), '')
     assert.ok((await covered()).some((pixels) => pixels > 0), 'the board has the fault to fix')
   })
 
@@ -1454,9 +1455,9 @@ describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, (
 
   it('a corner mark added or taken away moves no total', async () => {
     const before = await totals()
-    await enter(p, [[4, 3, 'pencilmarks', '123']])
+    await enterAll(p, [[4, 3, 'pencilmarks', '123']])
     assert.deepEqual(await totals(), before)
-    await enter(p, [[4, 3, 'pencilmarks', '123']])
+    await enterAll(p, [[4, 3, 'pencilmarks', '123']])
     assert.deepEqual(await totals(), before)
   })
 
@@ -1497,7 +1498,7 @@ describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, (
     await p.evaluate(installShapeBox)
     assert.deepEqual(await totals(), tucked)
     await choose(false)
-    assert.equal(await p.evaluate(() => document.querySelector('#ui-tweaks-style')?.textContent ?? ''), '')
+    assert.equal(await ownRules(), '')
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
