@@ -1,10 +1,10 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeLeftoverDialog, savedValue } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { chromiumOnly, missingBefore, openWith, useBrowser } from '../session.mjs'
-import { collectWarnings } from '../page.mjs'
+import { collectWarnings, refuseStyleWrite } from '../page.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
 
 const { TOOL_BUTTON, DIGIT_BUTTON, SETTINGS_EDITOR: EDITOR, pickTextAnywhere, script, texts, tool } = textAnywhere
@@ -97,3 +97,26 @@ for (const kase of CASES) {
     })
   })
 }
+
+describe('a text color picked in edit mode cannot be shown', { concurrency: false }, () => {
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await textAnywhere.open(browser(), { expectedSkips: [/^text-anywhere: Text Anywhere tool skipped because SudokuPad changed:/] }))
+    await pickTextAnywhere(p)
+  })
+  after(async () => { await context.close() })
+
+  it('the tool turns off, the bar says so, and the page gets no error', async () => {
+    await textAnywhere.holdForPickers(p, `${textAnywhere.KEYPAD} button[data-key="4"]`, 'left', 'visible')
+    await refuseStyleWrite(p, textAnywhere.COLORS_STYLE)
+    const picker = p.locator(`${textAnywhere.PICKER}[data-key="4"]`)
+    await picker.fill('#654321')
+    const bar = p.locator(BAR)
+    await bar.waitFor({ state: 'attached' })
+    assert.match(await bar.textContent(), /^Text Anywhere: Text Anywhere tool is off because SudokuPad changed\./)
+    const stored = await savedValue(p, textAnywhere.COLORS_KEY)
+    await picker.fill('#00aa11')
+    assert.deepEqual(await savedValue(p, textAnywhere.COLORS_KEY), stored, 'a color picked with the tool off is not saved')
+    assert.deepEqual(errors, [])
+  })
+})
