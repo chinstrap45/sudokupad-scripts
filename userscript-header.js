@@ -7,6 +7,9 @@ function headerField (source, field) {
   return header[1]
 }
 
+// Every value of a field a header may hold more than once, as `@match`.
+const headerFields = (source, field) => [...source.matchAll(new RegExp(`^// @${field}\\s+(.+?)\\s*$`, 'gm'))].map((m) => m[1])
+
 // Read from the source text, not from the script's own VERSION, which a settings entry or options dialog shows.
 const headerVersion = (source) => headerField(source, 'version')
 
@@ -40,4 +43,4 @@ function reversion (text, name, next) {
     .replace(constant(), (_, head, _quote, version, tail) => `${head}${next(...(/** @type {[number, number, number]} */ (version.split('.').map(Number))))}${tail}`)
 }
 
-module.exports = { headerField, headerVersion, VERSION_LINE, compareVersions, reversion }
+module.exports = { headerField, headerFields, headerVersion, VERSION_LINE, compareVersions, reversion }

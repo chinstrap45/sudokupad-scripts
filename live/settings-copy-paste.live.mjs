@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, dialogButton, openScriptDialog, ownedSettings, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
+import { actButton, closeDialogWith, dialogButton, failNextWriteOf, openScriptDialog, ownedSettings, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { NOTHING_TO_PASTE } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { SETTINGS_SCRIPTS, settingsScript, labelOn } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
@@ -79,18 +79,6 @@ for (const script of SETTINGS_SCRIPTS) {
     it('had no page error', () => assert.deepEqual(errors, []))
   })
 }
-
-const failNextWriteOf = (p, key, message) => p.evaluate(([name, text]) => {
-  const setData = Framework.setData
-  let armed = true
-  Framework.setData = function (written, value) {
-    if (armed && written === name) {
-      armed = false
-      throw new Error(text)
-    }
-    return setData.call(this, written, value)
-  }
-}, [key, message])
 
 const stored = (p, keys) => p.evaluate((names) => names.map((name) => Framework.getData(name)), keys)
 

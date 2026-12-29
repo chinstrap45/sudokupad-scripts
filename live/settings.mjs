@@ -107,6 +107,19 @@ export async function editFirstControl (p, editor) {
 /** @type {(p: Page, key: string) => Promise<any>} */
 export const savedValue = (p, key) => p.evaluate((k) => Framework.getData(k) ?? null, key)
 
+/** @type {(p: Page, key: string, message: string) => Promise<void>} */
+export const failNextWriteOf = (p, key, message) => p.evaluate(([name, text]) => {
+  const setData = Framework.setData
+  let armed = true
+  Framework.setData = function (written, value) {
+    if (armed && written === name) {
+      armed = false
+      throw new Error(text)
+    }
+    return setData.call(this, written, value)
+  }
+}, [key, message])
+
 // The state a script saved inside the `{ v, data }` envelope, or a value planted in the shape saved before the envelope.
 /** @type {(saved: any) => any} */
 export const savedState = (saved) => (saved !== null && Object.hasOwn(saved, 'data') ? saved.data : saved)
