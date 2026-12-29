@@ -16,15 +16,16 @@ export function toPlanCell (cell) {
  */
 const groupColor = ({ digit, centre }, keyOfDigit) => digit === '' ? sharedKey(centre, keyOfDigit) : keyOfDigit[digit]
 
-// The color the script shows on each cell, by index. A cell with a color of the player's shows that alone, a transparent one too.
+// The color the script shows on each cell, by index. A cell with a visible color of the player's shows the player's alone; transparent ones count as none.
 /**
  * @param {PlanCell[]} cells
  * @param {Group[]} groups
+ * @param {(key: string) => boolean} isVisible
  * @returns {Array<string | undefined>}
  */
-export function shownColors (cells, groups) {
+export function shownColors (cells, groups, isVisible) {
   const keyOfDigit = keyOfDigitMap(groups)
-  return cells.map((cell) => cell.colours.length > 0 ? undefined : groupColor(cell, keyOfDigit))
+  return cells.map((cell) => cell.colours.some(isVisible) ? undefined : groupColor(cell, keyOfDigit))
 }
 
 // The index of the profile whose colors the board's digits hold, or -1. A profile counts the cells it gives a color: it fits when most of them hold it, so one color taken off by hand

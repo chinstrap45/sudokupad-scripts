@@ -3352,9 +3352,9 @@ ${stack}`;
     return { digit: given || String(cell.value || ""), colours: cell.colours || [], centre: cell.propVisible("centre") ? cell.propGet("centre") : [] };
   }
   var groupColor = ({ digit, centre }, keyOfDigit) => digit === "" ? sharedKey(centre, keyOfDigit) : keyOfDigit[digit];
-  function shownColors(cells, groups) {
+  function shownColors(cells, groups, isVisible) {
     const keyOfDigit = keyOfDigitMap(groups);
-    return cells.map((cell) => cell.colours.length > 0 ? void 0 : groupColor(cell, keyOfDigit));
+    return cells.map((cell) => cell.colours.some(isVisible) ? void 0 : groupColor(cell, keyOfDigit));
   }
   function profileOfBoard(profiles, active, cells) {
     const margin = (groups) => {
@@ -3442,11 +3442,145 @@ ${stack}`;
     });
   }
 
+  // lib/color-block.js
+  var SWATCH_PX = 34;
+  var SWATCH_GAP_PX = 4;
+  var PICKER_COLUMNS = 3;
+  function presetChoices(preset, presets, labels) {
+    const option = (id, disabled) => ({ value: id, label: labels[id], selected: id === preset, disabled });
+    return [...presets.includes(preset) ? [] : [option(preset, true)], ...presets.map((id) => option(id, false))];
+  }
+  var fillWithOpacity = (color, opacity) => opacity < 1 ? `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)` : color;
+  function renderColorBlock({ prefix, label, options, swatches, picked, beside = "", fillOpacity = 1 }) {
+    const palette = picked !== void 0;
+    const option = ({ value, label: text, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(text)}</option>`;
+    const named = (item) => `aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.label)}"`;
+    const swatch = (s) => {
+      const head = `class="${prefix}swatch" data-role="swatch"`;
+      if (!s) return `<span ${head} data-empty="slot"></span>`;
+      if (!palette) return `<input type="color" ${head} data-key="${escapeHtml(s.key)}" value="${escapeHtml(s.value)}" ${named(s)}>`;
+      return `<button type="button" ${head} data-key="${escapeHtml(s.key)}" aria-pressed="${s.key === picked}" ${named(s)} style="background:${fillWithOpacity(escapeHtml(s.value), fillOpacity)}"></button>`;
+    };
+    return `<div class="${prefix}color-block"><select class="${prefix}color-choice" data-role="color-choice" aria-label="${escapeHtml(label)}">${options.map(option).join("")}</select><div class="${prefix}color-row"><div class="${prefix}swatches">${swatches.map(swatch).join("")}</div>${beside}</div></div>`;
+  }
+  function colorBlockCss(prefix, scope) {
+    const at = (selector) => `${scope} .${prefix}${selector}`;
+    return [
+      `${at("color-block")} { display: grid; justify-items: start; gap: 6px; margin: 6px 0; }`,
+      // As wide as the block, whatever its longest option: a select is otherwise as wide as that, and would widen the dialog's column.
+      `${at("color-choice")} { width: 0; min-width: 100%; }`,
+      `${at("color-row")} { display: flex; align-items: flex-start; gap: 12px; }`,
+      `${at("swatches")} { display: grid; grid-template-columns: repeat(${PICKER_COLUMNS}, ${SWATCH_PX}px); gap: ${SWATCH_GAP_PX}px; }`,
+      // With nothing beside it the grid takes the block's width, so its edges line up with the pulldown's; a block with `beside` content keeps SWATCH_PX swatches, which that content's rows line up with.
+      `${at("color-row")}:has(> .${prefix}swatches:only-child) { width: 0; min-width: 100%; }`,
+      `${at("swatches")}:only-child { width: 100%; grid-template-columns: repeat(${PICKER_COLUMNS}, minmax(${SWATCH_PX}px, 1fr)); }`,
+      `${at("swatches")}:only-child .${prefix}swatch { width: auto; height: auto; aspect-ratio: 1; }`,
+      `${at("swatch")} { box-sizing: border-box; display: block; width: ${SWATCH_PX}px; height: ${SWATCH_PX}px; margin: 0; padding: 0; border: 1px solid rgb(0 0 0 / .25); border-radius: 6px; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }`,
+      `${at("swatch")}[data-empty] { border: none; cursor: default; }`,
+      `${at("swatch")}[aria-pressed="true"] { border: 2px solid #fff; outline: 3px solid #000; }`,
+      `${at("swatch")}::-webkit-color-swatch-wrapper { padding: 0; }`,
+      `${at("swatch")}::-webkit-color-swatch { border: none; border-radius: 5px; }`,
+      `${at("swatch")}::-moz-color-swatch { border: none; border-radius: 5px; }`
+    ].join("\n");
+  }
+
+  // lib/palette.js
+  var colorTool = () => Framework.app?.tools?.colour;
+  var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
+  function palettePages() {
+    const palette = colorTool()?.palette;
+    if (!palette) return [];
+    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE);
+    return palette.pages;
+  }
+  var readyColorTool = () => palettePages().length > 0 ? colorTool() : null;
+  function readPalettePages(scriptId) {
+    try {
+      return { pages: palettePages(), note: "" };
+    } catch (error) {
+      console.warn(`${scriptId}: ${error.message}`);
+      return { pages: [], note: error.message };
+    }
+  }
+  var paletteNoteHtml = (note, outcome, className = "") => note ? `<div${className ? ` class="${className}"` : ""} data-role="palette-note">${note}, so ${outcome}.</div>` : "";
+  function readRootColor(name) {
+    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const probe = document.createElement("span");
+    probe.style.color = value;
+    if (!probe.style.color) return "";
+    document.body.appendChild(probe);
+    try {
+      return window.getComputedStyle(probe).color;
+    } finally {
+      probe.remove();
+    }
+  }
+  var readPenColor = (n) => readRootColor(`--puzzle-pencolor-${n}`);
+  var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
+
+  // src/auto-color-cells/identity.js
+  var SCRIPT_ID2 = "color-by-digit";
+  var SCRIPT_NAME2 = "Auto Color Cells";
+
+  // src/auto-color-cells/palette-layout.js
+  function isVisibleColor(value) {
+    const text = String(value);
+    return text.trim() !== "" && !isTransparent(text);
+  }
+  var PAGE_COLUMNS = PICKER_COLUMNS;
+  var PAGE_BUTTONS = 10;
+  function layoutPages(pages, currentPage2, colorOf) {
+    return pages.map((keys, page) => {
+      const slots = Array.from({ length: PAGE_BUTTONS }, (_, index) => {
+        if (keys[index] === void 0) return null;
+        const key = String(keys[index]);
+        const value = String(colorOf(key)).trim();
+        return isVisibleColor(value) ? { key, value } : null;
+      });
+      return { page, current: page === currentPage2, slots };
+    });
+  }
+  function readPalette(colorOf) {
+    const { pages, note } = readPalettePages(SCRIPT_ID2);
+    return { pages: layoutPages(pages, colorTool()?.currentPage, colorOf), note };
+  }
+  function layoutColors(pages) {
+    return pages.flatMap((p) => p.slots).filter(Boolean);
+  }
+  var zeroLast = ([zero, ...rest]) => zero ? [...rest, zero] : rest;
+  function initialPage(pages, key) {
+    const holds = (p) => p.slots.some((slot) => slot && slot.key === key);
+    const found = pages.find((p) => p.current && holds(p)) || pages.find(holds) || pages.find((p) => p.current);
+    return found ? found.page : 0;
+  }
+  function startingBrush(groups, pages) {
+    if (groups.length > 0 && layoutColors(pages).some((c) => c.key === groups[0].key)) return groups[0].key;
+    const page = pages.find((p) => p.current) || pages[0];
+    const first = page && zeroLast(page.slots).find(Boolean);
+    return first ? first.key : null;
+  }
+  function isVisibleOnCell(key) {
+    const color = readCellColor(key);
+    return color === "" || isVisibleColor(color);
+  }
+  function paletteKeyColor(key) {
+    const resolved = readCellColor(key);
+    return isVisibleColor(resolved) ? resolved : "";
+  }
+
   // src/auto-color-cells/cell-coloring.js
+  var visibleKeys = /* @__PURE__ */ new Map();
+  function isShownKey(key) {
+    const known = visibleKeys.get(key);
+    if (known !== void 0) return known;
+    const visible = isVisibleOnCell(key);
+    visibleKeys.set(key, visible);
+    return visible;
+  }
   function paintBoard(session, app) {
     session.coloring.run(() => {
       const { cells } = app.puzzle;
-      showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups()) : []);
+      showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups(), isShownKey) : []);
     });
   }
   function whenProgressLoaded(session, app, fn) {
@@ -3475,8 +3609,14 @@ ${stack}`;
         paintBoard(session, app);
       });
     };
+    const paletteChanged = () => {
+      if ([...visibleKeys].every(([key, visible]) => isVisibleOnCell(key) === visible)) return;
+      visibleKeys.clear();
+      repaint();
+    };
     let opening = true;
     coloring.run(() => {
+      new window.MutationObserver(coloring.bind(paletteChanged)).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
       const { puzzle } = app;
       puzzle.on("act", coloring.bind((entry) => {
         if (!isSelectionEntry(entry)) repaint();
@@ -3566,10 +3706,6 @@ ${stack}`;
     }
     throw new RangeError(`oklab: no shade of ${toHex(rgb)} reads on rgb(${ground.join(", ")})`);
   }
-
-  // src/auto-color-cells/identity.js
-  var SCRIPT_ID2 = "color-by-digit";
-  var SCRIPT_NAME2 = "Auto Color Cells";
 
   // src/auto-color-cells/profiles.js
   var LEGACY_GROUPS_KEY = "ColorByDigit_groups";
@@ -3794,124 +3930,6 @@ ${stack}`;
     const stroke = `stroke="${line}"`;
     const dividers = chips.slice(1).map((_, i) => verticalLine(i + 1, stroke)).join("");
     return chipRun(chips.length, size, x, y, cells + dividers, stroke);
-  }
-
-  // lib/color-block.js
-  var SWATCH_PX = 34;
-  var SWATCH_GAP_PX = 4;
-  var PICKER_COLUMNS = 3;
-  function presetChoices(preset, presets, labels) {
-    const option = (id, disabled) => ({ value: id, label: labels[id], selected: id === preset, disabled });
-    return [...presets.includes(preset) ? [] : [option(preset, true)], ...presets.map((id) => option(id, false))];
-  }
-  var fillWithOpacity = (color, opacity) => opacity < 1 ? `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)` : color;
-  function renderColorBlock({ prefix, label, options, swatches, picked, beside = "", fillOpacity = 1 }) {
-    const palette = picked !== void 0;
-    const option = ({ value, label: text, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(text)}</option>`;
-    const named = (item) => `aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.label)}"`;
-    const swatch = (s) => {
-      const head = `class="${prefix}swatch" data-role="swatch"`;
-      if (!s) return `<span ${head} data-empty="slot"></span>`;
-      if (!palette) return `<input type="color" ${head} data-key="${escapeHtml(s.key)}" value="${escapeHtml(s.value)}" ${named(s)}>`;
-      return `<button type="button" ${head} data-key="${escapeHtml(s.key)}" aria-pressed="${s.key === picked}" ${named(s)} style="background:${fillWithOpacity(escapeHtml(s.value), fillOpacity)}"></button>`;
-    };
-    return `<div class="${prefix}color-block"><select class="${prefix}color-choice" data-role="color-choice" aria-label="${escapeHtml(label)}">${options.map(option).join("")}</select><div class="${prefix}color-row"><div class="${prefix}swatches">${swatches.map(swatch).join("")}</div>${beside}</div></div>`;
-  }
-  function colorBlockCss(prefix, scope) {
-    const at = (selector) => `${scope} .${prefix}${selector}`;
-    return [
-      `${at("color-block")} { display: grid; justify-items: start; gap: 6px; margin: 6px 0; }`,
-      // As wide as the block, whatever its longest option: a select is otherwise as wide as that, and would widen the dialog's column.
-      `${at("color-choice")} { width: 0; min-width: 100%; }`,
-      `${at("color-row")} { display: flex; align-items: flex-start; gap: 12px; }`,
-      `${at("swatches")} { display: grid; grid-template-columns: repeat(${PICKER_COLUMNS}, ${SWATCH_PX}px); gap: ${SWATCH_GAP_PX}px; }`,
-      // With nothing beside it the grid takes the block's width, so its edges line up with the pulldown's; a block with `beside` content keeps SWATCH_PX swatches, which that content's rows line up with.
-      `${at("color-row")}:has(> .${prefix}swatches:only-child) { width: 0; min-width: 100%; }`,
-      `${at("swatches")}:only-child { width: 100%; grid-template-columns: repeat(${PICKER_COLUMNS}, minmax(${SWATCH_PX}px, 1fr)); }`,
-      `${at("swatches")}:only-child .${prefix}swatch { width: auto; height: auto; aspect-ratio: 1; }`,
-      `${at("swatch")} { box-sizing: border-box; display: block; width: ${SWATCH_PX}px; height: ${SWATCH_PX}px; margin: 0; padding: 0; border: 1px solid rgb(0 0 0 / .25); border-radius: 6px; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }`,
-      `${at("swatch")}[data-empty] { border: none; cursor: default; }`,
-      `${at("swatch")}[aria-pressed="true"] { border: 2px solid #fff; outline: 3px solid #000; }`,
-      `${at("swatch")}::-webkit-color-swatch-wrapper { padding: 0; }`,
-      `${at("swatch")}::-webkit-color-swatch { border: none; border-radius: 5px; }`,
-      `${at("swatch")}::-moz-color-swatch { border: none; border-radius: 5px; }`
-    ].join("\n");
-  }
-
-  // lib/palette.js
-  var colorTool = () => Framework.app?.tools?.colour;
-  var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
-  function palettePages() {
-    const palette = colorTool()?.palette;
-    if (!palette) return [];
-    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE);
-    return palette.pages;
-  }
-  var readyColorTool = () => palettePages().length > 0 ? colorTool() : null;
-  function readPalettePages(scriptId) {
-    try {
-      return { pages: palettePages(), note: "" };
-    } catch (error) {
-      console.warn(`${scriptId}: ${error.message}`);
-      return { pages: [], note: error.message };
-    }
-  }
-  var paletteNoteHtml = (note, outcome, className = "") => note ? `<div${className ? ` class="${className}"` : ""} data-role="palette-note">${note}, so ${outcome}.</div>` : "";
-  function readRootColor(name) {
-    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    const probe = document.createElement("span");
-    probe.style.color = value;
-    if (!probe.style.color) return "";
-    document.body.appendChild(probe);
-    try {
-      return window.getComputedStyle(probe).color;
-    } finally {
-      probe.remove();
-    }
-  }
-  var readPenColor = (n) => readRootColor(`--puzzle-pencolor-${n}`);
-  var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
-
-  // src/auto-color-cells/palette-layout.js
-  function isVisibleColor(value) {
-    const text = String(value);
-    return text.trim() !== "" && !isTransparent(text);
-  }
-  var PAGE_COLUMNS = PICKER_COLUMNS;
-  var PAGE_BUTTONS = 10;
-  function layoutPages(pages, currentPage2, colorOf) {
-    return pages.map((keys, page) => {
-      const slots = Array.from({ length: PAGE_BUTTONS }, (_, index) => {
-        if (keys[index] === void 0) return null;
-        const key = String(keys[index]);
-        const value = String(colorOf(key)).trim();
-        return isVisibleColor(value) ? { key, value } : null;
-      });
-      return { page, current: page === currentPage2, slots };
-    });
-  }
-  function readPalette(colorOf) {
-    const { pages, note } = readPalettePages(SCRIPT_ID2);
-    return { pages: layoutPages(pages, colorTool()?.currentPage, colorOf), note };
-  }
-  function layoutColors(pages) {
-    return pages.flatMap((p) => p.slots).filter(Boolean);
-  }
-  var zeroLast = ([zero, ...rest]) => zero ? [...rest, zero] : rest;
-  function initialPage(pages, key) {
-    const holds = (p) => p.slots.some((slot) => slot && slot.key === key);
-    const found = pages.find((p) => p.current && holds(p)) || pages.find(holds) || pages.find((p) => p.current);
-    return found ? found.page : 0;
-  }
-  function startingBrush(groups, pages) {
-    if (groups.length > 0 && layoutColors(pages).some((c) => c.key === groups[0].key)) return groups[0].key;
-    const page = pages.find((p) => p.current) || pages[0];
-    const first = page && zeroLast(page.slots).find(Boolean);
-    return first ? first.key : null;
-  }
-  function paletteKeyColor(key) {
-    const resolved = readCellColor(key);
-    return isVisibleColor(resolved) ? resolved : "";
   }
 
   // src/auto-color-cells/editor-css.js

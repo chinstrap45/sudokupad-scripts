@@ -75,6 +75,13 @@ export function startingBrush (groups, pages) {
   return first ? first.key : null
 }
 
+// A key with no color, as one of a color page the player removed, is visible: SudokuPad draws it black.
+/** @param {string} key */
+export function isVisibleOnCell (key) {
+  const color = readCellColor(key)
+  return color === '' || isVisibleColor(color)
+}
+
 /** @param {string} key */
 export function paletteKeyColor (key) {
   const resolved = readCellColor(key)

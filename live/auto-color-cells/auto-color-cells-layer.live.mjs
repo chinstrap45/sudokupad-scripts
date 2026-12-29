@@ -50,12 +50,12 @@ const solveOf = async (/** @type {Page} */ p) => {
 
 // r1c1 is a given 5, r2c1 a given 6; r1c3, r1c4 and r1c6 are empty. Odd/Even has keys 1 and 2, so each cell is shaded with a group's color.
 /** @type {[number, number][]} */
-const [GIVEN, SHADED_THEN_DIGIT, SHADED, DIGIT_THEN_SHADED] = [[0, 0], [0, 2], [0, 3], [0, 5]]
+const [GIVEN, SHADED_THEN_DIGIT, SHADED, DIGIT_THEN_SHADED, CLEARED] = [[0, 0], [0, 2], [0, 3], [0, 5], [1, 0]]
 const undo = (/** @type {Page} */ p) => p.click('#control-undo')
 const redo = (/** @type {Page} */ p) => p.click('#control-redo')
 /** @type {[name: string, move: ((p: Page) => Promise<unknown>) | null, script: ((p: Page) => Promise<unknown>) | null][]} the player's move, and the press that only a page with the script has */
 const MOVES = [
-  ['shading an empty cell in a group\'s color', async (p) => { await colorCell(p, SHADED, '1'); await colorCell(p, SHADED_THEN_DIGIT, '2'); await colorCell(p, GIVEN, '2') }, null],
+  ['shading an empty cell in a group\'s color, and a transparent color on a given', async (p) => { await colorCell(p, CLEARED, '0'); await colorCell(p, SHADED, '1'); await colorCell(p, SHADED_THEN_DIGIT, '2'); await colorCell(p, GIVEN, '2') }, null],
   ['coloring on', null, (p) => pressTo(p, 'On')],
   ['a digit in the shaded cell', (p) => enter(p, ...SHADED_THEN_DIGIT, '4'), null],
   ['shading a cell with a digit, the script\'s color on it', async (p) => { await enter(p, ...DIGIT_THEN_SHADED, '7'); await colorCell(p, DIGIT_THEN_SHADED, '1') }, null],
@@ -85,7 +85,7 @@ describe('The player\'s solve with Auto Color Cells', { concurrency: false }, ()
       await same(name)
     }
     const { colors, progress } = await same('at the end')
-    assert.deepEqual([GIVEN, SHADED_THEN_DIGIT, SHADED, DIGIT_THEN_SHADED].map(([r, c]) => colors[r * 9 + c]), ['2', '2', '1', '1'], 'the moves shaded the four cells')
+    assert.deepEqual([GIVEN, SHADED_THEN_DIGIT, SHADED, DIGIT_THEN_SHADED, CLEARED].map(([r, c]) => colors[r * 9 + c]), ['2', '2', '1', '1', '0'], 'the moves colored the five cells')
     assert.notEqual(progress.replay, null, 'and SudokuPad saved them')
     await reloadSession(p, script)
     await reloadWith(plain, [])
@@ -115,17 +115,77 @@ describe('The player\'s solve with Auto Color Cells', { concurrency: false }, ()
 })
 
 describe('The script\'s color on a cell', { concurrency: false }, () => {
-  it('gives way to any color of the player\'s, a transparent one too, and shows again when that is taken off', async () => {
+  it('gives way to a visible color of the player\'s, and shows again when that is taken off', async () => {
     const p = keep(await openSession(browser(), script, { saved: SAVED_ON }))
     const at = async () => { const { player, painted } = await cellColorsOf(p); return [player[0].join(), painted[0]] }
     assert.deepEqual(await settle(at, ['', '1']), ['', '1'])
-    // Key 0 is the transparent one of SudokuPad's palette.
-    for (const key of ['2', '0']) {
-      await colorCell(p, GIVEN, key)
-      assert.deepEqual(await settle(at, [key, '']), [key, ''], key)
-      await colorCell(p, GIVEN, key)
-      assert.deepEqual(await settle(at, ['', '1']), ['', '1'], key)
-    }
+    await colorCell(p, GIVEN, '2')
+    assert.deepEqual(await settle(at, ['2', '']), ['2', ''])
+    await colorCell(p, GIVEN, '2')
+    assert.deepEqual(await settle(at, ['', '1']), ['', '1'])
+  })
+
+  // The transparent keys of SudokuPad's own palette, one a page.
+  const CLEAR_KEYS = ['0', 'a', 'k']
+  const cellsAt = async (/** @type {Page} */ p, /** @type {[number, number][]} */ places) => {
+    const { player, painted } = await cellColorsOf(p)
+    return places.map(([r, c]) => [player[r * 9 + c].join(), painted[r * 9 + c]])
+  }
+
+  for (const [when, first] of /** @type {const} */ ([['before', true], ['after', false]])) {
+    it(`shows on a cell whose only color is a transparent one of any page, put on before or after the digit, and ${when} coloring is turned on`, async () => {
+      const p = keep(await openSession(browser(), script, { saved: { ...SAVED, [MODE_STORAGE_KEY]: SAVED_MODE.Off } }))
+      if (!first) await pressTo(p, 'On')
+      // r1c3, r1c4 and r1c6 are empty, and so are r2c2, r2c3 and r2c7.
+      /** @type {[number, number][]} */
+      const colorThenDigit = [[0, 2], [0, 3], [0, 5]]
+      /** @type {[number, number][]} */
+      const digitThenColor = [[1, 1], [1, 2], [1, 6]]
+      for (const [i, key] of CLEAR_KEYS.entries()) {
+        await colorCell(p, colorThenDigit[i], key)
+        await enter(p, ...colorThenDigit[i], '4')
+        await enter(p, ...digitThenColor[i], '4')
+        await colorCell(p, digitThenColor[i], key)
+      }
+      if (first) await pressTo(p, 'On')
+      const want = [...CLEAR_KEYS, ...CLEAR_KEYS].map((key) => [key, '2'])
+      assert.deepEqual(await settle(() => cellsAt(p, [...colorThenDigit, ...digitThenColor]), want), want)
+    })
+  }
+
+  it('stays off a cell with a visible color beside a transparent one', async () => {
+    const p = keep(await openSession(browser(), script, { saved: SAVED_ON }))
+    await p.evaluate(() => Framework.setSetting('multicolour', true))
+    await colorCell(p, GIVEN, '0')
+    assert.deepEqual(await settle(() => cellsAt(p, [GIVEN]), [['0', '1']]), [['0', '1']])
+    await colorCell(p, GIVEN, '3')
+    const both = [['0,3', '']]
+    assert.deepEqual(await settle(() => cellsAt(p, [GIVEN]), both), both)
+  })
+
+  it('follows a change of the palette with no move: a key made visible is the player\'s color, through a reload too, and one made transparent is none', async () => {
+    const p = keep(await openSession(browser(), script, { saved: SAVED_ON }))
+    const setColor = (/** @type {string} */ key, /** @type {string} */ color) => p.evaluate(([key, color]) => Framework.app.tools.colour.setColor(key, color), [key, color])
+    /** @type {[number, number][]} */
+    const places = [GIVEN, [1, 0]]
+    const holds = async (/** @type {string[][]} */ want, /** @type {string} */ why) => assert.deepEqual(await settle(() => cellsAt(p, places), want), want, why)
+    await colorCell(p, places[0], '0')
+    await colorCell(p, places[1], '3')
+    await holds([['0', '1'], ['3', '']], 'the stock palette')
+    await setColor('0', '#ff0000')
+    await holds([['0', ''], ['3', '']], 'key 0 made red')
+    await setColor('3', '#00000000')
+    await holds([['0', ''], ['3', '2']], 'key 3 made transparent')
+    await flushSave(p)
+    await reloadSession(p, script)
+    await holds([['0', ''], ['3', '2']], 'after a reload')
+  })
+
+  it('stays off a cell whose color the palette does not have, which SudokuPad draws black', async () => {
+    const p = keep(await openSession(browser(), script, { saved: SAVED_ON }))
+    await colorCell(p, GIVEN, 'u5')
+    assert.deepEqual(await settle(() => cellsAt(p, [GIVEN]), [['u5', '']]), [['u5', '']])
+    assert.equal(await p.locator('#cell-colors > .color-u5').evaluate((element) => window.getComputedStyle(element).fill), 'rgb(0, 0, 0)')
   })
 
   it('looks as the player\'s own color of that key does', async () => {

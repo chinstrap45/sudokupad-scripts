@@ -12,7 +12,7 @@ const check = (name, now, { before = {}, action = 'click cell', earlier = null }
   return rule(name).check({ now: { page: quietPage(now) }, before: { page: quietPage(before) }, action, earlier: earlierStep })
 }
 
-const autoColorCells = (mode, cells, groups = [{ key: '5', digits: ['5'] }, { key: '9', digits: ['6', '7', '8', '9'] }]) => ({ mode, groups, cells: cells.map(([digit, colours = [], painted = '']) => ({ digit, colours, painted })) })
+const autoColorCells = (mode, cells, groups = [{ key: '5', digits: ['5'] }, { key: '9', digits: ['6', '7', '8', '9'] }]) => ({ mode, groups, cells: cells.map(([digit, colours = [], painted = '', shaded = colours.length > 0]) => ({ digit, colours, shaded, painted })) })
 
 describe('the rules', () => {
   it('the rule names are unique', () => {
@@ -340,6 +340,10 @@ describe('the rules', () => {
       assert.deepEqual(found('On', '7', ['5']), [])
       assert.deepEqual(found('On', '7', ['5'], '9'), ['cell 0 holds 7 in On mode and shows 9, not none'])
       assert.equal(found('On', '', ['5'], '9').length, 1)
+    })
+    it('fails when a cell with only a transparent color of the player\'s shows none, and holds when it shows its group\'s', () => {
+      assert.deepEqual(found('On', '7', ['0'], '', false), ['cell 0 holds 7 in On mode and shows no color, not 9'])
+      assert.deepEqual(found('On', '7', ['0'], '9', false), [])
     })
     it('fails for any color in Off mode', () => {
       assert.deepEqual([found('Off', '7'), found('Off', '7', [], '9').length, found('Off', '', [], '9').length], [[], 1, 1])
