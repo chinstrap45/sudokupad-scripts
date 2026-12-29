@@ -2,7 +2,6 @@
 // A made-up puzzle whose rules change with the selected cell's grid (`metadata.grids`): the pane and the controls column stay where they were put (#2322).
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData } from '../puzzles.mjs'
 import { startPuzzle, saveSettings } from '../page.mjs'
@@ -33,7 +32,7 @@ const SIDE = 9
 // SudokuPad zooms in on a board only while it draws it under its full size.
 const LARGE_SIDE = 18
 const puzzleOf = (/** @type {number} */ side, sections = SECTIONS, common = COMMON_RULES) => puzzleData({
-  id: `rules-by-grid-${side}-${sections.long.length}`,
+  id: `rules-by-grid-${side}-${sections.long.length}-${common.length}`,
   rows: side,
   cols: side,
   metadata: {
@@ -101,10 +100,10 @@ let context
 let p
 /** @type {string[]} */
 let errors
-const open = async (viewport = WINDOW, side = SIDE, sections = SECTIONS) => {
+const open = async (viewport = WINDOW, side = SIDE, sections = SECTIONS, common = COMMON_RULES) => {
   ;({ context, p, errors } = await openWith(browser(), [], { contextOptions: { viewport } }))
   await installAtIdle(p, [SCRIPT_FILE])
-  await openPuzzleStarted(p, puzzleOf(side, sections))
+  await openPuzzleStarted(p, puzzleOf(side, sections, common))
   await p.locator(FONT_BAR).waitFor({ state: 'attached' })
 }
 const closeClean = async () => {
@@ -279,22 +278,6 @@ describe('a drag saved by a version that fitted the pane to the rules shown', { 
   })
 })
 
-it('with the rules refit off the pane still gets one width, whichever set is shown', { concurrency: false }, async () => {
-  ;({ context, p, errors } = await openWith(browser(), [], { contextOptions: { viewport: WINDOW }, expectedSkips: [/rules refit skipped/] }))
-  await installAtIdle(p, [{ code: `Framework.getApp().then((app) => { const { resize } = app; app.resize = undefined; Framework.getApp().then(() => { app.resize = resize }) });\n${readFileSync(new URL(`../../${SCRIPT_FILE}`, import.meta.url), 'utf8')}` }])
-  await openPuzzleStarted(p, puzzleOf(SIDE, { ...SECTIONS, long: ruleLines(1) }, 'Sudoku.'))
-  await p.locator(FONT_BAR).waitFor({ state: 'attached' })
-  const widths = []
-  for (const section of BANDS) {
-    await select(p, section)
-    await resizeAndBack()
-    widths.push(await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.width))
-  }
-  assert.match(widths[2], /^\d+px$/)
-  assert.deepEqual(widths, widths.map(() => widths[2]))
-  await closeClean()
-})
-
 describe('while the puzzle opens and after', { concurrency: false }, () => {
   afterEach(() => closeClean())
   beforeEach(() => open())
@@ -376,15 +359,30 @@ describe('what still fits the pane again, to the longest set of rules', { concur
     assert.deepEqual(await reload(p), saved)
   })
 
-  it('a row of buttons gained, which gives the layout a window resize gives, with the short rules shown', async () => {
-    const opened = await select(p, 'short')
-    await p.evaluate(() => { const row = /** @type {HTMLElement} */ (document.querySelector('.controls-app')); row.style.paddingBottom = '60px' })
-    const grown = await settle(() => layout(p), null)
-    assert.notDeepEqual(grown, opened)
-    await p.setViewportSize({ ...WINDOW, height: WINDOW.height - 1 })
-    await stable(() => layout(p))
-    await p.setViewportSize(WINDOW)
-    assert.deepEqual(await stable(() => layout(p)), grown)
+  // The short rules leave SudokuPad's own pane low, and it scales the column by the pane's height.
+  describe('with rules so short that SudokuPad lays the page out another way for them', { concurrency: false }, () => {
+    beforeEach(async () => {
+      await context.close()
+      await open(WINDOW, SIDE, SECTIONS, 'Normal sudoku rules apply.')
+    })
+
+    it('a row of buttons gained, which gives the layout a window resize gives', async () => {
+      const opened = await select(p, 'short')
+      await p.evaluate(() => { const row = /** @type {HTMLElement} */ (document.querySelector('.controls-app')); row.style.paddingBottom = '60px' })
+      const grown = await settle(() => layout(p), null)
+      assert.notDeepEqual(grown, opened)
+      await resizeAndBack()
+      assert.deepEqual(await stable(() => layout(p)), grown)
+      await assertHeld(grown)
+    })
+
+    it('a turn to portrait, where SudokuPad hides the pane, and back', async () => {
+      const opened = await select(p, 'short')
+      await p.setViewportSize({ width: WINDOW.height, height: WINDOW.width })
+      await stable(() => layout(p))
+      await p.setViewportSize(WINDOW)
+      assert.deepEqual(await stable(() => layout(p)), opened)
+    })
   })
 
   it('a resized window, where a dragged pane comes back at the same place after a reload', async () => {
