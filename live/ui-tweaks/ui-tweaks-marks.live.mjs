@@ -87,7 +87,7 @@ async function openBoard (board = BOARD) {
   return opened
 }
 
-const putMarks = (p, more = []) => p.evaluate((entries) => {
+const enter = (p, entries) => p.evaluate((entries) => {
   const a = Framework.app
   for (const [row, col, type, digits] of entries) {
     a.deselect()
@@ -95,7 +95,8 @@ const putMarks = (p, more = []) => p.evaluate((entries) => {
     for (const arg of digits) a.act({ type, arg })
   }
   a.deselect()
-}, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
+}, entries)
+const putMarks = (p, more = []) => enter(p, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
 
 const state = (p) => p.evaluate(([groups, setterText]) => {
   const read = (text) => {
@@ -962,20 +963,11 @@ describe('Center mark size where Chromium does not round digit widths', { concur
 const SAMPLE = `${DIALOG} #ui-tweaks-sample`
 const SAMPLE_HALO = `${SAMPLE} > .ui-tweaks-halo`
 
-const putSampleMarks = (p) => p.evaluate(() => {
-  const a = Framework.app
-  const put = (row, col, type, args) => {
-    a.deselect()
-    a.select(a.grid.getCell(row, col))
-    for (const arg of args) a.act({ type, arg })
-  }
-  put(0, 2, 'candidates', '123456789')
-  put(1, 2, 'candidates', '4567')
-  put(1, 1, 'pencilmarks', '123')
-  put(0, 0, 'pencilmarks', '12')
-  put(3, 1, 'value', '7')
-  a.deselect()
-})
+// The digits of the sample's cells, on the board. The corner marks of a cell of their own come first, then those beside the cage total.
+const SAMPLE_CORNERS = '123'
+const putSampleMarks = (p) => enter(p, [
+  [0, 2, 'candidates', '123456789'], [1, 2, 'candidates', '4567'], [1, 1, 'pencilmarks', SAMPLE_CORNERS], [0, 0, 'pencilmarks', '12'], [3, 1, 'value', '7']
+])
 
 const KINDS = [
   ['given', '#svgrenderer #cell-givens text', '.sample-given'],
@@ -1007,7 +999,7 @@ async function pick (p, selects) {
 }
 
 // Under Compact marks SudokuPad writes the 9-digit mark as the range 1-9, and `data-count` counts the characters written.
-const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
+const geometry = async (p) => p.evaluate(([sampleSel, nine, ownCorners]) => {
   const svg = document.querySelector(sampleSel)
   const boxIn = (el, cell, name) => {
     if (!el) throw new Error(`no element for ${name}`)
@@ -1028,9 +1020,9 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
     out.totalBox = boxIn(labelBox, cell('cage'))
     return out
   }
-  const corners = (selector) => [...document.querySelectorAll(selector)]
+  const corners = (selector) => [...document.querySelectorAll(selector)].map((el, i) => [`corner ${i}`, [el, i < ownCorners ? 'corner' : 'cage']])
   const board = read({
-    ...Object.fromEntries(corners('#cell-pencilmarks text').map((el, i) => [`corner ${i}`, [el, i < 3 ? 'corner' : 'cage']])),
+    ...Object.fromEntries(corners('#cell-pencilmarks text')),
     given: [document.querySelector('#cell-givens text'), 'given'],
     value: [document.querySelector('#cell-values text'), 'value'],
     'center 9': [document.querySelector(`#cell-candidates text[data-count="${nine}"]`), 'nine'],
@@ -1038,7 +1030,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   }, document.querySelector('#cages path.cage-killer'), document.querySelector('#cages text.cage-label'), document.querySelector('#cages rect.cage-label'),
   (at) => boardCell(...{ given: [4, 4], value: [3, 1], corner: [1, 1], nine: [0, 2], four: [1, 2], cage: [0, 0], cageEnd: [0, 1] }[at]))
   const sample = read({
-    ...Object.fromEntries(corners(`${sampleSel} > .sample-pencilmark`).map((el, i) => [`corner ${i}`, [el, i < 3 ? 'corner' : 'cage']])),
+    ...Object.fromEntries(corners(`${sampleSel} > .sample-pencilmark`)),
     given: [svg.querySelector(':scope > .sample-given'), 'given'],
     value: [svg.querySelector(':scope > .sample-value'), 'value'],
     'center 9': [svg.querySelector(`:scope > .sample-candidate[data-count="${nine}"]`), 'nine'],
@@ -1046,7 +1038,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   }, svg.querySelector('.sample-cage'), svg.querySelector(':scope > .sample-label'), svg.querySelector('.sample-label-box'),
   (at) => sampleCell({ given: 0, value: 1, corner: 3, nine: 2, four: 3, cage: 4, cageEnd: 4 }[at]))
   return { board, sample }
-}, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? '1-9'.length : '123456789'.length)])
+}, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? '1-9'.length : '123456789'.length), SAMPLE_CORNERS.length])
 
 describe('The sample board\'s geometry against the real board\'s', { concurrency: false }, () => {
   let context, p, errors
@@ -1178,7 +1170,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
       // A Keys and buttons switch changes nothing the sample shows, so it draws no more.
       await p.locator(`${DIALOG} input[data-option="hideSelect"]`).setChecked(true)
       await p.waitForTimeout(200)
-      assert.equal(await p.evaluate(() => globalThis.draws), 1, 'a switch redraws no sample')
+      assert.equal(await p.evaluate(() => globalThis.draws), 1, 'a Keys and buttons switch redraws no sample')
       await closeDialogWith(p, 'Cancel', DIALOG)
     } finally {
       await p.evaluate(() => globalThis.drawWatch.disconnect())
@@ -1386,16 +1378,9 @@ const KILLER_BOARD = puzzleData({
 
 describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, () => {
   let context, p, errors
-  const act = (row, col, type, digits) => p.evaluate(([row, col, type, digits]) => {
-    const a = Framework.app
-    a.deselect()
-    a.select(a.grid.getCell(row, col))
-    for (const arg of digits) a.act({ type, arg })
-    a.deselect()
-  }, [row, col, type, digits])
   before(async () => {
     ;({ context, p, errors } = await openBoard(KILLER_BOARD))
-    for (const [row, col, , digits] of KILLER) await act(row, col, 'pencilmarks', digits)
+    await enter(p, KILLER.map(([row, col, , digits]) => [row, col, 'pencilmarks', digits]))
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
@@ -1451,13 +1436,14 @@ describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, (
     const now = await totals()
     assert.deepEqual(await covered(), KILLER.map(() => 0))
     const first = await cells()
-    ;(await totalBoxes()).forEach((box, i) => {
-      const { x, y, size } = first[i]
-      assert.ok(box[0] >= x && box[1] >= y && box[2] <= x + size && box[3] <= y + size, `total ${KILLER[i][2]}: ${box}, its cell at ${x}, ${y}`)
-    })
-    const rects = now.filter(({ tag }) => tag === 'rect')
-    assert.equal(rects.length, KILLER.length)
-    rects.forEach(({ box: [left, top] }, i) => assert.ok(left >= first[i].x && top >= first[i].y, `white box ${i}`))
+    const whiteBoxes = now.filter(({ tag }) => tag === 'rect').map(({ box: [x, y, width, height] }) => [x, y, x + width, y + height])
+    for (const [what, boxes] of Object.entries({ total: await totalBoxes(), 'white box': whiteBoxes })) {
+      assert.equal(boxes.length, KILLER.length, what)
+      boxes.forEach(([left, top, right, bottom], i) => {
+        const { x, y, size } = first[i]
+        assert.ok(left >= x && top >= y && right <= x + size && bottom <= y + size, `${what} of ${KILLER[i][2]}: ${[left, top, right, bottom]}, its cell at ${x}, ${y}, ${size} wide`)
+      })
+    }
     assert.deepEqual(now.at(-1), before.at(-1))
     assert.equal(now.at(-1).text, PLAIN_TOTAL)
     now.slice(0, -1).forEach(({ box }, i) => {
@@ -1468,9 +1454,9 @@ describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, (
 
   it('a corner mark added or taken away moves no total', async () => {
     const before = await totals()
-    await act(4, 3, 'pencilmarks', '123')
+    await enter(p, [[4, 3, 'pencilmarks', '123']])
     assert.deepEqual(await totals(), before)
-    await act(4, 3, 'pencilmarks', '123')
+    await enter(p, [[4, 3, 'pencilmarks', '123']])
     assert.deepEqual(await totals(), before)
   })
 
