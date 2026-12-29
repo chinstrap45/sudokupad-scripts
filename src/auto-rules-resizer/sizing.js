@@ -19,7 +19,7 @@ const isDefaultSizing = ({ fontOffsetPx, box }) => fontOffsetPx === 0 && !isDrag
 
 /**
  * @param {any} data
- * @param {string[]} keys
+ * @param {readonly string[]} keys
  */
 const numbersOf = (data, keys) => {
   if (!isPlainObject(data) || !keys.every((k) => Number.isFinite(data[k]))) return undefined
@@ -27,6 +27,7 @@ const numbersOf = (data, keys) => {
 }
 const SIZE = ['width', 'height']
 const BOX = ['left', 'top', ...SIZE]
+const DRAG = /** @type {const} */ (['w', 'h', 'x', 'y'])
 // A drag saved before its base was, or with one that cannot be read, is put on a new automatic fit.
 /**
  * @param {any} data
@@ -50,7 +51,7 @@ function savedBase (data) {
  */
 function savedPuzzleSizing (data) {
   if (!isPlainObject(data) || !Number.isFinite(data.nudgePx)) return undefined
-  const drag = /** @type {Drag | undefined} */ (numbersOf(data.box, ['w', 'h', 'x', 'y']))
+  const drag = /** @type {Drag | undefined} */ (numbersOf(data.box, DRAG))
   if (!drag) return undefined
   const base = savedBase(data.box.base)
   return { fontOffsetPx: data.nudgePx, box: base ? { ...drag, base } : drag }
@@ -114,6 +115,20 @@ const saveSizing = (store, puzzle, sizing) => (isDefaultSizing(sizing) ? forgetI
  */
 const savePart = (store, puzzle, part, wanted) => saveSizing(store, puzzle, { ...loadSizing(store, puzzle), [part]: wanted[part] })
 
+// Saves the base a new fit gave a dragged pane, so a reload puts it back there. A drag another tab saved since keeps its own.
+/**
+ * @param {Store} store
+ * @param {{ puzzle: string, wanted: Sizing, applied: Sizing }} now
+ */
+function saveBase (store, now) {
+  const { base } = now.applied.box
+  if (!base || base === now.wanted.box.base || !isDragged(now.wanted.box)) return
+  const stored = loadSizing(store, now.puzzle)
+  if (!DRAG.every((k) => stored.box[k] === now.wanted.box[k])) return
+  now.wanted = { ...now.wanted, box: { ...now.wanted.box, base } }
+  saveSizing(store, now.puzzle, { ...stored, box: now.wanted.box })
+}
+
 // `part` is saved as the fit applied it, so a press the floor or cap cancelled, or a drag past the board, is not kept; a fit that bailed
 // (null) leaves the saved sizing as it was. `save` false fits without writing, for a change saved later.
 /**
@@ -137,4 +152,4 @@ function stepSizing (store, now, part, change, fit, save = true) {
   if (save) savePart(store, now.puzzle, part, now.wanted)
 }
 
-export { isDragged, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing }
+export { isDragged, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, saveBase, stepSizing }

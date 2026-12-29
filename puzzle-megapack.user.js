@@ -5195,6 +5195,10 @@ ${stack}`;
   };
   var SIZE = ["width", "height"];
   var BOX = ["left", "top", ...SIZE];
+  var DRAG = (
+    /** @type {const} */
+    ["w", "h", "x", "y"]
+  );
   function savedBase(data) {
     const spot = numbersOf(data, [...BOX, "boardRight"]);
     if (!spot || !isPlainObject(data.limits)) return void 0;
@@ -5211,7 +5215,7 @@ ${stack}`;
     if (!isPlainObject(data) || !Number.isFinite(data.nudgePx)) return void 0;
     const drag = (
       /** @type {Drag | undefined} */
-      numbersOf(data.box, ["w", "h", "x", "y"])
+      numbersOf(data.box, DRAG)
     );
     if (!drag) return void 0;
     const base = savedBase(data.box.base);
@@ -5235,6 +5239,14 @@ ${stack}`;
   }
   var saveSizing = (store2, puzzle, sizing) => isDefaultSizing(sizing) ? forgetIndexed(store2, SIZING_KIND, puzzle) : writeSizing(store2, puzzle, sizing);
   var savePart = (store2, puzzle, part, wanted) => saveSizing(store2, puzzle, { ...loadSizing(store2, puzzle), [part]: wanted[part] });
+  function saveBase(store2, now) {
+    const { base } = now.applied.box;
+    if (!base || base === now.wanted.box.base || !isDragged(now.wanted.box)) return;
+    const stored2 = loadSizing(store2, now.puzzle);
+    if (!DRAG.every((k) => stored2.box[k] === now.wanted.box[k])) return;
+    now.wanted = { ...now.wanted, box: { ...now.wanted.box, base } };
+    saveSizing(store2, now.puzzle, { ...stored2, box: now.wanted.box });
+  }
   function stepSizing(store2, now, part, change, fit, save = true) {
     const before = now.wanted;
     now.wanted = { ...before, [part]: change(now.applied[part]) };
@@ -5714,7 +5726,7 @@ ${stack}`;
     const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
     const state = { limits: noLimits() };
     const sizingStore = guard.storeFor(savedSizing);
-    const { dialogs, openDialog: openDialog3 } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage({ again: true }), restoreSizing: () => restoreSizing() });
+    const { dialogs, openDialog: openDialog3 } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
     let watchedPane = null;
     let belowWatch = null;
@@ -5772,6 +5784,7 @@ ${stack}`;
       belowWatch.disconnect();
       for (const el of below) belowWatch.observe(el);
     }
+    const saveBaseSoon = makeTrailing(() => rulesFit.run(() => saveBase(sizingStore, currentSizing())), RESIZE_MS);
     function fitPage({ given, again = false } = {}) {
       let fitted = null;
       rulesFit.run(() => {
@@ -5814,6 +5827,7 @@ ${stack}`;
         });
         if (applied) {
           fitted = now.applied = applied;
+          if (!now.opening) saveBaseSoon();
           grayFontButtons(applied.fontEnds);
         }
         keepReadingPlace(rules, kept2);
@@ -5875,20 +5889,31 @@ ${stack}`;
         const rules = rulesPane();
         const controls = controlsColumn();
         const kept2 = rules ? readingPlace(rules) : null;
+        let base;
+        const measureOwn = () => {
+          takeOffFit(rules, controls);
+          if (base) holdOwnSize(rules, base.own);
+          const own = cssSizeOf(rules, computedStyle);
+          laidOut = own.width > 0 ? own : void 0;
+        };
         if (rules && controls) {
           takeOffFit(rules, controls);
           rulesFit.run(() => {
             const { held, saved } = basesHere();
-            const base = held ?? saved;
-            if (base) holdOwnSize(rules, base.own);
-            const own = cssSizeOf(rules, computedStyle);
-            laidOut = own.width > 0 ? own : void 0;
+            base = held ?? saved;
+            measureOwn();
           });
         }
+        let again = false;
         try {
+          const result = stock(...args);
+          again = Boolean(base && !sameColumn(base.column, controls.getBoundingClientRect()));
+          if (!again) return result;
+          base = void 0;
+          rulesFit.run(measureOwn);
           return stock(...args);
         } finally {
-          fitPage({ given: kept2 });
+          fitPage({ given: kept2, again });
         }
       }));
       const refitSoon = makeTrailing(fitPage, RESIZE_MS);

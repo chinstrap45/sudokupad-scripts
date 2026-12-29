@@ -2,10 +2,10 @@
 // A made-up puzzle whose rules change with the selected cell's grid (`metadata.grids`): the pane and the controls column stay where they were put (#2322).
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { installAtIdle, openWith, useBrowser } from '../session.mjs'
+import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData } from '../puzzles.mjs'
 import { startPuzzle, saveSettings } from '../page.mjs'
-import { stable } from '../settle.mjs'
+import { settle, stable } from '../settle.mjs'
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { clickFont, CORNER, dragCorner, FONT_BAR, hoverPane, MAX_HEIGHT_INPUT } from './auto-rules-resizer-fixtures.mjs'
@@ -167,6 +167,16 @@ describe('while the puzzle opens and after', { concurrency: false }, () => {
     assert.deepEqual(await stable(() => layout(p)), grown)
   })
 
+  it('a script that starts after SudokuPad added rules with no layout holds the pane it fitted', async () => {
+    await context.close()
+    ;({ context, p, errors } = await openWith(browser(), [], { contextOptions: { viewport: WINDOW } }))
+    await openPuzzleStarted(p, puzzleOf(SIDE))
+    await addText(p)
+    await addScripts(p, [SCRIPT_FILE])
+    await p.locator(FONT_BAR).waitFor({ state: 'attached' })
+    await assertHeld(await stable(() => layout(p)))
+  })
+
   it('a tool that is picked leaves the pane where it was when other rules come in', async () => {
     const opened = await stable(() => layout(p))
     await p.evaluate(() => Framework.setSetting('toolpen', true))
@@ -202,8 +212,12 @@ describe('what still fits the pane again to the rules shown', { concurrency: fal
     await assertHeld(reset)
   })
 
-  it('a Save of the limits', async () => {
-    await select(p, 'long')
+  it('a Save of other limits, and not one of the same limits', async () => {
+    const opened = await select(p, 'long')
+    await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
+    await dialogButton(p, 'Restore defaults').click()
+    await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
+    assert.deepEqual(await stable(() => layout(p)), opened)
     await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
     await p.locator(MAX_HEIGHT_INPUT).fill('150')
     await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
@@ -212,7 +226,29 @@ describe('what still fits the pane again to the rules shown', { concurrency: fal
     await assertHeld(saved)
   })
 
-  it('a resized window, and the first window back gives a dragged pane its place back', async () => {
+  it('a Save of the limits puts a dragged pane\'s drag on a new fit, where it comes back after a reload', async () => {
+    await select(p, 'long')
+    const dragged = await draggedBy(p, 'dl', -90, -40)
+    await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
+    await p.locator(MAX_HEIGHT_INPUT).fill('1000')
+    await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
+    const saved = await stable(() => layout(p))
+    assert.notDeepEqual(saved, dragged)
+    assert.deepEqual(await reload(p), saved)
+  })
+
+  it('a row of buttons gained, which gives the layout a window resize gives', async () => {
+    const opened = await select(p, 'long')
+    await p.evaluate(() => { const row = /** @type {HTMLElement} */ (document.querySelector('.controls-app')); row.style.paddingBottom = '60px' })
+    const grown = await settle(() => layout(p), null)
+    assert.notDeepEqual(grown, opened)
+    await p.setViewportSize({ ...WINDOW, height: WINDOW.height - 1 })
+    await stable(() => layout(p))
+    await p.setViewportSize(WINDOW)
+    assert.deepEqual(await stable(() => layout(p)), grown)
+  })
+
+  it('a resized window, where a dragged pane comes back at the same place after a reload', async () => {
     await select(p, 'long')
     const dragged = await draggedBy(p, 'dl', -90, -40)
     await p.setViewportSize(SMALL_WINDOW)
@@ -220,9 +256,7 @@ describe('what still fits the pane again to the rules shown', { concurrency: fal
     assert.notDeepEqual(smaller, dragged)
     assert.equal(smaller.column.top + smaller.column.height <= SMALL_WINDOW.height, true, 'the column ends inside the smaller window')
     await assertHeld(smaller)
-    await p.setViewportSize(WINDOW)
-    await stable(() => layout(p))
-    await assertHeld(dragged)
+    assert.deepEqual(await reload(p), smaller, 'after a reload')
   })
 })
 

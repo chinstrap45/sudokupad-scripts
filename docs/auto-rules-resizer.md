@@ -23,12 +23,12 @@ These fit the pane again, to the rules shown then:
 
 - a change of the window's size;
 - a change of the height of the buttons under the pane, as a row gained or lost;
-- a Save (or a paste) of the dialog's limits;
+- a Save (or a paste) that changes the dialog's limits;
 - a double-click on a corner, or Reset puzzle size;
 - another puzzle.
 
-A pane you dragged keeps its drag on top of the new fit, except after a double-click or Reset puzzle size; back in the window and with the
-limits it was dragged in, it returns to the place it was dragged to.
+A pane you dragged keeps its drag on top of the new fit, except after a double-click or Reset puzzle size, and comes back
+there after a reload.
 
 Zooming or moving the board with SudokuPad's Test Large Puzzle UI changes nothing: the pane is kept clear of the board as it stands at zoom 1.
 
@@ -51,11 +51,11 @@ shrank the pane, and moved the controls column).
 
 - It is saved under `AutoRulesResizer_sizing_<puzzle>` (the puzzle's id, else its page URL) as `{ nudgePx, box }`, `nudgePx` being
   the font offset's stored name.
-- `box` is the drag, an amount added to the automatic fit, and `box.base` is the fit it was dragged from: the pane's place and size, and the
+- `box` is the drag, an amount added to the automatic fit, and `box.base` is the last fit it was put on: the pane's place and size, and the
   window, limits and controls column it was made for. With the same ones the puzzle opens on that base, so a dragged pane comes back
-  exactly where it was, whichever rules were shown at the drag. In another window, and for a drag saved before the base was, the drag is
+  exactly where it was, whichever rules were shown then. In another window, and for a drag saved before the base was, the drag is
   added to a new automatic fit.
-- Only the A buttons, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
+- A new fit of a dragged pane saves its `base`. Else only the A buttons, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
   saves once, on release; Escape or a lost pointer restores the box as it was at the press and saves nothing, and a press with
   no move saves nothing. A double-click on a corner clears the box only (the pane returns to the automatic fit, inside the
   limits) and keeps the font offset. A window too small for all of it, or a text size already at

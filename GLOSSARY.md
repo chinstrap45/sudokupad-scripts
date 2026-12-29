@@ -101,7 +101,7 @@ Behavior: `docs/auto-rules-resizer.md` and the README's script notes.
 - **base** — the place and size the automatic fit gave the rules pane, before any drag, with the layout it was fitted to. The pane stays on it when
   the rules change; a drag is an amount added to it.
 - **font offset** — the px Auto Rules Resizer's two **A buttons** add to or take from the automatic font size. Not Text Anywhere's **nudge**.
-- **sizing** — a puzzle's own size of the rules pane: its **font offset** and its dragged box with the **base** it was dragged from, saved per puzzle.
+- **sizing** — a puzzle's own size of the rules pane: its **font offset** and its dragged box with the **base** it is added to, saved per puzzle.
 
 ## Auto Color Cells
 

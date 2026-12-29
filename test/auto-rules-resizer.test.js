@@ -9,7 +9,7 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, saveBase, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
@@ -837,6 +837,20 @@ test('loadSizing: a drag is read with the base saved with it, and without one th
   for (const broken of [{ width: null }, { own: { width: 0, height: 150 } }, { column: undefined }, { window: 'wide' }, { limits: null }, { limits: { maxWidth: null } }, { limits: { maxWidth: 'wide', maxHeight: null } }]) {
     assert.deepEqual(reread({ ...drag, base: { ...base, ...broken } }), drag, JSON.stringify(broken))
   }
+})
+
+test('saveBase: a dragged pane\'s new base is saved with its drag and the stored text size; a pane not dragged, and a drag another tab changed, are left alone', () => {
+  const base = { left: 1, top: 2, width: 480, height: 200, boardRight: 900, own: { width: 480, height: 150 }, column: { left: 1, top: 2, width: 3, height: 4 }, window: { width: 5, height: 6 }, limits: { maxWidth: null, maxHeight: null } }
+  const drag = { w: 0, h: 25, x: 0, y: -25 }
+  const saved = (stored, wanted) => {
+    const store = fakeStore()
+    saveSizing(store, 'puzzle-a', { fontOffsetPx: 2, box: stored })
+    saveBase(store, { puzzle: 'puzzle-a', wanted: { fontOffsetPx: 0, box: wanted }, applied: { fontOffsetPx: 0, box: { ...wanted, base } } })
+    return loadSizing(store, 'puzzle-a')
+  }
+  assert.deepEqual(saved(drag, drag), { fontOffsetPx: 2, box: { ...drag, base } })
+  assert.deepEqual(saved(noRulesDrag(), noRulesDrag()), { fontOffsetPx: 2, box: noRulesDrag() })
+  assert.deepEqual(saved({ ...drag, h: 40 }, drag), { fontOffsetPx: 2, box: { ...drag, h: 40 } })
 })
 
 test('saveSizing: a sizing already saved as it is, or a default with no key, writes nothing', () => {

@@ -3,11 +3,11 @@ import { writeStyle, MIN_TARGET_PX } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'
-import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, sameWindow } from './fit-math.js'
+import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, sameWindow, sameColumn } from './fit-math.js'
 import { rulesContainer, cssSizeOf, holdOwnSize, fitRulesPane } from './fit-pane.js'
 import { noLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
-import { isDragged, noSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing } from './sizing.js'
+import { isDragged, noSizing, openSizing, adoptSizings, saveSizing, savePart, saveBase, stepSizing } from './sizing.js'
 import { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
 import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, watchHover, placeControls, showControls, takeOffFit } from './controls.js'
 
@@ -62,7 +62,7 @@ export function runPage (guard, script) {
   const state = { limits: noLimits() }
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
-  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage({ again: true }), restoreSizing: () => restoreSizing() })
+  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() })
 
   /** @type {MutationObserver | null} */
   let textWatch = null
@@ -166,6 +166,9 @@ export function runPage (guard, script) {
     for (const el of below) belowWatch.observe(el)
   }
 
+  // Once the window stops changing, so a resize saves once.
+  const saveBaseSoon = makeTrailing(() => rulesFit.run(() => saveBase(sizingStore, currentSizing())), RESIZE_MS)
+
   // `given` is the reading place kept from before the fit came off: null is nothing to keep, and undefined reads the pane's current place.
   // `again` takes the pane off the base it has on the page: it goes back to the one saved with its drag, or is fitted to the rules shown now.
   /**
@@ -215,6 +218,7 @@ export function runPage (guard, script) {
       })
       if (applied) {
         fitted = now.applied = applied
+        if (!now.opening) saveBaseSoon()
         grayFontButtons(applied.fontEnds)
       }
       keepReadingPlace(rules, kept)
@@ -289,20 +293,33 @@ export function runPage (guard, script) {
       const rules = rulesPane()
       const controls = controlsColumn()
       const kept = rules ? readingPlace(rules) : null
+      /** @type {Base | undefined} */
+      let base
+      const measureOwn = () => {
+        takeOffFit(rules, controls)
+        if (base) holdOwnSize(rules, base.own)
+        const own = cssSizeOf(rules, computedStyle)
+        laidOut = own.width > 0 ? own : undefined
+      }
       if (rules && controls) {
         takeOffFit(rules, controls)
         rulesFit.run(() => {
           const { held, saved } = basesHere()
-          const base = held ?? saved
-          if (base) holdOwnSize(rules, base.own)
-          const own = cssSizeOf(rules, computedStyle)
-          laidOut = own.width > 0 ? own : undefined
+          base = held ?? saved
+          measureOwn()
         })
       }
+      let again = false
       try {
+        const result = stock(...args)
+        // The buttons changed, so the pane is fitted again: SudokuPad lays the column out for the rules shown now, as for a resized window.
+        again = Boolean(base && !sameColumn(base.column, controls.getBoundingClientRect()))
+        if (!again) return result
+        base = undefined
+        rulesFit.run(measureOwn)
         return stock(...args)
       } finally {
-        fitPage({ given: kept })
+        fitPage({ given: kept, again })
       }
     }))
     const refitSoon = makeTrailing(fitPage, RESIZE_MS)
