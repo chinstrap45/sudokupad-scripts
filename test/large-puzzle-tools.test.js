@@ -54,12 +54,12 @@ function sudokupad ({ data = {}, settings = {}, refuseSetting = false } = {}) {
 const checkerStandIn = () => ({ check () {}, checkPencilmarks () {}, checkCellConflicts () {}, getPuzzleInfo () {}, GetCellGroups () {} })
 
 /** @returns {Promise<string[]>} the script's warnings */
-async function run (page, { board = true, act = () => {} } = {}) {
+async function run (page, { board = true, controls = true, act = () => {} } = {}) {
   const stand = pageStandIn()
   // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
-  if (board) stand.document.querySelector = () => stand.document.body
+  if (board) stand.document.querySelector = (selector) => selector === '#controls' && !controls ? null : stand.document.body
   stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
-  stand.window.ResizeObserver = class { observe () {} }
+  stand.window.ResizeObserver = class { observe (target) { if (!target) throw new TypeError('no element to observe') } }
   return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64, prototype: { renderText () {}, renderPart () {} } } }, async ({ warnings }) => {
     await tick()
     act()
@@ -157,6 +157,11 @@ test('the minimap watches #board with no wait: it starts at once, and with no #b
   const warnings = await run(page, { board: false })
   assert.ok(warnings.some((warning) => warning.startsWith('large-puzzle-tools: minimap skipped')), warnings.join('\n'))
   assert.equal(page.calls.added.length, 1)
+})
+
+test('a page with no controls column keeps its minimap', async () => {
+  const warnings = await run(sudokupad(), { controls: false })
+  assert.deepEqual(warnings.filter((warning) => warning.includes('minimap')), [])
 })
 
 test('a SudokuPad without one of the minimap\'s internals turns off only the features that need it', () => {

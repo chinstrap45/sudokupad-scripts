@@ -71,7 +71,7 @@ describe('the map while the board is zoomed', { concurrency: false }, () => {
     assert.deepEqual(errors, [])
   })
 
-  it('has a box round the part of the board in the window, after a zoom, a right-drag pan and a resize', async () => {
+  it('has a box round the part of the board clear of the controls, after a zoom, a right-drag pan and a resize', async () => {
     await zoomIn(p)
     assert.equal(await settle(() => mapShown(p), true), true)
     await assertBoxMatches(p, 'after the zoom')
