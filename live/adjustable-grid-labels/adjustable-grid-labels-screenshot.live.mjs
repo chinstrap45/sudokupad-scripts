@@ -55,7 +55,11 @@ function strips ({ width, height, data }) {
   return { left, top, right, bottom }
 }
 
-const contentBounds = (/** @type {import('playwright').Page} */ p) => p.evaluate(() => Framework.app.svgRenderer.getContentBounds())
+// The board's bounds as the page's renderer answers them, and as SudokuPad's own method, which the script replaces on the renderer alone, does.
+const contentBounds = (/** @type {import('playwright').Page} */ p) => p.evaluate(() => {
+  const { svgRenderer } = Framework.app
+  return { answered: svgRenderer.getContentBounds(), sudokuPads: svgRenderer.constructor.prototype.getContentBounds.call(svgRenderer) }
+})
 
 // Every text node right under the board, so a line break left behind counts wherever it is.
 /** @param {import('playwright').Page} p */
@@ -115,7 +119,8 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
         await p.locator(LABELS).first().waitFor({ state: 'attached' })
         const onPage = await contentBounds(p)
         // A label is about half a cell deep, 32 of the board's units.
-        assert.ok(onPage.left < -16 && onPage.top < -16, `outside a copy the labels count: ${JSON.stringify(onPage)}`)
+        assert.ok(onPage.answered.left < -16 && onPage.answered.top < -16, `outside a copy the labels count: ${JSON.stringify(onPage)}`)
+        assert.deepEqual(onPage.answered, onPage.sudokuPads, 'outside a copy the bounds are SudokuPad\'s own')
         const labels = await p.locator(LABELS).count()
         await p.evaluate(() => Framework.setData('screenshot', { type: 'PNG', trim: true }))
         const found = strips(await imagePixels(p, await screenshotOf(p)))
