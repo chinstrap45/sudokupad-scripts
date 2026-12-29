@@ -242,7 +242,8 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       await p.locator(TEXT_BOX).waitFor({ state: 'attached' })
       await p.keyboard.type(typed)
       const saved = async () => noteTexts(await p.evaluate((key) => window.localStorage.getItem(key), NOTES_KEY))
-      assert.deepEqual(await settle(saved, kept), kept)
+      // The note is saved half a second after the last key by the page's own timer, which a slow machine runs later than `settle` waits for a value that stands still.
+      assert.deepEqual(await settle(saved, kept, SETTLE_MS, Infinity), kept)
       await save(p)
       assert.deepEqual(await copiedNotes(), kept)
       await clearSite(p)
