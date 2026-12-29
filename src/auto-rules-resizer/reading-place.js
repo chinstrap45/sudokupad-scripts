@@ -4,7 +4,6 @@
 const computedStyle = (el) => window.getComputedStyle(el)
 const READABLE_CHARS = 90
 
-// A dialog's overlay over the pane hides its lines from the caret lookup.
 /**
  * @param {HTMLElement} rules
  * @returns {Place | null}
@@ -16,6 +15,7 @@ function readingPlace (rules) {
   const caret = document.caretPositionFromPoint?.(r.left + (parseFloat(style.paddingLeft) || 0) + 2, contentTop(rules) + 2)
   const at = caret && rules.contains(caret.offsetNode) ? { node: caret.offsetNode, offset: caret.offset } : null
   const line = at ? lineTop(at) : null
+  // A dialog's overlay over the pane hides its lines from the caret lookup.
   return line === null ? { scrollTop: rules.scrollTop } : { ...at, above: contentTop(rules) - line }
 }
 

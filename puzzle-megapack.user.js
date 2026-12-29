@@ -5751,6 +5751,7 @@ ${stack}`;
         if (!rules || !controls) return;
         const game = document.querySelector(".game");
         if (!game || !isLandscape(game.getBoundingClientRect())) {
+          belowWatch?.disconnect();
           takeOffFit(rules, controls);
           showControls(false);
           return;

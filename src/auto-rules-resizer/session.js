@@ -155,6 +155,7 @@ export function runPage (guard, script) {
       if (!rules || !controls) return
       const game = document.querySelector('.game')
       if (!game || !isLandscape(game.getBoundingClientRect())) {
+        belowWatch?.disconnect() // portrait stays as SudokuPad lays it out, until a fit watches again
         takeOffFit(rules, controls)
         showControls(false)
         return

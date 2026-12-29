@@ -334,18 +334,25 @@ const hideSelect = async (p, hidden) => {
   await paste(p, JSON.stringify({ UiTweaks_hideSelect: hidden }))
   await closeDialogWith(p, 'Cancel', UI_TWEAKS_DIALOG)
 }
-const clipboard = { permissions: IS_FIREFOX ? undefined : ['clipboard-read', 'clipboard-write'] }
+const ROW_WINDOW = { width: 1200, height: 900 }
+const rowPage = async (rules) => {
+  const opened = await rulesPage(ROW_WINDOW, undefined, rules, { permissions: IS_FIREFOX ? undefined : ['clipboard-read', 'clipboard-write'] })
+  await inject(opened.p, ROW_SCRIPTS)
+  await settle(async () => (await fontPx(opened.p)) > 0, true)
+  await hideSelect(opened.p, true)
+  await stable(() => pane(opened.p))
+  return opened
+}
+const assertButtonsInside = async (p) => {
+  const bottom = await lowestButton(p)
+  assert.equal(bottom <= ROW_WINDOW.height, true, `the lowest button ends at ${bottom} px of a ${ROW_WINDOW.height} px window`)
+}
 
 // The fuzz's seed 141625782 (#1609): the bottom row grows by a line after the fit, and the lowest buttons went off the window's bottom until something else refitted the pane.
 describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start', { concurrency: false }, () => {
-  const window = { width: 1200, height: 900 }
   let context, p, errors
   beforeEach(async () => {
-    ;({ context, p, errors } = await rulesPage(window, undefined, RULES_TEXT, clipboard))
-    await inject(p, ROW_SCRIPTS)
-    await settle(async () => (await fontPx(p)) > 0, true)
-    await hideSelect(p, true)
-    await stable(() => pane(p))
+    ;({ context, p, errors } = await rowPage(RULES_TEXT))
   })
   afterEach(async () => { await context.close() })
 
@@ -360,8 +367,7 @@ describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start',
     await clickFont(p, 1)
     await stable(() => pane(p))
     await showSelect()
-    const bottom = await lowestButton(p)
-    assert.equal(bottom <= window.height, true, `the lowest button ends at ${bottom} px of a ${window.height} px window`)
+    await assertButtonsInside(p)
     assert.deepEqual(errors, [])
   })
 
@@ -369,8 +375,7 @@ describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start',
     await dragCorner(p, 'dl', -60, 60)
     const dragged = await stable(() => pane(p))
     await showSelect()
-    const bottom = await lowestButton(p)
-    assert.equal(bottom <= window.height, true, `the lowest button ends at ${bottom} px of a ${window.height} px window`)
+    await assertButtonsInside(p)
     await hideSelect(p, true)
     assert.deepEqual(await stable(() => pane(p)), dragged)
     assert.deepEqual(errors, [])
@@ -400,21 +405,17 @@ describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start',
   })
 })
 
-// SudokuPad's own layout sets the controls' scale, so a refit of the pane alone left the text smaller than a resize would (#2318).
+// SudokuPad's own layout sets the controls' scale, which decides the text size (#2318).
 describe('the bottom row gains and loses a line, with UI Tweaks\' Hide Select on at the start', { concurrency: false }, () => {
-  const window = { width: 1200, height: 900 }
   for (const count of [14, 18]) {
     it(`gives the layout a resize gives, every button inside the window, with ${count} rules`, async () => {
-      const { context, p, errors } = await rulesPage(window, undefined, ruleLines(count), clipboard)
+      const { context, p, errors } = await rowPage(ruleLines(count))
       try {
-        await inject(p, ROW_SCRIPTS)
-        await settle(async () => (await fontPx(p)) > 0, true)
-        await hideSelect(p, true)
         const layout = async () => ({ ...await pane(p), column: await column(p) })
         const resized = async () => {
-          await p.setViewportSize({ ...window, height: window.height - 1 })
+          await p.setViewportSize({ ...ROW_WINDOW, height: ROW_WINDOW.height - 1 })
           await stable(layout)
-          await p.setViewportSize(window)
+          await p.setViewportSize(ROW_WINDOW)
           return stable(layout)
         }
         await resized()
@@ -425,8 +426,7 @@ describe('the bottom row gains and loses a line, with UI Tweaks\' Hide Select on
           const row = await rowHeight(p)
           assert.equal(hidden ? row < before : row > before, true, `the row changed by a line: ${before} -> ${row} css px`)
           before = row
-          const bottom = await lowestButton(p)
-          assert.equal(bottom <= window.height, true, `the lowest button ends at ${bottom} px of a ${window.height} px window`)
+          await assertButtonsInside(p)
           assert.deepEqual(changed, await resized(), `Hide Select ${hidden ? 'on' : 'off'}: right after, and after a resize`)
         }
         assert.deepEqual(errors, [])
@@ -1285,6 +1285,24 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
     assert.equal(Math.abs(back - heldAt) <= 10, true, `back in the first window: text offset ${back}, the top line was at ${heldAt}`)
   })
 
+  it('keep the line at the top within a line a press while the large A makes the text bigger', async () => {
+    const PRESSES = 3
+    await p.evaluate(() => {
+      const rules = document.querySelector('.puzzle-rules')
+      rules.scrollTop = (rules.scrollHeight - rules.clientHeight) * 0.6
+    })
+    const heldAt = (await topOffset(p)).offset
+    for (let i = 0; i < PRESSES; i++) await clickFont(p, 1)
+    assert.equal(await settle(() => fontPx(p), MIN_FONT_PX + PRESSES), MIN_FONT_PX + PRESSES)
+    // A kept pixel offset would be off by the font's growth, a quarter of `heldAt`.
+    assert.equal(heldAt / 4 > PRESSES * READABLE_CHARS, true, `scrolled to text offset ${heldAt}`)
+    const { offset, inPane } = await topOffset(p)
+    assert.equal(inPane, true, 'the top of the pane is on the pane\'s own text')
+    assert.equal(Math.abs(offset - heldAt) <= PRESSES * READABLE_CHARS, true, `text offset ${offset}, the top line was at ${heldAt}`)
+    for (let i = 0; i < PRESSES; i++) await clickFont(p, -1)
+    assert.equal(await settle(() => fontPx(p), MIN_FONT_PX), MIN_FONT_PX)
+  })
+
   it('the page raised no error', () => {
     assert.deepEqual(errors, [])
   })
@@ -1382,6 +1400,24 @@ describe('a portrait window', { concurrency: false }, () => {
     assert.equal(await fontPx(p), SUDOKUPAD_FONT_PX)
     await hoverPane(p)
     assert.equal(await settle(() => p.locator(FONT_BAR).isVisible(), true), false, 'no font buttons in portrait')
+  })
+
+  it('lays nothing out when the bottom row grows, though the page was in landscape before', async () => {
+    await p.setViewportSize(LANDSCAPE)
+    assert.equal(await settle(async () => (await pane(p)).inlineFont !== '', true), true, 'fitted in landscape')
+    await p.setViewportSize(PORTRAIT)
+    assert.equal(await settle(async () => (await pane(p)).inlineFont, ''), '', 'the fit taken off in portrait')
+    const before = await stable(() => column(p))
+    await p.evaluate((row) => {
+      const seen = /** @type {any} */ (globalThis)
+      const resize = Framework.app.resize
+      seen.__layouts = 0
+      Framework.app.resize = function (...args) { seen.__layouts++; return resize.apply(this, args) }
+      document.querySelector(row).style.paddingBottom = '60px'
+    }, BOTTOM_ROW)
+    assert.notDeepEqual(await stable(() => column(p)), before, 'the row grew')
+    // A "nothing happened" check: `settle` reads for FLOOR_MS, past the script's 100 ms.
+    assert.equal(await settle(() => p.evaluate(() => /** @type {any} */ (globalThis).__layouts > 0), true), false, 'SudokuPad laid nothing out')
   })
 
   it('the page raised no error', () => {
