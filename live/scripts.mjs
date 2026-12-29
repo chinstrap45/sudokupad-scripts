@@ -58,7 +58,7 @@ export const cellColorsOf = (p) => p.evaluate(([layer, size]) => {
   })
   return { player: cells.map((c) => [...(c.colours || [])].map(String)), painted: cells.map((c) => keys.get(`${c.row},${c.col}`) ?? '') }
 }, /** @type {const} */ ([AUTO_COLOR_LAYER, CELL_PX]))
-// What the board shows: a cell with both would show the script's color through the player's, so it reads as both here.
+// What is on each cell: the player's colors, and the script's with them where it shows one too, as it does beside a transparent color.
 /** @type {(p: import('playwright').Page) => Promise<string[][]>} */
 export const shownColorsOf = async (p) => {
   const { player, painted } = await cellColorsOf(p)
