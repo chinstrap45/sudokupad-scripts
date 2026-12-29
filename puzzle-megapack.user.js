@@ -13474,6 +13474,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (saved) adoptColors2(saved);
       else saveColors2(firstColors());
     }
+    function saveLostColors() {
+      if (state.colorSet && !readNoteColorSet(savedData2.getData(COLORS_KEY2))) saveColors2(state.colorSet);
+    }
     const keepStartingColors = () => {
       if (state.freshInstall) saveFirstColors();
     };
@@ -13521,7 +13524,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       applyLook(stepped, () => setNextLook(SLIDER_LOOKS[SIZE_SLIDER], next), true);
       parts.panel.showPanelValues();
     }
-    return { showBoxes, showColors: showColors2, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors: saveColors2, saveFirstColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
+    return { showBoxes, showColors: showColors2, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors: saveColors2, saveFirstColors, saveLostColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor };
   }
 
   // src/text-anywhere/dialog.js
@@ -14678,6 +14681,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       if (state.markShow || gestureHold.active() || pressOf(state)) return;
       if (state.textBox) parts.textBox.saveOpenNote();
       if (!state.textBox?.saved) writeNotes();
+      parts.looks.saveLostColors();
       undoMarks.run(() => {
         if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot());
       });

@@ -18,9 +18,13 @@ export async function offersNothing (p) {
   assert.equal(await p.locator(RESTORE_DIALOG).count(), 0)
 }
 
-// Leaves first: SudokuPad saves and Puzzle History copies on the way out. Then the browser loses the site's data and keeps Tampermonkey's.
+// The browser loses the site's data and keeps Tampermonkey's.
+/** @param {Page} p */
+export const clearSite = (p) => p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
+
+// Leaves first: SudokuPad saves and Puzzle History copies on the way out.
 /** @param {Page} p */
 export async function leaveAndClear (p) {
   await p.goto(EMPTY_PAGE)
-  await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
+  await clearSite(p)
 }

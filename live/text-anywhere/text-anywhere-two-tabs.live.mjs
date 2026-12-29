@@ -131,4 +131,12 @@ describe('Text Anywhere\'s text colors in two tabs', { concurrency: false }, () 
     await older.locator(`${textAnywhere.PICKER}[data-key="7"]`).fill('#654321')
     assert.deepEqual(await savedValue(older, textAnywhere.COLORS_KEY), { ...colors, 2: '#ff00aa', 3: '#123456', 5: '#00aaff', 7: '#654321' })
   })
+
+  it('a progress save in one tab leaves the colors the other tab has saved since', async () => {
+    await saveColor(newer, 6, '#0a0b0c')
+    const saved = await savedValue(newer, textAnywhere.COLORS_KEY)
+    assert.equal(saved[6], '#0a0b0c')
+    await flushSave(older)
+    assert.deepEqual(await savedValue(older, textAnywhere.COLORS_KEY), saved)
+  })
 })

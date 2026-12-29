@@ -108,6 +108,10 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
     if (saved) adoptColors(saved)
     else saveColors(firstColors())
   }
+  // The browser can lose the site's data under an open tab, and the notes saved again without their colors would show in the pen colors at the next load.
+  function saveLostColors () {
+    if (state.colorSet && !readNoteColorSet(savedData.getData(COLORS_KEY))) saveColors(state.colorSet)
+  }
   // A look saved on a fresh install would make it read as an older one at the next load, so its colors are saved with it.
   const keepStartingColors = () => { if (state.freshInstall) saveFirstColors() }
   // A Save and a Paste write through here, so they cannot drift apart: the colors (when changed), each look of `rows` with its value in `looks` by name, then one draw.
@@ -177,5 +181,5 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
     parts.panel.showPanelValues()
   }
 
-  return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors, saveFirstColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor }
+  return { showBoxes, showColors, startingColors, applyPasted, saveChoices, keepStartingColors, saveColors, saveFirstColors, saveLostColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, panelRange, stepSize, pickColor }
 }
