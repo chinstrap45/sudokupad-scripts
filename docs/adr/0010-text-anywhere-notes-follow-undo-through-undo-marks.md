@@ -38,7 +38,8 @@ Costs, accepted:
 
 Restart empties the starting set for what follows, and the Undo after Restart brings back the starting set from before it along with
 SudokuPad's stack, so every note returns with the board (Chris, 2026-12-06). Notes that no undo mark carries (saved by an older Text Anywhere, or by a
-reload that came before SudokuPad saved a gesture's mark) are part of the starting set.
+reload that came before SudokuPad saved a gesture's mark) are part of the starting set. A reload's change to one older note, or its removal, joins
+the last applied mark's change instead (Chris, 2026-12-29, #2311).
 
 ## Considered Options
 
