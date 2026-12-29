@@ -5,21 +5,54 @@ import { noRulesDrag } from './fit-math.js'
 
 /** @typedef {import('./fit-math.js').Size} Size */
 /** @typedef {import('./fit-math.js').Drag} Drag */
+/** @typedef {import('./fit-math.js').Base} Base */
 /** @typedef {import('./fit-math.js').Sizing} Sizing */
 /** @typedef {import('./fit-math.js').GetStyle} GetStyle */
 
 const SIZING_KEY_PREFIX = 'AutoRulesResizer_sizing_'
+/** @returns {Sizing} */
 const noSizing = () => ({ fontOffsetPx: 0, box: noRulesDrag() })
+/** @param {Drag} box */
+const isDragged = ({ w, h, x, y }) => [w, h, x, y].some((n) => n !== 0)
 /** @param {Sizing} sizing */
-const isDefaultSizing = ({ fontOffsetPx, box }) => fontOffsetPx === 0 && Object.values(box).every((n) => n === 0)
+const isDefaultSizing = ({ fontOffsetPx, box }) => fontOffsetPx === 0 && !isDragged(box)
+
+/**
+ * @param {any} data
+ * @param {string[]} keys
+ */
+const numbersOf = (data, keys) => {
+  if (!isPlainObject(data) || !keys.every((k) => Number.isFinite(data[k]))) return undefined
+  return Object.fromEntries(keys.map((k) => [k, data[k]]))
+}
+const SIZE = ['width', 'height']
+const BOX = ['left', 'top', ...SIZE]
+// A drag saved before its base was, or with one that cannot be read, is put on a new automatic fit.
+/**
+ * @param {any} data
+ * @returns {Base | undefined}
+ */
+function savedBase (data) {
+  const place = numbersOf(data, [...BOX, 'boardRight'])
+  if (!place || !isPlainObject(data.limits)) return undefined
+  const [own, column, window] = [numbersOf(data.own, SIZE), numbersOf(data.column, BOX), numbersOf(data.window, SIZE)]
+  if (!own || !column || !window || !(own.width > 0)) return undefined
+  const { maxWidth = null, maxHeight = null } = data.limits
+  return /** @type {Base} */ ({ ...place, own, column, window, limits: { maxWidth, maxHeight } })
+}
 
 // Saved as `{ nudgePx, box }`: `nudgePx` is the font offset's name from when the key was first written, kept so saved sizings still read.
 // The offset is any finite number, since one stopped at the floor or cap is a fraction of a px.
-/** @param {any} data whatever storage holds */
+/**
+ * @param {any} data whatever storage holds
+ * @returns {Sizing | undefined}
+ */
 function savedPuzzleSizing (data) {
-  if (!isPlainObject(data) || !Number.isFinite(data.nudgePx) || !isPlainObject(data.box)) return undefined
-  const { w, h, x, y } = data.box
-  return [w, h, x, y].every(Number.isFinite) ? { fontOffsetPx: data.nudgePx, box: { w, h, x, y } } : undefined
+  if (!isPlainObject(data) || !Number.isFinite(data.nudgePx)) return undefined
+  const drag = /** @type {Drag | undefined} */ (numbersOf(data.box, ['w', 'h', 'x', 'y']))
+  if (!drag) return undefined
+  const base = savedBase(data.box.base)
+  return { fontOffsetPx: data.nudgePx, box: base ? { ...drag, base } : drag }
 }
 
 const SIZING_INDEX_KEY = 'AutoRulesResizer_index'
@@ -61,8 +94,7 @@ function adoptSizings (store, storageKeys) {
  * @param {Sizing} sizing
  */
 function writeSizing (store, puzzle, sizing) {
-  const { w, h, x, y } = sizing.box
-  saveIndexed(store, SIZING_KIND, puzzle, { nudgePx: sizing.fontOffsetPx, box: { w, h, x, y } })
+  saveIndexed(store, SIZING_KIND, puzzle, { nudgePx: sizing.fontOffsetPx, box: sizing.box })
 }
 
 /**
@@ -104,4 +136,4 @@ function stepSizing (store, now, part, change, fit, save = true) {
   if (save) savePart(store, now.puzzle, part, now.wanted)
 }
 
-export { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing }
+export { isDragged, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing }

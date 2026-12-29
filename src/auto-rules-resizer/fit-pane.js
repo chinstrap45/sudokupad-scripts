@@ -1,9 +1,8 @@
-import { EDGE_PX, autoPaneFit, autoFontPx, offsetFontPx, fontEndsAt, rulesRoom, rulesWidth, clampDrag, changesHeight, draggedPane } from './fit-math.js'
-import { noLimits } from './limits.js'
+import { EDGE_PX, autoPaneFit, autoFontPx, offsetFontPx, fontEndsAt, sameWindow, sameLimits, sameColumn, rulesRoom, rulesWidth, clampDrag, changesHeight, draggedPane } from './fit-math.js'
 
 /** @typedef {import('./fit-math.js').Size} Size */
 /** @typedef {import('./fit-math.js').Drag} Drag */
-/** @typedef {import('./fit-math.js').Sizing} Sizing */
+/** @typedef {import('./fit-math.js').Base} Base */
 /** @typedef {import('./fit-math.js').GetStyle} GetStyle */
 
 // The nearest ancestor that clips or scrolls, else the parent, so no selector chain of SudokuPad's is hard-coded.
@@ -18,46 +17,28 @@ function rulesContainer (rules, getStyle) {
   return rules.parentElement
 }
 
-// The pane's max-height is the room or a drag's, so a size fits when the rules take no more than the room.
+// The automatic font size of the rules in the pane as it stands, at a fixed height.
 /**
  * @param {HTMLElement} rules
- * @param {number} room
- */
-const fitsRoom = (rules, room) => rules.scrollHeight <= Math.min(room, rules.clientHeight)
-
-/**
- * @param {HTMLElement} rules
- * @param {number} room
  * @param {number} ownPx
- * @param {number} fontOffsetPx
  */
-function fitRulesFont (rules, room, ownPx, fontOffsetPx) {
-  /** @param {number} n */
-  const fits = (n) => {
-    rules.style.fontSize = `${n}px`
-    return fitsRoom(rules, room)
-  }
-  const autoPx = autoFontPx(fits, ownPx)
-  const fontPx = offsetFontPx(autoPx, fontOffsetPx, ownPx)
-  rules.style.fontSize = `${fontPx}px`
-  return { fontPx, fontOffsetPx: fontPx - autoPx }
-}
+const fontInPane = (rules, ownPx) => autoFontPx((n) => {
+  rules.style.fontSize = `${n}px`
+  return rules.scrollHeight <= rules.clientHeight
+}, ownPx)
 
 // Automatic hyphens only below this width (css px, about 35 characters a line at SudokuPad's font), where a long word would otherwise break at any letter or overflow. Set with the width, so every fit measures the text as it will be set.
 const NARROW_PANE_PX = 360
 /**
  * @param {HTMLElement} rules
  * @param {number} width
- * @param {number} natural
  */
-function setPaneWidth (rules, width, natural) {
-  rules.style.hyphens = width < NARROW_PANE_PX ? 'auto' : 'manual'
-  if (width === natural) Object.assign(rules.style, { boxSizing: '', maxWidth: '', width: '' })
-  else Object.assign(rules.style, { boxSizing: 'border-box', maxWidth: 'none', width: `${width}px` })
+function setPaneWidth (rules, width) {
+  Object.assign(rules.style, { hyphens: width < NARROW_PANE_PX ? 'auto' : 'manual', boxSizing: 'border-box', maxWidth: 'none', width: `${width}px` })
 }
 
-/** @type {('overflowWrap' | 'width' | 'maxWidth' | 'boxSizing' | 'fontSize' | 'maxHeight' | 'minHeight' | 'overflowY' | 'hyphens' | 'paddingTop' | 'paddingBottom' | 'borderTop' | 'borderBottom')[]} */
-const FIT_STYLES = ['overflowWrap', 'width', 'maxWidth', 'boxSizing', 'fontSize', 'maxHeight', 'minHeight', 'overflowY', 'hyphens', 'paddingTop', 'paddingBottom', 'borderTop', 'borderBottom']
+/** @type {('overflowWrap' | 'width' | 'maxWidth' | 'boxSizing' | 'fontSize' | 'height' | 'maxHeight' | 'overflowY' | 'hyphens' | 'paddingTop' | 'paddingBottom' | 'borderTop' | 'borderBottom')[]} */
+const FIT_STYLES = ['overflowWrap', 'width', 'maxWidth', 'boxSizing', 'fontSize', 'height', 'maxHeight', 'overflowY', 'hyphens', 'paddingTop', 'paddingBottom', 'borderTop', 'borderBottom']
 
 // SudokuPad's top and bottom padding scroll with the text, so a scrolled line would pass under the font bar and the corners that sit
 // in them. A transparent border as wide holds still, and the text is clipped at it; the layout is the same, so it goes on after the fit.
@@ -82,134 +63,158 @@ function clearFit (rules, controls) {
   controls.style.translate = ''
 }
 
-// Fits the pane to the room below it plus the page's spare height, at SudokuPad's width, widening only as the rules need. Returns the font offset and drag it applied and the ends the shown font is at; null when the pane is not shown (the fit taken off) or has no room yet (the last fit put back).
-// The spare height is what the controls column, as SudokuPad laid it out, has above it down to `pageTop` and below it to the window's bottom: a taller pane lifts the column by what would run off the window. Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room.
-// `limits` cap the automatic fit, never a drag. The first line starts at least `topClear` visual px below the pane's top; the last ends at least `bottomClear` above its bottom.
+// Computed sizes, since `offsetWidth` rounds and a height rounded down scrolls.
 /**
- * @param {{ rules: HTMLElement, container: Element, controls: HTMLElement, getStyle: GetStyle, viewport: Size, pageTop: number, useSpare: boolean,
- *   boardRight: number, topClear: number, bottomClear: number, fontOffsetPx: number, box: Drag, limits?: Record<string, any>, readable?: (fontPx: number) => number }} pane
+ * @param {HTMLElement} rules
+ * @param {GetStyle} getStyle
+ * @returns {Size}
  */
-function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, topClear, bottomClear, fontOffsetPx, box, limits = noLimits(), readable }) {
-  const before = FIT_STYLES.map((k) => rules.style[k])
-  const movedBefore = controls.style.translate
-  // Measure the pane as SudokuPad laid it out: the container wraps the pane, so a room read under the last
-  // fit's larger font or wider box is that fit's own height, and every fit would grow the pane again.
-  clearFit(rules, controls)
-  rules.style.overflowWrap = 'anywhere' // measure a long unbroken word honestly
-  const natural = rules.offsetWidth
-  if (!(natural > 0)) { // SudokuPad hides the pane of a puzzle with no rules
-    clearFit(rules, controls)
-    return null
-  }
-  const home = rules.getBoundingClientRect()
-  const column = controls.getBoundingClientRect()
-  const scale = home.width / natural
-  const ownPx = parseFloat(getStyle(rules).fontSize)
-  // SudokuPad scales its padding with the column, and the font bar and the corners that sit in it are not scaled.
-  // Whole css px: the padding becomes a border, whose width the browser rounds down.
-  const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) }
+const paneSize = (rules, getStyle) => ({ width: parseFloat(getStyle(rules).width) || 0, height: parseFloat(getStyle(rules).height) || 0 })
+
+// The size SudokuPad gave the pane when its base was fitted, so that its own layout, which scales the column by the pane's height, comes out the same for any rules.
+/**
+ * @param {HTMLElement} rules
+ * @param {Size} own
+ */
+function holdOwnSize (rules, own) {
+  Object.assign(rules.style, { boxSizing: 'border-box', width: `${own.width}px`, maxWidth: 'none', height: `${own.height}px`, maxHeight: 'none' })
+}
+
+/**
+ * @typedef {{ rules: HTMLElement, container: Element, controls: HTMLElement, getStyle: GetStyle, viewport: Size, pageTop: number, useSpare: boolean, boardRight: number,
+ *   own: Size, limits: import('./fit-math.js').SizeLimits, readable?: (fontPx: number) => number }} Page
+ */
+
+// The automatic fit: the pane's place and size for the rules shown, with no drag and no font offset. It takes the room below the pane plus the page's spare height, at SudokuPad's width, widening only as the rules need. Null when there is no room yet.
+// The spare height is what the controls column, as SudokuPad laid it out, has above it down to `pageTop` and below it to the window's bottom: a taller pane lifts the column by what would run off the window. Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room.
+/**
+ * @param {Page} page
+ * @param {{ home: DOMRect, column: DOMRect, scale: number, ownPx: number, ownMaxHeight: number }} laid the pane and the column as SudokuPad laid them out
+ * @returns {Base | null}
+ */
+function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits, readable }, { home, column, scale, ownPx, ownMaxHeight }) {
   const visualRoom = rulesRoom({
     rulesTop: home.top,
     containerBottom: container.getBoundingClientRect().bottom,
     viewportBottom: viewport.height,
     paddingBottom: parseFloat(getStyle(container).paddingBottom) || 0
   })
-  if (!(visualRoom > 0)) { // before layout, or a collapsed container: keep the last fit until the next one
-    FIT_STYLES.forEach((k, n) => { rules.style[k] = before[n] })
-    controls.style.translate = movedBefore
-    return null
-  }
+  if (!(visualRoom > 0)) return null
   // The container's own slack below the pane is part of the column already, so the spare height adds only what is left of it.
   const spare = useSpare ? Math.max(0, column.top - pageTop + viewport.height - column.bottom - Math.max(0, visualRoom - home.height)) : 0
   const room = (visualRoom + spare) / scale
   const autoRoom = limits.maxHeight === null ? room : Math.min(room, limits.maxHeight)
   // SudokuPad caps the pane at 14rem: the fit may use the whole room, never less than SudokuPad gives, and a
   // max auto height holds the pane itself.
-  const paneMax = Math.max(room, parseFloat(getStyle(rules).maxHeight) || 0)
-  // Before the search, which measures the text with them.
-  rules.style.paddingTop = `${padding.Top}px`
-  rules.style.paddingBottom = `${padding.Bottom}px`
+  const paneMax = Math.max(room, ownMaxHeight)
+  rules.style.height = ''
   rules.style.maxHeight = `${limits.maxHeight === null ? paneMax : Math.min(paneMax, limits.maxHeight)}px`
   /**
    * @param {number} paneWidth
    * @param {number} font
    */
   const fitsAt = (paneWidth, font) => {
-    setPaneWidth(rules, paneWidth, natural)
+    setPaneWidth(rules, paneWidth)
     rules.style.fontSize = `${font}px`
-    return fitsRoom(rules, autoRoom)
+    return rules.scrollHeight <= Math.min(autoRoom, rules.clientHeight)
   }
-  const { width, fontPx, fontOffsetPx: appliedOffset } = autoPaneFit({
-    natural,
-    widthLimit: rulesWidth({ natural, rulesLeft: home.left, scale, viewportWidth: viewport.width, maxWidth: limits.maxWidth }),
+  const { width, fontPx } = autoPaneFit({
+    natural: own.width,
+    widthLimit: rulesWidth({ natural: own.width, rulesLeft: home.left, scale, viewportWidth: viewport.width, maxWidth: limits.maxWidth }),
     ownPx,
-    fontOffsetPx,
     fits: fitsAt,
     readable
   })
-  fitsAt(width, fontPx) // the search left the pane at its last try, and the lift is measured on the chosen size
+  fitsAt(width, fontPx) // the search left the pane at its last try, and the height and the lift are measured on the chosen size
   // A pane taller than SudokuPad's runs the column off the window's bottom: it is lifted by that much, and a drag adds to the lift.
   const lift = Math.max(0, Math.ceil(controls.getBoundingClientRect().bottom - viewport.height))
-  if (lift) controls.style.translate = `0px ${-lift}px`
-  let applied = clampDrag(box, {
-    pane: { left: home.left, right: home.left + width * scale },
-    column: controls.getBoundingClientRect(),
+  return {
+    left: home.left,
+    top: home.top - lift,
+    width,
+    height: paneSize(rules, getStyle).height,
     boardRight,
+    own,
+    column: { left: column.left, top: column.top, width: column.width, height: column.height },
+    window: { width: viewport.width, height: viewport.height },
+    limits: { maxWidth: limits.maxWidth, maxHeight: limits.maxHeight }
+  }
+}
+
+// Gives the pane its place and size, then fits the text in it. The place and size are `base`'s, or a new automatic fit's when there is none or it was made for another layout, plus the drag: they never follow the text.
+// Returns the font offset and drag it applied, the drag with the base it was applied to, and the ends the shown font is at; null when the pane is not shown (the fit taken off) or has no room yet (the last fit put back).
+// `own` is the pane's size as SudokuPad lays it out. `limits` cap the automatic fit, never a drag. The first line starts at least `topClear` visual px below the pane's top; the last ends at least `bottomClear` above its bottom.
+/** @param {Page & { base: Base | undefined, topClear: number, bottomClear: number, fontOffsetPx: number, box: Drag }} pane */
+function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, ...page }) {
+  const { rules, controls, getStyle, viewport, own } = page
+  const before = FIT_STYLES.map((k) => rules.style[k])
+  const movedBefore = controls.style.translate
+  clearFit(rules, controls)
+  if (!(rules.offsetWidth > 0)) return null // SudokuPad hides the pane of a puzzle with no rules
+  const ownMaxHeight = parseFloat(getStyle(rules).maxHeight) || 0
+  holdOwnSize(rules, own)
+  rules.style.overflowWrap = 'anywhere' // measure a long unbroken word honestly
+  const home = rules.getBoundingClientRect()
+  const column = controls.getBoundingClientRect()
+  const scale = home.width / own.width
+  const ownPx = parseFloat(getStyle(rules).fontSize)
+  // SudokuPad scales its padding with the column, and the font bar and the corners that sit in it are not scaled.
+  // Whole css px: the padding becomes a border, whose width the browser rounds down.
+  const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) }
+  // Before the fits, which measure the text with them.
+  rules.style.paddingTop = `${padding.Top}px`
+  rules.style.paddingBottom = `${padding.Bottom}px`
+  const held = base && sameWindow(base, viewport) && sameLimits(base, page.limits) && sameColumn(base.column, column) ? base : fitBase(page, { home, column, scale, ownPx, ownMaxHeight })
+  if (!held) { // before layout, or a collapsed container: keep the last fit until the next one
+    FIT_STYLES.forEach((k, n) => { rules.style[k] = before[n] })
+    controls.style.translate = movedBefore
+    return null
+  }
+  // From where SudokuPad has the pane now to its place in the base and `x` and `y` past it. Two decimals: a float's rounding error is no move.
+  /** @param {{ x: number, y: number }} [move] */
+  const moveColumn = ({ x, y } = { x: 0, y: 0 }) => {
+    const [right, down] = [held.left - home.left + x, held.top - home.top + y].map((px) => Math.round(px * 100) / 100)
+    controls.style.translate = right || down ? `${right}px ${down}px` : ''
+  }
+  rules.style.maxHeight = 'none'
+  rules.style.height = `${held.height}px`
+  setPaneWidth(rules, held.width)
+  moveColumn()
+  let applied = clampDrag(box, {
+    pane: { left: held.left, right: held.left + held.width * scale },
+    column: controls.getBoundingClientRect(),
+    boardRight: held.boardRight,
     viewport
   })
+  /** @param {Drag} drag */
+  const sizeWith = (drag) => draggedPane({ width: held.width, room: held.height, box: drag, scale })
   if (applied.x > 0) {
     // A shrink moves the column right by as much, and a column wider than the shrunk pane (Auto Color Cells' button makes it so) then runs past the
     // window's edge: the shrink gives back what passes EDGE_PX from it, or where SudokuPad had the column's edge, if that was further out.
-    setPaneWidth(rules, draggedPane({ width, room: autoRoom, box: applied, scale }).width, natural)
-    controls.style.translate = `${applied.x}px ${-lift}px`
+    setPaneWidth(rules, sizeWith(applied).width)
+    moveColumn({ x: applied.x, y: 0 })
     const back = Math.min(applied.x, Math.max(0, Math.ceil(controls.getBoundingClientRect().right - Math.max(viewport.width - EDGE_PX, column.right))))
     applied = { ...applied, w: applied.w + back, x: applied.x - back }
-    controls.style.translate = lift ? `0px ${-lift}px` : ''
-    setPaneWidth(rules, width, natural) // the trial narrowed the pane; the drag's height is read on the fitted one
+    setPaneWidth(rules, held.width)
   }
-  // A drag adds to the fitted pane's height: a drag that started from SudokuPad's own height would shrink a pane the fit had grown.
-  // The text's own size is read in the box with the text at its automatic size, whatever the A buttons picked, so the drag asks of the text what it asks with no A press.
+  const undraggedFontPx = fontInPane(rules, ownPx)
+  const sized = sizeWith(applied)
+  // The floor holds the pane taller than a shrink saved over a taller base asks; the column moves only by what the pane gave up, or it ends below the window's bottom.
+  const unshrunk = Math.max(0, Math.round((sized.room - held.height) * scale - applied.h))
+  if (applied.h < 0 && unshrunk) applied = { ...applied, h: applied.h + unshrunk, y: applied.y - Math.min(unshrunk, Math.max(0, applied.y)) }
+  setPaneWidth(rules, sized.width)
+  rules.style.height = `${sized.room}px`
+  moveColumn(applied)
   const heightDragged = changesHeight(applied)
-  const dragging = Boolean(applied.w || heightDragged)
-  const sideways = Boolean(applied.w && !heightDragged)
-  const autoFontUndragged = fontPx - appliedOffset
-  const startRoom = dragging ? rules.offsetHeight : autoRoom
-  let autoRoomHeight = startRoom
-  if (dragging && appliedOffset !== 0) {
-    rules.style.fontSize = `${autoFontUndragged}px`
-    autoRoomHeight = rules.offsetHeight
-    rules.style.fontSize = `${fontPx}px`
-  }
-  const sized = draggedPane({ width, room: startRoom, box: applied, scale })
-  // The floor holds the pane taller than a stored shrink asks once a smaller font (the small A) has shortened the fitted pane the shrink is taken from; the column moves only by what the pane gave up, or it ends below the window's bottom.
-  const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h))
-  if (applied.h < 0 && held) applied = { ...applied, h: applied.h + held, y: applied.y - Math.min(held, Math.max(0, applied.y)) }
-  if (dragging) rules.style.maxHeight = `${sized.room}px`
-  if (applied.x || applied.y || lift) controls.style.translate = `${applied.x}px ${applied.y - lift}px`
-  setPaneWidth(rules, sized.width, natural)
-  let shown = { fontPx, fontOffsetPx: appliedOffset }
-  if (dragging) {
-    // The size the dragged box calls for, with the picked offset on it: the box's height is that of the automatic size, so the text changes by what the box itself asks, as with no A press.
-    const autoDraggedRoom = draggedPane({ width, room: autoRoomHeight, box: applied, scale }).room
-    const heldMaxHeight = rules.style.maxHeight
-    rules.style.maxHeight = `${autoDraggedRoom}px`
-    const autoFontDragged = fitRulesFont(rules, autoDraggedRoom, ownPx, 0).fontPx
-    rules.style.maxHeight = heldMaxHeight
-    const draggedPx = offsetFontPx(autoFontDragged, fontOffsetPx, ownPx)
-    const dragged = { fontPx: draggedPx, fontOffsetPx: draggedPx - autoFontDragged }
-    // The text may shrink to the held height, never grow into it.
-    if (!sideways || dragged.fontPx <= fontPx) shown = dragged
-  }
-  rules.style.fontSize = `${shown.fontPx}px`
-  if (sideways) {
-    // A wider pane reflows to fewer lines; the height stays, with blank space below the text (Chris, 2026-11-08).
-    rules.style.minHeight = `${startRoom}px`
-    rules.style.minHeight = `${startRoom - (rules.offsetHeight - startRoom)}px`
-  }
+  const draggedFontPx = applied.w || heightDragged ? fontInPane(rules, ownPx) : undraggedFontPx
+  // In a pane dragged only sideways the text may shrink to the height, never grow into it (Chris, 2026-11-08).
+  const autoPx = heightDragged ? draggedFontPx : Math.min(undraggedFontPx, draggedFontPx)
+  const fontPx = offsetFontPx(autoPx, fontOffsetPx, ownPx)
+  rules.style.fontSize = `${fontPx}px`
   // SudokuPad sets `overflow-y: scroll`, which draws an empty track beside rules that fit.
   if (rules.scrollHeight <= rules.clientHeight) rules.style.overflowY = 'auto'
   holdPadding(rules, padding)
-  return { fontOffsetPx: shown.fontOffsetPx, box: applied, fontEnds: fontEndsAt(shown.fontPx, ownPx) }
+  return { fontOffsetPx: fontPx - autoPx, box: { ...applied, base: held }, fontEnds: fontEndsAt(fontPx, ownPx) }
 }
 
-export { rulesContainer, clearFit, fitRulesPane }
+export { rulesContainer, clearFit, paneSize, holdOwnSize, fitRulesPane }
