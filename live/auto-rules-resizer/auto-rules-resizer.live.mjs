@@ -10,7 +10,7 @@ import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, SETTLE_MS, stable } from '../settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, paste, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
-import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
+import { clickFont, CORNER, dragCorner, FONT_BAR, FONT_BUTTON, hoverPane, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
@@ -119,16 +119,6 @@ const column = (p) => p.evaluate(() => {
   return { top: Math.round(r.top), bottom: Math.round(r.bottom) }
 })
 const boardRight = (p) => p.evaluate(() => document.getElementById('board').getBoundingClientRect().right)
-const hoverPane = async (p) => {
-  const now = await pane(p)
-  await p.mouse.move((now.left + now.right) / 2, (now.top + now.bottom) / 2)
-}
-async function clickFont (p, step) {
-  await hoverPane(p)
-  await p.locator(FONT_BAR).waitFor({ state: 'visible' })
-  await p.locator(FONT_BUTTON(step)).click()
-}
-
 // A mouse click at the button's place, grayed or not: Playwright's own click waits for the button to be enabled.
 async function pressFont (p, step) {
   await hoverPane(p)
@@ -138,20 +128,6 @@ async function pressFont (p, step) {
 }
 
 const grayed = (p) => Promise.all([-1, 1].map((step) => isGrayed(p, FONT_BUTTON(step))))
-
-async function dragCorner (p, corner, dx, dy, midDrag) {
-  const now = await pane(p)
-  await p.mouse.move((now.left + now.right) / 2, (now.top + now.bottom) / 2)
-  await p.locator(CORNER(corner)).waitFor({ state: 'visible' })
-  const box = await p.locator(CORNER(corner)).boundingBox()
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  await p.mouse.move(x, y)
-  await p.mouse.down()
-  await p.mouse.move(x + dx, y + dy, { steps: 8 })
-  await midDrag?.()
-  await p.mouse.up()
-}
 
 const controlBoxes = (p) => p.evaluate(([bar, ur, dl]) => {
   const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
@@ -2109,8 +2085,7 @@ describe('a corner drag after the A buttons keeps the picked size (#2043)', { co
       const wanted = await dragged(FILLING_RULES, presses, corner, dx, dy)
       const change = plain.now.font - plain.picked
       const expected = Math.min(MAX_FONT_PX, Math.max(MIN_FONT_PX, wanted.picked + change))
-      // 1 px: the large A may have widened the pane, which changes what the box calls for a little.
-      assert.equal(Math.abs(wanted.now.font - expected) <= 1, true, `picked ${wanted.picked} px, font after the drag ${wanted.now.font} px, expected ${expected} px (no A press: ${plain.picked} -> ${plain.now.font} px)`)
+      assert.equal(Math.abs(wanted.now.font - expected) < 0.02, true, `picked ${wanted.picked} px, font after the drag ${wanted.now.font} px, expected ${expected} px (no A press: ${plain.picked} -> ${plain.now.font} px)`)
       if (dy < 0) assert.equal(wanted.now.font <= wanted.picked, true, `a box made shorter never grows the text: ${wanted.picked} -> ${wanted.now.font} px`)
     })
   }

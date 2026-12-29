@@ -33,12 +33,13 @@ const BOX = ['left', 'top', ...SIZE]
  * @returns {Base | undefined}
  */
 function savedBase (data) {
-  const place = numbersOf(data, [...BOX, 'boardRight'])
-  if (!place || !isPlainObject(data.limits)) return undefined
-  const [own, column, window] = [numbersOf(data.own, SIZE), numbersOf(data.column, BOX), numbersOf(data.window, SIZE)]
-  if (!own || !column || !window || !(own.width > 0)) return undefined
-  const { maxWidth = null, maxHeight = null } = data.limits
-  return /** @type {Base} */ ({ ...place, own, column, window, limits: { maxWidth, maxHeight } })
+  const spot = numbersOf(data, [...BOX, 'boardRight'])
+  if (!spot || !isPlainObject(data.limits)) return undefined
+  const [own, column, windowSize] = [numbersOf(data.own, SIZE), numbersOf(data.column, BOX), numbersOf(data.window, SIZE)]
+  if (!own || !column || !windowSize || !(own.width > 0)) return undefined
+  const { maxWidth, maxHeight } = data.limits
+  if (![maxWidth, maxHeight].every((limit) => limit === null || Number.isFinite(limit))) return undefined
+  return /** @type {Base} */ ({ ...spot, own, column, window: windowSize, limits: { maxWidth, maxHeight } })
 }
 
 // Saved as `{ nudgePx, box }`: `nudgePx` is the font offset's name from when the key was first written, kept so saved sizings still read.

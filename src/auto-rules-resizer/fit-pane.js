@@ -69,7 +69,7 @@ function clearFit (rules, controls) {
  * @param {GetStyle} getStyle
  * @returns {Size}
  */
-const paneSize = (rules, getStyle) => ({ width: parseFloat(getStyle(rules).width) || 0, height: parseFloat(getStyle(rules).height) || 0 })
+const cssSizeOf = (rules, getStyle) => ({ width: parseFloat(getStyle(rules).width) || 0, height: parseFloat(getStyle(rules).height) || 0 })
 
 // The size SudokuPad gave the pane when its base was fitted, so that its own layout, which scales the column by the pane's height, comes out the same for any rules.
 /**
@@ -132,7 +132,7 @@ function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, use
     left: home.left,
     top: home.top - lift,
     width,
-    height: paneSize(rules, getStyle).height,
+    height: cssSizeOf(rules, getStyle).height,
     boardRight,
     own,
     column: { left: column.left, top: column.top, width: column.width, height: column.height },
@@ -217,4 +217,4 @@ function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, ...page
   return { fontOffsetPx: fontPx - autoPx, box: { ...applied, base: held }, fontEnds: fontEndsAt(fontPx, ownPx) }
 }
 
-export { rulesContainer, clearFit, paneSize, holdOwnSize, fitRulesPane }
+export { rulesContainer, clearFit, cssSizeOf, holdOwnSize, fitRulesPane }

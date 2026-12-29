@@ -36,8 +36,20 @@ export async function openWithAllScripts (browser, { seed, ...options } = {}) {
   return opened
 }
 
+// The pane keeps its place and size when the rules of an opened puzzle change, so the window's height changes and goes back, which fits the pane to these.
 /** @param {import('playwright').Page} p */
-export const setLongRules = (p) => p.evaluate(() => {
+export async function setLongRules (p) {
+  await showLongRules(p)
+  const size = p.viewportSize()
+  for (const height of [size.height - 1, size.height]) {
+    await p.setViewportSize({ ...size, height })
+    // Two frames: SudokuPad lays the page out in the resize event, which comes with the first.
+    await p.waitForFunction((height) => window.innerHeight === height, height)
+    await p.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)) }))
+  }
+}
+/** @param {import('playwright').Page} p */
+const showLongRules = (p) => p.evaluate(() => {
   const rules = 'Normal sudoku rules apply. Digits along an arrow sum to the digit in its circle. Cells separated by a white dot contain consecutive digits. '
   Framework.app.showMetaInfoUI({ title: 'Rules', author: 'Tester', rules: rules.repeat(4) })
   Framework.app.resize()

@@ -834,7 +834,7 @@ test('loadSizing: a drag is read with the base saved with it, and without one th
   }
   assert.deepEqual(reread({ ...drag, base }), { ...drag, base })
   assert.deepEqual(reread(drag), drag)
-  for (const broken of [{ width: null }, { own: { width: 0, height: 150 } }, { column: undefined }, { window: 'wide' }, { limits: null }]) {
+  for (const broken of [{ width: null }, { own: { width: 0, height: 150 } }, { column: undefined }, { window: 'wide' }, { limits: null }, { limits: { maxWidth: null } }, { limits: { maxWidth: 'wide', maxHeight: null } }]) {
     assert.deepEqual(reread({ ...drag, base: { ...base, ...broken } }), drag, JSON.stringify(broken))
   }
 })
@@ -851,14 +851,14 @@ test('saveSizing: a sizing already saved as it is, or a default with no key, wri
 })
 
 test('saveSizing and loadSizing: a font offset stopped at the floor or cap, a fraction of a px, survives a reload', () => {
-  const fit = { fontOffsetPx: offsetFontPx(12, -1, 16) - 12 }
-  assert.equal(Number.isInteger(fit.fontOffsetPx), false, `offset ${fit.fontOffsetPx}`)
+  const fontOffsetPx = offsetFontPx(12, -1, 16) - 12
+  assert.equal(Number.isInteger(fontOffsetPx), false, `offset ${fontOffsetPx}`)
   const store = fakeStore()
-  saveSizing(store, 'puzzle-a', { fontOffsetPx: fit.fontOffsetPx, box: noRulesDrag() })
+  saveSizing(store, 'puzzle-a', { fontOffsetPx, box: noRulesDrag() })
   const reloaded = fakeStore(JSON.parse(JSON.stringify(store.data)))
   const { result, warnings } = quietly(() => loadSizing(reloaded, 'puzzle-a'))
   assert.deepEqual(warnings, [])
-  assert.deepEqual(result, { fontOffsetPx: fit.fontOffsetPx, box: noRulesDrag() })
+  assert.deepEqual(result, { fontOffsetPx, box: noRulesDrag() })
 })
 
 test('loadSizing: an unreadable saved sizing is kept aside and the puzzle starts at the default', () => {

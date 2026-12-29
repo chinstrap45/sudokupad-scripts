@@ -3,8 +3,8 @@ import { writeStyle, MIN_TARGET_PX } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'
-import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, sameWindow, sameLimits } from './fit-math.js'
-import { rulesContainer, paneSize, holdOwnSize, fitRulesPane } from './fit-pane.js'
+import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, sameWindow } from './fit-math.js'
+import { rulesContainer, cssSizeOf, holdOwnSize, fitRulesPane } from './fit-pane.js'
 import { noLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
 import { isDragged, noSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing } from './sizing.js'
@@ -14,6 +14,7 @@ import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColum
 /** @typedef {import('./fit-math.js').Base} Base */
 /** @typedef {import('./fit-math.js').Drag} Drag */
 /** @typedef {import('./fit-math.js').Sizing} Sizing */
+/** @typedef {import('./fit-math.js').SizeLimits} SizeLimits */
 /** @typedef {import('./reading-place.js').Place} Place */
 
 const RESIZE_MS = 100
@@ -41,11 +42,11 @@ export function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeo
 const viewportSize = () => ({ width: window.innerWidth, height: window.innerHeight })
 
 // Where the board ends on the right at zoom 1. Test Large Puzzle UI zooms and pans by the board's transform, around the point its inline `left` puts its middle on, and keeps the scale of zoom 1 in `baseScale`.
-function boardRight () {
+function boardEdge () {
   const board = document.getElementById('board')
   if (!board) return 0
   const large = Framework.features?.largepuzzle
-  if (!large?.featureEnabled) return board.getBoundingClientRect().right
+  if (!large?.featureEnabled || !Number.isFinite(large.baseScale)) return board.getBoundingClientRect().right
   return board.offsetParent.getBoundingClientRect().left + board.offsetLeft + board.offsetWidth * large.baseScale / 2
 }
 
@@ -57,7 +58,7 @@ function boardRight () {
 export function runPage (guard, script) {
   const { features } = guard
   const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features
-  /** @type {{ limits: any }} */
+  /** @type {{ limits: SizeLimits }} */
   const state = { limits: noLimits() }
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
@@ -78,7 +79,7 @@ export function runPage (guard, script) {
 
   // The current puzzle's sizing: `wanted` is the user's own, as saved, and `applied` what the last fit could apply of it in this window. A
   // fit changes only `applied`, so a narrower window or a roomier automatic size never rewrites what is saved.
-  // `opening` holds until the player's first press or key on the board or the controls: rules that change before it come from SudokuPad (a support link, emoji pictures), and the pane is fitted to them.
+  // `opening` holds until the player's first press or key while no dialog is open: rules that change before it come from SudokuPad (a support link, emoji pictures), and the pane is fitted to them.
   /** @type {{ puzzle: string | null, wanted: Sizing, applied: Sizing, opening: boolean }} */
   let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing(), opening: true }
   let adopted = false
@@ -166,7 +167,7 @@ export function runPage (guard, script) {
   }
 
   // `given` is the reading place kept from before the fit came off: null is nothing to keep, and undefined reads the pane's current place.
-  // `again` fits the pane to the rules shown now, where a fit otherwise changes only the text of an opened puzzle's.
+  // `again` takes the pane off the base it has on the page: it goes back to the one saved with its drag, or is fitted to the rules shown now.
   /**
    * @param {{ given?: Place | null, again?: boolean }} [options]
    * @returns {Sizing | null}
@@ -191,7 +192,7 @@ export function runPage (guard, script) {
       let own = laidOut
       if (!own || rulesRefit.off) {
         takeOffFit(rules, controls)
-        own = paneSize(rules, computedStyle)
+        own = cssSizeOf(rules, computedStyle)
       }
       rules.classList.add(TEXT_CLASS)
       const applied = fitRulesPane({
@@ -202,9 +203,9 @@ export function runPage (guard, script) {
         viewport: viewportSize(),
         pageTop: game.getBoundingClientRect().top,
         useSpare: !rulesRefit.off,
-        boardRight: boardRight(),
+        boardRight: boardEdge(),
         own,
-        base: [again ? undefined : held, saved].find((base) => base && sameLimits(base, state.limits)),
+        base: (again ? undefined : held) ?? saved,
         topClear: MIN_TARGET_PX + FONT_BAR_GAP_PX,
         bottomClear: CORNER_PX,
         fontOffsetPx: now.wanted.fontOffsetPx,
@@ -294,7 +295,7 @@ export function runPage (guard, script) {
           const { held, saved } = basesHere()
           const base = held ?? saved
           if (base) holdOwnSize(rules, base.own)
-          const own = paneSize(rules, computedStyle)
+          const own = cssSizeOf(rules, computedStyle)
           laidOut = own.width > 0 ? own : undefined
         })
       }

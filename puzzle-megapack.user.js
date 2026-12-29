@@ -4986,11 +4986,11 @@ ${stack}`;
   var sameWindow = ({ window: was }, viewport) => was.width === viewport.width && was.height === viewport.height;
   var sameLimits = ({ limits: was }, limits) => was.maxWidth === limits.maxWidth && was.maxHeight === limits.maxHeight;
   var noRulesDrag = () => ({ w: 0, h: 0, x: 0, y: 0 });
-  function dragRulesBox(box, corner, dx, dy, paneSize2, minSize) {
+  function dragRulesBox(box, corner, dx, dy, paneSize, minSize) {
     if (!RULES_CORNERS.includes(corner)) throw new Error(`the rules pane has no corner "${corner}"`);
     const ur = corner === "ur";
-    const growW = Math.max(ur ? dx : -dx, Math.min(0, minSize.width - paneSize2.width));
-    const growH = Math.max(ur ? -dy : dy, Math.min(0, minSize.height - paneSize2.height));
+    const growW = Math.max(ur ? dx : -dx, Math.min(0, minSize.width - paneSize.width));
+    const growH = Math.max(ur ? -dy : dy, Math.min(0, minSize.height - paneSize.height));
     return {
       w: box.w + growW,
       h: box.h + growH,
@@ -4998,8 +4998,8 @@ ${stack}`;
       y: ur ? box.y - growH : box.y
     };
   }
-  function clampDrag(box, { pane, column, boardRight: boardRight2, viewport }) {
-    const x = Math.max(box.x, boardRight2 - pane.left);
+  function clampDrag(box, { pane, column, boardRight, viewport }) {
+    const x = Math.max(box.x, boardRight - pane.left);
     const y = Math.max(box.y, -column.top);
     return {
       w: Math.min(box.w, Math.max(0, viewport.width - EDGE_PX - pane.right) - x),
@@ -5036,8 +5036,15 @@ ${stack}`;
     null
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
   var table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
-  var noLimits = () => ({ ...table.defaults });
-  var { read: readLimits, saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table;
+  var noLimits = () => (
+    /** @type {SizeLimits} */
+    { ...table.defaults }
+  );
+  var readLimits = (...args) => (
+    /** @type {SizeLimits} */
+    table.read(...args)
+  );
+  var { saveChanged: saveChangedLimits, readers: READERS3, copied: copiedSettings3 } = table;
 
   // src/auto-rules-resizer/fit-pane.js
   function rulesContainer(rules, getStyle) {
@@ -5070,11 +5077,11 @@ ${stack}`;
     for (const k of FIT_STYLES) rules.style[k] = "";
     controls.style.translate = "";
   }
-  var paneSize = (rules, getStyle) => ({ width: parseFloat(getStyle(rules).width) || 0, height: parseFloat(getStyle(rules).height) || 0 });
+  var cssSizeOf = (rules, getStyle) => ({ width: parseFloat(getStyle(rules).width) || 0, height: parseFloat(getStyle(rules).height) || 0 });
   function holdOwnSize(rules, own) {
     Object.assign(rules.style, { boxSizing: "border-box", width: `${own.width}px`, maxWidth: "none", height: `${own.height}px`, maxHeight: "none" });
   }
-  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight: boardRight2, own, limits, readable }, { home, column, scale, ownPx, ownMaxHeight }) {
+  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits, readable }, { home, column, scale, ownPx, ownMaxHeight }) {
     const visualRoom = rulesRoom({
       rulesTop: home.top,
       containerBottom: container.getBoundingClientRect().bottom,
@@ -5106,8 +5113,8 @@ ${stack}`;
       left: home.left,
       top: home.top - lift,
       width,
-      height: paneSize(rules, getStyle).height,
-      boardRight: boardRight2,
+      height: cssSizeOf(rules, getStyle).height,
+      boardRight,
       own,
       column: { left: column.left, top: column.top, width: column.width, height: column.height },
       window: { width: viewport.width, height: viewport.height },
@@ -5189,14 +5196,15 @@ ${stack}`;
   var SIZE = ["width", "height"];
   var BOX = ["left", "top", ...SIZE];
   function savedBase(data) {
-    const place2 = numbersOf(data, [...BOX, "boardRight"]);
-    if (!place2 || !isPlainObject(data.limits)) return void 0;
-    const [own, column, window2] = [numbersOf(data.own, SIZE), numbersOf(data.column, BOX), numbersOf(data.window, SIZE)];
-    if (!own || !column || !window2 || !(own.width > 0)) return void 0;
-    const { maxWidth = null, maxHeight = null } = data.limits;
+    const spot = numbersOf(data, [...BOX, "boardRight"]);
+    if (!spot || !isPlainObject(data.limits)) return void 0;
+    const [own, column, windowSize] = [numbersOf(data.own, SIZE), numbersOf(data.column, BOX), numbersOf(data.window, SIZE)];
+    if (!own || !column || !windowSize || !(own.width > 0)) return void 0;
+    const { maxWidth, maxHeight } = data.limits;
+    if (![maxWidth, maxHeight].every((limit) => limit === null || Number.isFinite(limit))) return void 0;
     return (
       /** @type {Base} */
-      { ...place2, own, column, window: window2, limits: { maxWidth, maxHeight } }
+      { ...spot, own, column, window: windowSize, limits: { maxWidth, maxHeight } }
     );
   }
   function savedPuzzleSizing(data) {
@@ -5694,11 +5702,11 @@ ${stack}`;
     };
   }
   var viewportSize = () => ({ width: window.innerWidth, height: window.innerHeight });
-  function boardRight() {
+  function boardEdge() {
     const board = document.getElementById("board");
     if (!board) return 0;
     const large = Framework.features?.largepuzzle;
-    if (!large?.featureEnabled) return board.getBoundingClientRect().right;
+    if (!large?.featureEnabled || !Number.isFinite(large.baseScale)) return board.getBoundingClientRect().right;
     return board.offsetParent.getBoundingClientRect().left + board.offsetLeft + board.offsetWidth * large.baseScale / 2;
   }
   function runPage2(guard, script) {
@@ -5783,7 +5791,7 @@ ${stack}`;
         let own = laidOut;
         if (!own || rulesRefit.off) {
           takeOffFit(rules, controls);
-          own = paneSize(rules, computedStyle);
+          own = cssSizeOf(rules, computedStyle);
         }
         rules.classList.add(TEXT_CLASS);
         const applied = fitRulesPane({
@@ -5794,9 +5802,9 @@ ${stack}`;
           viewport: viewportSize(),
           pageTop: game.getBoundingClientRect().top,
           useSpare: !rulesRefit.off,
-          boardRight: boardRight(),
+          boardRight: boardEdge(),
           own,
-          base: [again ? void 0 : held, saved].find((base) => base && sameLimits(base, state.limits)),
+          base: (again ? void 0 : held) ?? saved,
           topClear: MIN_TARGET_PX + FONT_BAR_GAP_PX,
           bottomClear: CORNER_PX,
           fontOffsetPx: now.wanted.fontOffsetPx,
@@ -5840,10 +5848,10 @@ ${stack}`;
       rulesFit.run(() => {
         const rules = rulesPane();
         if (!rules) return;
-        const paneSize2 = rules.getBoundingClientRect();
+        const paneSize = rules.getBoundingClientRect();
         const scale = paneScale(rules);
         const minSize = { width: RULES_MIN.width * scale, height: RULES_MIN.height * scale };
-        changeSizing("box", (box) => dragRulesBox(box, corner, dx, dy, paneSize2, minSize), false);
+        changeSizing("box", (box) => dragRulesBox(box, corner, dx, dy, paneSize, minSize), false);
       });
     }
     const start = (app) => {
@@ -5873,7 +5881,7 @@ ${stack}`;
             const { held, saved } = basesHere();
             const base = held ?? saved;
             if (base) holdOwnSize(rules, base.own);
-            const own = paneSize(rules, computedStyle);
+            const own = cssSizeOf(rules, computedStyle);
             laidOut = own.width > 0 ? own : void 0;
           });
         }

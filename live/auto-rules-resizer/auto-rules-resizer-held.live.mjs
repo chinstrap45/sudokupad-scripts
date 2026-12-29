@@ -8,12 +8,14 @@ import { startPuzzle, saveSettings } from '../page.mjs'
 import { stable } from '../settle.mjs'
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
-import { CORNER, FONT_BAR, FONT_BUTTON, MAX_HEIGHT_INPUT } from './auto-rules-resizer-fixtures.mjs'
+import { clickFont, CORNER, dragCorner, FONT_BAR, hoverPane, MAX_HEIGHT_INPUT } from './auto-rules-resizer-fixtures.mjs'
 
 const SCRIPT_FILE = 'auto-rules-resizer.user.js'
 const WINDOW = { width: 1920, height: 1080 }
 const SMALL_WINDOW = { width: 1366, height: 768 }
 const LAPTOP = { width: 1200, height: 900 }
+// 70% of SudokuPad's 17.6 px, to a tenth as `text` reads it.
+const MIN_FONT_PX = 12.3
 const browser = useBrowser()
 
 const LINE = 'digits along a made-up line sum to the total written in its first cell and may repeat when the other rules allow it'
@@ -75,29 +77,13 @@ async function select (p, section) {
 // As SudokuPad's support link and emoji pictures do, with no layout.
 /** @param {Page} p */
 const addText = (p) => p.evaluate((text) => document.querySelector('.puzzle-rules').insertAdjacentText('beforeend', text), ruleLines(6))
-/** @param {Page} p */
-async function hoverPane (p) {
-  const { pane } = await layout(p)
-  await p.mouse.move(pane.left + pane.width / 2, pane.top + pane.height / 2)
-}
-/** @param {Page} p @param {'ur' | 'dl'} corner @param {number} dx @param {number} dy */
-async function dragCorner (p, corner, dx, dy) {
-  await hoverPane(p)
-  await p.locator(CORNER(corner)).waitFor({ state: 'visible' })
-  const box = await p.locator(CORNER(corner)).boundingBox()
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
-  await p.mouse.move(x, y)
-  await p.mouse.down()
-  await p.mouse.move(x + dx, y + dy, { steps: 8 })
-  await p.mouse.up()
-  return stable(() => layout(p))
+/** @param {Parameters<typeof dragCorner>} drag */
+async function draggedBy (...drag) {
+  await dragCorner(...drag)
+  return stable(() => layout(drag[0]))
 }
 /** @param {Page} p @param {number} step @param {number} presses */
-async function pressFont (p, step, presses) {
-  await hoverPane(p)
-  await p.locator(FONT_BAR).waitFor({ state: 'visible' })
-  for (let i = 0; i < presses; i++) await p.locator(FONT_BUTTON(step)).click()
-}
+const pressFont = async (p, step, presses) => { for (let i = 0; i < presses; i++) await clickFont(p, step) }
 /** @param {Page} p */
 async function reload (p) {
   await saveSettings(p)
@@ -136,7 +122,7 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
     await assertHeld(await stable(() => layout(p)))
     await select(p, 'long')
     const long = await text(p)
-    assert.equal(long.scrolls ? long.font === 12.3 : long.font > 12.3, true, `the long rules at ${long.font} px, scrolling: ${long.scrolls}`)
+    assert.equal(long.scrolls ? long.font === MIN_FONT_PX : long.font > MIN_FONT_PX, true, `the long rules at ${long.font} px, scrolling: ${long.scrolls}`)
     await select(p, 'short')
     const short = await text(p)
     assert.equal(!short.scrolls && short.font > long.font, true, `the short rules at ${short.font} px, scrolling: ${short.scrolls}`)
@@ -145,7 +131,7 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
   for (const { corner, dx, dy, grown } of /** @type {const} */ ([{ corner: 'dl', dx: -90, dy: -40, grown: [90, -40] }, { corner: 'ur', dx: 40, dy: -40, grown: [40, 40] }])) {
     it(`leave a pane dragged by its ${corner} corner as it was, also when the drag was made on the long rules, and after a reload`, async () => {
       const opened = await select(p, 'long')
-      const dragged = await dragCorner(p, corner, dx, dy)
+      const dragged = await draggedBy(p, corner, dx, dy)
       assert.deepEqual([dragged.pane.width - opened.pane.width, dragged.pane.height - opened.pane.height], [...grown])
       await assertHeld(dragged)
       assert.deepEqual(await reload(p), dragged, 'after a reload')
@@ -181,7 +167,7 @@ describe('while the puzzle opens and after', { concurrency: false }, () => {
     assert.deepEqual(await stable(() => layout(p)), grown)
   })
 
-  it('a tool that is picked and used leaves the pane where it was when other rules come in', async () => {
+  it('a tool that is picked leaves the pane where it was when other rules come in', async () => {
     const opened = await stable(() => layout(p))
     await p.evaluate(() => Framework.setSetting('toolpen', true))
     await p.locator('#control-pen').waitFor({ state: 'visible' })
@@ -202,7 +188,7 @@ describe('what still fits the pane again to the rules shown', { concurrency: fal
   it('a double-click on a corner and Reset puzzle size', async () => {
     const opened = await stable(() => layout(p))
     await select(p, 'long')
-    await dragCorner(p, 'dl', -90, -40)
+    await draggedBy(p, 'dl', -90, -40)
     await hoverPane(p)
     await p.locator(CORNER('dl')).dblclick()
     const fitted = await stable(() => layout(p))
@@ -228,7 +214,7 @@ describe('what still fits the pane again to the rules shown', { concurrency: fal
 
   it('a resized window, and the first window back gives a dragged pane its place back', async () => {
     await select(p, 'long')
-    const dragged = await dragCorner(p, 'dl', -90, -40)
+    const dragged = await draggedBy(p, 'dl', -90, -40)
     await p.setViewportSize(SMALL_WINDOW)
     const smaller = await stable(() => layout(p))
     assert.notDeepEqual(smaller, dragged)
@@ -258,13 +244,13 @@ describe('on a board zoomed in with Test Large Puzzle UI', { concurrency: false 
     await zoomIn()
     assert.deepEqual(await stable(() => layout(p)), opened, 'the zoom moves nothing')
     await assertHeld(opened)
-    await assertHeld(await dragCorner(p, 'dl', 60, 0))
+    await assertHeld(await draggedBy(p, 'dl', 60, 0))
   })
 
   it('a corner drag moves the corner by what the pointer moved, and zooming back out changes nothing', async () => {
     const opened = await stable(() => layout(p))
     await zoomIn()
-    const dragged = await dragCorner(p, 'dl', 60, -20)
+    const dragged = await draggedBy(p, 'dl', 60, -20)
     assert.deepEqual([dragged.pane.left - opened.pane.left, dragged.pane.height - opened.pane.height], [60, -20])
     await wheel(p, 120, 8)
     assert.deepEqual(await stable(() => layout(p)), dragged, 'zoomed back out')

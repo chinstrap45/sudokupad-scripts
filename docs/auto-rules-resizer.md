@@ -11,7 +11,7 @@ After install a bar says the script is on and opens its dialog: [The welcome bar
 
 ## When the pane is fitted
 
-The pane gets its place and size once, when the puzzle opens. Opening lasts until your first press or key outside a dialog, so what
+The pane gets its place and size once, when the puzzle opens. Opening lasts until your first press or key while no dialog is open, so what
 SudokuPad adds to the rules before it (a support link, emoji pictures) still counts, and pressing Start Puzzle does not end it.
 
 After that, rules that change, as in a puzzle that swaps them with the selected cell, change neither the pane's place and size nor the
@@ -26,6 +26,9 @@ These fit the pane again, to the rules shown then:
 - a Save (or a paste) of the dialog's limits;
 - a double-click on a corner, or Reset puzzle size;
 - another puzzle.
+
+A pane you dragged keeps its drag on top of the new fit, except after a double-click or Reset puzzle size; back in the window and with the
+limits it was dragged in, it returns to the place it was dragged to.
 
 Zooming or moving the board with SudokuPad's Test Large Puzzle UI changes nothing: the pane is kept clear of the board as it stands at zoom 1.
 
