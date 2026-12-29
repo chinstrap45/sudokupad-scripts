@@ -29,6 +29,7 @@ const BOX_PX = 100 // the script's PREVIEW_PX
 const SQUARE = { width: 184, height: 184 }
 const WIDE = { width: 400, height: 100 }
 const TALL = { width: 100, height: 160 }
+const PRUNE_DELAY_MS = 5000 // the script's PRUNE_DELAY_MS
 const TIMEOUT_MS = 1500 // stands in for the script's REQUEST_TIMEOUT_MS
 const PUZZLE_LINKS = 'a[href*="Raetsel/zeigen.php?id="]'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -36,10 +37,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // esbuild spells const as var and 1000 as 1e3 (`npm run build`).
 const PAUSE_LINE = 'var BUSY_PAUSE_MS = 30 * 1e3'
 const TIMEOUT_LINE = 'var REQUEST_TIMEOUT_MS = 20 * 1e3'
+const PRUNE_LINE = `var PRUNE_DELAY_MS = ${PRUNE_DELAY_MS / 1000}e3;`
 const BOX_LINE = `var PREVIEW_PX = ${BOX_PX};`
 const scriptWithPause = (pause) => SOURCE.replace(PAUSE_LINE, `var BUSY_PAUSE_MS = ${pause}`).replace(TIMEOUT_LINE, `var REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)
 assert.ok(SOURCE.includes(PAUSE_LINE) && SOURCE.includes(TIMEOUT_LINE), `${PAUSE_LINE} or ${TIMEOUT_LINE} is not in the script, so it is not shortened`)
 assert.ok(SOURCE.includes(BOX_LINE), `${BOX_LINE} is not in the script, so BOX_PX is not its box`)
+assert.ok(SOURCE.includes(PRUNE_LINE), `${PRUNE_LINE} is not in the script, so PRUNE_DELAY_MS is not its delay`)
 
 // The portal's menu holds links that match `zeigen.php` and are not puzzles.
 const MENU_LINKS = ['/Raetselportal/Raetsel/zeigen.php', 'Raetsel/zeigen.php?id=', 'Raetsel/kommentarezeigen.php?id=7', 'Raetsel/loeserzeigen.php?id=7']
@@ -185,7 +188,7 @@ async function settled (read, done) {
   return value
 }
 
-// A pause that proves a negative: nothing more was fetched in this time.
+// A pause that proves a negative: nothing more was fetched, or no error was raised, in this time.
 const quiet = sleep
 
 // Alone it takes about 240 s in Chromium and 275 to 295 s in Firefox (measured 2026-12-19), most of it the script's own 200 ms between requests; the limit leaves a loaded box well over half as long again.
@@ -313,6 +316,20 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     await page.reload({ waitUntil: 'domcontentloaded' })
     const keys = await settled(() => imageStore(page, 'readonly', (store) => store.getAllKeys()), (found) => found.length !== 603)
     assert.deepEqual(keys.sort(), Array.from({ length: 600 }, (_, i) => `image${i}`).sort())
+  })
+
+  it('with indexedDB.open throwing, as in a Firefox that blocks all cookies, the pictures show and are fetched on each load', async () => {
+    const { context, page, hits, errors } = await session(null, { links: 3 })
+    await waitForShown(page, 3, 30000)
+    await context.addInitScript(() => {
+      window.IDBFactory.prototype.open = () => { throw new DOMException('The operation is insecure.', 'SecurityError') }
+    })
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await waitForShown(page, 3, 30000)
+    assert.deepEqual(hits.pages, ['1', '2', '3', '1', '2', '3'])
+    assert.deepEqual(hits.images, ['1', '2', '3', '1', '2', '3'])
+    await quiet(PRUNE_DELAY_MS + 1000) // the trim of the stored pictures runs in this time
+    assert.deepEqual(errors, [])
   })
 
   for (const [what, holdWrite] of [['picture', 'synthetic-3'], ['page entry', 'zeigen.php?id=3']]) {
