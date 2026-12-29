@@ -23,21 +23,23 @@ const ruleLines = (/** @type {number} */ count) => Array.from({ length: count },
 // The rules shown before any cell is selected, and with the short section, leave SudokuPad's own pane under its height cap, so SudokuPad scales the column another way for them.
 const COMMON_RULES = ruleLines(3)
 const SECTIONS = { short: 'Nothing more.', middle: ruleLines(9), long: ruleLines(24) }
+// With these the long rules fit with no smaller text, and leave room to widen the pane.
+const SHORTER_SECTIONS = { ...SECTIONS, middle: ruleLines(1), long: ruleLines(3) }
 /** @typedef {keyof typeof SECTIONS} Section */
 /** @type {Section[]} */
 const BANDS = ['short', 'middle', 'long']
 const SIDE = 9
 // SudokuPad zooms in on a board only while it draws it under its full size.
 const LARGE_SIDE = 18
-const puzzleOf = (/** @type {number} */ side) => puzzleData({
-  id: `rules-by-grid-${side}`,
+const puzzleOf = (/** @type {number} */ side, sections = SECTIONS) => puzzleData({
+  id: `rules-by-grid-${side}-${sections.long.length}`,
   rows: side,
   cols: side,
   metadata: {
     title: 'Rules by grid',
     author: 'nobody',
     rules: COMMON_RULES,
-    grids: BANDS.map((title, i) => ({ title, author: 'nobody', rules: SECTIONS[title], top: i * side / 3, left: 0, width: side, height: side / 3 }))
+    grids: BANDS.map((title, i) => ({ title, author: 'nobody', rules: sections[title], top: i * side / 3, left: 0, width: side, height: side / 3 }))
   }
 })
 
@@ -98,15 +100,39 @@ let context
 let p
 /** @type {string[]} */
 let errors
-const open = async (viewport = WINDOW, side = SIDE) => {
+const open = async (viewport = WINDOW, side = SIDE, sections = SECTIONS) => {
   ;({ context, p, errors } = await openWith(browser(), [], { contextOptions: { viewport } }))
   await installAtIdle(p, [SCRIPT_FILE])
-  await openPuzzleStarted(p, puzzleOf(side))
+  await openPuzzleStarted(p, puzzleOf(side, sections))
   await p.locator(FONT_BAR).waitFor({ state: 'attached' })
 }
 const closeClean = async () => {
   await context.close()
   assert.deepEqual(errors, [])
+}
+
+// Takes the sets from the script, so the resized window fits the pane to the rules shown alone, as a puzzle with no sets.
+async function fitToShown () {
+  await p.evaluate(() => { Framework.app.puzzle.currentPuzzle.metadata.grids = [] })
+  const size = p.viewportSize()
+  for (const height of [size.height - 100, size.height]) {
+    await p.setViewportSize({ ...size, height })
+    await stable(() => layout(p))
+  }
+}
+async function doubleClickCorner () {
+  await hoverPane(p)
+  await p.locator(CORNER('dl')).dblclick()
+}
+async function resetPuzzleSize () {
+  await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
+  await dialogButton(p, 'Reset puzzle size').click()
+  await closeDialogWith(p, 'Cancel', MAX_HEIGHT_INPUT)
+}
+
+/** @param {number} px @param {Record<string, number>} is @param {Record<string, number>} wanted */
+const assertWithin = (px, is, wanted) => {
+  for (const [side, at] of Object.entries(wanted)) assert.equal(Math.abs(is[side] - at) <= px, true, `${side}: ${is[side]}, not ${at} px`)
 }
 
 /** @type {Section[]} */
@@ -155,15 +181,84 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
   })
 })
 
+describe('the pane opens at the size of the longest set of rules', { concurrency: false }, () => {
+  afterEach(() => closeClean())
+
+  for (const { name, sections, scrolls } of [{ name: 'fits', sections: SHORTER_SECTIONS, scrolls: false }, { name: 'scrolls', sections: SECTIONS, scrolls: true }]) {
+    it(`whichever set shows first, and the size it gets with that set alone, when that set ${name}`, async () => {
+      await open(WINDOW, SIDE, sections)
+      const opened = await stable(() => layout(p))
+      for (const section of BANDS) {
+        await select(p, section)
+        assert.deepEqual(await reload(p), opened, `opened on the ${section} rules`)
+      }
+      await select(p, 'long')
+      assert.equal((await text(p)).scrolls, scrolls)
+      await fitToShown()
+      const { pane, column } = await stable(() => layout(p))
+      // SudokuPad's own markup of a set has more spaces, which are part of the average character that rules that scroll get their width from.
+      assertWithin(1, { ...pane, columnLeft: column.left }, { ...opened.pane, columnLeft: opened.column.left })
+    })
+  }
+
+  it('and the rules pane is as it was once the pane is measured: its parts, its reading place and the text selected in it', async () => {
+    await open(LAPTOP)
+    await select(p, 'long')
+    const state = () => p.evaluate(() => {
+      const rules = document.querySelector('.puzzle-rules')
+      return { html: rules.innerHTML, scrollTop: rules.scrollTop, selected: String(window.getSelection()) }
+    })
+    await p.evaluate(() => {
+      const rules = document.querySelector('.puzzle-rules')
+      rules.scrollTop = 200
+      window.getSelection().selectAllChildren(rules.querySelector('.gridrulessection .title'))
+    })
+    const before = await state()
+    assert.deepEqual([before.scrollTop > 100, before.selected], [true, 'long'])
+    await p.evaluate(() => {
+      const seen = /** @type {number[]} */ (Object.assign(window, { seenSets: [] }).seenSets)
+      const read = Object.getOwnPropertyDescriptor(window.Element.prototype, 'scrollHeight').get
+      Object.defineProperty(window.Element.prototype, 'scrollHeight', { configurable: true, get () { seen.push(document.querySelectorAll('.puzzle-rules .gridrules').length); return read.call(this) } })
+    })
+    // A size the pane was not fitted in, then the first one again.
+    await p.setViewportSize({ ...LAPTOP, height: LAPTOP.height - 1 })
+    await stable(() => layout(p))
+    await p.setViewportSize(LAPTOP)
+    await stable(() => layout(p))
+    assert.equal(await p.evaluate(() => Math.max.apply(null, /** @type {any} */ (window).seenSets)), BANDS.length + 1, 'the sets were measured in the pane')
+    assert.deepEqual(await state(), before)
+  })
+})
+
+describe('a drag saved by a version that fitted the pane to the rules shown', { concurrency: false }, () => {
+  afterEach(() => closeClean())
+  beforeEach(() => open())
+
+  it('opens where it was, and a new fit takes the longest set', async () => {
+    const opened = await stable(() => layout(p))
+    await select(p, 'short')
+    await fitToShown()
+    const old = await draggedBy(p, 'dl', 40, -40)
+    assert.equal(old.pane.width * old.pane.height < opened.pane.width * opened.pane.height, true, `${JSON.stringify(old)} is smaller than ${JSON.stringify(opened)}`)
+    assert.deepEqual(await reload(p), old)
+    await assertHeld(old)
+    await doubleClickCorner()
+    assert.deepEqual(await stable(() => layout(p)), opened)
+    await assertHeld(opened)
+  })
+})
+
 describe('while the puzzle opens and after', { concurrency: false }, () => {
   afterEach(() => closeClean())
   beforeEach(() => open())
 
   it('rules SudokuPad adds before the first press fit the pane again, and ones added after it do not', async () => {
+    await context.close()
+    await open(WINDOW, SIDE, SHORTER_SECTIONS)
     const opened = await stable(() => layout(p))
     await addText(p)
     const grown = await stable(() => layout(p))
-    assert.equal(grown.pane.height > opened.pane.height, true, `${opened.pane.height} -> ${grown.pane.height} px`)
+    assert.equal(grown.pane.width > opened.pane.width, true, `${opened.pane.width} -> ${grown.pane.width} px`)
     await select(p, 'short')
     await addText(p)
     assert.deepEqual(await stable(() => layout(p)), grown)
@@ -194,25 +289,24 @@ describe('while the puzzle opens and after', { concurrency: false }, () => {
   })
 })
 
-describe('what still fits the pane again to the rules shown', { concurrency: false }, () => {
+describe('what still fits the pane again, to the longest set of rules', { concurrency: false }, () => {
   afterEach(() => closeClean())
   beforeEach(() => open())
 
-  it('a double-click on a corner and Reset puzzle size', async () => {
+  it('a double-click on a corner, Reset puzzle size and a resized window, with the short rules shown', async () => {
     const opened = await stable(() => layout(p))
-    await select(p, 'long')
+    await select(p, 'short')
     await draggedBy(p, 'dl', -90, -40)
-    await hoverPane(p)
-    await p.locator(CORNER('dl')).dblclick()
-    const fitted = await stable(() => layout(p))
-    assert.equal(fitted.pane.height > opened.pane.height, true, `the long rules take ${fitted.pane.height} px, the opening ones ${opened.pane.height}`)
-    await assertHeld(fitted)
-    await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
-    await dialogButton(p, 'Reset puzzle size').click()
-    await closeDialogWith(p, 'Cancel', MAX_HEIGHT_INPUT)
-    const reset = await stable(() => layout(p))
-    assert.equal(reset.pane.height < fitted.pane.height, true, `reset on the short rules: ${fitted.pane.height} -> ${reset.pane.height} px`)
-    await assertHeld(reset)
+    await doubleClickCorner()
+    assert.deepEqual(await stable(() => layout(p)), opened, 'a double-click')
+    await draggedBy(p, 'dl', -90, -40)
+    await resetPuzzleSize()
+    assert.deepEqual(await stable(() => layout(p)), opened, 'Reset puzzle size')
+    await p.setViewportSize(LAPTOP)
+    const resized = await stable(() => layout(p))
+    await select(p, 'long')
+    await fitToShown()
+    assert.deepEqual(await stable(() => layout(p)), resized, 'a resized window')
   })
 
   it('a Save of other limits, and not one of the same limits', async () => {
@@ -233,10 +327,10 @@ describe('what still fits the pane again to the rules shown', { concurrency: fal
     await select(p, 'long')
     const dragged = await draggedBy(p, 'dl', -90, -40)
     await openScriptDialog(p, 'Auto Rules Resizer', MAX_HEIGHT_INPUT)
-    await p.locator(MAX_HEIGHT_INPUT).fill('1000')
+    await p.locator(MAX_HEIGHT_INPUT).fill('300')
     await closeDialogWith(p, 'Save', MAX_HEIGHT_INPUT)
     const saved = await stable(() => layout(p))
-    assert.notDeepEqual(saved, dragged)
+    assert.equal(saved.pane.height < dragged.pane.height, true, `${dragged.pane.height} -> ${saved.pane.height} px`)
     assert.deepEqual(await reload(p), saved)
   })
 

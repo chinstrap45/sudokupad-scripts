@@ -1608,7 +1608,7 @@ ${stack}`;
       limits: { maxWidth: limits.maxWidth, maxHeight: limits.maxHeight }
     };
   }
-  function fitRulesPane({ base, topClear, bottomClear, fontOffsetPx, box, ...page }) {
+  function fitRulesPane({ base, topClear, bottomClear, fontOffsetPx, box, withAllSets = (fit) => fit(), ...page }) {
     const { rules, controls, getStyle, viewport, own } = page;
     const before = FIT_STYLES.map((k) => rules.style[k]);
     const movedBefore = controls.style.translate;
@@ -1624,7 +1624,7 @@ ${stack}`;
     const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
     rules.style.paddingTop = `${padding.Top}px`;
     rules.style.paddingBottom = `${padding.Bottom}px`;
-    const held = base && sameWindow(base, viewport) && sameLimits(base, page.limits) && sameColumn(base.column, column) ? base : fitBase(page, { home, column, scale, ownPx, ownMaxHeight });
+    const held = base && sameWindow(base, viewport) && sameLimits(base, page.limits) && sameColumn(base.column, column) ? base : withAllSets(() => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }));
     if (!held) {
       FIT_STYLES.forEach((k, n) => {
         rules.style[k] = before[n];
@@ -2156,6 +2156,49 @@ ${stack}`;
     return { dialogs, openDialog };
   }
 
+  // src/auto-rules-resizer/rule-sets.js
+  var SECTION = ".gridrulessection";
+  function ruleSets(puzzle) {
+    const grids = puzzle.currentPuzzle?.metadata?.grids;
+    return Array.isArray(grids) ? grids.filter(isPlainObject) : [];
+  }
+  function setElement(puzzle, set) {
+    const el = document.createElement("div");
+    el.className = "gridrules";
+    el.innerHTML = `<div class="titleandauthor"><span class="title"></span> <span class="author"></span></div>
+${puzzle.getRules(true, set)}`;
+    el.querySelector(".title").textContent = set.title;
+    el.querySelector(".author").textContent = `by ${set.author || "Unknown"}`;
+    return el;
+  }
+  function showAllSets(rules, puzzle) {
+    const sets = ruleSets(puzzle).map((set) => setElement(puzzle, set));
+    if (sets.length === 0) return null;
+    const section = (
+      /** @type {HTMLElement | null} */
+      rules.querySelector(SECTION)
+    );
+    const common = [...rules.childNodes].filter((node) => node !== section).map((node) => node.textContent).join("");
+    const all = document.createElement("div");
+    all.append(...sets);
+    const styled = section?.getAttribute("style");
+    if (section) {
+      section.style.display = "none";
+      section.after(all);
+    } else rules.append(all);
+    const { marginTop, marginBottom } = window.getComputedStyle(sets[0]);
+    Object.assign(all.style, { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", alignItems: "start", marginTop, marginBottom });
+    for (const el of sets) Object.assign(el.style, { gridArea: "1 / 1", margin: "0" });
+    return {
+      text: () => common + sets.reduce((tallest, el) => el.offsetHeight > tallest.offsetHeight ? el : tallest).textContent,
+      remove() {
+        all.remove();
+        if (styled) section.setAttribute("style", styled);
+        else section?.removeAttribute("style");
+      }
+    };
+  }
+
   // src/auto-rules-resizer/reading-place.js
   var computedStyle = (el) => window.getComputedStyle(el);
   var READABLE_CHARS = 90;
@@ -2198,11 +2241,10 @@ ${stack}`;
     rules.scrollTop += (line - (contentTop(rules) - kept.above)) / paneScale(rules);
   }
   var paneScale = (rules) => rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1;
-  function readableWidth(rules, fontPx) {
+  function readableWidth(rules, fontPx, text) {
     const style = computedStyle(rules);
     const context = document.createElement("canvas").getContext("2d");
     context.font = `${style.fontStyle} ${style.fontWeight} ${fontPx}px ${style.fontFamily}`;
-    const text = rules.textContent;
     const average = text.length > 0 ? context.measureText(text).width / text.length : 0;
     const sides = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"];
     return Math.ceil(READABLE_CHARS * average + sides.reduce((sum, k) => sum + (parseFloat(style[k]) || 0), 0));
@@ -2231,16 +2273,18 @@ ${stack}`;
   }
   function runPage(guard, script) {
     const { features } = guard;
-    const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
+    const { fit: rulesFit, refit: rulesRefit, sets: rulesSets, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
     const state = { limits: noLimits() };
     const sizingStore = guard.storeFor(savedSizing);
-    const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
+    const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitAgain(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
     let watchedPane = null;
     let belowWatch = null;
     let below = [];
     let fittedBelow = 0;
     let laidOut;
+    let baseDropped = false;
+    let allSets = null;
     let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing(), opening: true };
     let adopted = false;
     function currentSizing() {
@@ -2258,8 +2302,8 @@ ${stack}`;
     function basesHere() {
       const { wanted, applied, opening } = currentSizing();
       const viewport = viewportSize();
-      const here = (base) => base && sameWindow(base, viewport) ? base : void 0;
-      return { held: opening ? void 0 : here(applied.box.base), saved: isDragged(wanted.box) ? here(wanted.box.base) : void 0 };
+      const here = (base) => base && sameWindow(base, viewport) && sameLimits(base, state.limits) ? base : void 0;
+      return { held: opening || baseDropped ? void 0 : here(applied.box.base), saved: isDragged(wanted.box) ? here(wanted.box.base) : void 0 };
     }
     function changeSizing(part, change, save = true) {
       const now = currentSizing();
@@ -2273,7 +2317,7 @@ ${stack}`;
     function restoreSizing(restore = noSizing, part) {
       const now = currentSizing();
       now.wanted = restore(now.wanted);
-      fitPage({ again: true });
+      fitAgain(true);
       saveCurrent(part);
     }
     const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() });
@@ -2282,6 +2326,17 @@ ${stack}`;
       textWatch.disconnect();
       textWatch.observe(rules, { childList: true, subtree: true, characterData: true });
       watchedPane = rules;
+    }
+    function withAllSets(rules, measure) {
+      allSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null);
+      if (!allSets) return measure();
+      try {
+        return measure();
+      } finally {
+        allSets.remove();
+        allSets = null;
+        textWatch?.takeRecords();
+      }
     }
     const belowHeight = () => below.reduce((sum, el) => sum + /** @type {HTMLElement} */
     el.offsetHeight, 0);
@@ -2293,6 +2348,15 @@ ${stack}`;
       for (const el of below) belowWatch.observe(el);
     }
     const saveBaseSoon = makeTrailing(() => rulesFit.run(() => saveBase(sizingStore, currentSizing())), RESIZE_MS);
+    function fitAgain(dropBase = false) {
+      if (rulesRefit.off || !rulesSets.run(() => ruleSets(Framework.app.puzzle).length > 0, () => false)) return fitPage({ again: dropBase });
+      baseDropped = dropBase;
+      try {
+        Framework.app.resize();
+      } finally {
+        baseDropped = false;
+      }
+    }
     function fitPage({ given, again = false } = {}) {
       let fitted = null;
       rulesFit.run(() => {
@@ -2312,7 +2376,7 @@ ${stack}`;
         let own = laidOut;
         if (!own || rulesRefit.off) {
           takeOffFit(rules, controls);
-          own = cssSizeOf(rules, computedStyle);
+          own = withAllSets(rules, () => cssSizeOf(rules, computedStyle));
         }
         rules.classList.add(TEXT_CLASS);
         const applied = fitRulesPane({
@@ -2331,7 +2395,8 @@ ${stack}`;
           fontOffsetPx: now.wanted.fontOffsetPx,
           box: now.wanted.box,
           limits: state.limits,
-          readable: (fontPx) => readableWidth(rules, fontPx)
+          readable: (fontPx) => readableWidth(rules, fontPx, allSets ? allSets.text() : rules.textContent),
+          withAllSets: (fit) => withAllSets(rules, fit)
         });
         if (applied) {
           fitted = now.applied = applied;
@@ -2409,17 +2474,20 @@ ${stack}`;
           rulesFit.run(() => {
             const { held, saved } = basesHere();
             base = held ?? saved;
-            measureOwn();
           });
         }
+        const layOut = () => {
+          rulesFit.run(measureOwn);
+          return stock(...args);
+        };
         let again = false;
         try {
-          const result = stock(...args);
+          if (!rules || !controls) return stock(...args);
+          const result = base || rulesFit.off ? layOut() : withAllSets(rules, layOut);
           again = Boolean(base && !sameColumn(base.column, controls.getBoundingClientRect()));
           if (again) {
             base = void 0;
-            rulesFit.run(measureOwn);
-            rulesRefit.run(() => stock(...args));
+            rulesRefit.run(() => withAllSets(rules, layOut));
           }
           return result;
         } finally {
@@ -2457,6 +2525,7 @@ ${stack}`;
       }
     },
     refit: { label: "rules refit", needs: { "Framework.getApp": "function", "Framework.app.resize": "function" } },
+    sets: { label: "fit to every set of rules", needs: { "Framework.getApp": "function", "Framework.app.puzzle.getRules": "function" } },
     sizing: {
       label: "saved sizing",
       needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" }

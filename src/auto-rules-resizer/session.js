@@ -3,10 +3,11 @@ import { writeStyle, MIN_TARGET_PX } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'
-import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, sameWindow, sameColumn } from './fit-math.js'
+import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, sameWindow, sameLimits, sameColumn } from './fit-math.js'
 import { rulesContainer, cssSizeOf, holdOwnSize, fitRulesPane } from './fit-pane.js'
 import { noLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
+import { ruleSets, showAllSets } from './rule-sets.js'
 import { isDragged, noSizing, openSizing, adoptSizings, saveSizing, savePart, saveBase, stepSizing } from './sizing.js'
 import { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
 import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, watchHover, placeControls, showControls, takeOffFit } from './controls.js'
@@ -57,12 +58,12 @@ function boardEdge () {
  */
 export function runPage (guard, script) {
   const { features } = guard
-  const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features
+  const { fit: rulesFit, refit: rulesRefit, sets: rulesSets, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features
   /** @type {{ limits: SizeLimits }} */
   const state = { limits: noLimits() }
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
-  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() })
+  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitAgain(), restoreSizing: () => restoreSizing() })
 
   /** @type {MutationObserver | null} */
   let textWatch = null
@@ -76,6 +77,10 @@ export function runPage (guard, script) {
   // The size the pane had when SudokuPad last laid the column out for it, which rules that change with no layout do not have.
   /** @type {import('./fit-math.js').Size | undefined} */
   let laidOut
+  // Set while SudokuPad lays the page out for a new fit, which the base on the page takes no part in.
+  let baseDropped = false
+  /** @type {ReturnType<typeof showAllSets>} */
+  let allSets = null
 
   // The current puzzle's sizing: `wanted` is the user's own, as saved, and `applied` what the last fit could apply of it in this window. A
   // fit changes only `applied`, so a narrower window or a roomier automatic size never rewrites what is saved.
@@ -96,13 +101,13 @@ export function runPage (guard, script) {
     return sizing
   }
 
-  // The bases fitted to the window as it is now, the one to use first: the pane's on the page, once the puzzle is open, and the one saved with the puzzle's drag.
+  // The bases fitted to the window and the limits as they are now, the one to use first: the pane's on the page, once the puzzle is open, and the one saved with the puzzle's drag.
   function basesHere () {
     const { wanted, applied, opening } = currentSizing()
     const viewport = viewportSize()
     /** @param {Base | undefined} base */
-    const here = (base) => (base && sameWindow(base, viewport) ? base : undefined)
-    return { held: opening ? undefined : here(applied.box.base), saved: isDragged(wanted.box) ? here(wanted.box.base) : undefined }
+    const here = (base) => (base && sameWindow(base, viewport) && sameLimits(base, state.limits) ? base : undefined)
+    return { held: opening || baseDropped ? undefined : here(applied.box.base), saved: isDragged(wanted.box) ? here(wanted.box.base) : undefined }
   }
 
   // The A buttons, a corner drag, a double click on a corner and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
@@ -133,7 +138,7 @@ export function runPage (guard, script) {
   function restoreSizing (restore = noSizing, part) {
     const now = currentSizing()
     now.wanted = restore(now.wanted)
-    fitPage({ again: true })
+    fitAgain(true)
     saveCurrent(part)
   }
 
@@ -148,6 +153,26 @@ export function runPage (guard, script) {
     textWatch.disconnect()
     textWatch.observe(rules, { childList: true, subtree: true, characterData: true })
     watchedPane = rules
+  }
+
+  // A new automatic size is the one the longest set of the puzzle's rules needs, whichever set is shown, so SudokuPad lays the page out and the pane is measured with every set in it.
+  // The page is not drawn in between, and the watch for changed rules is told nothing.
+  /**
+   * @template T
+   * @param {HTMLElement} rules
+   * @param {() => T} measure
+   * @returns {T}
+   */
+  function withAllSets (rules, measure) {
+    allSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null)
+    if (!allSets) return measure()
+    try {
+      return measure()
+    } finally {
+      allSets.remove()
+      allSets = null
+      textWatch?.takeRecords()
+    }
   }
 
   // The height of the column's parts under the pane, which a button added, hidden or wrapped changes with no layout pass of SudokuPad's. In css px, so a rescaled column is no change.
@@ -169,8 +194,20 @@ export function runPage (guard, script) {
   // Once the window stops changing, so a resize saves once.
   const saveBaseSoon = makeTrailing(() => rulesFit.run(() => saveBase(sizingStore, currentSizing())), RESIZE_MS)
 
+  // A new fit in a layout that stands, `dropBase` also of a pane whose size still holds. SudokuPad laid that out for the set of rules shown when a drag was saved by a version that measured no other, so a puzzle with sets is laid out again.
+  /** @param {boolean} [dropBase] */
+  function fitAgain (dropBase = false) {
+    if (rulesRefit.off || !rulesSets.run(() => ruleSets(Framework.app.puzzle).length > 0, () => false)) return fitPage({ again: dropBase })
+    baseDropped = dropBase
+    try {
+      Framework.app.resize()
+    } finally {
+      baseDropped = false
+    }
+  }
+
   // `given` is the reading place kept from before the fit came off: null is nothing to keep, and undefined reads the pane's current place.
-  // `again` takes the pane off the base it has on the page: it goes back to the one saved with its drag, or is fitted to the rules shown now.
+  // `again` takes the pane off the base it has on the page: it goes back to the one saved with its drag, or is fitted again.
   /**
    * @param {{ given?: Place | null, again?: boolean }} [options]
    * @returns {Sizing | null}
@@ -195,7 +232,7 @@ export function runPage (guard, script) {
       let own = laidOut
       if (!own || rulesRefit.off) {
         takeOffFit(rules, controls)
-        own = cssSizeOf(rules, computedStyle)
+        own = withAllSets(rules, () => cssSizeOf(rules, computedStyle))
       }
       rules.classList.add(TEXT_CLASS)
       const applied = fitRulesPane({
@@ -214,7 +251,8 @@ export function runPage (guard, script) {
         fontOffsetPx: now.wanted.fontOffsetPx,
         box: now.wanted.box,
         limits: state.limits,
-        readable: (/** @type {number} */ fontPx) => readableWidth(rules, fontPx)
+        readable: (/** @type {number} */ fontPx) => readableWidth(rules, fontPx, allSets ? allSets.text() : rules.textContent),
+        withAllSets: (fit) => withAllSets(rules, fit)
       })
       if (applied) {
         fitted = now.applied = applied
@@ -306,18 +344,22 @@ export function runPage (guard, script) {
         rulesFit.run(() => {
           const { held, saved } = basesHere()
           base = held ?? saved
-          measureOwn()
         })
+      }
+      // SudokuPad scales the column by the pane's height, so it lays it out with the pane measured here still in place.
+      const layOut = () => {
+        rulesFit.run(measureOwn)
+        return stock(...args)
       }
       let again = false
       try {
-        const result = stock(...args)
-        // The buttons changed, so the pane is fitted again: SudokuPad lays the column out for the rules shown now, as for a resized window.
+        if (!rules || !controls) return stock(...args)
+        const result = base || rulesFit.off ? layOut() : withAllSets(rules, layOut)
+        // The buttons changed, so the pane is fitted again: SudokuPad lays the column out afresh, as for a resized window.
         again = Boolean(base && !sameColumn(base.column, controls.getBoundingClientRect()))
         if (again) {
           base = undefined
-          rulesFit.run(measureOwn)
-          rulesRefit.run(() => stock(...args))
+          rulesRefit.run(() => withAllSets(rules, layOut))
         }
         return result
       } finally {

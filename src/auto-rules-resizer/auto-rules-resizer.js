@@ -31,6 +31,7 @@ const FEATURES = {
     }
   },
   refit: { label: 'rules refit', needs: { 'Framework.getApp': 'function', 'Framework.app.resize': 'function' } },
+  sets: { label: 'fit to every set of rules', needs: { 'Framework.getApp': 'function', 'Framework.app.puzzle.getRules': 'function' } },
   sizing: {
     label: 'saved sizing',
     needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' }

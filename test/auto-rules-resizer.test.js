@@ -227,6 +227,27 @@ test('fitRulesPane: on its base the pane keeps its place and size whatever the r
   }
 })
 
+test('fitRulesPane: a new automatic fit is made with every set of rules in the pane, and the text is then fitted to the one shown', () => {
+  const longest = fakePane(2000, 1, 0, 50)
+  longest.fit({ pageTop: 0 })
+  const { rules, fit, text } = fakePane(2000, 1, 0, 50)
+  text.chars = 60
+  const withAllSets = (measure) => {
+    text.chars = 2000
+    try {
+      return measure()
+    } finally {
+      text.chars = 60
+    }
+  }
+  const { box: { base } } = fit({ pageTop: 0, withAllSets })
+  const size = () => [rules.style.width, rules.style.height]
+  assert.deepEqual(size(), [longest.rules.style.width, longest.rules.style.height])
+  assert.equal(rules.style.fontSize, '26px')
+  fit({ pageTop: 0, base, withAllSets: () => assert.fail('a pane on its base measures no other set') })
+  assert.deepEqual(size(), [longest.rules.style.width, longest.rules.style.height])
+})
+
 test('fitRulesPane: a base made for another window, other limits or another layout of the column is not used, and one a rounding apart is', () => {
   const { rules, fit, text } = fakePane(140, 1, 0, 50)
   const { box: { base } } = fit({ pageTop: 0 })
@@ -969,17 +990,17 @@ test('pastedSettings: a whole number of pixels at or above its floor, or null, i
 })
 
 const completeSudokuPad = () => ({
-  Framework: { getApp () {}, app: { puzzle: {}, resize () {} }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} }
+  Framework: { getApp () {}, app: { puzzle: { getRules () {} }, resize () {} }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} }
 })
 
 test('Auto Rules Resizer declares each SudokuPad internal it calls, and a complete SudokuPad lacks none', () => {
   assert.deepEqual(lackingInternals(FEATURES, completeSudokuPad()), new Map())
 })
 
-test('without one internal, only the features that need it are lacking: getApp holds off the fit and the refit', () => {
+test('without one internal, only the features that need it are lacking: getApp holds off the fits and the refit', () => {
   /** @type {Array<[string, (r: ReturnType<typeof completeSudokuPad>) => void, string[]]>} */
   const removals = [
-    ['Framework.app.puzzle', (r) => { delete r.Framework.app.puzzle }, ['fit']],
+    ['Framework.app.puzzle.getRules', (r) => { delete r.Framework.app.puzzle.getRules }, ['sets']],
     ['Framework.app.resize', (r) => { delete r.Framework.app.resize }, ['refit']],
     ...['addSetting', 'showDialog', 'closeDialog'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['sizing', 'savedMaxSize', 'welcomeBar']],
@@ -991,9 +1012,12 @@ test('without one internal, only the features that need it are lacking: getApp h
     remove(roots)
     assert.deepEqual(lackingInternals(FEATURES, roots), new Map([[internal, feature]]), internal)
   }
+  const noPuzzle = completeSudokuPad()
+  delete noPuzzle.Framework.app.puzzle
+  assert.deepEqual(lackingInternals(FEATURES, noPuzzle), new Map([['Framework.app.puzzle', ['fit']], ['Framework.app.puzzle.getRules', ['sets']]]))
   const roots = completeSudokuPad()
   delete roots.Framework.getApp
-  assert.deepEqual(lackingInternals(FEATURES, roots), new Map([['Framework.getApp', ['fit', 'refit']]]))
+  assert.deepEqual(lackingInternals(FEATURES, roots), new Map([['Framework.getApp', ['fit', 'refit', 'sets']]]))
 })
 
 function startWith (framework) {
@@ -1022,8 +1046,8 @@ test('a Framework without getApp turns the fit and the refit off with one warnin
   const entries = []
   const framework = { addSetting: (setting) => entries.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => null, setData () {}, removeData () {} }
   const page = startWith(framework)
-  assert.deepEqual(page.warnings, ['auto-rules-resizer: rules fit, rules refit skipped because SudokuPad has no Framework.getApp'])
-  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit are off because SudokuPad changed\.Check for an updateReport/)
+  assert.deepEqual(page.warnings, ['auto-rules-resizer: rules fit, rules refit, fit to every set of rules skipped because SudokuPad has no Framework.getApp'])
+  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, fit to every set of rules are off because SudokuPad changed\.Check for an updateReport/)
   assert.deepEqual(entries, ['rulesresizer'])
 })
 
@@ -1031,7 +1055,7 @@ test('saved values SudokuPad cannot read turn off the features that read them at
   const entries = []
   const framework = { addSetting: (setting) => entries.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => { throw new Error('denied') }, setData () {}, removeData () {} }
   const page = startWith(framework)
-  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, saved max size, welcome bar are off because SudokuPad changed\.Check for an updateReport/)
+  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, fit to every set of rules, saved max size, welcome bar are off because SudokuPad changed\.Check for an updateReport/)
   assert.deepEqual(entries, ['rulesresizer'])
 })
 
