@@ -333,6 +333,9 @@ describe('what still fits the pane again, to the longest set of rules', { concur
     await resetPuzzleSize()
     assert.deepEqual(await stable(() => layout(p)), opened, 'Reset puzzle size')
     await p.setViewportSize(LAPTOP)
+    await stable(() => layout(p))
+    // From the height the comparison comes from too: Firefox lays the column out 1/60 px taller from another window, which can lift it by a whole px.
+    await resizeAndBack()
     const resized = await stable(() => layout(p))
     await select(p, 'long')
     await assertShownNeeds(resized)
