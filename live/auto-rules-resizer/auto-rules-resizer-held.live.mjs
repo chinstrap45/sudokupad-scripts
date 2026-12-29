@@ -130,9 +130,12 @@ async function resetPuzzleSize () {
   await closeDialogWith(p, 'Cancel', MAX_HEIGHT_INPUT)
 }
 
-/** @param {number} px @param {Record<string, number>} is @param {Record<string, number>} wanted */
-const assertWithin = (px, is, wanted) => {
-  for (const [side, at] of Object.entries(wanted)) assert.equal(Math.abs(is[side] - at) <= px, true, `${side}: ${is[side]}, not ${at} px`)
+// To a px: rules that scroll get their width from their average character, spaces included, and SudokuPad's own markup of a set has more of them than the script's.
+async function assertShownNeeds (/** @type {Awaited<ReturnType<typeof layout>>} */ wanted) {
+  await fitToShown()
+  const now = await stable(() => layout(p))
+  const off = (/** @type {typeof now.pane} */ is, /** @type {typeof now.pane} */ was) => Math.max(...(/** @type {const} */ (['left', 'top', 'width', 'height'])).map((k) => Math.abs(is[k] - was[k])))
+  assert.equal(Math.max(off(now.pane, wanted.pane), off(now.column, wanted.column)) <= 1, true, `the ${await shownSection(p)} rules alone get ${JSON.stringify(now)}, not ${JSON.stringify(wanted)}`)
 }
 
 /** @type {Section[]} */
@@ -194,15 +197,21 @@ describe('the pane opens at the size of the longest set of rules', { concurrency
       }
       await select(p, 'long')
       assert.equal((await text(p)).scrolls, scrolls)
-      await fitToShown()
-      const { pane, column } = await stable(() => layout(p))
-      // SudokuPad's own markup of a set has more spaces, which are part of the average character that rules that scroll get their width from.
-      assertWithin(1, { ...pane, columnLeft: column.left }, { ...opened.pane, columnLeft: opened.column.left })
+      await assertShownNeeds(opened)
     })
   }
 
-  it('and the rules pane is as it was once the pane is measured: its parts, its reading place and the text selected in it', async () => {
+  it('and the rules pane is as it was once the pane is measured, which sets off no other fit: its parts, its reading place and the text selected in it', async () => {
     await open(LAPTOP)
+    await stable(() => layout(p))
+    await p.evaluate(() => {
+      const seen = /** @type {number[]} */ (Object.assign(window, { seenSets: [] }).seenSets)
+      const read = Object.getOwnPropertyDescriptor(window.Element.prototype, 'scrollHeight').get
+      Object.defineProperty(window.Element.prototype, 'scrollHeight', { configurable: true, get () { seen.push(document.querySelectorAll('.puzzle-rules .gridrules').length); return read.call(this) } })
+    })
+    // Longer than the wait before a fit to changed rules, which the sets put in and taken out must not set off.
+    await p.waitForTimeout(500)
+    assert.deepEqual(await p.evaluate(() => /** @type {any} */ (window).seenSets), [], 'no more fits of an opened puzzle')
     await select(p, 'long')
     const state = () => p.evaluate(() => {
       const rules = document.querySelector('.puzzle-rules')
@@ -215,11 +224,6 @@ describe('the pane opens at the size of the longest set of rules', { concurrency
     })
     const before = await state()
     assert.deepEqual([before.scrollTop > 100, before.selected], [true, 'long'])
-    await p.evaluate(() => {
-      const seen = /** @type {number[]} */ (Object.assign(window, { seenSets: [] }).seenSets)
-      const read = Object.getOwnPropertyDescriptor(window.Element.prototype, 'scrollHeight').get
-      Object.defineProperty(window.Element.prototype, 'scrollHeight', { configurable: true, get () { seen.push(document.querySelectorAll('.puzzle-rules .gridrules').length); return read.call(this) } })
-    })
     // A size the pane was not fitted in, then the first one again.
     await p.setViewportSize({ ...LAPTOP, height: LAPTOP.height - 1 })
     await stable(() => layout(p))
@@ -305,8 +309,7 @@ describe('what still fits the pane again, to the longest set of rules', { concur
     await p.setViewportSize(LAPTOP)
     const resized = await stable(() => layout(p))
     await select(p, 'long')
-    await fitToShown()
-    assert.deepEqual(await stable(() => layout(p)), resized, 'a resized window')
+    await assertShownNeeds(resized)
   })
 
   it('a Save of other limits, and not one of the same limits', async () => {
