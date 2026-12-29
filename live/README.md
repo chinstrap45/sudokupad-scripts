@@ -109,10 +109,11 @@ A case about the injection time itself runs at all three times:
 - The two "auto mode saved on and no mode saved" groups of `live/auto-color-cells/auto-color-cells-mode.live.mjs` do too.
 - Dark Page's page color dialog group injects at `DOMContentLoaded` only.
 
-Three checks load a script another way, each because no time `live/session.mjs` offers is the one under test:
+Four checks load a script another way, each because no time `live/session.mjs` offers is the one under test:
 
 - Dark Page's `at document-start` group (`live/dark-page/dark-page.live.mjs`) runs it as an init script, before the page's own
   scripts and before Framework exists: the time its `@run-at document-start` asks a manager for, which no other script uses.
+- Its `a saved color SudokuPad cannot read as the page starts` case (`live/dark-page/dark-page-look.live.mjs`) does too, so the early read of the color comes first.
 - Its `a page with no puzzle` case adds it to a blank page that never loads SudokuPad.
 - `npm run test:tampermonkey` (`live/tampermonkey/install.tampermonkey.mjs`) lets a real Tampermonkey inject each script.
 

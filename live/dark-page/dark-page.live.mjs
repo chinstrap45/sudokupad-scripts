@@ -12,10 +12,10 @@ import { readUntil, SETTLE_MS, settle, stable } from '../settle.mjs'
 import { addPage, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
+import { DATA_KEY, DIALOG_PICKER, marked, OWN_PURPLE, pageColorOf, SWATCH } from './dark-page-fixtures.mjs'
 
 const script = scriptSource('dark-page.user.js')
 const { BOARD_ID, BOARD_CLASS, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
-const DATA_KEY = 'DarkPage_color'
 
 const settingsEntry = (group) => group.locator('button, [role=button]').filter({ hasText: /^\s*Dark Page\s*$/ })
 const BOARD_BOX = `#${BOARD_ID}`
@@ -30,11 +30,6 @@ const BUTTON_BG = 'rgb(42, 42, 42)'
 const BUTTON_ACCENT = 'rgb(210, 168, 240)'
 const BUTTON_BORDER = 'rgb(74, 74, 74)'
 const OWN_BUTTON_BG = 'rgb(238, 238, 238)'
-// SudokuPad's own purple, read with no script installed.
-const OWN_PURPLE = 'rgb(106, 27, 154)'
-const PICKER = 'input[type=color]'
-const SWATCH = '.dialog .dark-page-swatch'
-const marked = (p) => p.evaluate(() => [...document.querySelectorAll('.dialog .dark-page-swatch[aria-pressed=true], .dialog .dark-page-custom[data-marked=true]')].map((b) => b.getAttribute('aria-label') || b.textContent))
 // SudokuPad's red accent (`--main-color` of `.setting-uitheme-red`), read with no script installed.
 const ACCENT_RED = 'rgb(212, 17, 89)'
 const clue = (row, col, text, color = '#000000') => ({ center: [row, col], width: 0.8, height: 0.6, text, fontSize: 18, color, backgroundColor: '#00000000', borderColor: '#00000000' })
@@ -342,10 +337,10 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
     assert.equal(await entry.count(), 1)
     await entry.click()
     const dialog = p.locator('.dialog')
-    await dialog.locator(PICKER).waitFor({ state: 'visible' })
+    await p.locator(DIALOG_PICKER).waitFor({ state: 'visible' })
     assert.equal((await dialog.locator('b').first().textContent()).trim(), 'Dark Page')
     assert.equal((await dialog.locator('small').textContent()).trim(), `v${headerVersion(script)} by ChinStrap`)
-    assert.equal(await dialog.locator(PICKER).inputValue(), '#000000')
+    assert.equal(await p.locator(DIALOG_PICKER).inputValue(), '#000000')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
   })
 
@@ -435,13 +430,13 @@ describe('at document-start', { concurrency: false }, () => {
 
 describe('the page color dialog', { concurrency: false }, () => {
   let context, p, errors
-  const bodyColor = () => p.evaluate(() => window.getComputedStyle(document.body).backgroundColor)
+  const bodyColor = () => pageColorOf(p)
   const footerColor = () => p.evaluate(() => window.getComputedStyle(document.querySelector('.controls-footer')).color)
   const saved = () => p.evaluate((key) => Framework.getData(key), DATA_KEY)
   const undoBackground = () => p.evaluate(() => window.getComputedStyle(document.querySelector('#control-undo')).backgroundColor)
   const openDialog = async () => {
     await settingsEntry(await openSettings(p)).click()
-    await p.locator(`.dialog ${PICKER}`).waitFor({ state: 'visible' })
+    await p.locator(DIALOG_PICKER).waitFor({ state: 'visible' })
   }
   const dialogButton = (name) => p.locator('.dialog').getByRole('button', { name, exact: true })
   const load = async () => {
@@ -505,7 +500,7 @@ describe('the page color dialog', { concurrency: false }, () => {
 
   it('Save applies a light color without a reload, with dark text on it, and saves it', async () => {
     await openDialog()
-    await p.locator(`.dialog ${PICKER}`).fill('#ffcc00')
+    await p.locator(DIALOG_PICKER).fill('#ffcc00')
     await dialogButton('Save').click()
     assert.equal(await bodyColor(), 'rgb(255, 204, 0)')
     assert.equal(await footerColor(), DARK_TEXT)
@@ -519,7 +514,7 @@ describe('the page color dialog', { concurrency: false }, () => {
     assert.equal(await p.evaluate(() => window.__firstColor), 'rgb(255, 204, 0)')
     assert.equal(await bodyColor(), 'rgb(255, 204, 0)')
     await openDialog()
-    assert.equal(await p.locator(`.dialog ${PICKER}`).inputValue(), '#ffcc00')
+    assert.equal(await p.locator(DIALOG_PICKER).inputValue(), '#ffcc00')
     try {
       assert.deepEqual(await marked(p), ['Custom…'])
     } finally {
@@ -529,18 +524,18 @@ describe('the page color dialog', { concurrency: false }, () => {
 
   it('Save of a dark color switches the buttons dark without a reload', async () => {
     await openDialog()
-    await p.locator(`.dialog ${PICKER}`).fill('#112233')
+    await p.locator(DIALOG_PICKER).fill('#112233')
     await dialogButton('Save').click()
     assert.equal(await undoBackground(), BUTTON_BG)
     await openDialog()
-    await p.locator(`.dialog ${PICKER}`).fill('#ffcc00')
+    await p.locator(DIALOG_PICKER).fill('#ffcc00')
     await dialogButton('Save').click()
     assert.equal(await undoBackground(), OWN_BUTTON_BG)
   })
 
   it('moving the picker applies the color to the page at once, and Cancel puts the saved color back', async () => {
     await openDialog()
-    await p.locator(`.dialog ${PICKER}`).fill('#00ff00')
+    await p.locator(DIALOG_PICKER).fill('#00ff00')
     assert.equal(await bodyColor(), 'rgb(0, 255, 0)')
     assert.equal(await footerColor(), DARK_TEXT)
     await dialogButton('Cancel').click()
@@ -551,7 +546,7 @@ describe('the page color dialog', { concurrency: false }, () => {
 
   it('Escape closes the dialog and puts the saved color back', async () => {
     await openDialog()
-    await p.locator(`.dialog ${PICKER}`).fill('#00ff00')
+    await p.locator(DIALOG_PICKER).fill('#00ff00')
     assert.equal(await bodyColor(), 'rgb(0, 255, 0)')
     await p.keyboard.press('Escape')
     await p.locator('.dialog').waitFor({ state: 'detached' })
@@ -571,7 +566,7 @@ describe('the page color dialog', { concurrency: false }, () => {
   it('Restore defaults then Save returns to the default black with light text, and saves nothing', async () => {
     await openDialog()
     await dialogButton('Restore defaults').click()
-    assert.equal(await p.locator(`.dialog ${PICKER}`).inputValue(), '#000000')
+    assert.equal(await p.locator(DIALOG_PICKER).inputValue(), '#000000')
     await dialogButton('Save').click()
     assert.equal(await bodyColor(), BLACK)
     assert.equal(await footerColor(), CREDIT_TEXT)
@@ -589,7 +584,6 @@ describe('the page color dialog', { concurrency: false }, () => {
 
 describe('two tabs, the older not reloaded (#2232)', { concurrency: false }, () => {
   const FILE = 'dark-page.user.js'
-  const DIALOG_PICKER = `.dialog ${PICKER}`
   let context, older, newer
   const openIn = (p) => openScriptDialog(p, 'Dark Page', DIALOG_PICKER)
 

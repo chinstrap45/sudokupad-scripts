@@ -4,12 +4,12 @@ Part of the review in #2014, done on 2026-12-29 at `cf9c2489`. A second reader c
 
 ## Result
 
-- 133 bugs were planted, each alone: 104 in Dark Page and 29 in Penpa+ Redirect and its dev copy. 112 are caught. 16 were caught by nothing. 5 have no effect a player can see.
+- 133 bugs were planted, each alone: 104 in Dark Page and 29 in Penpa+ Redirect and its dev copy. 112 are caught, N8 among them, which a player cannot see either (§ How it was done). 16 were caught by nothing. 5 have no effect a player can see.
 - Each of the 16 misses now has a test: 14 in two new live files and 2 in new unit tests.
 - One real bug was found (§ Bugs in the script), filed as #2316.
 - 10 unit tests (43 lines, no time to speak of) were redundant, and so were 2 live tests and 14 rows (17.2 of the 40.8 seconds of `dark-page.live.mjs` and the unit file together). They are deleted.
 - The new live tests take 9.4 seconds.
-- With the deletions made and the new tests in, the 128 bugs with an effect, the 13 breaks used as proof and 3 more were planted again. Each turned a remaining test red, and the clean scripts pass.
+- With the deletions made and the new tests in, the 128 bugs that were caught or missed, the 13 breaks used as proof and 3 more were planted again. Each turned a remaining test red, and the clean scripts pass.
 - Seconds are each test's own time in one clean run. Lines leave out the blank line after each test.
 
 ## Bugs in the script
@@ -94,7 +94,7 @@ A name in front of a colon is the test file: `unit` is the script's own file in 
 | P13d | The panels' own buttons stay white on the dark tray | unit, live | live: Pen Tool Extras' tray and its buttons are dark, the selected pen keeps its white face and purpl... | live: Pen Tool Extras' tray and its buttons are dark, the selected pen keeps its white face and purpl... |
 | P13e | The tray itself stays light behind dark buttons | unit, live | live: Pen Tool Extras' tray and its buttons are dark, the selected pen keeps its white face and purpl... | live: Pen Tool Extras' tray and its buttons are dark, the selected pen keeps its white face and purpl... |
 | P14 | Which panel button is on cannot be seen: the ring is dark on dark | live | live: Text Anywhere's tray and its buttons are dark, a pressed Background button keeps the tray's fil... | live: Text Anywhere's tray and its buttons are dark, a pressed Background button keeps the tray's fil... |
-| P14m | A half-on panel button (mixed) has a dark ring on dark | **nothing** |  | look: has the light purple outline too |
+| P14m | A half-on panel button (mixed) has a dark ring on dark | **nothing** |  | look: has the light purple outline |
 | P14b | A panel button that is on keeps a light fill | live | live: Text Anywhere's tray and its buttons are dark, a pressed Background button keeps the tray's fil... | live: Text Anywhere's tray and its buttons are dark, a pressed Background button keeps the tray's fil... |
 | P15 | Opening a dialog makes the dark page lighter | unit, live | live: a dialog's overlay leaves the black page black | live: a dialog's overlay leaves the black page black |
 | P16 | The replay box has a glaring border | unit, live | live: the replay readout box takes the dark button border | live: the replay readout box takes the dark button border |
@@ -197,7 +197,7 @@ Each test was red with its bug planted and passes without it.
 | D2c | `look`: "a purple ring is drawn round the picked swatch and Custom… alone" |
 | D6 | `look`: "the page follows the picker while it moves, before it is closed" |
 | D5b, D15 | `look`: "the browser's own color box stays unseen over Custom…, which shows the keyboard's focus" |
-| P14m | `look`: "has the light purple outline too" |
+| P14m | `look`: "has the light purple outline" |
 | H2 | `unit`: "Dark Page runs on SudokuPad and Cracking the Cryptic, their subdomains included" |
 | N6b | `unit`: "sends a solve link to solve.html wherever m=solve stands in it" |
 
@@ -237,7 +237,7 @@ They planted bugs of their own (M and Q) against the entries, in a worktree of t
 
 | Entry | Verdict | The bug that decided it |
 |---|---|---|
-| live 542, Save of a dark color switches the buttons dark without a reload | **keep** | M11, "Save compares with the color the page loaded with": save another color, then save the first one again, and it is not kept. Only this test is red |
+| live 554, Save of a dark color switches the buttons dark without a reload | **keep** | M11, "Save compares with the color the page loaded with": save another color, then save the first one again, and it is not kept. Only this test is red |
 | unit 75, the replay readout | delete, once its check that the rule sets nothing else moves to "the credit line and the replay readout reach 4.5:1" | R5, the readout lies over the keypad, and R5h, the readout is hidden |
 
 - **Left uncovered:** the board's own box fixed white, in place of SudokuPad's page background (M8). Only unit 153 was red for it, and it shows only in SudokuPad's own dark mode, which is not supported (`.out-of-scope/sudokupad-dark-mode.md`).

@@ -9,6 +9,7 @@ const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { DARK_PAGE_COLOR_VAR } = require('../lib/page-style-watch.js')
 const { buildCss, PAGE, BOARD_ID, BOARD_CLASS, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
+const { headerFields } = require('../userscript-header.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -44,7 +45,7 @@ test('the script runs at document-start, so the page color is there before the f
 })
 
 test('Dark Page runs on SudokuPad and Cracking the Cryptic, their subdomains included', () => {
-  assert.deepEqual([...header.matchAll(/^\/\/ @match\s+(.*)$/gm)].map((m) => m[1]),
+  assert.deepEqual(headerFields(header, 'match'),
     ['https://sudokupad.app/*', 'https://*.sudokupad.app/*', 'https://crackingthecryptic.com/*', 'https://*.crackingthecryptic.com/*'])
 })
 

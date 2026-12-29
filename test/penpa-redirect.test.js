@@ -3,7 +3,7 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
+const { compareVersions, headerField, headerFields, headerVersion } = require('../userscript-header.js')
 const { redirectOf: redirectBy } = require('./redirect-of.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
@@ -86,7 +86,7 @@ describe('Penpa+ Redirect\'s header', () => {
   })
 
   it('runs at document start on Penpa+ and on Zach Wegner\'s copy, and nowhere else', () => {
-    assert.deepEqual([...header.matchAll(/^\/\/ @match\s+(.*)$/gm)].map((m) => m[1]), [PENPA + '*', ZWEGNER + '*'])
+    assert.deepEqual(headerFields(header, 'match'), [PENPA + '*', ZWEGNER + '*'])
     assert.equal(headerField(header, 'run-at'), 'document-start')
   })
 })
