@@ -1,5 +1,5 @@
 // Every request is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages are other authors' work.
-import { afterEach, describe, it } from 'node:test'
+import { afterEach, describe, it as nodeIt } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PICTURE_CONTEXT } from '../page.mjs'
@@ -16,8 +16,16 @@ const EASY_SEARCH = `${PORTAL}Suche/erweitert.php?suchaz=9`
 const OBSERVATION_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchliste=beobachtung`
 const OBSERVATION_SEARCH = `${PORTAL}Suche/erweitert.php?suchliste=beobachtung`
 const SEARCH_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
-const SCRIPT = SOURCE.replace(GAP_LINE, `var UNOBSERVE_GAP_MS = ${TEST_GAP_MS}`)
-assert.ok(SOURCE.includes(GAP_LINE), `${GAP_LINE} is not in the script, so it is not shortened`)
+const REQUEST_TIMEOUT_MS = 20000 // the script's
+const TIMEOUT_LINE = 'var REQUEST_TIMEOUT_MS = 20 * 1e3'
+const scriptWithTimeout = (ms) => SOURCE.replace(GAP_LINE, `var UNOBSERVE_GAP_MS = ${TEST_GAP_MS}`).replace(TIMEOUT_LINE, `var REQUEST_TIMEOUT_MS = ${ms}`)
+assert.ok(SOURCE.includes(GAP_LINE) && SOURCE.includes(TIMEOUT_LINE), `${GAP_LINE} or ${TIMEOUT_LINE} is not in the script, so it is not shortened`)
+
+// A stuck test fails under its own name before the suite's limit cancels the tests after it (#2309). Over Playwright's own 30 s, so a wait that runs out names what it waited for.
+const SUITE_LIMIT_MS = 360000
+const TEST_LIMIT_MS = 60000
+/** @type {(name: string, run: () => Promise<void>) => void} */
+const it = (name, run) => { nodeIt(name, { timeout: TEST_LIMIT_MS }, run) }
 
 const link = (kind, id) => `<a class="rp_uebersicht_${kind}" href="${PORTAL}Raetsel/zeigen.php?id=${id}" title="Puzzle ${id}">${id}</a>`
 const overviewHtml = (links) => `<!doctype html><meta charset="utf-8"><body>${links.map(([kind, id]) => link(kind, id)).join(' ')}</body>`
@@ -36,7 +44,7 @@ const neverAnswers = () => new Promise(() => {})
 // `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index (null for a 404), to LOGIN for the logged-out answer or to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status; `random` is what Math.random returns; an overview's answer waits for what `holdOverview` returns for the request's index, and a listen.php answer for what `holdAction` returns.
 const LOGIN = 'login'
 const REDIRECT = 'redirect'
-async function session ({ overviews = {}, answers = {}, random = null, holdAction = answersAtOnce, holdOverview = answersAtOnce, loggedOut = false, requestTimeout = 20000 } = {}) {
+async function session ({ overviews = {}, answers = {}, random = null, holdAction = answersAtOnce, holdOverview = answersAtOnce, loggedOut = false, requestTimeout = REQUEST_TIMEOUT_MS } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -80,7 +88,7 @@ async function session ({ overviews = {}, answers = {}, random = null, holdActio
     await context.addInitScript({ content: stand })
   }
   if (random !== null) await context.addInitScript({ content: `Math.random = () => ${random}` })
-  await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { ${SCRIPT.replace(/var REQUEST_TIMEOUT_MS = [^;]+/, `var REQUEST_TIMEOUT_MS = ${requestTimeout}`)} })` })
+  await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { ${scriptWithTimeout(requestTimeout)} })` })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -117,7 +125,7 @@ const TAB_PRESSES = 12
 const inDialogOrBody = () => document.activeElement === document.body || Boolean(document.activeElement && document.activeElement.closest('#lm-list-tools-dialog'))
 const currentId = (page) => new URL(page.url()).searchParams.get('id')
 
-describe('Logic Masters List Tools', { timeout: 120000 }, () => {
+describe('Logic Masters List Tools', { timeout: SUITE_LIMIT_MS }, () => {
   afterEach(async () => { await Promise.all(open.splice(0).map((context) => context.close())) })
 
   it('a corner button on a portal page opens a menu with the observation list from the start', async () => {
