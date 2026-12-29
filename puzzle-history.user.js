@@ -423,6 +423,7 @@ ${stack}`;
     const offListeners = [];
     let dialogActions = 0;
     const storeFailures = /* @__PURE__ */ new WeakSet();
+    const turnedOff = (label) => new Error(`${name} turned off its ${label}`);
     function createFeature(featureName, declared) {
       const { label, onSkip } = declared;
       const undos = onSkip ? [onSkip] : [];
@@ -483,7 +484,7 @@ ${stack}`;
         // An action the user asked for in a dialog: its throw goes on to the caller and leaves the feature on, so the caller can write the
         // earlier values back and say why; one with the feature off throws saying so. A store write that fails in it throws on too.
         runInDialog(fn) {
-          if (feature.off) throw new Error(`${name} turned off its ${label}`);
+          if (feature.off) throw turnedOff(label);
           dialogActions++;
           try {
             return fn();
@@ -565,7 +566,10 @@ ${stack}`;
         throw error;
       };
       const write = (fn) => {
-        if (feature.off) return;
+        if (feature.off) {
+          if (dialogActions > 0) throwMarked(turnedOff(feature.label));
+          return;
+        }
         try {
           fn();
         } catch (error) {
@@ -576,7 +580,7 @@ ${stack}`;
         }
       };
       const read = (key) => {
-        if (feature.off) return null;
+        if (feature.off) throwMarked(turnedOff(feature.label));
         try {
           return Framework.getData(key);
         } catch (error) {
