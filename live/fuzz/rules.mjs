@@ -130,11 +130,15 @@ export const RULES = [
   },
   {
     name: 'notes-saved-match-drawn',
-    // Text Anywhere: the saved notes are the finished ones on the board. A note can be open at a snapshot (a click on a cell opens one while Text Anywhere is current, and a digit types into it); it is saved while it is typed, so it may be among the saved ones or not (#2305).
+    // Text Anywhere: the saved notes are the finished ones on the board. A note can be open at a snapshot (a click on a cell opens one while Text Anywhere is current, and a digit types into it); it is saved while it is typed, so it may be among the saved ones or not, and its save can be behind by the last characters typed (#2305).
     // A plain note is drawn as it was typed. A note with markup is drawn with the markup left out, so a saved one that finds no drawn twin as typed is matched to one with the same letters and digits (`wordsOf`).
     check: ({ now }) => {
       const saved = (now.page.notesSaved ?? []).filter((entry) => entry.kind === 'text').map((note) => note.text)
-      const unmatchedSaved = without(without(saved, now.page.notesDrawn), openNotes(now.page))
+      const unmatchedSaved = without(saved, now.page.notesDrawn)
+      for (const open of openNotes(now.page)) {
+        const at = unmatchedSaved.findIndex((text) => open.startsWith(text))
+        if (at >= 0) unmatchedSaved.splice(at, 1)
+      }
       const unmatchedDrawn = without(now.page.notesDrawn, saved)
       const stillSaved = unmatchedSaved.filter((text) => {
         const twin = hasMarkup(text) ? unmatchedDrawn.findIndex((drawn) => wordsOf(drawn) === wordsOf(withoutLanguageTags(text))) : -1

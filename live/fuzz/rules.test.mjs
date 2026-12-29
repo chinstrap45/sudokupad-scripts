@@ -90,6 +90,10 @@ describe('the rules', () => {
     it('lets one open note stand for one saved note, so a second with the same text is reported (#2305)', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('4', '4'), notesDrawn: [], notesSeen: ['4'] }), ['saved but not drawn: "4"'])
     })
+    it('holds while the save of the open note is behind its typing, and fails for a saved text the open note does not start with (#2305)', () => {
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('4'), notesDrawn: [], notesSeen: ['45'] }), [])
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('5'), notesDrawn: [], notesSeen: ['45'] }), ['saved but not drawn: "5"'])
+    })
     it('ignores a saved entry that is not a note', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: [{ kind: 'stroke' }, { kind: 'text', text: '15' }], notesDrawn: ['15'] }), [])
     })
