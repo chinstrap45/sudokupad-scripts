@@ -59,6 +59,7 @@ async function run (page, { board = true, act = () => {} } = {}) {
   // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
   if (board) stand.document.querySelector = () => stand.document.body
   stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
+  stand.window.ResizeObserver = class { observe () {} }
   return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64, prototype: { renderText () {}, renderPart () {} } } }, async ({ warnings }) => {
     await tick()
     act()
@@ -337,10 +338,18 @@ test('screenToMap and mapToScreen are each other\'s inverse, and the grid\'s cor
   assert.deepEqual([Math.round(sx), Math.round(sy)], [400, 700])
 })
 
-test('the box is the part of the board in the window, cut to the map', () => {
+test('the box is the part of the board in the area, cut to the map', () => {
   assert.deepEqual(boxOf(GEOMETRY, { left: 0, top: 0, right: 676, bottom: 626 }), { left: 0, top: 0, width: 100, height: 100 })
   assert.deepEqual(boxOf(GEOMETRY, { left: 388, top: 338, right: 5000, bottom: 5000 }), { left: 50, top: 50, width: 150, height: 150 })
   assert.deepEqual(boxOf(GEOMETRY, { left: 5000, top: 5000, right: 6000, bottom: 6000 }), { left: 200, top: 200, width: 0, height: 0 })
+})
+
+test('the box has no size at all where the area holds none of the board, or has no room of its own', () => {
+  const sizeOf = (area) => { const { width, height } = boxOf(GEOMETRY, area); return { width, height } }
+  const none = { width: 0, height: 0 }
+  assert.deepEqual(sizeOf({ left: 0, top: 100, right: 90, bottom: 700 }), none, 'the board is right of the area, though not above or below it')
+  assert.deepEqual(sizeOf({ left: 200, top: 0, right: 600, bottom: 40 }), none, 'the board is below the area')
+  assert.deepEqual(sizeOf({ left: 500, top: 100, right: 300, bottom: 700 }), none, 'a column over the whole window leaves an area that ends before it starts')
 })
 
 test('a box over a frame past the grid counts the frame\'s units', () => {

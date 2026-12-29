@@ -6316,7 +6316,8 @@ ${stack}`;
     const within = (value, limit) => Math.min(limit, Math.max(0, value));
     const [x0, x1] = [within(left, width), within(right, width)];
     const [y0, y1] = [within(top, height), within(bottom, height)];
-    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+    const empty = x1 <= x0 || y1 <= y0;
+    return { left: x0, top: y0, width: empty ? 0 : x1 - x0, height: empty ? 0 : y1 - y0 };
   }
   function roomOf(area, controls) {
     if (!controls) return area;
@@ -6685,7 +6686,8 @@ ${stack}`;
 #${MINIMAP_ID} { position: fixed; z-index: ${MAP_Z_INDEX}; box-sizing: content-box; background: #fff; border: ${BORDER_PX}px solid #555; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
 #${MINIMAP_ID}[hidden] { display: none; }
 #${MINIMAP_ID} canvas { display: block; }
-#${MINIMAP_ID} .${CLASS_PREFIX5}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }`;
+#${MINIMAP_ID} .${CLASS_PREFIX5}minimap-box { position: absolute; box-sizing: border-box; border: 2px solid #d02020; background: rgba(208, 32, 32, 0.12); pointer-events: none; }
+#${MINIMAP_ID} .${CLASS_PREFIX5}minimap-box[hidden] { display: none; }`;
   var windowArea = () => ({ left: 0, top: Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0), right: window.innerWidth, bottom: window.innerHeight });
   var styleKey = () => `${UI_TWEAKS_STYLE_IDS.map((id) => document.getElementById(id)?.textContent ?? "").join("|")}|${document.getElementById(HALO_LAYER_ID) ? "halo" : ""}`;
   var boardView = () => {
@@ -6789,7 +6791,8 @@ ${stack}`;
       }
       const geometry = { ...boardView(), frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
-      const place2 = boxOf(geometry, windowArea());
+      const place2 = boxOf(geometry, viewRoom());
+      box.hidden = !place2.width;
       Object.assign(box.style, { left: `${place2.left}px`, top: `${place2.top}px`, width: `${place2.width}px`, height: `${place2.height}px` });
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
@@ -6871,7 +6874,7 @@ ${stack}`;
       return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function viewRoom() {
-      const controls = document.querySelector("#controls");
+      const controls = document.querySelector(CONTROLS_SELECTOR);
       return roomOf(windowArea(), controls ? rectOf(controls) : null);
     }
     function panBy(dx, dy) {
@@ -6905,12 +6908,22 @@ ${stack}`;
         end: feature.bind((_released, at) => at?.stopPropagation())
       });
     }
+    function watchColumn() {
+      const column = document.querySelector(CONTROLS_SELECTOR);
+      if (!column) return;
+      const follow = feature.bind(() => {
+        if (shown) moveBox();
+      });
+      new window.MutationObserver(follow).observe(column, { attributes: true, attributeFilter: ["style"] });
+      new window.ResizeObserver(follow).observe(column);
+    }
     let started = false;
     function start() {
       if (started) return;
       started = true;
       new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ["style"] });
       headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+      watchColumn();
       window.addEventListener("resize", feature.bind(refresh));
       window.addEventListener("scroll", feature.bind(refresh));
       refresh();

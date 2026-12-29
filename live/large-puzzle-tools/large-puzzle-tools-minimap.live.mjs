@@ -7,14 +7,16 @@ import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCas
 import { FRAME_PASSED_MS, withClockStopped } from '../clock.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
-import { MAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, rectOf, roomArea, windowArea } from './large-puzzle-tools-fixtures.mjs'
+import { BOX, MAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, rectOf, roomArea, windowArea } from './large-puzzle-tools-fixtures.mjs'
 import { turnOnLargePuzzle } from '../large-puzzle.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { readUntil, settle, stable, SETTLE_MS } from '../settle.mjs'
+import { CORNER as RULES_CORNER, RULES_PANE } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 
 const { REDRAW_WAIT_MS } = createRequire(import.meta.url)('../../src/large-puzzle-tools/large-puzzle-tools.js')
 /** @typedef {import('../session.mjs').Script} Script */
+/** @typedef {import('./large-puzzle-tools-fixtures.mjs').Side} Side */
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const DIALOG = LARGE_PUZZLE_TOOLS_DIALOG
 const HALO_LAYER = '#ui-tweaks-halo-layer'
@@ -868,8 +870,9 @@ for (const corner of ['bottom-left', 'bottom-right', 'top-left', 'top-right']) {
 }
 
 const LARGE = { rows: 30, cols: 30, boxRows: 5, boxCols: 5, givens: /** @type {[number, number, number][]} */ ([[0, 0, 1]]) }
-async function zoomToMap (p, notches = 3) {
-  await p.mouse.move(300, 330)
+// `x` is a spot over the board that the controls column does not cover.
+async function zoomToMap (p, notches = 3, x = 300) {
+  await p.mouse.move(x, 330)
   for (let i = 0; i < notches; i++) await p.mouse.wheel(0, -100)
   await p.locator(MAP).waitFor()
 }
@@ -878,7 +881,7 @@ async function openLarge (p, id, extra = {}) {
   await turnOnLargePuzzle(p)
 }
 // SudokuPad's controls column is beside the board but left of the window's middle in the first window, and below the board, with the map over it, in the second.
-for (const [place, viewport, side] of /** @type {[string, { width: number, height: number }, 'right' | 'bottom'][]} */ ([
+for (const [place, viewport, side] of /** @type {[string, { width: number, height: number }, Side][]} */ ([
   ['beside the board, left of the window\'s middle', { width: 1366, height: 650 }, 'right'],
   ['below the board', { width: 960, height: 1040 }, 'bottom']
 ])) {
@@ -887,8 +890,7 @@ for (const [place, viewport, side] of /** @type {[string, { width: number, heigh
     try {
       await openLarge(p, 'minimap-large')
       await zoomToMap(p)
-      const controls = await rectOf(p, '#controls')
-      const room = { ...await windowArea(p), [side]: side === 'right' ? controls.left : controls.top }
+      const room = await roomArea(p, side)
       // With the controls beside the board the map covers its bottom left corner, which goes past the window's.
       const stops = side === 'right' ? CORNERS.filter(([x, y]) => x || !y) : CORNERS
       for (const [x, y] of stops) {
@@ -904,6 +906,132 @@ for (const [place, viewport, side] of /** @type {[string, { width: number, heigh
     }
   })
 }
+
+const BESIDE_LEFT_CONTROLS = 550
+// SudokuPad's experimental Layout, as its dialog's "Controls to left" switch sets it.
+const controlsToLeft = (p) => p.evaluate(() => {
+  const { layout } = Framework.features
+  layout.opts.left = true
+  layout.attachElem()
+  Framework.app.resize()
+})
+for (const [place, viewport, side] of /** @type {[string, { width: number, height: number }, Side][]} */ ([
+  ['at the right', { width: 1200, height: 900 }, 'right'],
+  ['below the board', { width: 960, height: 1040 }, 'bottom'],
+  ['at the left', { width: 1200, height: 900 }, 'left']
+])) {
+  it(`with the controls ${place}, the box ends where they begin, and a press centers the box on its spot`, async () => {
+    const { context, p, errors } = await openWith(browser(), [SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport }, seed: plant(DEFAULTS) })
+    try {
+      await openLarge(p, `minimap-box-${side}`)
+      if (side === 'left') await controlsToLeft(p)
+      await zoomToMap(p, 6, side === 'left' ? BESIDE_LEFT_CONTROLS : undefined)
+      await assertBoxMatches(p, 'after the zoom', undefined, side)
+      const map = await rectOf(p, MAP)
+      const [x, y] = [Math.round(map.width * 0.55), Math.round(map.height * 0.45)]
+      await p.mouse.click(map.left + 1 + x, map.top + 1 + y)
+      await assertBoxMatches(p, 'after the press', undefined, side)
+      const box = await boxOnMap(p)
+      const middle = [box.left + box.width / 2, box.top + box.height / 2]
+      assert.ok(Math.abs(middle[0] - x) <= TOLERANCE_PX && Math.abs(middle[1] - y) <= TOLERANCE_PX, `the box's middle is at ${middle}, and the press at ${x},${y}`)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+it('a corner drag of the rules pane moves the box with the controls while it lasts, with no new picture', async () => {
+  const { context, p, errors } = await openWith(browser(), ['auto-rules-resizer.user.js', SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant(DEFAULTS) })
+  try {
+    await openLarge(p, 'minimap-rules-drag', { metadata: { title: 'Made up', rules: 'Normal sudoku rules apply. '.repeat(12) } })
+    await zoomToMap(p)
+    await pictureDrawn(p)
+    await assertBoxMatches(p, 'before the drag')
+    await countDraws(p)
+    const [before, controls] = [await boxOnMap(p), await rectOf(p, '#controls')]
+    await p.locator(RULES_PANE).hover()
+    const corner = p.locator(RULES_CORNER('dl'))
+    await corner.waitFor({ state: 'visible' })
+    const { x, y } = await corner.boundingBox()
+    await p.mouse.move(x + 8, y + 8)
+    await p.mouse.down()
+    await p.mouse.move(x - 52, y + 8, { steps: 8 })
+    // Auto Rules Resizer keeps the pane clear of the zoomed board, so the drag puts the column further right.
+    assert.ok(await settle(async () => (await rectOf(p, '#controls')).left > controls.left + 50, true), 'the drag moves the column')
+    await assertBoxMatches(p, 'during the drag')
+    const during = await boxOnMap(p)
+    assert.ok(during.width > before.width + 10, `the box is wider: ${during.width} from ${before.width}`)
+    await p.mouse.up()
+    await assertBoxMatches(p, 'after the drag')
+    await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
+    assert.equal((await draws(p)).calls, 0, 'no new picture')
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+describe('with the controls at the left', { concurrency: false }, () => {
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE], { mode: 'document-idle', contextOptions: { viewport: { width: 1200, height: 900 } }, seed: plant(DEFAULTS) }))
+    await openLarge(p, 'minimap-left')
+    await controlsToLeft(p)
+    await zoomToMap(p, 3, BESIDE_LEFT_CONTROLS)
+    await pictureDrawn(p)
+  })
+  after(async () => { await context.close() })
+
+  it('a longer row of buttons moves the box with no zoom, pan or resize', async () => {
+    await assertBoxMatches(p, 'before', undefined, 'left')
+    const { right } = await rectOf(p, '#controls')
+    await countDraws(p)
+    await p.evaluate(() => {
+      const wide = document.createElement('div')
+      wide.id = 'wide-row'
+      wide.style.width = `${/** @type {HTMLElement} */ (document.querySelector('#controls')).offsetWidth + 80}px`
+      wide.style.height = '1px'
+      document.querySelector('#controls').append(wide)
+    })
+    assert.ok((await rectOf(p, '#controls')).right > right + 50, 'the column is wider')
+    await assertBoxMatches(p, 'with the longer row', undefined, 'left')
+    await p.evaluate(() => document.querySelector('#wide-row').remove())
+    await assertBoxMatches(p, 'without it', undefined, 'left')
+    await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
+    assert.equal((await draws(p)).calls, 0, 'no new picture')
+  })
+
+  it('an idle page writes nothing to the box', async () => {
+    const writes = await p.locator(BOX).evaluate(async (box, wait) => {
+      let count = 0
+      const seen = new window.MutationObserver((records) => { count += records.length })
+      seen.observe(box, { attributes: true })
+      await new Promise((resolve) => setTimeout(resolve, wait)) // nothing is to happen
+      seen.disconnect()
+      return count
+    }, PAST_THE_WAIT_MS)
+    assert.equal(writes, 0)
+  })
+
+  it('the box is hidden while no part of the board is clear of the controls, and comes back with it', async () => {
+    const panBy = (dx) => p.evaluate((by) => {
+      const lp = Framework.features.largepuzzle
+      lp.panPos = [lp.panPos[0] + by, lp.panPos[1]]
+      lp.updateTransform()
+    }, dx)
+    const [board, controls] = [await gridRect(p), await rectOf(p, '#controls')]
+    const behind = board.right - controls.right + 30
+    await panBy(behind)
+    assert.equal(await settle(() => p.locator(BOX).isVisible(), false), false, 'the board shows only behind the column')
+    await assertBoxMatches(p, 'behind the column', undefined, 'left')
+    assert.equal(await mapShown(p), true, 'the map stays')
+    await panBy(-behind)
+    await assertBoxMatches(p, 'back in view', undefined, 'left')
+    assert.equal(await p.locator(BOX).isVisible(), true)
+    assert.deepEqual(errors, [])
+  })
+})
 
 // Every text of `selector` is right of the room's left edge and below its top.
 async function textsInRoom (p, selector) {
