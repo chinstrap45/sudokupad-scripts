@@ -23,6 +23,7 @@ Large Puzzle Tools' mark tiles put the attribute `data-large-puzzle-tools-tiled`
 Adjustable Grid Labels sets the size of SudokuPad's own background picture (its `x`, `y`, `width` and `height`) to the board's box without labels, when SudokuPad put it back as big as the board with them (#2230).
 Every SudokuPad script that runs, on its own or as a Megapack part that is on, through `onSudokuPad` (`lib/boot.js`), turns SudokuPad's snow off (Chris, 2026-12-25): it calls SudokuPad's own `Framework.features.seasonal.removeSnow` and hides the snow button with a style. No setting is saved, so the snow is back without the scripts.
 Auto Color Cells puts a group of its own, `#auto-color-cells-layer`, first inside SudokuPad's layer of cell colors (`#cell-colors`), and draws its colors there with SudokuPad's `renderCellWedge`. The only colors it changes on the cells are those its earlier versions put there: it takes them off a puzzle once, with SudokuPad's own actions, and then has SudokuPad save the progress (`saveProgress(true)`) (#2283).
+Pen Tool Extras puts one color action (`pc`) before the first pen stroke of a solve that has none before it, in SudokuPad's undo, redo and replay stacks (`undoStack.splice()` and the others), and raises the action count of the saved states after it (`stateStack`); the replay stack is what SudokuPad saves, so the action stays in the saved solve (#2345). It also removes SudokuPad's line preview (`.penhint`) of a dropped drag (#2346).
 Large Puzzle Tools switches SudokuPad's own `largepuzzle` setting on through `Framework.setSetting`, once, the first time it runs.
 
 The Puzzle Megapack (`puzzle-megapack.user.js`) holds the other scripts' code, so their rows below are its rows too; its own
@@ -59,6 +60,9 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `pen-tool-extras.user.js` | pen tool | `handleKeydown` | writes | Gives a pen tool that has none a handler that answers false, so the wrap has a method to replace. |
 | `pen-tool-extras.user.js` | pen tool | `handleToolEnter` | replaces | Reads the saved pen before SudokuPad's own enter replaces it, then shows that pen's page. |
 | `pen-tool-extras.user.js` | pen tool | `handleToolExit` | replaces | Cancels a pen erase in progress, and returns the pen pad to its first page when the tool is left. |
+| `pen-tool-extras.user.js` | pen tool | `dragStartPos` | writes | Ends a drag whose release SudokuPad gave to another tool, so the next press starts a line of its own. |
+| `pen-tool-extras.user.js` | pen tool | `linePart` | writes | Lets go of the preview of such a drag, which is taken off the board. |
+| `pen-tool-extras.user.js` | pen tool | `inputIsDown` | writes | Ends the press of such a drag, so a later release in the pen tool is not read as its click. |
 | `pen-tool-extras.user.js` | pen tool | `lineMode` | writes | Sets the line mode where SudokuPad saves it, so its hidden pulldown shows it when the pen tool is on. |
 | `pen-tool-extras.user.js` | pen tool | `stateColor` | writes | Clears the color the tool believes the board is in before each send, so every stroke records its color and an Undo cannot turn a redrawn line the color of the stroke undone after it. |
 | `pen-tool-extras.user.js` | pen tool | `selectedColor` | replaces | Lends the tool the pen of the line a drag started on, for the length of the drag's preview and send. |

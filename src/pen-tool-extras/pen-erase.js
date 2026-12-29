@@ -38,7 +38,7 @@ function finishErase (tool, erase) {
   const marks = [...erase.marks].map(([cell, values]) => ({ cell, values: [...values] }))
   const acts = eraseActs([...erase.lines], marks, (row, col) => Framework.app.grid.getCell(row, col))
   tool.actStart()
-  // The tool's `currentPath` may be a drag cut short by a key, not this erase, so the arrow lines' send must not split these acts along it.
+  // The tool's `currentPath` may be a drag cut short by a key, not this erase, when the step that drops one (`installLineDrop`) is off, so the arrow lines' send must not split these acts along it.
   withOwnProperty(tool, 'currentPath', null, () => sendActs(tool, acts))
 }
 

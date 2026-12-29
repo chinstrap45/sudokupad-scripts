@@ -46,10 +46,9 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, points[1]), { steps: 8 })
   }
-  // `strayHint`: SudokuPad itself leaves the abandoned drag's highlight on the board when a hotkey switches the tool mid-drag (checked without any script), so the case skips the first read and checks that the next drag takes it away.
-  const assertRecovered = async (why, { strayHint = false } = {}) => {
+  const assertRecovered = async (why) => {
     assert.deepEqual(errors, [], `${why}: the page shows no error`)
-    if (!strayHint) assert.equal(await settle(hints, 0), 0, `${why}: no drag highlight is left on the page`)
+    assert.equal(await settle(hints, 0), 0, `${why}: no drag highlight is left on the page`)
     await openPenTool(p)
     const before = (await penEntries(p)).length
     await mouseDrag(p, NEXT_LINE)
@@ -98,7 +97,7 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
     assert.equal(await tool(), OTHER_TOOL, 'the release kept the new tool')
     await assertWholeOrNone('tool switch mid-drag')
     await toTool()
-    await assertRecovered('tool switch mid-drag', { strayHint: true })
+    await assertRecovered('tool switch mid-drag')
   })
 
   it('3: a pen drag with Ctrl+Z mid-drag ends the drag cleanly', async () => {

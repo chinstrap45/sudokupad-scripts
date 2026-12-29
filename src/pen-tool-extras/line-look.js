@@ -71,3 +71,30 @@ function drawHintArrows (runtime, tool, layer, path) {
   }
   hintArrows.setAttribute('d', hintArrowsPath(path, runtime.inForce.arrowSpacing))
 }
+
+// SudokuPad gives a drag's release to the tool chosen by then, so after a tool key, or with Shift, Ctrl or Alt held, the pen tool's drag stays open: its preview stays on the board and the next
+// press carries its line on. A bug in SudokuPad's own code, worked around here: a drag still open once SudokuPad has handled the release, or at the next press, is dropped (#2346).
+/**
+ * @param {Runtime} runtime
+ * @param {PenTool} tool
+ */
+export function installLineDrop (runtime, tool) {
+  const { steps } = runtime
+  const dropLine = () => {
+    // By class: a drag that drew nothing leaves its preview behind with `linePart` already empty.
+    document.querySelectorAll('.penhint').forEach((hint) => hint.remove())
+    removeHintArrows()
+    tool.dragStartPos = undefined
+    tool.linePart = undefined
+    tool.inputIsDown = false
+    tool.lineReset()
+  }
+  /** @type {number | undefined} */
+  let afterRelease
+  // The release's `mouseup`, which SudokuPad reads, follows its `pointerup` in the same task.
+  PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, () => { afterRelease = window.setTimeout(steps.lineDrop.bind(dropLine), 0) }, true))
+  window.addEventListener('pointerdown', steps.lineDrop.bind(() => {
+    clearTimeout(afterRelease)
+    dropLine()
+  }), true)
+}

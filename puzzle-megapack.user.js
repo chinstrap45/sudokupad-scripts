@@ -9891,6 +9891,25 @@ ${stack}`;
     }
     hintArrows.setAttribute("d", hintArrowsPath(path, runtime.inForce.arrowSpacing));
   }
+  function installLineDrop(runtime, tool) {
+    const { steps } = runtime;
+    const dropLine = () => {
+      document.querySelectorAll(".penhint").forEach((hint2) => hint2.remove());
+      removeHintArrows();
+      tool.dragStartPos = void 0;
+      tool.linePart = void 0;
+      tool.inputIsDown = false;
+      tool.lineReset();
+    };
+    let afterRelease;
+    PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, () => {
+      afterRelease = window.setTimeout(steps.lineDrop.bind(dropLine), 0);
+    }, true));
+    window.addEventListener("pointerdown", steps.lineDrop.bind(() => {
+      clearTimeout(afterRelease);
+      dropLine();
+    }), true);
+  }
 
   // src/pen-tool-extras/line-tools.js
   function renderArrowLine(runtime, renderer, opts, forward) {
@@ -10285,6 +10304,54 @@ ${stack}`;
     return layerIn(MARKS_LAYER_ID, false);
   }
 
+  // src/pen-tool-extras/old-colors.js
+  var isColor = (entry) => entry.startsWith("pc");
+  var plainValue = (entry) => /^pe:([^0/])(?:\/|$)/u.exec(entry)?.[1] ?? null;
+  function uncoloredStroke(stack) {
+    const first = stack.findIndex((entry) => isColor(entry) || plainValue(entry) !== null);
+    return first === -1 || isColor(stack[first]) ? -1 : first;
+  }
+  function uncoloredOnBoard(stack, cells) {
+    const selected = /* @__PURE__ */ new Set();
+    const last = /* @__PURE__ */ new Map();
+    let colored = false;
+    for (const entry of stack) {
+      const named = entry.match(/r\d+c\d+/g) ?? [];
+      if (/^(sl|hl)/.test(entry)) named.forEach((rc) => selected.add(rc));
+      else if (entry.startsWith("ds")) (named.length > 0 ? named : [...selected]).forEach((rc) => selected.delete(rc));
+      else if (isColor(entry)) colored = true;
+      else if (entry.startsWith("pe:")) selected.forEach((rc) => last.set(rc + entry[3], { rc, value: entry[3], plain: !colored && plainValue(entry) !== null }));
+    }
+    const pens = new Map(cells.map((cell) => [cell.toRC(), cell.pen]));
+    for (const { rc, value, plain } of last.values()) {
+      const held = plain && pens.get(rc)?.find((pen) => pen[0] === value);
+      if (held) return held[1];
+    }
+    return null;
+  }
+  var withoutTime = (entry) => entry.replace(/\/.*$/, "");
+  function recordOldColor(puzzle, stateColor) {
+    const { cells, undoStack, redoStack, replayStack, stateStack, undoSelection = 0 } = puzzle;
+    const done = undoStack.slice(0, undoStack.length - undoSelection);
+    const played = [...done, ...redoStack.slice().reverse()];
+    const at = uncoloredStroke(played);
+    if (at === -1) return;
+    const color = uncoloredOnBoard(done, cells) ?? (done.some(isColor) ? null : stateColor ?? "1");
+    if (color === null) return;
+    const places = undoStackOf([...replayStack.map((entry, i) => `${withoutTime(entry)}/${i}`), ...redoStack.map(() => "rd")]);
+    if (places.map(withoutTime).join() !== played.map(withoutTime).join()) return;
+    const action = `pc:${color}`;
+    replayStack.splice(Number(places[at].split("/")[1]), 0, `${action}/0`);
+    if (at >= done.length) {
+      redoStack.splice(played.length - at, 0, action);
+      return;
+    }
+    undoStack.splice(at, 0, action);
+    stateStack.forEach((state) => {
+      if (state.actions > at) state.actions++;
+    });
+  }
+
   // lib/two-column.js
   var GRID_LINE_COLOR = "#ddd";
   var COLUMN_GAP_PX = 24;
@@ -10650,6 +10717,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
       label: "arrow lines",
       needs: { ...APP, "Framework.app.svgRenderer.renderPen": "function", "Framework.app.svgRenderer.renderPart": "function", ...PEN_ACTIONS, ...CELLS }
     },
+    oldColors: {
+      label: "older line colors",
+      needs: {
+        ...APP,
+        "ToolPen.tool": "object",
+        "Framework.app.puzzle.on": "function",
+        ...Object.fromEntries(["undoStack", "redoStack", "replayStack", "stateStack"].map((name) => [`Framework.app.puzzle.${name}`, "array"])),
+        ...CELLS
+      }
+    },
+    lineDrop: { label: "interrupted lines", needs: { ...APP, "ToolPen.tool.lineReset": "function" } },
     dragHint: { label: "line preview", needs: { ...APP, "ToolPen.tool.drawLineHint": "function" } },
     marks: {
       label: "marks",
@@ -10707,6 +10785,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
       steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool));
       steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick));
       steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)));
+      steps.oldColors.run(() => {
+        const record = () => recordOldColor(
+          /** @type {any} */
+          app.puzzle,
+          ToolPen.tool.stateColor
+        );
+        record();
+        app.puzzle.on("progressloaded", steps.oldColors.bind(record));
+      });
+      steps.lineDrop.run(() => installLineDrop(pageRuntime, ToolPen.tool));
       steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool));
       steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool));
       steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)));

@@ -361,7 +361,7 @@ describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: fa
     await openPenTool(p)
   })
 
-  // A pen drag cut short by the Centre tool's key leaves the tool's path behind; the erase that follows is not that drag, and must not be split along it.
+  // SudokuPad leaves the path of a pen drag cut short by the Centre tool's key behind; the erase that follows is not that drag, and must not be split along it.
   it('a right click erases a page 3 line after a drag was cut short by a key, with no step turned off', async () => {
     await restartPuzzle(p)
     await selectPenOnPage(p, 3, 3)
