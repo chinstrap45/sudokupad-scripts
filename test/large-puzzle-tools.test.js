@@ -57,7 +57,7 @@ const checkerStandIn = () => ({ check () {}, checkPencilmarks () {}, checkCellCo
 async function run (page, { board = true, controls = true, act = () => {} } = {}) {
   const stand = pageStandIn()
   // The script finds #board there when it starts, so a page without one is the odd case; a real observer refuses no node.
-  if (board) stand.document.querySelector = (selector) => selector === '#controls' && !controls ? null : stand.document.body
+  if (board) Object.assign(stand.document, { querySelector: (/** @type {string} */ selector) => selector === '#controls' && !controls ? null : stand.document.body })
   stand.window.MutationObserver = class { observe (target) { if (!target) throw new TypeError('no node to observe') } }
   stand.window.ResizeObserver = class { observe (target) { if (!target) throw new TypeError('no element to observe') } }
   return /** @type {Promise<string[]>} */ (withScript(scriptFromSrc(FILE), { ...stand, Framework: page.Framework, Checker: checkerStandIn(), PuzzleTools: { puzzleToSvg () {}, injectSvgStyles () {}, seenCageCells () {} }, SvgRenderer: { CellSize: 64, prototype: { renderText () {}, renderPart () {} } } }, async ({ warnings }) => {
