@@ -75,11 +75,17 @@ export function startingBrush (groups, pages) {
   return first ? first.key : null
 }
 
-// A key with no color, as one of a color page the player removed, is visible: SudokuPad draws it black.
+// Read as a cell draws it, not off the palette's variable: the variable of a color page removed from the palette stays, while SudokuPad draws that page's keys black.
 /** @param {string} key */
 export function isVisibleOnCell (key) {
-  const color = readCellColor(key)
-  return color === '' || isVisibleColor(color)
+  const probe = document.createElement('span')
+  probe.className = `color-${key}`
+  document.body.appendChild(probe)
+  try {
+    return isVisibleColor(window.getComputedStyle(probe).fill)
+  } finally {
+    probe.remove()
+  }
 }
 
 /** @param {string} key */

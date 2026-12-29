@@ -48,7 +48,7 @@ const solveOf = async (/** @type {Page} */ p) => {
   })
 }
 
-// r1c1 is a given 5, r2c1 a given 6; r1c3, r1c4 and r1c6 are empty. Odd/Even has keys 1 and 2, so each cell is shaded with a group's color.
+// r1c1 is a given 5, r2c1 a given 6; r1c3, r1c4 and r1c6 are empty. Odd/Even has keys 1 and 2, so each cell but CLEARED, a given given the transparent key 0, is shaded with a group's color.
 /** @type {[number, number][]} */
 const [GIVEN, SHADED_THEN_DIGIT, SHADED, DIGIT_THEN_SHADED, CLEARED] = [[0, 0], [0, 2], [0, 3], [0, 5], [1, 0]]
 const undo = (/** @type {Page} */ p) => p.click('#control-undo')
@@ -186,6 +186,21 @@ describe('The script\'s color on a cell', { concurrency: false }, () => {
     await colorCell(p, GIVEN, 'u5')
     assert.deepEqual(await settle(() => cellsAt(p, [GIVEN]), [['u5', '']]), [['u5', '']])
     assert.equal(await p.locator('#cell-colors > .color-u5').evaluate((element) => window.getComputedStyle(element).fill), 'rgb(0, 0, 0)')
+  })
+
+  it('comes off a cell with a transparent color of a UI Tweaks page once that page is removed, since SudokuPad then draws the cell black', async () => {
+    const p = keep(await openWith(browser(), [FILE, 'ui-tweaks.user.js'], { seed: (page) => page.addInitScript((entries) => entries.forEach(([key, value]) => window.localStorage.setItem(key, value)), Object.entries(SAVED_ON).map(([key, value]) => [key, JSON.stringify(value)])) }))
+    // As UI Tweaks' own Add and Remove do (`addColorPage`): key u0 is the page's transparent one.
+    const setPages = (/** @type {boolean} */ added) => p.evaluate((added) => {
+      const tool = Framework.app.tools.colour
+      const { colors, pages } = tool.exportPalette()
+      tool.setPalette(added ? { colors: { ...colors, u0: 'transparent', u1: 'red' }, pages: [...pages, ['u0', 'u1']] } : { colors: Object.fromEntries(Object.entries(colors).filter(([key]) => !key.startsWith('u'))), pages: pages.slice(0, -1) })
+    }, added)
+    await setPages(true)
+    await colorCell(p, GIVEN, 'u0')
+    assert.deepEqual(await settle(() => cellsAt(p, [GIVEN]), [['u0', '1']]), [['u0', '1']])
+    await setPages(false)
+    assert.deepEqual(await settle(() => cellsAt(p, [GIVEN]), [['u0', '']]), [['u0', '']])
   })
 
   it('looks as the player\'s own color of that key does', async () => {

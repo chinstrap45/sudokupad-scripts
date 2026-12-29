@@ -336,7 +336,7 @@ describe('the rules', () => {
       assert.deepEqual(found('On', '7', [], '5'), ['cell 0 holds 7 in On mode and shows 5, not 9'])
       assert.deepEqual(found('On', '7'), ['cell 0 holds 7 in On mode and shows no color, not 9'])
     })
-    it('holds when a cell the player colored shows the player\'s color alone, and fails when it shows the script\'s too', () => {
+    it('holds when a cell with a visible color of the player\'s shows that alone, and fails when it shows the script\'s too', () => {
       assert.deepEqual(found('On', '7', ['5']), [])
       assert.deepEqual(found('On', '7', ['5'], '9'), ['cell 0 holds 7 in On mode and shows 9, not none'])
       assert.equal(found('On', '', ['5'], '9').length, 1)

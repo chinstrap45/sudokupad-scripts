@@ -1,3 +1,4 @@
+import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { isSelectionEntry } from '../../lib/replay-entries.js'
 import { showColors } from './color-layer.js'
 import { shownColors, toPlanCell } from './color-plan.js'
@@ -10,14 +11,14 @@ import { isVisibleOnCell } from './palette-layout.js'
 
 // Kept between paints, since each read puts a probe on the page.
 /** @type {Map<string, boolean>} */
-const visibleKeys = new Map()
+const keyVisibility = new Map()
 
 /** @param {string} key */
-function isShownKey (key) {
-  const known = visibleKeys.get(key)
+function isVisibleKey (key) {
+  const known = keyVisibility.get(key)
   if (known !== undefined) return known
   const visible = isVisibleOnCell(key)
-  visibleKeys.set(key, visible)
+  keyVisibility.set(key, visible)
   return visible
 }
 
@@ -29,7 +30,7 @@ function isShownKey (key) {
 export function paintBoard (session, app) {
   session.coloring.run(() => {
     const { cells } = app.puzzle
-    showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups(), isShownKey) : [])
+    showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups(), isVisibleKey) : [])
   })
 }
 
@@ -74,16 +75,16 @@ export function installCellColoring (session, app) {
     due = true
     queueMicrotask(() => { due = false; paintBoard(session, app) })
   }
-  // SudokuPad writes its palette's colors in the root's style and says nothing of a change.
+  // SudokuPad writes its palette's colors in the root's style, and UI Tweaks the rules of its color pages in the head; neither says so.
   const paletteChanged = () => {
-    if ([...visibleKeys].every(([key, visible]) => isVisibleOnCell(key) === visible)) return
-    visibleKeys.clear()
+    if ([...keyVisibility].every(([key, visible]) => isVisibleOnCell(key) === visible)) return
+    keyVisibility.clear()
     repaint()
   }
   // The board of a replay file, or of an Undo past a Restart, comes with a 'progressloaded' of its own that is no puzzle opening.
   let opening = true
   coloring.run(() => {
-    new window.MutationObserver(coloring.bind(paletteChanged)).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+    watchPageStyles(coloring.bind(paletteChanged), { attributes: true })
     const { puzzle } = app
     puzzle.on('act', coloring.bind((/** @type {string} */ entry) => { if (!isSelectionEntry(entry)) repaint() }))
     for (const event of ['start', 'replaydone']) puzzle.on(event, coloring.bind(repaint))

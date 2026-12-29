@@ -1486,6 +1486,18 @@ ${stack}`;
     else arrow?.removeAttribute("aria-disabled");
   }
 
+  // lib/page-style-watch.js
+  function watchPageStyles(onChange, { attributes = false } = {}) {
+    const root = document.documentElement;
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      onChange();
+    });
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mutations.observe(root, { childList: true, attributes });
+    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
+  }
+
   // lib/replay-entries.js
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
   var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
@@ -1830,8 +1842,14 @@ ${stack}`;
     return first ? first.key : null;
   }
   function isVisibleOnCell(key) {
-    const color = readCellColor(key);
-    return color === "" || isVisibleColor(color);
+    const probe = document.createElement("span");
+    probe.className = `color-${key}`;
+    document.body.appendChild(probe);
+    try {
+      return isVisibleColor(window.getComputedStyle(probe).fill);
+    } finally {
+      probe.remove();
+    }
   }
   function paletteKeyColor(key) {
     const resolved = readCellColor(key);
@@ -1839,18 +1857,18 @@ ${stack}`;
   }
 
   // src/auto-color-cells/cell-coloring.js
-  var visibleKeys = /* @__PURE__ */ new Map();
-  function isShownKey(key) {
-    const known = visibleKeys.get(key);
+  var keyVisibility = /* @__PURE__ */ new Map();
+  function isVisibleKey(key) {
+    const known = keyVisibility.get(key);
     if (known !== void 0) return known;
     const visible = isVisibleOnCell(key);
-    visibleKeys.set(key, visible);
+    keyVisibility.set(key, visible);
     return visible;
   }
   function paintBoard(session, app) {
     session.coloring.run(() => {
       const { cells } = app.puzzle;
-      showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups(), isShownKey) : []);
+      showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups(), isVisibleKey) : []);
     });
   }
   function whenProgressLoaded(session, app, fn) {
@@ -1880,13 +1898,13 @@ ${stack}`;
       });
     };
     const paletteChanged = () => {
-      if ([...visibleKeys].every(([key, visible]) => isVisibleOnCell(key) === visible)) return;
-      visibleKeys.clear();
+      if ([...keyVisibility].every(([key, visible]) => isVisibleOnCell(key) === visible)) return;
+      keyVisibility.clear();
       repaint();
     };
     let opening = true;
     coloring.run(() => {
-      new window.MutationObserver(coloring.bind(paletteChanged)).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+      watchPageStyles(coloring.bind(paletteChanged), { attributes: true });
       const { puzzle } = app;
       puzzle.on("act", coloring.bind((entry) => {
         if (!isSelectionEntry(entry)) repaint();

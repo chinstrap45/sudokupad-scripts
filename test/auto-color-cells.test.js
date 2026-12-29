@@ -742,7 +742,7 @@ const pageDocument = (extra = {}) => ({
   querySelector: (selector) => (selector === '.controls-aux' ? { querySelectorAll: () => [{}, {}, {}, {}] } : null),
   querySelectorAll: () => [],
   getElementById: () => null,
-  documentElement: {},
+  documentElement: { children: [] },
   head: { appendChild: () => {} },
   body: { appendChild: () => {}, append: () => {} },
   createElement: () => ({ style: {}, remove: () => {}, setAttribute: () => {}, append: () => {}, addEventListener: () => {} }),

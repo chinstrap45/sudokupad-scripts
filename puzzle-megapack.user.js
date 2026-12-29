@@ -3560,8 +3560,14 @@ ${stack}`;
     return first ? first.key : null;
   }
   function isVisibleOnCell(key) {
-    const color = readCellColor(key);
-    return color === "" || isVisibleColor(color);
+    const probe = document.createElement("span");
+    probe.className = `color-${key}`;
+    document.body.appendChild(probe);
+    try {
+      return isVisibleColor(window.getComputedStyle(probe).fill);
+    } finally {
+      probe.remove();
+    }
   }
   function paletteKeyColor(key) {
     const resolved = readCellColor(key);
@@ -3569,18 +3575,18 @@ ${stack}`;
   }
 
   // src/auto-color-cells/cell-coloring.js
-  var visibleKeys = /* @__PURE__ */ new Map();
-  function isShownKey(key) {
-    const known = visibleKeys.get(key);
+  var keyVisibility = /* @__PURE__ */ new Map();
+  function isVisibleKey(key) {
+    const known = keyVisibility.get(key);
     if (known !== void 0) return known;
     const visible = isVisibleOnCell(key);
-    visibleKeys.set(key, visible);
+    keyVisibility.set(key, visible);
     return visible;
   }
   function paintBoard(session, app) {
     session.coloring.run(() => {
       const { cells } = app.puzzle;
-      showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups(), isShownKey) : []);
+      showColors(app, cells, session.mode.on ? shownColors(cells.map(toPlanCell), session.loadGroups(), isVisibleKey) : []);
     });
   }
   function whenProgressLoaded(session, app, fn) {
@@ -3610,13 +3616,13 @@ ${stack}`;
       });
     };
     const paletteChanged = () => {
-      if ([...visibleKeys].every(([key, visible]) => isVisibleOnCell(key) === visible)) return;
-      visibleKeys.clear();
+      if ([...keyVisibility].every(([key, visible]) => isVisibleOnCell(key) === visible)) return;
+      keyVisibility.clear();
       repaint();
     };
     let opening = true;
     coloring.run(() => {
-      new window.MutationObserver(coloring.bind(paletteChanged)).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+      watchPageStyles(coloring.bind(paletteChanged), { attributes: true });
       const { puzzle } = app;
       puzzle.on("act", coloring.bind((entry) => {
         if (!isSelectionEntry(entry)) repaint();

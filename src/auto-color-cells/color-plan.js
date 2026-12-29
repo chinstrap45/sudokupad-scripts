@@ -16,7 +16,7 @@ export function toPlanCell (cell) {
  */
 const groupColor = ({ digit, centre }, keyOfDigit) => digit === '' ? sharedKey(centre, keyOfDigit) : keyOfDigit[digit]
 
-// The color the script shows on each cell, by index. A cell with a visible color of the player's shows the player's alone; transparent ones count as none.
+// The color the script shows on each cell, by index. A transparent color of the player's counts as none (Chris, 2026-12-29, #2339).
 /**
  * @param {PlanCell[]} cells
  * @param {Group[]} groups
