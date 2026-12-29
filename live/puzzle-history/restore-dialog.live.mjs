@@ -10,7 +10,7 @@ import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '..
 import { canvasPixels } from '../pixels.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { reopen } from '../text-anywhere/text-anywhere-fixtures.mjs'
-import { EMPTY_PAGE, leaveAndClear, offersNothing, RESTORE_DIALOG as DIALOG, serveEmptyPage } from './puzzle-history-fixtures.mjs'
+import { clearSite, EMPTY_PAGE, leaveAndClear, offersNothing, RESTORE_DIALOG as DIALOG, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 
@@ -21,6 +21,7 @@ const SCRIPTS = ['puzzle-history.user.js', 'text-anywhere.user.js']
 const NOTE_AT = [6.5, 2.5]
 const OTHER_AT = [4.3, 3.2]
 const NOTES_KEY = 'svencodes_TextAnywhere_notes_restore-one'
+const COLORS_KEY = 'svencodes_TextAnywhere_colors'
 const COLS = [0, 1, 2]
 
 const browser = useBrowser()
@@ -244,7 +245,7 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
       assert.deepEqual(await settle(saved, kept), kept)
       await save(p)
       assert.deepEqual(await copiedNotes(), kept)
-      await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => !key.startsWith(prefix)).forEach((key) => window.localStorage.removeItem(key)), GM_PREFIX)
+      await clearSite(p)
       await save(p)
       assert.deepEqual(await copiedNotes(), kept)
       assert.equal(await p.locator(TEXT_BOX).count(), 1)
@@ -537,6 +538,34 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     const sum = (pixels) => [0, 1, 2].reduce((total, col) => total + inkNear(pixels, [1, col], [170, 34, 204]), 0)
     assert.deepEqual([sum(empty), sum(backup) > 20, inks], [0, true, [[170, 34, 204]]])
   }))
+
+  for (const [what, key] of /** @type {[string, string?][]} */ ([['the default color'], ['a picked color', '4']])) {
+    it(`a note in ${what} keeps it, and the backup its note colors, when the site's data is cleared with the tab open (#2315)`, () => withPage(async ({ p, url }) => {
+      await goto(p, url)
+      await startPuzzle(p)
+      await pickTool(p, 'textanywhere')
+      if (key) await p.click(`.controls-input button[data-key="${key}"]`)
+      await placeNote(p, NOTE_AT, 'kept')
+      await p.click('#control-normal')
+      await save(p)
+      const reload = async () => {
+        await p.reload({ waitUntil: 'load' })
+        await startPuzzle(p)
+        await offersNothing(p)
+      }
+      await reload()
+      const ink = await noteInk(p, 'kept')
+      const backup = await backupOf(p, COLORS_KEY)
+      assert.notEqual(backup, null)
+      await clearSite(p)
+      await reload()
+      assert.deepEqual(await noteInk(p, 'kept'), ink)
+      // The Text tool's first use saves the note colors where none are saved.
+      await pickTool(p, 'textanywhere')
+      await reload()
+      assert.deepEqual([await noteInk(p, 'kept'), await backupOf(p, COLORS_KEY)], [ink, backup])
+    }))
+  }
 
   it('a note the fog hides is not in the picture, and one over what the fog has lifted from is', () => withPage(async ({ p, url }) => {
     const { pictures: [, backup], inks: [ink] } = await lostNotes(p, url, [[4, [0.2, 0.2], 'seen'], [4, [6.2, 6.2], 'gone'], [4, [0.4, 1.2], 'wide wide wide']])
