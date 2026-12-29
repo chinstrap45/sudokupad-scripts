@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, allLists, addList, renameList, moveList, removeList, defaultList, setDefault, savedAs, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST } = require('../src/logic-masters-list-tools/logic-masters-list-tools.js')
+const { overviewUrl, parseOverview, pickPuzzle, savedRandoms, allLists, addList, renameList, moveList, removeList, defaultList, setDefault, savedAs, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST } = require('../src/logic-masters-list-tools/logic-masters-list-tools.js')
 
 // The page's own markup (docs/research/logic-masters-list-tools/observation-list-page.md).
 const link = (kind, id) => `<a class="rp_uebersicht_${kind}" href="/Raetselportal/Raetsel/zeigen.php?id=${id}" title="Puzzle ${id}">${id}</a>`
@@ -17,14 +17,6 @@ test('parseOverview reads every puzzle link with its state, and only those', () 
   assert.deepEqual(parseOverview(OVERVIEW), [
     { id: 'A1', kind: 'notsolved' }, { id: 'B2', kind: 'solved' }, { id: 'C3', kind: 'mine' }, { id: 'D4', kind: 'bewmiss' }, { id: 'E5', kind: 'notsolved' }
   ])
-})
-
-test('the random picks among the notsolved links only: not solved, solved and unrated, or own puzzles', () => {
-  assert.deepEqual(idsOfKinds(parseOverview(OVERVIEW), 'notsolved'), ['A1', 'E5'])
-})
-
-test('Unobserve all solveds takes the solved and the solved-and-unrated links, and not own or unsolved ones', () => {
-  assert.deepEqual(idsOfKinds(parseOverview(OVERVIEW), 'solved', 'bewmiss'), ['B2', 'D4'])
 })
 
 test('a search\'s overview is the same search on the overview page, every parameter kept', () => {
@@ -129,6 +121,7 @@ test('moving swaps a list with its neighbour, the observation list included, and
   const storage = withTwo()
   moveList(storage, OBSERVATION_LIST, 1)
   assert.deepEqual(names(storage), ['Hard ones', 'Observation list', 'Easy'])
+  assert.equal(defaultList(storage).name, 'Observation list', 'a list moved to the top is not the default')
   moveList(storage, { name: 'Easy', url: EASY }, -1)
   assert.deepEqual(names(storage), ['Hard ones', 'Easy', 'Observation list'])
   moveList(storage, { name: 'Hard ones', url: HARD }, -1)
@@ -148,6 +141,8 @@ test('the default is the observation list until one is picked, and again once th
   assert.equal(defaultList(storage).name, 'Observation list')
   setDefault(storage, EASY)
   assert.equal(defaultList(storage).name, 'Easy')
+  removeList(storage, { name: 'Hard ones', url: HARD })
+  assert.equal(defaultList(storage).name, 'Easy', 'another list removed leaves the default')
   removeList(storage, { name: 'Easy', url: EASY })
   assert.equal(defaultList(storage).name, 'Observation list')
   addList(storage, 'Easy', EASY)

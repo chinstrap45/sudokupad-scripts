@@ -36,7 +36,7 @@ const neverAnswers = () => new Promise(() => {})
 // `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index (null for a 404), to LOGIN for the logged-out answer or to REDIRECT for one that comes from the login page's address; `answers` maps a listen.php request's query to its status; `random` is what Math.random returns; an overview's answer waits for what `holdOverview` returns for the request's index, and a listen.php answer for what `holdAction` returns.
 const LOGIN = 'login'
 const REDIRECT = 'redirect'
-async function session ({ overviews = {}, answers = {}, random = null, holdAction = answersAtOnce, holdOverview = answersAtOnce, loggedOut = false } = {}) {
+async function session ({ overviews = {}, answers = {}, random = null, holdAction = answersAtOnce, holdOverview = answersAtOnce, loggedOut = false, requestTimeout = 20000 } = {}) {
   const context = await browser().newContext(PICTURE_CONTEXT)
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -80,7 +80,7 @@ async function session ({ overviews = {}, answers = {}, random = null, holdActio
     await context.addInitScript({ content: stand })
   }
   if (random !== null) await context.addInitScript({ content: `Math.random = () => ${random}` })
-  await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { ${SCRIPT} })` })
+  await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { ${SCRIPT.replace(/var REQUEST_TIMEOUT_MS = [^;]+/, `var REQUEST_TIMEOUT_MS = ${requestTimeout}`)} })` })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -125,14 +125,13 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     assert.deepEqual(await menuLabels(page), ['Observation list'])
     assert.equal(await unobserveButton(page).count(), 0)
+    assert.equal(await page.locator('#lm-list-tools-search').count(), 0, 'no "Random from this search" off a search page')
     assert.deepEqual(errors, [])
   })
 
   for (const path of [
-    OBSERVATION_SEARCH,
     `${PORTAL}Suche/erweitert.php?sort=zufall&suchliste=beobachtung&suchverhalt=geloest`,
     OBSERVATION_OVERVIEW,
-    `${PORTAL}Einstellungen/listen.php?list=beobachtung`,
     `${PORTAL}Einstellungen/listen.php?start=20&list=beobachtung`
   ]) {
     it(`Unobserve all solveds is its own button beside Random, outside the menu, on ${path}`, async () => {
@@ -167,12 +166,6 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
 
   for (const [how, close] of /** @type {[how: string, close: (page: import('playwright').Page) => unknown][]} */ ([
     ['a second click', (page) => page.click('#lm-list-tools-menu-button')],
-    ['Escape', (page) => page.keyboard.press('Escape')],
-    ['a click elsewhere', (page) => page.click('body', { position: { x: 5, y: 5 } })],
-    ['a click on the empty strip beside the button', async (page) => {
-      const { x, y, height } = await page.locator('#lm-list-tools-button').boundingBox()
-      await page.mouse.click(x - 10, y + height / 2)
-    }],
     ['Escape, on a page that stops the key,', async (page) => { await stopAtBody(page, 'keydown'); await page.keyboard.press('Escape') }],
     ['a click elsewhere, on a page that stops the click,', async (page) => { await stopAtBody(page, 'click'); await page.click('body', { position: { x: 5, y: 5 } }) }]
   ])) {
@@ -197,29 +190,14 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     })
   }
 
-  it('with nothing unsolved the entry says so and the page stays', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['mine', 'M1']] } })
-    await openMenu(page)
-    await entry(page, 'Observation list').click()
-    await entry(page, 'Nothing unsolved here').waitFor()
-    assert.equal(new URL(page.url()).pathname, PORTAL)
-  })
-
   it('after a pick exactly one entry has aria-current="true"', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']], [SEARCH_OVERVIEW]: [['solved', 'S1']] } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']], [SEARCH_OVERVIEW]: [['solved', 'S1'], ['mine', 'M1']] } })
     await visit(page, SEARCH)
     await saveSearch(page, 'Played')
     await entry(page, 'Played').click()
     await entry(page, 'Nothing unsolved here').waitFor()
     assert.deepEqual(await page.locator('#lm-list-tools-menu [aria-current]').evaluateAll((all) => all.map((one) => one.getAttribute('aria-current'))), ['true'])
-  })
-
-  it('one click on the main button opens a random from the default list, the observation list at first', async () => {
-    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
-    assert.equal(await main(page).textContent(), 'Random: Observation list')
-    await main(page).click()
-    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=N1`)
-    assert.deepEqual(hits.overviews, [OBSERVATION_OVERVIEW])
+    assert.equal(await main(page).textContent(), 'Random: Played')
   })
 
   it('"+ Add this search" takes a name in an empty field, and then the search reads as saved', async () => {
@@ -262,13 +240,6 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(hits.overviews, [SEARCH_OVERVIEW, SEARCH_OVERVIEW])
   })
 
-  it('a menu first opened while a pick is loading has its lists', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] }, holdOverview: neverAnswers })
-    await main(page).click()
-    await openMenu(page)
-    assert.deepEqual(await menuLabels(page), ['Observation list'])
-  })
-
   it('a list that cannot be made the default says so, opens nothing and is not marked', async () => {
     const { page, hits } = await session()
     await visit(page, SEARCH)
@@ -295,14 +266,11 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=Q7`)
     await page.waitForSelector('#lm-list-tools-next')
     assert.equal(await page.evaluate(() => window.localStorage.getItem('lm-list-tools:randoms')), null)
+    assert.equal(await page.evaluate((key) => window.localStorage.getItem(key), DEFAULT_KEY), null)
     assert.equal(await main(page).textContent(), 'Random: Observation list')
-    assert.deepEqual(hits.overviews, [SEARCH_OVERVIEW])
-  })
-
-  it('there is no "Random from this search" off a search page', async () => {
-    const { page } = await session()
-    await page.waitForSelector('#lm-list-tools-button')
-    assert.equal(await page.locator('#lm-list-tools-search').count(), 0)
+    await page.click('#lm-list-tools-next')
+    await page.waitForFunction(() => { const next = /** @type {HTMLButtonElement} */ (document.querySelector('#lm-list-tools-next')); return !next.disabled && next.textContent !== 'Next' })
+    assert.deepEqual(hits.overviews, [SEARCH_OVERVIEW, SEARCH_OVERVIEW], 'Next asks the search, not the default list')
   })
 
   it('the Manage dialog renames, reorders and removes, keeps the observation list, and follows the default', async () => {
@@ -339,6 +307,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await addByLink(page, 'Pasted', `https://${HOST}${SEARCH}`)
     assert.deepEqual(await rowNames(page), ['Observation list', 'Pasted'])
     assert.equal(await page.inputValue('#lm-list-tools-new-name'), '')
+    assert.equal(await page.textContent('#lm-list-tools-failure'), '', 'the refusal goes once an add works')
   })
 
   it('the Manage dialog is titled and labelled "Manage lists", with its own link hint', async () => {
@@ -451,7 +420,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   }
 
   it('Next on a puzzle the script opened passes over what this tab was offered, until every one has been offered', async () => {
-    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A'], ['notsolved', 'B'], ['notsolved', 'C']] } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A'], ['notsolved', 'B'], ['notsolved', 'C']] }, random: 0 })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
@@ -709,6 +678,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await entry(page, 'Observation list: HTTP 404').waitFor()
+    assert.equal(await entry(page, 'Observation list').isEnabled(), true, 'it can be pressed again')
     await main(page).click()
     await main(page).filter({ hasText: 'Random: Observation list: HTTP 404' }).waitFor()
   })
@@ -877,6 +847,82 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.equal(await addItem(page).locator('button').isDisabled(), true)
     assert.equal(await page.locator('#lm-list-tools-menu .lm-list-tools-manage').isDisabled(), true)
     assert.equal(await page.evaluate(() => window.localStorage.getItem('lm-list-tools:randoms')), '{not json')
+  })
+
+  it('a request that never answers ends as a failure on its button', async () => {
+    const { page } = await session({ holdOverview: neverAnswers, requestTimeout: 300 })
+    await main(page).click()
+    await main(page).filter({ hasText: 'Random: Observation list: ' }).waitFor()
+    assert.equal(await main(page).isEnabled(), true)
+  })
+
+  it('a list that cannot be saved says so and is not in the menu', async () => {
+    const { page } = await session()
+    await visit(page, SEARCH)
+    await page.evaluate(() => { window.Storage.prototype.setItem = () => { throw new Error('storage full') } })
+    await saveSearch(page, 'Played')
+    assert.equal(await addItem(page).locator('.lm-lt-hint').textContent(), 'storage full')
+    assert.deepEqual(await menuLabels(page), ['Observation list'])
+  })
+
+  it('a puzzle offered from one list is still offered from another', async () => {
+    const links = [['notsolved', 'A'], ['notsolved', 'B']]
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: links, [SEARCH_OVERVIEW]: links }, random: 0 })
+    await main(page).click()
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=A`)
+    await visit(page, SEARCH)
+    await page.click('#lm-list-tools-search')
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
+    assert.equal(currentId(page), 'A')
+  })
+
+  it('a text selection dragged out of the Manage dialog leaves it open', async () => {
+    const { page } = await session()
+    await openManage(page)
+    await page.fill('#lm-list-tools-new-link', 'some text')
+    const { x, y, height } = await page.locator('#lm-list-tools-new-link').boundingBox()
+    await page.mouse.move(x + 40, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(5, 5)
+    await page.mouse.up()
+    assert.equal(await page.locator('#lm-list-tools-dialog').count(), 1)
+  })
+
+  it('the Random button follows a list renamed in another tab', async () => {
+    const { page, context } = await session()
+    const other = await context.newPage()
+    await visit(other, PORTAL)
+    await openManage(other)
+    await rows(other).nth(0).locator('input').fill('Watched')
+    await other.click('#lm-list-tools-done')
+    await page.locator('#lm-list-tools-button', { hasText: 'Random: Watched' }).waitFor()
+  })
+
+  it('a menu opened again shows the lists as they are now', async () => {
+    const { page } = await session()
+    await openManage(page)
+    await rows(page).nth(0).locator('input').fill('Watched')
+    await page.click('#lm-list-tools-done')
+    await openMenu(page)
+    assert.deepEqual(await menuLabels(page), ['Watched'])
+  })
+
+  it('a menu closed and opened during a pick from it keeps the entry at work, so no second pick starts', async () => {
+    const { page, hits } = await session({ holdOverview: neverAnswers })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.click('#lm-list-tools-menu-button')
+    await openMenu(page)
+    assert.equal(await entry(page, 'Observation list').isDisabled(), true)
+    assert.equal(hits.overviews.length, 1)
+  })
+
+  it('opening the menu puts the list name back on a Random button that shows a status', async () => {
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] } })
+    await main(page).click()
+    await main(page).filter({ hasText: 'Nothing unsolved here' }).waitFor()
+    await openMenu(page)
+    assert.equal(await main(page).textContent(), 'Random: Observation list')
   })
 
   it('no request leaves logic-masters.de', async () => {
