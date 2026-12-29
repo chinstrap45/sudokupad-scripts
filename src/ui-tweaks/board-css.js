@@ -2,7 +2,7 @@ import { BOTTOM_ROW, BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
 import { isFirefox } from '../../lib/browser.js'
 import { HALO_LAYER_ID, HALO_GROUP_ORDER } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX } from './names.js'
-import { MARK_HALO, HALO_STRENGTH, markWeightPx, DIGIT_SIZE, DIGIT_SIZE_DEFAULT, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_SIZE_DEFAULT } from './options.js'
+import { MARK_HALO, HALO_STRENGTH, markWeightPx, DIGIT_SIZE, DIGIT_SIZE_DEFAULT, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_SIZE_DEFAULT, TUCK_TOTALS } from './options.js'
 
 const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
@@ -145,9 +145,18 @@ const NO_PUZZLE_FONT = ':not(body[class*="puzzlefont-"] *)'
 export const digitSizeCss = (percent, { classes = [`.cell-given${NO_PUZZLE_FONT}`, `.cell-value${NO_PUZZLE_FONT}`], scope = '', always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) &&
   `${classes.map((cls) => `${scope ? `${scope} ` : ''}${cls}`).join(', ')} { font-size: calc(3rem * ${percent / 100}) !important; }`
 
+// A cage's total is a text on a white box, both of the class cage-label, and the halo's copies keep the class: one rule moves them all.
+// It scales each from its own top left corner and sets no font size, since SudokuPad sizes the box from the text's own bounds, which a font size changes and a transform does not.
+// Tuned by eye, in board units (a cell is 64): a smaller move or a larger scale puts a two-digit total's box over a corner mark's digit at the default size (from 13.5 down), and a larger move puts it
+// past the cell's edge or its digits under a box border (to 1.5 in).
+// The selector starts with the class, so the Screenshot copies it (docs/research/sudokupad-screenshot-tool.md).
+/** @param {string[]} [selectors] */
+export const tuckTotalsCss = (selectors = ['.cage-label']) =>
+  `${selectors.join(', ')} { transform: translate(-0.7px, -2px) scale(0.85); transform-box: fill-box; transform-origin: 0 0; }`
+
 /** @param {Record<string, any>} options */
 export function buildCss (options) {
-  return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)), markWeightCss(markWeightPx(options)), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: markWeightPx(options) }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join('\n')
+  return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)), markWeightCss(markWeightPx(options)), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: markWeightPx(options) }), cornerMarkCss(options[CORNER_MARK_SIZE]), options[TUCK_TOTALS] && tuckTotalsCss()].filter(Boolean).join('\n')
 }
 /**
  * The halo's rule alone, for its own style: '' with Halo size Off.

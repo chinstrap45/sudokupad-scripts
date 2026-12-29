@@ -16,7 +16,7 @@ the two within 1 board unit. A cell is 64 units.
 - **Killer cage**: a path inset `0.08` of a cell (5.12), from the top left clockwise, `stroke-width: 1.5px`,
   `stroke-dasharray: 5 3`, `shape-rendering: geometricprecision`.
 - **Cage total**: text at `(0.035, 0.15 + 0.06 * 0.2)` of a cell from its top left corner (2.24, 10.368), 13 px,
-  `text-anchor: start`. The box behind it is sized from the text's `getBBox()`: same x and width, 2 lower at the top, 3 shorter,
+  `text-anchor: start`. The text and the box behind it both have the class `cage-label`. The box is sized from the text's `getBBox()`: same x and width, 2 lower at the top, 3 shorter,
   filled `rgba(255,255,255,0.9)`.
 
 ## The offset reported in #1670 (2026-12-14)

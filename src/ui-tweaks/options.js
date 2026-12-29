@@ -77,6 +77,11 @@ export const markWeightPx = (options) => options[MARK_WEIGHT] / 100
 const MARK_WEIGHT_KEY = 'UiTweaks_markWeight'
 const savedMarkWeight = oneOf(MARK_WEIGHTS)
 
+// The one switch among the Board text rows: like the sizes, it shows on the board and in the sample while the dialog is open.
+export const TUCK_TOTALS = 'tuckTotals'
+const TUCK_TOTALS_KEY = 'UiTweaks_tuckTotals'
+export const BOARD_TEXT_NAMES = [...SIZE_NAMES, TUCK_TOTALS]
+
 export const OPTION_ROWS = [
   ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
   { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
@@ -84,7 +89,8 @@ export const OPTION_ROWS = [
   { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
   { name: CENTER_MARK_SIZE, key: CENTER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
   { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
-  { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
+  { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight },
+  { name: TUCK_TOTALS, key: TUCK_TOTALS_KEY, fallback: false, read: savedBoolean }
 ]
 export const optionsTable = settingsOf(OPTION_ROWS)
 export const DEFAULT_OPTIONS = optionsTable.defaults

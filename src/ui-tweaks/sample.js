@@ -1,9 +1,9 @@
 import { rem } from '../../lib/basics.js'
 import { CLASS_PREFIX } from './names.js'
-import { MARK_HALO, HALO_STRENGTH, markWeightPx, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE } from './options.js'
-import { HALO_CLASS, haloStrokeCss, centerMarkCss, cornerMarkCss, digitSizeCss, markWeightCss, haloWeightCss } from './board-css.js'
+import { MARK_HALO, HALO_STRENGTH, markWeightPx, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, TUCK_TOTALS } from './options.js'
+import { HALO_CLASS, haloStrokeCss, centerMarkCss, cornerMarkCss, digitSizeCss, markWeightCss, haloWeightCss, tuckTotalsCss } from './board-css.js'
 
-// The sample board at the top of Board text: one row of five cells (a given, an entered digit, a center mark, corner marks round a center mark, a cage total), drawn with the draft options.
+// The sample board at the top of Board text: one row of five cells (a given, an entered digit, a center mark, corner marks round a center mark, a cage total with corner marks), drawn with the draft options.
 // Most of SudokuPad's board rules are scoped to #svgrenderer, so the sample carries its own copy of the stroke, fill and sizes (docs/research/sudokupad-digit-size.md,
 // sudokupad-text-stroke.md, sudokupad-board-text-groups.md), and its halo is drawn by the same rules as the board's.
 const SAMPLE_ID = `${CLASS_PREFIX}sample`
@@ -30,6 +30,7 @@ function sampleBoardCss (options) {
     markWeightCss(markWeightPx(options), { center: `${scope} .sample-candidate`, corner: `${scope} .sample-pencilmark`, colors: [] }),
     centerMarkCss(options[CENTER_MARK_SIZE], { cls: '.sample-candidate', scope, always: true, weight: markWeightPx(options) }),
     cornerMarkCss(options[CORNER_MARK_SIZE], { cls: '.sample-pencilmark', scope, always: true }),
+    options[TUCK_TOTALS] && tuckTotalsCss([`${scope} .sample-label`, `${scope} .${CAGE_LABEL_BOX_CLASS}`]),
     halo && `${scope} text { stroke: none !important; }\n${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}${haloWeightCss([`${scope} .${HALO_CLASS} .sample-candidate`, `${scope} .${HALO_CLASS} .sample-pencilmark`], halo, markWeightPx(options))}`
   ].filter(Boolean).join('\n')
 }
@@ -42,6 +43,9 @@ export function sampleBoardSvg (options, { compactMarks = false } = {}) {
   const cells = SAMPLE_COLORS.map((key, i) => `<rect x="${i * size}" y="0" width="${size}" height="${size}" fill="var(--cell-color-${key}, #ccc)" fill-opacity="var(--cell-color-opacity, 0.6)" stroke="#888" stroke-width="1"/>`)
   const text = (/** @type {string} */ cls, /** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ content, /** @type {string} */ extra = '') => `<text class="${cls}" x="${x}" y="${y}"${extra}>${content}</text>`
   const centered = (/** @type {string} */ cls, /** @type {number} */ cell, /** @type {string} */ content, /** @type {string} */ extra = '') => text(cls, rem(cell * size + size / 2), rem(SAMPLE_TEXT_Y), content, extra)
+  // SudokuPad's own `.pm-N` rules move each corner mark from the middle of its cell, under Large digits too, and its alt marks rules,
+  // on `.cell-pencilmark[data-val]`, place it by its value instead.
+  const corners = (/** @type {number} */ cell, /** @type {string[]} */ digits) => digits.map((digit, i) => centered(`sample-pencilmark cell-pencilmark pm-${i}`, cell, digit, ` data-val="${digit}"`))
   const left = 4 * size + CAGE_INSET
   const right = 5 * size - CAGE_INSET
   // SudokuPad's Compact marks writes a run of 5 or more center marks as a range, and counts the range's characters.
@@ -50,11 +54,10 @@ export function sampleBoardSvg (options, { compactMarks = false } = {}) {
     centered('sample-given', 0, '5'),
     centered('sample-value', 1, '7'),
     centered('sample-candidate', 2, nine, ` data-count="${nine.length}"`),
-    // SudokuPad's own `.pm-N` rules move each corner mark from the middle of its cell, under Large digits too, and its alt marks rules,
-    // on `.cell-pencilmark[data-val]`, place it by its value instead.
-    ...['1', '2', '3'].map((digit, i) => centered(`sample-pencilmark cell-pencilmark pm-${i}`, 3, digit, ` data-val="${digit}"`)),
+    ...corners(3, ['1', '2', '3']),
     centered('sample-candidate', 3, '4567', ' data-count="4"'),
-    text('sample-label', rem(4 * size + CAGE_LABEL_X), rem(CAGE_LABEL_Y), '15')
+    text('sample-label', rem(4 * size + CAGE_LABEL_X), rem(CAGE_LABEL_Y), '15'),
+    ...corners(4, ['1', '2'])
   ].join('')
   const shapes = [
     `<path class="sample-cage" d="M${rem(left)} ${rem(CAGE_INSET)} H${rem(right)} V${rem(size - CAGE_INSET)} H${rem(left)} Z" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="5 3" shape-rendering="geometricPrecision"/>`,

@@ -1,7 +1,7 @@
 /* global Framework, PuzzleTools, Element, Node, requestAnimationFrame */
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { UI_TWEAKS_DIALOG, UI_TWEAKS_STYLE } from '../scripts.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { chromiumOnly, addScripts, openWith, reloadWith, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { installShapeBox } from '../shape-box.mjs'
@@ -18,6 +18,7 @@ const STRENGTH = `${DIALOG} input[data-option="haloStrength"]`
 const slideTo = (p, selector, label) => p.locator(selector).fill(String(parseInt(label) || 0))
 // A drag in progress: the `input` event of each step with no `change`, which fires only when the drag is let go.
 const dragTo = (p, selector, label) => p.locator(selector).evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })) }, String(parseInt(label) || 0))
+const TUCK = `${DIALOG} input[data-option="tuckTotals"]`
 const HALO_GROUP = '#ui-tweaks-halo-layer > .ui-tweaks-halo'
 // The copies, in both layers, that kept SudokuPad's own white stroke: a copy made before the halo's rule took the text's stroke off.
 const whiteStrokes = (p) => p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer text')]
@@ -86,7 +87,7 @@ async function openBoard (board = BOARD) {
   return opened
 }
 
-const putMarks = (p, more = []) => p.evaluate((entries) => {
+const enterAll = (p, entries) => p.evaluate((entries) => {
   const a = Framework.app
   for (const [row, col, type, digits] of entries) {
     a.deselect()
@@ -94,7 +95,8 @@ const putMarks = (p, more = []) => p.evaluate((entries) => {
     for (const arg of digits) a.act({ type, arg })
   }
   a.deselect()
-}, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
+}, entries)
+const putMarks = (p, more = []) => enterAll(p, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
 
 const state = (p) => p.evaluate(([groups, setterText]) => {
   const read = (text) => {
@@ -961,19 +963,11 @@ describe('Center mark size where Chromium does not round digit widths', { concur
 const SAMPLE = `${DIALOG} #ui-tweaks-sample`
 const SAMPLE_HALO = `${SAMPLE} > .ui-tweaks-halo`
 
-const putSampleMarks = (p) => p.evaluate(() => {
-  const a = Framework.app
-  const put = (row, col, type, args) => {
-    a.deselect()
-    a.select(a.grid.getCell(row, col))
-    for (const arg of args) a.act({ type, arg })
-  }
-  put(0, 2, 'candidates', '123456789')
-  put(1, 2, 'candidates', '4567')
-  put(1, 1, 'pencilmarks', '123')
-  put(3, 1, 'value', '7')
-  a.deselect()
-})
+// The digits of the sample's cells, on the board. The corner marks of a cell of their own come first, then those beside the cage total.
+const SAMPLE_CORNERS = '123'
+const putSampleMarks = (p) => enterAll(p, [
+  [0, 2, 'candidates', '123456789'], [1, 2, 'candidates', '4567'], [1, 1, 'pencilmarks', SAMPLE_CORNERS], [0, 0, 'pencilmarks', '12'], [3, 1, 'value', '7']
+])
 
 const KINDS = [
   ['given', '#svgrenderer #cell-givens text', '.sample-given'],
@@ -1005,7 +999,7 @@ async function pick (p, selects) {
 }
 
 // Under Compact marks SudokuPad writes the 9-digit mark as the range 1-9, and `data-count` counts the characters written.
-const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
+const geometry = async (p) => p.evaluate(([sampleSel, nine, ownCorners]) => {
   const svg = document.querySelector(sampleSel)
   const boxIn = (el, cell, name) => {
     if (!el) throw new Error(`no element for ${name}`)
@@ -1026,9 +1020,9 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
     out.totalBox = boxIn(labelBox, cell('cage'))
     return out
   }
-  const corners = (selector) => [...document.querySelectorAll(selector)]
+  const corners = (selector) => [...document.querySelectorAll(selector)].map((el, i) => [`corner ${i}`, [el, i < ownCorners ? 'corner' : 'cage']])
   const board = read({
-    ...Object.fromEntries(corners('#cell-pencilmarks text').map((el, i) => [`corner ${i}`, [el, 'corner']])),
+    ...Object.fromEntries(corners('#cell-pencilmarks text')),
     given: [document.querySelector('#cell-givens text'), 'given'],
     value: [document.querySelector('#cell-values text'), 'value'],
     'center 9': [document.querySelector(`#cell-candidates text[data-count="${nine}"]`), 'nine'],
@@ -1036,7 +1030,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   }, document.querySelector('#cages path.cage-killer'), document.querySelector('#cages text.cage-label'), document.querySelector('#cages rect.cage-label'),
   (at) => boardCell(...{ given: [4, 4], value: [3, 1], corner: [1, 1], nine: [0, 2], four: [1, 2], cage: [0, 0], cageEnd: [0, 1] }[at]))
   const sample = read({
-    ...Object.fromEntries(corners(`${sampleSel} > .sample-pencilmark`).map((el, i) => [`corner ${i}`, [el, 'corner']])),
+    ...Object.fromEntries(corners(`${sampleSel} > .sample-pencilmark`)),
     given: [svg.querySelector(':scope > .sample-given'), 'given'],
     value: [svg.querySelector(':scope > .sample-value'), 'value'],
     'center 9': [svg.querySelector(`:scope > .sample-candidate[data-count="${nine}"]`), 'nine'],
@@ -1044,7 +1038,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   }, svg.querySelector('.sample-cage'), svg.querySelector(':scope > .sample-label'), svg.querySelector('.sample-label-box'),
   (at) => sampleCell({ given: 0, value: 1, corner: 3, nine: 2, four: 3, cage: 4, cageEnd: 4 }[at]))
   return { board, sample }
-}, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? '1-9'.length : '123456789'.length)])
+}, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? '1-9'.length : '123456789'.length), SAMPLE_CORNERS.length])
 
 describe('The sample board\'s geometry against the real board\'s', { concurrency: false }, () => {
   let context, p, errors
@@ -1060,11 +1054,12 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
   const SETTINGS = [[], ...NAMES.map((name) => [name]), NAMES]
 
   for (const on of SETTINGS) {
-    for (const [center, corner] of [['100%', '100%'], ['150%', '150%']]) {
-      it(`at ${center} center and ${corner} corner marks, with ${on.join(', ') || 'no settings'} on, each text, the cage and its total are within 1 board unit (a cell is 64) of the board's`, async () => {
+    for (const [center, corner, tuck] of /** @type {[string, string, boolean][]} */ ([['100%', '100%', false], ['150%', '150%', true]])) {
+      it(`at ${center} center and ${corner} corner marks, with ${on.join(', ') || 'no settings'} on and the totals ${tuck ? '' : 'not '}tucked, each text, the cage and its total are within 1 board unit (a cell is 64) of the board's`, async () => {
         await p.evaluate(([names, on]) => names.forEach((name) => Framework.setSetting(name, on.includes(name))), [NAMES, on])
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         await pick(p, [['centerMarkSize', center], ['cornerMarkSize', corner]])
+        await p.locator(TUCK).setChecked(tuck)
         await closeDialogWith(p, 'Save', DIALOG)
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         // A failure with the dialog left open would time out every later case.
@@ -1172,10 +1167,10 @@ describe('The sample board in Board text, with no reload between checks', { conc
       await openScriptDialog(p, 'UI Tweaks', DIALOG)
       await p.locator(SAMPLE).waitFor({ state: 'attached' })
       assert.equal(await p.evaluate(() => globalThis.draws), 1)
-      // A switch changes nothing the sample shows, so it draws no more.
+      // A Keys and buttons switch changes nothing the sample shows, so it draws no more.
       await p.locator(`${DIALOG} input[data-option="hideSelect"]`).setChecked(true)
       await p.waitForTimeout(200)
-      assert.equal(await p.evaluate(() => globalThis.draws), 1, 'a switch redraws no sample')
+      assert.equal(await p.evaluate(() => globalThis.draws), 1, 'a Keys and buttons switch redraws no sample')
       await closeDialogWith(p, 'Cancel', DIALOG)
     } finally {
       await p.evaluate(() => globalThis.drawWatch.disconnect())
@@ -1294,11 +1289,12 @@ describe('Each halo copy lies on its text, on the board and in SudokuPad\'s scre
     assert.deepEqual(off, [])
   }
 
-  for (const [name, settings, digit] of /** @type {[name: string, settings: Record<string, boolean>, digit: string][]} */ ([
+  for (const [name, settings, digit, tuck = false] of /** @type {[name: string, settings: Record<string, boolean>, digit: string, tuck?: boolean][]} */ ([
     ['Large digits and Compact marks', { largedigits: true, compactmarks: true }, '100%'],
     ['Large digits and alt marks', { largedigits: true, altmarks: true }, '100%'],
     ['Digit size 130%', {}, '130%'],
-    ['Digit size 120% with Large digits', { largedigits: true }, '120%']
+    ['Digit size 120% with Large digits', { largedigits: true }, '120%'],
+    ['tucked killer totals', {}, '100%', true]
   ])) {
     it(`with ${name}`, async () => {
       const { context, p, errors } = await openBoard()
@@ -1307,6 +1303,7 @@ describe('Each halo copy lies on its text, on the board and in SudokuPad\'s scre
         await putMarks(p, [[5, 5, 'candidates', '12345'], [6, 2, 'pencilmarks', '1267']])
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         for (const [selector, label] of [[HALO, '5 px'], [STRENGTH, '100%'], [DIGIT, digit], [CENTER, '115%'], [CORNER, '105%']]) await slideTo(p, selector, label)
+        await p.locator(TUCK).setChecked(tuck)
         await closeDialogWith(p, 'Save', DIALOG)
         assertOnTheirTexts(await boxes(p))
         assert.deepEqual(errors, [])
@@ -1367,4 +1364,142 @@ describe('Mark weight (#1974)', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', DIALOG)
     await choose(0, 0)
   })
+})
+
+// Made-up killer cages with one- and two-digit totals, each with the corner marks of its first cell: 1, 2, 4 and 8 of them. The last text is an overlay's, drawn where a total would be.
+const KILLER = [[0, 0, '10', '1234'], [0, 3, '23', '56'], [2, 0, '7', '12345678'], [2, 3, '45', '9'], [4, 0, '38', '12345678'], [4, 3, '8', '4']]
+const PLAIN_TOTAL = '19'
+const KILLER_BOARD = puzzleData({
+  id: 'ui-tweaks-killer-totals',
+  metadata: { title: 'killer totals' },
+  cages: KILLER.map(([row, col, value]) => ({ cells: [[row, col], [row, Number(col) + 1]], value })),
+  overlays: [{ center: [6.15, 0.15], width: 0.25, height: 0.25, text: PLAIN_TOTAL, fontSize: 13, color: '#000000' }]
+})
+
+describe('Tuck killer totals into the corner (#2343)', { concurrency: false }, () => {
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await openBoard(KILLER_BOARD))
+    await enterAll(p, KILLER.map(([row, col, , digits]) => [row, col, 'pencilmarks', digits]))
+  })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  const choose = async (on) => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await p.locator(TUCK).setChecked(on)
+    await closeDialogWith(p, 'Save', DIALOG)
+  }
+  const ownRules = () => p.evaluate((style) => document.querySelector(style)?.textContent ?? '', UI_TWEAKS_STYLE)
+  const totals = () => p.evaluate(() => [...document.querySelectorAll('#cages .cage-label, #overlay text')].map((el) => {
+    const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el)
+    return { tag: el.tagName, text: el.textContent, box: [x, y, width, height] }
+  }))
+  // The board's scale and each cage's first cell, in px of the window.
+  const cells = () => p.evaluate((at) => at.map(([row, col]) => {
+    const { x, y, width } = Framework.app.grid.getCell(row, col).elem.getBoundingClientRect()
+    return { x, y, size: width }
+  }), KILLER)
+  // The picture's dark pixels with the texts `selector` names alone on the board, in black.
+  const inkOf = async (selector) => {
+    const style = await p.addStyleTag({ content: `#svgrenderer * { visibility: hidden !important; } #svgrenderer ${selector} { visibility: visible !important; fill: #000 !important; stroke: none !important; }` })
+    const { width, data } = decode(await p.screenshot({ animations: 'disabled' }))
+    await style.evaluate((el) => el.remove())
+    return ([left, top, right, bottom]) => {
+      const dark = []
+      for (let y = Math.floor(top); y < Math.ceil(bottom); y++) for (let x = Math.floor(left); x < Math.ceil(right); x++) if (data[(y * width + x) * 4] < 128) dark.push([x, y])
+      return dark
+    }
+  }
+  // The total's box, by its first cell. Firefox's box of a text is its font's whole line, 3 units past the digits at the top and the bottom, so there it is the box of what is drawn.
+  const totalBoxes = async () => {
+    if (!IS_FIREFOX) return (await totals()).filter(({ tag, text }) => tag === 'text' && text !== PLAIN_TOTAL).map(({ box: [x, y, width, height] }) => [x, y, x + width, y + height])
+    const ink = await inkOf('#cages text')
+    return (await cells()).map(({ x, y, size }) => {
+      const dark = ink([x - 6, y - 6, x + size / 2, y + size / 2])
+      const [xs, ys] = [0, 1].map((side) => dark.map((at) => at[side]))
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1]
+    })
+  }
+  const covered = async () => {
+    const ink = await inkOf('#cell-pencilmarks text')
+    return (await totalBoxes()).map((box) => ink(box).length)
+  }
+
+  it('off by default: no rule is added, and two-digit totals lie over a corner mark', async () => {
+    assert.equal(await ownRules(), '')
+    assert.ok((await covered()).some((pixels) => pixels > 0), 'the board has the fault to fix')
+  })
+
+  it('on, no total\'s box holds a pixel of a corner mark, each total and its white box lie inside their cell, and an overlay\'s plain text stays', async () => {
+    const before = await totals()
+    await choose(true)
+    const now = await totals()
+    assert.deepEqual(await covered(), KILLER.map(() => 0))
+    const first = await cells()
+    const whiteBoxes = now.filter(({ tag }) => tag === 'rect').map(({ box: [x, y, width, height] }) => [x, y, x + width, y + height])
+    for (const [what, boxes] of Object.entries({ total: await totalBoxes(), 'white box': whiteBoxes })) {
+      assert.equal(boxes.length, KILLER.length, what)
+      boxes.forEach(([left, top, right, bottom], i) => {
+        const { x, y, size } = first[i]
+        assert.ok(left >= x && top >= y && right <= x + size && bottom <= y + size, `${what} of ${KILLER[i][2]}: ${[left, top, right, bottom]}, its cell at ${x}, ${y}, ${size} wide`)
+      })
+    }
+    assert.deepEqual(now.at(-1), before.at(-1))
+    assert.equal(now.at(-1).text, PLAIN_TOTAL)
+    now.slice(0, -1).forEach(({ box }, i) => {
+      assert.ok(box[0] < before[i].box[0] && box[1] < before[i].box[1], `${i} is nearer the corner`)
+      assert.ok(box[2] < before[i].box[2] && box[3] < before[i].box[3], `${i} is smaller`)
+    })
+  })
+
+  it('a corner mark added or taken away moves no total', async () => {
+    const before = await totals()
+    await enterAll(p, [[4, 3, 'pencilmarks', '123']])
+    assert.deepEqual(await totals(), before)
+    await enterAll(p, [[4, 3, 'pencilmarks', '123']])
+    assert.deepEqual(await totals(), before)
+  })
+
+  it('SudokuPad\'s screenshot draws the totals and their boxes as the board does', async () => {
+    const { page, screenshot } = await onPageAndScreenshot(p, (doc) => {
+      const boxOf = /** @type {any} */ (window).__shapeBox
+      // The first cage's outline gives each drawing's place and scale: 118 units across.
+      const frame = boxOf(doc.querySelector('#cages path.cage-killer'))
+      const share = (px) => px / frame.width * 118
+      return {
+        boxes: [...doc.querySelectorAll('#cages rect.cage-label')].map(boxOf).map(({ x, y, width, height }) => [share(x - frame.x), share(y - frame.y), share(width), share(height)]),
+        // Not the texts' boxes: Firefox rounds a text's box to the font it draws at each scale.
+        texts: [...doc.querySelectorAll('#cages text.cage-label')].map((el) => {
+          const { transform, transformBox, transformOrigin, fontSize } = doc.defaultView.getComputedStyle(el)
+          return { x: el.getAttribute('x'), y: el.getAttribute('y'), transform, transformBox, transformOrigin, fontSize }
+        })
+      }
+    })
+    assert.equal(screenshot.texts.length, KILLER.length)
+    assert.deepEqual(screenshot.texts, page.texts)
+    assert.notEqual(page.texts[0].transform, 'none')
+    assert.equal(screenshot.boxes.length, KILLER.length)
+    screenshot.boxes.forEach((box, i) => box.forEach((side, at) => assert.ok(Math.abs(side - page.boxes[i][at]) <= 0.5, `${i}: screenshot ${box}, board ${page.boxes[i]}`)))
+  })
+
+  it('the switch shows on the board and in the sample at once, Cancel puts the board back, and a reload keeps what was saved', async () => {
+    const tucked = await totals()
+    const sampleTotal = () => p.locator(`${SAMPLE} > .sample-label`).evaluate((el) => window.getComputedStyle(el).transform)
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    assert.equal(await p.locator(TUCK).isChecked(), true)
+    assert.notEqual(await sampleTotal(), 'none')
+    await p.locator(TUCK).setChecked(false)
+    assert.equal(await sampleTotal(), 'none')
+    assert.notDeepEqual(await totals(), tucked)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual(await totals(), tucked)
+    await reloadWith(p, [SCRIPT_FILE])
+    await p.evaluate(installShapeBox)
+    assert.deepEqual(await totals(), tucked)
+    await choose(false)
+    assert.equal(await ownRules(), '')
+  })
+
+  it('no page error', () => { assert.deepEqual(errors, []) })
 })

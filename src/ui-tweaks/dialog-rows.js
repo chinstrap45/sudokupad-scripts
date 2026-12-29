@@ -3,7 +3,7 @@ import { hostWithDialog } from '../../lib/sudokupad.js'
 import { hiddenRowClass, hiddenRowRule, switchRow, rangeRow, rowRules } from '../../lib/dialog-rows.js'
 import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { CLASS_PREFIX } from './names.js'
-import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, OPTIONS } from './options.js'
+import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_WEIGHT, MARK_WEIGHT_LABEL, TUCK_TOTALS, OPTIONS } from './options.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -38,7 +38,8 @@ const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX
   sliderRow(DIGIT_SIZE, 'Digit size', 'Custom puzzle fonts keep their own size.') +
   sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Marks stop growing at the edge of their cell.') +
   sliderRow(CORNER_MARK_SIZE, 'Corner mark size', 'Large marks may overlap.') +
-  sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, 'Thickens center and corner marks.')
+  sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, 'Thickens center and corner marks.') +
+  optionRow({ id: TUCK_TOTALS, label: 'Tuck killer totals into the corner', hint: '' })
 // The pages live in SudokuPad's own saved palette, not in UI Tweaks' options; the dialog drafts them beside the options.
 const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFIX}option">` +
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +

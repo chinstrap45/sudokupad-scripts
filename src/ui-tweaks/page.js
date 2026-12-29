@@ -7,7 +7,7 @@ import { writeOrRestore, addSettingsEntry, pasteReport, showSettingsDialog, snap
 import { rowIsCapped } from '../../lib/bottom-row.js'
 import { settingsDraft } from '../../lib/settings-draft.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
-import { SIZE_NAMES, sizeText, MARK_HALO, HALO_STRENGTH, OPTION_ROWS, READERS, optionsTable, DEFAULT_OPTIONS, copiedSettings, readOptions } from './options.js'
+import { SIZE_NAMES, BOARD_TEXT_NAMES, sizeText, MARK_HALO, HALO_STRENGTH, OPTION_ROWS, READERS, optionsTable, DEFAULT_OPTIONS, copiedSettings, readOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { boardIsLocked, limitRightDrag } from '../../lib/right-drag.js'
@@ -136,11 +136,11 @@ export function runPage (guard, { version: scriptVersion }) {
     showHalo(shown, digitHalo)
   }
 
-  // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes.
+  // The dialog's Board text rows show on the board as they are changed: the saved options with the draft's board text, until the dialog closes.
   /** @param {Options} draft */
-  function previewSizes (draft) {
+  function previewBoardText (draft) {
     const shown = { ...options }
-    for (const name of SIZE_NAMES) shown[name] = draft[name]
+    for (const name of BOARD_TEXT_NAMES) shown[name] = draft[name]
     // The copies come and go with Off; a size or strength is a style rule alone, so a drag does not redraw them.
     showBoard(shown)
   }
@@ -201,14 +201,14 @@ export function runPage (guard, { version: scriptVersion }) {
         }
       },
       restore: () => restoreDefaults(),
-      // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
-      onClosed: () => previewSizes(options)
+      // A Board text row has shown its change on the board; closing without Save puts the saved ones back (a Save has made them the saved ones).
+      onClosed: () => previewBoardText(options)
     })
     if (!body) return
     /** @param {string} name */
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const drawSample = () => {
-      previewSizes(draft)
+      previewBoardText(draft)
       const holder = body.querySelector(`.${CLASS_PREFIX}sample-holder`)
       if (!holder) return
       holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
@@ -290,8 +290,8 @@ export function runPage (guard, { version: scriptVersion }) {
       field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
         draft[row.name] = sized ? Number(event.target.value) : event.target.checked
         showDraft(row.name)
-        // A switch changes nothing the sample shows.
-        if (sized) drawSample()
+        // A Keys and buttons switch changes nothing the sample shows.
+        if (BOARD_TEXT_NAMES.includes(row.name)) drawSample()
       }))
     })
     drawSample()

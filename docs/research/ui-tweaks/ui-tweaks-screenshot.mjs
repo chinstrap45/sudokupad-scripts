@@ -23,7 +23,7 @@ await p.evaluate(() => Framework.setData('UiTweaks_markHalo', 4))
 await p.addScriptTag({ content: readFileSync(new URL('../../../ui-tweaks.user.js', import.meta.url), 'utf8') })
 await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
 await p.mouse.move(0, 0)
-const DIALOG_SIZE = [902, 686]
+const DIALOG_SIZE = [902, 718]
 const dialog = await p.locator(UI_TWEAKS_DIALOG).locator('xpath=ancestor-or-self::*[contains(concat(" ", @class, " "), " dialog ")][1]').screenshot()
 // The crops above are measured on this size: a dialog of another size would be cut in the wrong places.
 const [shotWidth, shotHeight] = [dialog.readUInt32BE(16), dialog.readUInt32BE(20)]

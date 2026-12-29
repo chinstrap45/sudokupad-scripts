@@ -11,8 +11,8 @@ const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
-test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other five are off', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, markWeight: 0 })
+test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other switches are off', () => {
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, markWeight: 0, tuckTotals: false })
   assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
 })
 
@@ -42,9 +42,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saving keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, markWeight: 75 }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, markWeight: 75, tuckTotals: true }
   saveTable(store, OPTION_ROWS, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_markWeight: 75 })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_markWeight: 75, UiTweaks_tuckTotals: true })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -61,12 +61,12 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100, UiTweaks_markWeight: 0 })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100, UiTweaks_markWeight: 0, UiTweaks_tuckTotals: false })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
-  const pasted = pastedSettings(JSON.stringify({ UiTweaks_tab: false, UiTweaks_hideSelect: 'yes', Other_key: 1 }), READERS)
-  assert.deepEqual(pasted, { values: { UiTweaks_tab: false }, skipped: 1 })
+  const pasted = pastedSettings(JSON.stringify({ UiTweaks_tab: false, UiTweaks_tuckTotals: true, UiTweaks_hideSelect: 'yes', Other_key: 1 }), READERS)
+  assert.deepEqual(pasted, { values: { UiTweaks_tab: false, UiTweaks_tuckTotals: true }, skipped: 1 })
 })
 
 test('buildCss: the defaults add no rule', () => {
@@ -328,7 +328,7 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 14, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 15, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
@@ -524,7 +524,7 @@ test('sampleBoardSvg: five cells, each with a cell color (the given\'s included)
   for (const cls of ['sample-given', 'sample-value', 'sample-label']) assert.equal((svg.match(new RegExp(`class="${cls}"`, 'g')) || []).length, 1, cls)
   assert.deepEqual(svg.match(/<text [^>]*data-count="\d+"/g).map((t) => t.match(/data-count="\d+"/)[0]), ['data-count="9"', 'data-count="4"'])
   assert.deepEqual(svg.match(/class="sample-pencilmark[^"]*"[^>]*data-val="\d"/g).map((t) => [t.match(/class="([^"]*)"/)[1], t.match(/data-val="(\d)"/)[1]]),
-    [0, 1, 2].map((i) => [`sample-pencilmark cell-pencilmark pm-${i}`, String(i + 1)]))
+    [0, 1, 2, 0, 1].map((i) => [`sample-pencilmark cell-pencilmark pm-${i}`, String(i + 1)]), 'three round the center mark, two beside the cage total')
 })
 
 test('sampleBoardSvg: under Compact marks the 9-digit center mark is the range SudokuPad writes, 1-9, and the 4-digit one stays', () => {
@@ -817,4 +817,17 @@ test('Mark weight: the sample shows the weight on its center and corner marks, a
   assert.ok(!on.includes('.conflict'))
   const both = sampleBoardSvg({ ...DEFAULT_OPTIONS, markWeight: 75, markHalo: 4 })
   assert.ok(both.includes('.sample-candidate, #ui-tweaks-sample .ui-tweaks-halo .sample-pencilmark { stroke-width: 4.75px !important; }'))
+})
+
+test('Tuck killer totals into the corner (#2343): off adds no CSS; on, one rule on SudokuPad\'s cage total and its box, whose text starts with the class the Screenshot copies', () => {
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, tuckTotals: false }), '')
+  const css = buildCss({ ...DEFAULT_OPTIONS, tuckTotals: true })
+  assert.match(css, /^\.cage-label \{ [^{}]*transform: [^{}]+\}$/)
+  assert.equal(buildBoardCss({ ...DEFAULT_OPTIONS, tuckTotals: true, markHalo: 8 }), css, 'a board rule, not the halo\'s')
+})
+
+test('Tuck killer totals into the corner: the sample\'s total and its box get the board\'s own rule, scoped, and off adds none', () => {
+  const rule = buildCss({ ...DEFAULT_OPTIONS, tuckTotals: true }).replace(/^\.cage-label /, '')
+  assert.ok(sampleBoardSvg({ ...DEFAULT_OPTIONS, tuckTotals: true }).includes(`#ui-tweaks-sample .sample-label, #ui-tweaks-sample .sample-label-box ${rule}`))
+  assert.ok(!sampleBoardSvg(DEFAULT_OPTIONS).includes(rule))
 })
