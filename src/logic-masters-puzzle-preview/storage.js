@@ -6,7 +6,13 @@ const MAX_IMAGES = 600 // about 25 MB at the usual 40-50 KB a picture; the oldes
 
 /** @returns {Promise<IDBDatabase | null>} */
 const openDb = () => new Promise((resolve) => {
-  const open = indexedDB.open(DB_NAME, 1)
+  /** @type {IDBOpenDBRequest} */
+  let open
+  try {
+    open = indexedDB.open(DB_NAME, 1)
+  } catch {
+    return resolve(null) // Firefox with all cookies blocked throws here, with no error event: work without a cache
+  }
   open.onupgradeneeded = () => {
     open.result.createObjectStore('pages')
     open.result.createObjectStore('images')

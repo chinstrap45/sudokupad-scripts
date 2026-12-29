@@ -312,6 +312,20 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.deepEqual(second.errors, [])
   })
 
+  it('with indexedDB.open throwing, as in a Firefox that blocks all cookies, the pictures show and are fetched on each load', async () => {
+    const { context, page, hits, errors } = await session(null, { links: 3 })
+    await waitForShown(page, 3, 30000)
+    await context.addInitScript(() => {
+      window.IDBFactory.prototype.open = () => { throw new DOMException('The operation is insecure.', 'SecurityError') }
+    })
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await waitForShown(page, 3, 30000)
+    assert.deepEqual(hits.pages, ['1', '2', '3', '1', '2', '3'])
+    assert.deepEqual(hits.images, ['1', '2', '3', '1', '2', '3'])
+    await quiet(6000) // no error in this time, which holds the script's trim of the stored pictures 5 s after a load
+    assert.deepEqual(errors, [])
+  })
+
   for (const [what, holdWrite] of [['picture', `synthetic-${LINK_COUNT}`], ['page entry', `zeigen.php?id=${LINK_COUNT}`]]) {
     it(`a preview shows only once its ${what} is saved, so closing the tab at that moment loses no entry`, async () => {
       const profile = join(dir, `close-${what.replace(' ', '-')}-profile`)

@@ -206,7 +206,12 @@ var __exports = (() => {
   var DB_NAME = "lm-puzzle-preview";
   var MAX_IMAGES = 600;
   var openDb = () => new Promise((resolve) => {
-    const open = indexedDB.open(DB_NAME, 1);
+    let open;
+    try {
+      open = indexedDB.open(DB_NAME, 1);
+    } catch {
+      return resolve(null);
+    }
     open.onupgradeneeded = () => {
       open.result.createObjectStore("pages");
       open.result.createObjectStore("images");
