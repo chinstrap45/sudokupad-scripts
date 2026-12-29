@@ -1,3 +1,4 @@
+/* global Framework */
 // SudokuPad gives a drag's release to the tool now chosen, so a key pressed during a pen drag leaves the pen tool's line open, its preview on the board (#2346).
 import { before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,6 +10,7 @@ import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 
 const browser = useBrowser()
+const SCRIPTS = [extras.SCRIPT_FILE, 'text-anywhere.user.js']
 const LINE = [[1.5, 1.5], [1.5, 4.5]]
 const DRAWN = ['1,1:11', '1,2:11', '1,3:11']
 const LINE_ELSEWHERE = [[6.5, 1.5], [6.5, 3.5]]
@@ -88,7 +90,7 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
 
   before(async () => {
     ;({ p, errors } = await extras.open(browser(), {
-      scripts: [extras.SCRIPT_FILE, 'text-anywhere.user.js'],
+      scripts: SCRIPTS,
       seed: (page) => page.addInitScript(() => {
         for (const type of ['pointerup', 'mouseup']) window.addEventListener(type, (event) => { if (window.__dropRelease) event.stopImmediatePropagation() }, true)
       })
@@ -167,20 +169,23 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     })
   }
 
-  it('Ctrl+Z during a drag along one edge: its release makes no mark on that edge', async () => {
-    await startLine([[5.1, 6], [5.95, 6]])
+  it('Ctrl+Z during a drag with an arrow pen: its arrowheads go at once', async () => {
+    await selectPenOnPage(p, 3, 1)
+    await startLine()
     await p.keyboard.press('Control+z')
+    await noPreview()
     await p.mouse.up()
-    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
     assert.deepEqual(await penEntries(p), [])
   })
 
   it('a tool key pressed: the line is dropped, and the next one is drawn alone', async () => {
-    await older()
+    const old = await older()
     await dropLine()
     await nextLineIsAlone()
     await tapStepsTheMark()
+    await dropLine()
     await undoOnce(p, 'Ctrl+Z')
+    await holds(old, 'Ctrl+Z is an ordinary Undo again')
   })
 
   it('a release the page never saw: the next press drops the line', async () => {
@@ -229,8 +234,10 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     await noPreview()
   })
 
-  it('a click begun with Shift held and ended without it draws no mark after a dropped line', async () => {
-    await dropLine()
+  it('a click begun with Shift held and ended without it draws no mark after a line finished with Shift held', async () => {
+    await startLine()
+    await holding('Shift')()
+    await holds(DRAWN)
     await p.mouse.move(...await gridPoint(p, [4.5, 4.5]))
     await p.keyboard.down('Shift')
     await p.mouse.down()
@@ -238,7 +245,7 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     assert.equal(await settle(() => currentTool(p), 'pen'), 'pen')
     await p.mouse.up()
     await clickAt(p, [7.5, 7.5])
-    await holds(['7,7:51'], 'only the next click marks')
+    await holds([...DRAWN, '7,7:51'], 'only the next click marks')
   })
 
   it('a drag taken back almost to where it began leaves no preview behind', async () => {
@@ -259,6 +266,18 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     await dropLine()
     await placeNote(p, [4.5, 2.5], 'hi')
     assert.equal(await currentTool(p), 'textanywhere')
+  })
+
+  it('Ctrl+Z during a drag along one edge with the corner boxes unticked: its release makes no mark on that edge', async () => {
+    await p.evaluate((key) => Framework.setData(key, { cornerX: false, cornerCircle: false }), extras.MARKS_DATA_KEY)
+    await extras.reload(p, { scripts: SCRIPTS })
+    await selectPenOnPage(p, 1, 1)
+    await startLine([[5.1, 6], [5.9, 6]])
+    await p.keyboard.press('Control+z')
+    await p.mouse.up()
+    // The release's own work is done in a timer.
+    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    assert.deepEqual(await penEntries(p), [])
   })
 
   it('logs no errors', () => assert.deepEqual(errors, []))
