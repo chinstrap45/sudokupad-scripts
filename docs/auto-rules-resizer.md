@@ -16,10 +16,13 @@ SudokuPad adds to the rules before it (a support link, emoji pictures) still cou
 
 After that, rules that change, as in a puzzle that swaps them with the selected cell, change neither the pane's place and size nor the
 controls column's place. The text is fitted inside the pane: it takes the largest size that fits, from 70% to 150% of SudokuPad's own, with
-the font offset on it, and scrolls when the smallest does not fit. Rules that open short therefore open a small pane; drag a corner to
-make it larger.
+the font offset on it, and scrolls when the smallest does not fit.
 
-These fit the pane again, to the rules shown then:
+A puzzle can hold several sets of rules, one for each area of the board, and SudokuPad shows the set of the selected cell under the rules
+that hold everywhere. The pane then gets the size at which each set fits, one at a time with those rules: the size the longest set needs,
+whichever is shown. A short set leaves empty space in it. SudokuPad shows two sets when the selected cells lie in two areas, and those can scroll.
+
+These fit the pane again, in the same way:
 
 - a change of the window's size;
 - a change of the height of the buttons under the pane, as a row gained or lost;
@@ -53,8 +56,8 @@ shrank the pane, and moved the controls column).
   the font offset's stored name.
 - `box` is the drag, an amount added to the automatic fit, and `box.base` is the last fit it was put on: the pane's place and size, and the
   window, limits and controls column it was made for. With the same ones the puzzle opens on that base, so a dragged pane comes back
-  exactly where it was, whichever rules were shown then. In another window, and for a drag saved before the base was, the drag is
-  added to a new automatic fit.
+  exactly where it was, whichever rules were shown then, also when a version that fitted the pane to the set shown saved it. In another window, and for a drag saved before the base was, the drag is
+  added to a new automatic fit, which on a puzzle with several sets is the longest set's.
 - A new fit of a dragged pane saves its `base`. Else only the A buttons, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
   saves once, on release; Escape or a lost pointer restores the box as it was at the press and saves nothing, and a press with
   no move saves nothing. A double-click on a corner clears the box only (the pane returns to the automatic fit, inside the

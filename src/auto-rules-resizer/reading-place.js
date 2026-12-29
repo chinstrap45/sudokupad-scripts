@@ -67,12 +67,12 @@ const paneScale = (rules) => (rules.offsetWidth > 0 ? rules.getBoundingClientRec
 /**
  * @param {HTMLElement} rules
  * @param {number} fontPx
+ * @param {string} text
  */
-function readableWidth (rules, fontPx) {
+function readableWidth (rules, fontPx, text) {
   const style = computedStyle(rules)
   const context = document.createElement('canvas').getContext('2d')
   context.font = `${style.fontStyle} ${style.fontWeight} ${fontPx}px ${style.fontFamily}`
-  const text = rules.textContent
   const average = text.length > 0 ? context.measureText(text).width / text.length : 0
   /** @type {('paddingLeft' | 'paddingRight' | 'borderLeftWidth' | 'borderRightWidth')[]} */
   const sides = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']

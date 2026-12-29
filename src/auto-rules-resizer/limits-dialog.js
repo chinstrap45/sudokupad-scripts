@@ -5,7 +5,7 @@ import { LIMITS, limitFromBox, saveChangedLimits, READERS, copiedSettings } from
 
 /** @typedef {import('./limits.js').Limit} Limit */
 
-// A restore that throws turns the fit off, as does `fitPage` catching its own throw inside it, so the fit being off afterwards means the reset failed.
+// A restore that throws turns the fit off, as does a fit catching its own throw inside it, so the fit being off afterwards means the reset failed.
 // A saved size the browser would not remove turns the sizing store off instead (#2213), and the old size is back on the next load.
 /**
  * @param {Element} dialog
@@ -24,10 +24,10 @@ function resetSizeIn (dialog, { rulesFit, savedSizing, guard, restoreSizing }) {
 }
 
 /**
- * `state.limits` is the limits in force; `restoreSizing` puts this puzzle's saved size back to the default.
- * @param {{ guard: Guard, state: { limits: Record<string, unknown> }, rulesFit: Feature, savedSizing: Feature, savedMaxSize: Feature, settingsEntry: Feature, name: string, version: string, fitPage: () => unknown, restoreSizing: () => void }} context
+ * `state.limits` is the limits in force; `fitAgain` fits the pane to them, and may have SudokuPad lay the page out first; `restoreSizing` puts this puzzle's saved size back to the default.
+ * @param {{ guard: Guard, state: { limits: Record<string, unknown> }, rulesFit: Feature, savedSizing: Feature, savedMaxSize: Feature, settingsEntry: Feature, name: string, version: string, fitAgain: () => unknown, restoreSizing: () => void }} context
  */
-function createLimitsDialog ({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
+function createLimitsDialog ({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitAgain, restoreSizing }) {
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const dialogs = guard.dialogsFor(settingsEntry)
   // Through the store of the feature that reads the limits at startup; they are written only from the dialog, so a failed write reaches its status line with the feature still on.
@@ -96,7 +96,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedSizing, savedMaxSize
         const typed = typedLimits()
         saveChangedLimits(limitStore, typed, state.limits, restored)
         state.limits = typed
-        fitPage()
+        fitAgain()
       },
       copyPaste: {
         copied: () => savedMaxSize.runInDialog(() => copiedSettings(limitStore)),
@@ -106,7 +106,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedSizing, savedMaxSize
           saveChangedLimits(limitStore, pasted, state.limits, pastedNames(LIMITS, values))
           state.limits = pasted
           LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, state.limits[limit.name]))
-          fitPage()
+          fitAgain()
         }
       }
     })

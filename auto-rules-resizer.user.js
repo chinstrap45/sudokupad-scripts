@@ -68,6 +68,7 @@ var __exports = (() => {
     largestSize: () => largestSize,
     limitFromBox: () => limitFromBox,
     loadSizing: () => loadSizing,
+    madeFor: () => madeFor,
     makeTrailing: () => makeTrailing,
     noLimits: () => noLimits,
     noRulesDrag: () => noRulesDrag,
@@ -76,6 +77,7 @@ var __exports = (() => {
     openSizing: () => openSizing,
     readLimits: () => readLimits,
     resetSizeIn: () => resetSizeIn,
+    ruleSets: () => ruleSets,
     rulesContainer: () => rulesContainer,
     rulesRoom: () => rulesRoom,
     rulesWidth: () => rulesWidth,
@@ -1470,8 +1472,7 @@ ${stack}`;
     /** @type {const} */
     ["left", "top", "width", "height"].every((k) => Math.abs(was[k] - is[k]) <= COLUMN_SLACK_PX)
   );
-  var sameWindow = ({ window: was }, viewport) => was.width === viewport.width && was.height === viewport.height;
-  var sameLimits = ({ limits: was }, limits) => was.maxWidth === limits.maxWidth && was.maxHeight === limits.maxHeight;
+  var madeFor = (base, viewport, limits) => base.window.width === viewport.width && base.window.height === viewport.height && base.limits.maxWidth === limits.maxWidth && base.limits.maxHeight === limits.maxHeight;
   var noRulesDrag = () => ({ w: 0, h: 0, x: 0, y: 0 });
   function dragRulesBox(box, corner, dx, dy, paneSize, minSize) {
     if (!RULES_CORNERS.includes(corner)) throw new Error(`the rules pane has no corner "${corner}"`);
@@ -1608,7 +1609,7 @@ ${stack}`;
       limits: { maxWidth: limits.maxWidth, maxHeight: limits.maxHeight }
     };
   }
-  function fitRulesPane({ base, topClear, bottomClear, fontOffsetPx, box, ...page }) {
+  function fitRulesPane({ base, topClear, bottomClear, fontOffsetPx, box, readable, withAllSets, ...page }) {
     const { rules, controls, getStyle, viewport, own } = page;
     const before = FIT_STYLES.map((k) => rules.style[k]);
     const movedBefore = controls.style.translate;
@@ -1624,7 +1625,7 @@ ${stack}`;
     const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
     rules.style.paddingTop = `${padding.Top}px`;
     rules.style.paddingBottom = `${padding.Bottom}px`;
-    const held = base && sameWindow(base, viewport) && sameLimits(base, page.limits) && sameColumn(base.column, column) ? base : fitBase(page, { home, column, scale, ownPx, ownMaxHeight });
+    const held = base && sameColumn(base.column, column) ? base : withAllSets((text) => fitBase({ ...page, readable: (px) => readable(px, text()) }, { home, column, scale, ownPx, ownMaxHeight }));
     if (!held) {
       FIT_STYLES.forEach((k, n) => {
         rules.style[k] = before[n];
@@ -1669,6 +1670,50 @@ ${stack}`;
     if (rules.scrollHeight <= rules.clientHeight) rules.style.overflowY = "auto";
     holdPadding(rules, padding);
     return { fontOffsetPx: fontPx - autoPx, box: { ...applied, base: held }, fontEnds: fontEndsAt(fontPx, ownPx) };
+  }
+
+  // src/auto-rules-resizer/rule-sets.js
+  var SECTION = ".gridrulessection";
+  function ruleSets(puzzle) {
+    const grids = puzzle.currentPuzzle?.metadata?.grids;
+    return Array.isArray(grids) ? grids.filter(isPlainObject) : [];
+  }
+  function setElement(puzzle, set) {
+    const el = document.createElement("div");
+    el.className = "gridrules";
+    const [inSet, inTitle] = ["\n			", "\n				"];
+    el.innerHTML = `${inSet}<div class="titleandauthor">${inTitle}<span class="title"></span>${inTitle}<span class="author"></span>${inSet}</div>${inSet}${puzzle.getRules(true, set)}
+		`;
+    el.querySelector(".title").textContent = set.title;
+    el.querySelector(".author").textContent = `by ${set.author || "Unknown"}`;
+    return el;
+  }
+  function showAllSets(rules, puzzle) {
+    const sets = ruleSets(puzzle).map((set) => setElement(puzzle, set));
+    if (sets.length === 0) return null;
+    const section = (
+      /** @type {HTMLElement | null} */
+      rules.querySelector(SECTION)
+    );
+    const common = [...rules.childNodes].filter((node) => node !== section).map((node) => node.textContent).join("");
+    const all = document.createElement("div");
+    all.append(...sets);
+    const styled = section?.getAttribute("style");
+    if (section) {
+      section.style.display = "none";
+      section.after(all);
+    } else rules.append(all);
+    const { marginTop, marginBottom } = window.getComputedStyle(sets[0]);
+    Object.assign(all.style, { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", alignItems: "start", marginTop, marginBottom });
+    for (const el of sets) Object.assign(el.style, { gridArea: "1 / 1", margin: "0" });
+    return {
+      text: () => common + sets.reduce((tallest, el) => el.offsetHeight > tallest.offsetHeight ? el : tallest).textContent,
+      remove() {
+        all.remove();
+        if (styled) section.setAttribute("style", styled);
+        else section?.removeAttribute("style");
+      }
+    };
   }
 
   // lib/puzzle-index.js
@@ -2072,7 +2117,7 @@ ${stack}`;
       setDialogStatus(dialog, "Could not reset this puzzle's size.", { error: true });
     }
   }
-  function createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
+  function createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitAgain, restoreSizing }) {
     const DIALOG_ID = `${CLASS_PREFIX}dialog`;
     const dialogs = guard.dialogsFor(settingsEntry);
     const limitStore = guard.storeFor(savedMaxSize);
@@ -2134,7 +2179,7 @@ ${stack}`;
           const typed = typedLimits();
           saveChangedLimits(limitStore, typed, state.limits, restored);
           state.limits = typed;
-          fitPage();
+          fitAgain();
         },
         copyPaste: {
           copied: () => savedMaxSize.runInDialog(() => copiedSettings(limitStore)),
@@ -2144,7 +2189,7 @@ ${stack}`;
             saveChangedLimits(limitStore, pasted, state.limits, pastedNames(LIMITS, values));
             state.limits = pasted;
             LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, state.limits[limit.name]));
-            fitPage();
+            fitAgain();
           }
         }
       });
@@ -2198,11 +2243,10 @@ ${stack}`;
     rules.scrollTop += (line - (contentTop(rules) - kept.above)) / paneScale(rules);
   }
   var paneScale = (rules) => rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1;
-  function readableWidth(rules, fontPx) {
+  function readableWidth(rules, fontPx, text) {
     const style = computedStyle(rules);
     const context = document.createElement("canvas").getContext("2d");
     context.font = `${style.fontStyle} ${style.fontWeight} ${fontPx}px ${style.fontFamily}`;
-    const text = rules.textContent;
     const average = text.length > 0 ? context.measureText(text).width / text.length : 0;
     const sides = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"];
     return Math.ceil(READABLE_CHARS * average + sides.reduce((sum, k) => sum + (parseFloat(style[k]) || 0), 0));
@@ -2231,16 +2275,17 @@ ${stack}`;
   }
   function runPage(guard, script) {
     const { features } = guard;
-    const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
+    const { fit: rulesFit, refit: rulesRefit, sets: rulesSets, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
     const state = { limits: noLimits() };
     const sizingStore = guard.storeFor(savedSizing);
-    const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
+    const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitAgain: () => fitAgain(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
     let watchedPane = null;
     let belowWatch = null;
     let below = [];
     let fittedBelow = 0;
     let laidOut;
+    let baseDropped = false;
     let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing(), opening: true };
     let adopted = false;
     function currentSizing() {
@@ -2258,8 +2303,8 @@ ${stack}`;
     function basesHere() {
       const { wanted, applied, opening } = currentSizing();
       const viewport = viewportSize();
-      const here = (base) => base && sameWindow(base, viewport) ? base : void 0;
-      return { held: opening ? void 0 : here(applied.box.base), saved: isDragged(wanted.box) ? here(wanted.box.base) : void 0 };
+      const here = (base) => base && madeFor(base, viewport, state.limits) ? base : void 0;
+      return { held: opening || baseDropped ? void 0 : here(applied.box.base), saved: isDragged(wanted.box) ? here(wanted.box.base) : void 0 };
     }
     function changeSizing(part, change, save = true) {
       const now = currentSizing();
@@ -2273,7 +2318,7 @@ ${stack}`;
     function restoreSizing(restore = noSizing, part) {
       const now = currentSizing();
       now.wanted = restore(now.wanted);
-      fitPage({ again: true });
+      fitAgain(true);
       saveCurrent(part);
     }
     const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() });
@@ -2282,6 +2327,16 @@ ${stack}`;
       textWatch.disconnect();
       textWatch.observe(rules, { childList: true, subtree: true, characterData: true });
       watchedPane = rules;
+    }
+    function withAllSets(rules, measure) {
+      const allSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null);
+      if (!allSets) return measure(() => rules.textContent);
+      try {
+        return measure(allSets.text);
+      } finally {
+        allSets.remove();
+        textWatch?.takeRecords();
+      }
     }
     const belowHeight = () => below.reduce((sum, el) => sum + /** @type {HTMLElement} */
     el.offsetHeight, 0);
@@ -2293,6 +2348,15 @@ ${stack}`;
       for (const el of below) belowWatch.observe(el);
     }
     const saveBaseSoon = makeTrailing(() => rulesFit.run(() => saveBase(sizingStore, currentSizing())), RESIZE_MS);
+    function fitAgain(dropBase = false) {
+      if (rulesRefit.off || !rulesSets.run(() => ruleSets(Framework.app.puzzle).length > 0, () => false)) return fitPage({ again: dropBase });
+      baseDropped = dropBase;
+      try {
+        Framework.app.resize();
+      } finally {
+        baseDropped = false;
+      }
+    }
     function fitPage({ given, again = false } = {}) {
       let fitted = null;
       rulesFit.run(() => {
@@ -2331,7 +2395,8 @@ ${stack}`;
           fontOffsetPx: now.wanted.fontOffsetPx,
           box: now.wanted.box,
           limits: state.limits,
-          readable: (fontPx) => readableWidth(rules, fontPx)
+          readable: (fontPx, text) => readableWidth(rules, fontPx, text),
+          withAllSets: (fit) => withAllSets(rules, fit)
         });
         if (applied) {
           fitted = now.applied = applied;
@@ -2409,17 +2474,20 @@ ${stack}`;
           rulesFit.run(() => {
             const { held, saved } = basesHere();
             base = held ?? saved;
-            measureOwn();
           });
         }
+        const layOut = () => {
+          rulesFit.run(measureOwn);
+          return stock(...args);
+        };
         let again = false;
         try {
-          const result = stock(...args);
+          if (!rules || !controls) return stock(...args);
+          const result = base || rulesFit.off ? layOut() : withAllSets(rules, layOut);
           again = Boolean(base && !sameColumn(base.column, controls.getBoundingClientRect()));
           if (again) {
             base = void 0;
-            rulesFit.run(measureOwn);
-            rulesRefit.run(() => stock(...args));
+            rulesRefit.run(() => withAllSets(rules, layOut));
           }
           return result;
         } finally {
@@ -2457,6 +2525,7 @@ ${stack}`;
       }
     },
     refit: { label: "rules refit", needs: { "Framework.getApp": "function", "Framework.app.resize": "function" } },
+    sets: { label: "fit to every set of rules", needs: { "Framework.getApp": "function", "Framework.app.puzzle.getRules": "function" } },
     sizing: {
       label: "saved sizing",
       needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" }

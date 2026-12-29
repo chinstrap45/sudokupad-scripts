@@ -101,13 +101,10 @@ const sameColumn = (was, is) => /** @type {const} */ (['left', 'top', 'width', '
 /**
  * @param {Base} base
  * @param {Size} viewport
- */
-const sameWindow = ({ window: was }, viewport) => was.width === viewport.width && was.height === viewport.height
-/**
- * @param {Base} base
  * @param {SizeLimits} limits
  */
-const sameLimits = ({ limits: was }, limits) => was.maxWidth === limits.maxWidth && was.maxHeight === limits.maxHeight
+const madeFor = (base, viewport, limits) => base.window.width === viewport.width && base.window.height === viewport.height &&
+  base.limits.maxWidth === limits.maxWidth && base.limits.maxHeight === limits.maxHeight
 
 // A drag is {w, h, x, y} in visual px: extra width, extra height, and how far the controls column moved. "ur" grows the pane right and up, moving the controls up; "dl" grows it left and down, moving them left.
 // The controls move by what the pane grew, not by the pointer, so a stopped corner stays under it. `clampDrag` says where the window and the board stop a drag, at each fit.
@@ -170,4 +167,4 @@ function draggedPane ({ width, room, box, scale }) {
 /** @param {{ width: number, height: number }} gameRect */
 const isLandscape = (gameRect) => gameRect.width > gameRect.height
 
-export { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, fontEndsAt, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, changesHeight, draggedPane, isLandscape, sameColumn, sameWindow, sameLimits }
+export { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, fontEndsAt, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, changesHeight, draggedPane, isLandscape, sameColumn, madeFor }
