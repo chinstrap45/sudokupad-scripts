@@ -189,21 +189,17 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       expected = change
       items = notes.slice()
     },
-    // An edit with no mark: what is shown becomes `notes`. One note changed or removed goes with the last applied change, since taking the older changes back out of `notes` would not find
-    // the note they wrote, and Redo would write it a second time (#2311). For any other edit the starting set becomes what `notes` were before every mark applied.
+    // An edit with no mark. One note changed or removed goes with the last applied change: taken back out of `notes`, the older changes would not find the note they wrote, and Redo would
+    // write it a second time (#2311). Any other edit goes into the starting set.
     /** @param {Entry[]} notes */
     unmarkedEdit (notes) {
       endRestart()
       const edit = oneNoteChange(items, notes)
-      if (applied > 0 && edit?.[0].removed.length === 1) {
-        markChanges = markChanges.map((change, k) => k === applied - 1 ? [...change, ...edit] : change)
-        items = notes.slice()
-        return
-      }
       items = notes.slice()
-      let before = items
-      for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k])
-      startSet = before
+      const done = markChanges.slice(0, applied)
+      if (applied > 0 && edit?.[0].removed.length === 1) done.push([...done.pop(), ...edit])
+      else startSet = done.reduceRight(unapplyChange, items)
+      markChanges = [...done, ...redoneOnto(items, markChanges.slice(applied))]
     },
     // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
     /** @param {Entry[]} notes */
@@ -226,7 +222,21 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   }
 }
 
-// The change between two lists that differ by one note added, removed or changed, else null.
+// The changes still in Redo as they will apply to `items`: a splice whose note is gone would be skipped by Redo and yet put that note back at the Undo after it (#2311).
+/**
+ * @param {Entry[]} items
+ * @param {UndoChange[]} changes
+ */
+function redoneOnto (items, changes) {
+  let before = items
+  return changes.map((change) => {
+    const after = applyChange(before, change)
+    const effect = diffItems(before, after)
+    before = after
+    return effect
+  })
+}
+
 /**
  * @param {Entry[]} before
  * @param {Entry[]} after

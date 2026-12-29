@@ -14298,21 +14298,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
         expected = change;
         items = notes.slice();
       },
-      // An edit with no mark: what is shown becomes `notes`. One note changed or removed goes with the last applied change, since taking the older changes back out of `notes` would not find
-      // the note they wrote, and Redo would write it a second time (#2311). For any other edit the starting set becomes what `notes` were before every mark applied.
+      // An edit with no mark. One note changed or removed goes with the last applied change: taken back out of `notes`, the older changes would not find the note they wrote, and Redo would
+      // write it a second time (#2311). Any other edit goes into the starting set.
       /** @param {Entry[]} notes */
       unmarkedEdit(notes) {
         endRestart();
         const edit = oneNoteChange(items, notes);
-        if (applied > 0 && edit?.[0].removed.length === 1) {
-          markChanges = markChanges.map((change, k) => k === applied - 1 ? [...change, ...edit] : change);
-          items = notes.slice();
-          return;
-        }
         items = notes.slice();
-        let before = items;
-        for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k]);
-        startSet = before;
+        const done = markChanges.slice(0, applied);
+        if (applied > 0 && edit?.[0].removed.length === 1) done.push([...done.pop(), ...edit]);
+        else startSet = done.reduceRight(unapplyChange, items);
+        markChanges = [...done, ...redoneOnto(items, markChanges.slice(applied))];
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
       /** @param {Entry[]} notes */
@@ -14333,6 +14329,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
       },
       snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
     };
+  }
+  function redoneOnto(items, changes) {
+    let before = items;
+    return changes.map((change) => {
+      const after = applyChange(before, change);
+      const effect = diffItems(before, after);
+      before = after;
+      return effect;
+    });
   }
   var oneNoteChange = (before, after) => {
     const change = diffItems(before, after);

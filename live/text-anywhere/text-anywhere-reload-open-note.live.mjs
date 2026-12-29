@@ -5,7 +5,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { boxOpen, clickAt, enter, finishNote, gridPoint, redoAll, restart, typeText, undoAll } from '../board.mjs'
+import { boxOpen, clickAt, emptyBox, enter, finishNote, gridPoint, redoAll, restart, typeText, undoAll } from '../board.mjs'
 
 const { TEXT_BOX } = textAnywhere
 const FIRST_AT = [2.5, 2.5]
@@ -51,8 +51,7 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
     assert.deepEqual(await shown(['one', 'two', 'three']), ['one', 'two', 'three'], 'and the second')
   })
 
-  // A digit, the note 'maybe 7' and a digit, then the note open again with the caret at its end.
-  async function editNote () {
+  async function openOldNote () {
     await restart(p)
     await textAnywhere.forgetNotes(p)
     await reload()
@@ -64,7 +63,6 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
     assert.equal(await boxOpen(p), true)
   }
   const savedTexts = async () => (await textAnywhere.saved(p) ?? []).map((note) => note.text)
-  const clearBox = async () => { await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace') }
   async function undoAndRedoAll () {
     await undoAll(p)
     assert.deepEqual(await shown([]), [], 'undone to the start')
@@ -73,7 +71,7 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
   }
 
   it('an old note open and added to, a reload: Undo to the start and Redo to the end leave one note, with the new wording (#2311)', async () => {
-    await editNote()
+    await openOldNote()
     await p.keyboard.type(' or 8')
     await reload()
     assert.deepEqual(await textAnywhere.texts(p), ['maybe 7 or 8'])
@@ -83,11 +81,30 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
     assert.deepEqual(await textAnywhere.texts(p), ['maybe 7 or 8'], 'and a second reload keeps the one')
   })
 
+  it('an old note whose deletion was undone, added to and open at a reload: Redo then Undo leave it one note (#2311)', async () => {
+    await openOldNote()
+    await finishNote(p)
+    await textAnywhere.clickNote(p, FIRST_AT)
+    await p.keyboard.press('Delete')
+    assert.deepEqual(await shown([]), [])
+    await undo()
+    assert.deepEqual(await shown(['maybe 7']), ['maybe 7'])
+    await textAnywhere.reopen(p, await gridPoint(p, FIRST_AT))
+    await p.keyboard.type(' or 8')
+    await reload()
+    await redo()
+    assert.deepEqual(await shown(['maybe 7 or 8']), ['maybe 7 or 8'], 'the deletion was of the old wording')
+    await undo()
+    assert.deepEqual(await shown(['maybe 7 or 8']), ['maybe 7 or 8'])
+    await undoAll(p)
+    assert.deepEqual(await shown([]), [])
+  })
+
   it('an old note typed in, emptied after a pause and left open at a reload stays gone after Undo to the start and Redo to the end (#2311)', async () => {
-    await editNote()
+    await openOldNote()
     await p.keyboard.type(' or 8')
     assert.deepEqual(await settle(savedTexts, ['maybe 7 or 8']), ['maybe 7 or 8'], 'the pause saved it')
-    await clearBox()
+    await emptyBox(p)
     await reload()
     assert.deepEqual(await textAnywhere.texts(p), [])
     await undoAndRedoAll()
@@ -96,8 +113,8 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
 
   for (const paused of [false, true]) {
     it(`an old note emptied and left open ${paused ? 'past the pause that saves it' : 'at once'} is gone after a reload, and Redo does not bring it back (#2312)`, async () => {
-      await editNote()
-      await clearBox()
+      await openOldNote()
+      await emptyBox(p)
       if (paused) assert.deepEqual(await settle(savedTexts, []), [], 'the pause saved it as no note')
       await reload()
       assert.deepEqual(await textAnywhere.texts(p), [])
@@ -108,10 +125,21 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
   }
 
   it('a new note left open with no text is discarded by a reload, and the others stay (#605)', async () => {
-    await editNote()
+    await openOldNote()
     await finishNote(p)
     await clickAt(p, SECOND_AT)
     assert.equal(await boxOpen(p), true)
+    // The saved notes are taken away and put back in one task, so a write in between shows.
+    const wrote = await p.evaluate((prefix) => {
+      const key = Object.keys(window.localStorage).find((k) => k.includes(prefix))
+      const value = window.localStorage.getItem(key)
+      window.localStorage.removeItem(key)
+      window.dispatchEvent(new PageTransitionEvent('pagehide'))
+      const written = window.localStorage.getItem(key)
+      window.localStorage.setItem(key, value)
+      return written
+    }, textAnywhere.NOTES_PREFIX)
+    assert.equal(wrote, null, 'leaving the page writes no notes for it')
     await reload()
     assert.deepEqual(await textAnywhere.texts(p), ['maybe 7'])
     assert.deepEqual(await savedTexts(), ['maybe 7'])

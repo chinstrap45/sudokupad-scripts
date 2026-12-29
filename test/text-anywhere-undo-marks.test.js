@@ -240,6 +240,29 @@ test('unmarkedEdit with every mark undone changes the starting set, and Redo lea
   assert.equal(texts(timeline.shown()), 'a or c0,b1')
 })
 
+// The deletion of the old note, undone before it was opened, waits in Redo. `carried`: a mark wrote the note, else it is in the starting set.
+for (const carried of [true, false]) {
+  for (const [what, edited] of /** @type {[string, any[]][]} */ ([['changed', [note('a or b')]], ['removed', []]])) {
+    test(`unmarkedEdit of ${carried ? 'a marked' : 'an unmarked'} note ${what} while its deletion waits in Redo: Redo then Undo bring no old wording back (#2311)`, () => {
+      const [a] = [note('a')]
+      const added = carried ? [changeTo([], [a])] : []
+      const undone = added.flatMap(() => MARK_GROUP)
+      const stack = [...undone]
+      const timeline = timelineOf(stack, { start: carried ? [] : [a], changes: [...added, changeTo([a], [])] })
+      timeline.unmarkedEdit(edited)
+      stack.push(...MARK_GROUP)
+      timeline.step(stack)
+      assert.deepEqual(timeline.shown(), edited)
+      stack.length = undone.length
+      timeline.step(stack)
+      assert.deepEqual(timeline.shown(), edited)
+      stack.length = 0
+      timeline.step(stack)
+      assert.deepEqual(timeline.shown(), carried ? [] : edited)
+    })
+  }
+}
+
 test('load replaces the starting set and the changes, and with none empties the timeline', () => {
   const [a, b] = [note('a'), note('b', 1)]
   const stack = [...MARK_GROUP]
