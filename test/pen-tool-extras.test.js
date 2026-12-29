@@ -1776,7 +1776,7 @@ test('a complete SudokuPad lacks nothing', () => {
 /** @typedef {[internal: string, remove: (roots: any) => void, featureNames: string[]]} Lacking A SudokuPad internal, how to remove it, and the features then lacking. */
 /** @type {Lacking[]} */
 const LACKING_ALONE = [
-  ...['getEraseMode', 'handleDragEnd', 'cellHasPen'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['lineReplace']]),
+  ...['getEraseMode', 'handleDragEnd', 'cellHasPen'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, [...(name === 'handleDragEnd' ? ['lineEnd'] : []), 'lineReplace']]),
   ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, [...(name === 'actSend' ? ['pages'] : []), 'arrowLines', 'marks', 'penErase', ...(name === 'actSend' || name === 'clickCell' ? ['dragColor'] : []), 'lineReplace']]),
   ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase']],
   ['ToolPen.tool.setSelectedColor', (s) => { delete s.ToolPen.tool.setSelectedColor }, ['pages']],
@@ -1786,7 +1786,7 @@ const LACKING_ALONE = [
   ['Framework.app.grid.getCell', (s) => { delete s.Framework.app.grid.getCell }, ['marks', 'penErase']],
   ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'oldColors', 'marks', 'penErase', 'dragColor', 'lineReplace']],
   ...['undoStack', 'redoStack', 'replayStack', 'stateStack', 'on'].map(/** @returns {Lacking} */ (name) => [`Framework.app.puzzle.${name}`, (s) => { delete s.Framework.app.puzzle[name] }, ['oldColors']]),
-  ['ToolPen.tool.lineReset', (s) => { delete s.ToolPen.tool.lineReset }, ['lineDrop']],
+  ['ToolPen.tool.lineReset', (s) => { delete s.ToolPen.tool.lineReset }, ['lineEnd']],
   ['Framework.app.grid.rows', (s) => { s.Framework.app.grid.rows = '9' }, ['marks', 'penErase']],
   ['Framework.app.grid.cols', (s) => { s.Framework.app.grid.cols = 9.5 }, ['marks', 'penErase']],
   ['Framework.app.constructor.DoubleInputDistance', (s) => { delete s.Framework.app.constructor.DoubleInputDistance }, ['marks']],
@@ -1796,7 +1796,7 @@ const LACKING_ALONE = [
   ['Framework.app.svgRenderer.renderPart', (s) => { delete s.Framework.app.svgRenderer.renderPart }, ['arrowLines']],
   ['Framework.app.xyToRCExact', (s) => { delete s.Framework.app.xyToRCExact }, ['marks', 'penErase', 'dragColor']],
   ['Framework.app.tools.colour', (s) => { delete s.Framework.app.tools.colour }, ['colors']],
-  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'oldColors', 'lineDrop', 'dragHint', 'marks', 'penPanel', 'penErase', 'dragColor', 'lineReplace', 'penTool']],
+  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'oldColors', 'lineEnd', 'dragHint', 'marks', 'penPanel', 'penErase', 'dragColor', 'lineReplace', 'penTool']],
   ...['getData', 'removeData'].map(/** @returns {Lacking} */ (name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['saved']]),
   // The install save writes the colors with setData.
   ['Framework.setData', (s) => { delete s.Framework.setData }, ['saved', 'colorSave']],
@@ -1824,7 +1824,7 @@ test('without a pen tool, every step that needs it is reported under the first i
     ['ToolPen.tool.setSelectedColor', ['pages']],
     ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase', 'lineReplace']],
     ['ToolPen.tool', ['oldColors', 'penPanel']],
-    ['ToolPen.tool.lineReset', ['lineDrop']],
+    ['ToolPen.tool.lineReset', ['lineEnd']],
     ['ToolPen.tool.drawLineHint', ['dragHint', 'dragColor']]
   ]))
 })

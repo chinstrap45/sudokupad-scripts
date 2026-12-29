@@ -71,3 +71,10 @@ test('a solve whose strokes record their color, or whose replay does not come to
     assert.deepEqual({ ...puzzle, cells: null }, was)
   }
 })
+
+test('with the pen tool off SudokuPad draws every stroke in color 1, which is not recorded', () => {
+  const puzzle = solve({ undo: OLD_LINE, cells: [cell('r1c1', '11')] })
+  recordOldColor(puzzle, undefined)
+  assert.deepEqual(puzzle.undoStack, OLD_LINE)
+  assert.deepEqual(puzzle.replayStack, timed(OLD_LINE))
+})

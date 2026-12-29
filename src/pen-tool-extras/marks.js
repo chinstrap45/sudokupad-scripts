@@ -104,7 +104,7 @@ function installSlidClick (runtime, app, tool, sudokupadClick) {
           if (press !== mine) return
           press = null
           const moved = Math.hypot(endEvent.clientX - mine.at.clientX, endEvent.clientY - mine.at.clientY)
-          if (endEvent.type !== 'pointerup' || mine.sent || toolAtRelease !== 'pen' || moved < app.constructor.DoubleInputDistance) return
+          if (endEvent.type !== 'pointerup' || mine.sent || runtime.lineCancelled || toolAtRelease !== 'pen' || moved < app.constructor.DoubleInputDistance) return
           const targets = new Set([...mine.path, pointerRc(endEvent)].map(targetAt))
           if (targets.size !== 1) return
           withOwnProperty(tool, 'getInputRc', () => mine.point, () => tool.clickCell())

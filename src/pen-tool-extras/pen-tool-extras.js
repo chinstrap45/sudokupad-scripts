@@ -7,7 +7,7 @@ import { settingsFeature, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { COLORS_KEY, installPenPickers, readPenColors, startupPenColors, waitForColorTool } from './colors.js'
 import { adoptColors, applyStyle, effectsOf, saveColors, savePenColor, saveSettings } from './effects.js'
-import { installHintLayer, installLineDrop } from './line-look.js'
+import { installHintLayer, installLineEnd } from './line-look.js'
 import { installArrowLines, installLineReplace } from './line-tools.js'
 import { installMarks } from './marks.js'
 import { recordOldColor } from './old-colors.js'
@@ -69,7 +69,7 @@ const FEATURES = {
       ...CELLS
     }
   },
-  lineDrop: { label: 'interrupted lines', needs: { ...APP, 'ToolPen.tool.lineReset': 'function' } },
+  lineEnd: { label: 'interrupted lines', needs: { ...APP, 'ToolPen.tool.lineReset': 'function', 'ToolPen.tool.handleDragEnd': 'function' } },
   dragHint: { label: 'line preview', needs: { ...APP, 'ToolPen.tool.drawLineHint': 'function' } },
   marks: {
     label: 'marks',
@@ -150,11 +150,11 @@ function runPage () {
     steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick))
     steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)))
     steps.oldColors.run(() => {
-      const record = () => recordOldColor(/** @type {any} */ (app.puzzle), ToolPen.tool.stateColor)
+      const record = () => recordOldColor(/** @type {any} */ (app.puzzle), app.tools.pen && ToolPen.tool.stateColor)
       record()
       app.puzzle.on('progressloaded', steps.oldColors.bind(record))
     })
-    steps.lineDrop.run(() => installLineDrop(pageRuntime, ToolPen.tool))
+    steps.lineEnd.run(() => installLineEnd(pageRuntime, app, ToolPen.tool))
     steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool))
     steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool))
     steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)))

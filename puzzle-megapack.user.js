@@ -9130,7 +9130,9 @@ ${stack}`;
       lastButton: 0,
       // The pen of the line the current press started on, which the drag draws in instead of the selected pen; else null.
       /** @type {string | null} */
-      lentPen: null
+      lentPen: null,
+      // Whether Undo's key cancelled the line of the press that is on now, whose release then makes no mark either.
+      lineCancelled: false
     };
   }
 
@@ -9300,6 +9302,9 @@ ${stack}`;
   function sendActs(tool, acts) {
     acts.forEach((act) => tool.actAdd(act));
     tool.actSend();
+  }
+  function ensureKeydown(tool) {
+    if (typeof tool.handleKeydown !== "function") tool.handleKeydown = () => false;
   }
   function layerIn(id, beside) {
     let layer2 = document.getElementById(id);
@@ -9822,7 +9827,7 @@ ${stack}`;
       stock();
       setPadPage(0);
     });
-    if (typeof tool.handleKeydown !== "function") tool.handleKeydown = () => false;
+    ensureKeydown(tool);
     steps.pages.wrap(tool, "handleKeydown", function(stock, event) {
       const penToolOn = Framework.app.tool === this.name;
       const digitPen = penToolOn && digitKeyPen(event, currentPage());
@@ -9891,7 +9896,8 @@ ${stack}`;
     }
     hintArrows.setAttribute("d", hintArrowsPath(path, runtime.inForce.arrowSpacing));
   }
-  function installLineDrop(runtime, tool) {
+  var Z_KEY_CODE = 90;
+  function installLineEnd(runtime, app, tool) {
     const { steps } = runtime;
     const dropLine = () => {
       document.querySelectorAll(".penhint").forEach((hint2) => hint2.remove());
@@ -9901,14 +9907,34 @@ ${stack}`;
       tool.inputIsDown = false;
       tool.lineReset();
     };
-    let afterRelease;
-    PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, () => {
-      afterRelease = window.setTimeout(steps.lineDrop.bind(dropLine), 0);
-    }, true));
-    window.addEventListener("pointerdown", steps.lineDrop.bind(() => {
-      clearTimeout(afterRelease);
+    const finishLine = () => {
+      if (tool.dragStartPos !== void 0) tool.handleDragEnd();
       dropLine();
+    };
+    let endRelease = null;
+    const settleRelease = () => {
+      const end = endRelease;
+      endRelease = null;
+      end?.();
+    };
+    PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, steps.lineEnd.bind(() => {
+      endRelease = type === "pointerup" && (app.prevTool ?? app.tool) === "pen" ? finishLine : dropLine;
+      setTimeout(steps.lineEnd.bind(settleRelease), 0);
+    }), true));
+    window.addEventListener("pointerdown", steps.lineEnd.bind(() => {
+      settleRelease();
+      dropLine();
+      runtime.lineCancelled = false;
     }), true);
+    ensureKeydown(tool);
+    steps.lineEnd.wrap(tool, "handleKeydown", (stock, event) => {
+      settleRelease();
+      if (event.keyCode !== Z_KEY_CODE || !app.controlPressed || tool.linePart === void 0) return stock(event);
+      dropLine();
+      app.isDragging = false;
+      runtime.lineCancelled = true;
+      return true;
+    });
   }
 
   // src/pen-tool-extras/line-tools.js
@@ -10279,7 +10305,7 @@ ${stack}`;
             if (press !== mine) return;
             press = null;
             const moved = Math.hypot(endEvent.clientX - mine.at.clientX, endEvent.clientY - mine.at.clientY);
-            if (endEvent.type !== "pointerup" || mine.sent || toolAtRelease !== "pen" || moved < app.constructor.DoubleInputDistance) return;
+            if (endEvent.type !== "pointerup" || mine.sent || runtime.lineCancelled || toolAtRelease !== "pen" || moved < app.constructor.DoubleInputDistance) return;
             const targets = new Set([...mine.path, pointerRc(endEvent)].map(targetAt));
             if (targets.size !== 1) return;
             withOwnProperty(tool, "getInputRc", () => mine.point, () => tool.clickCell());
@@ -10331,12 +10357,13 @@ ${stack}`;
   }
   var withoutTime = (entry) => entry.replace(/\/.*$/, "");
   function recordOldColor(puzzle, stateColor) {
+    if (stateColor === void 0) return;
     const { cells, undoStack, redoStack, replayStack, stateStack, undoSelection = 0 } = puzzle;
     const done = undoStack.slice(0, undoStack.length - undoSelection);
     const played = [...done, ...redoStack.slice().reverse()];
     const at = uncoloredStroke(played);
     if (at === -1) return;
-    const color = uncoloredOnBoard(done, cells) ?? (done.some(isColor) ? null : stateColor ?? "1");
+    const color = uncoloredOnBoard(done, cells) ?? (done.some(isColor) ? null : stateColor);
     if (color === null) return;
     const places = undoStackOf([...replayStack.map((entry, i) => `${withoutTime(entry)}/${i}`), ...redoStack.map(() => "rd")]);
     if (places.map(withoutTime).join() !== played.map(withoutTime).join()) return;
@@ -10727,7 +10754,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         ...CELLS
       }
     },
-    lineDrop: { label: "interrupted lines", needs: { ...APP, "ToolPen.tool.lineReset": "function" } },
+    lineEnd: { label: "interrupted lines", needs: { ...APP, "ToolPen.tool.lineReset": "function", "ToolPen.tool.handleDragEnd": "function" } },
     dragHint: { label: "line preview", needs: { ...APP, "ToolPen.tool.drawLineHint": "function" } },
     marks: {
       label: "marks",
@@ -10789,12 +10816,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
         const record = () => recordOldColor(
           /** @type {any} */
           app.puzzle,
-          ToolPen.tool.stateColor
+          app.tools.pen && ToolPen.tool.stateColor
         );
         record();
         app.puzzle.on("progressloaded", steps.oldColors.bind(record));
       });
-      steps.lineDrop.run(() => installLineDrop(pageRuntime, ToolPen.tool));
+      steps.lineEnd.run(() => installLineEnd(pageRuntime, app, ToolPen.tool));
       steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool));
       steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool));
       steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)));
