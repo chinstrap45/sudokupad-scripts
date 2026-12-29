@@ -1415,9 +1415,9 @@ describe('a portrait window', { concurrency: false }, () => {
       Framework.app.resize = function (...args) { seen.__layouts++; return resize.apply(this, args) }
       document.querySelector(row).style.paddingBottom = '60px'
     }, BOTTOM_ROW)
-    assert.notDeepEqual(await stable(() => column(p)), before, 'the row grew')
     // A "nothing happened" check: `settle` reads for FLOOR_MS, past the script's 100 ms.
     assert.equal(await settle(() => p.evaluate(() => /** @type {any} */ (globalThis).__layouts > 0), true), false, 'SudokuPad laid nothing out')
+    assert.notDeepEqual(await stable(() => column(p)), before, 'the row grew')
   })
 
   it('the page raised no error', () => {
