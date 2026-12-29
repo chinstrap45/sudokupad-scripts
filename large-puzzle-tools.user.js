@@ -216,6 +216,7 @@ var __exports = (() => {
   var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -435,6 +436,7 @@ ${stack}`;
     const offListeners = [];
     let dialogActions = 0;
     const storeFailures = /* @__PURE__ */ new WeakSet();
+    const turnedOff = (label) => new Error(`${name} turned off its ${label}`);
     function createFeature(featureName, declared) {
       const { label, onSkip } = declared;
       const undos = onSkip ? [onSkip] : [];
@@ -493,9 +495,9 @@ ${stack}`;
           return (...args) => feature.run(() => handler(...args), fallback);
         },
         // An action the user asked for in a dialog: its throw goes on to the caller and leaves the feature on, so the caller can write the
-        // earlier values back and say why; one with the feature off throws saying so. A store write that fails in it throws on too.
+        // earlier values back and say why; one with the feature off throws saying so. A store read or write that fails in it throws on too.
         runInDialog(fn) {
-          if (feature.off) throw new Error(`${name} turned off its ${label}`);
+          if (feature.off) throw turnedOff(label);
           dialogActions++;
           try {
             return fn();
@@ -577,7 +579,10 @@ ${stack}`;
         throw error;
       };
       const write = (fn) => {
-        if (feature.off) return;
+        if (feature.off) {
+          if (dialogActions > 0) throwMarked(turnedOff(feature.label));
+          return;
+        }
         try {
           fn();
         } catch (error) {
@@ -588,7 +593,7 @@ ${stack}`;
         }
       };
       const read = (key) => {
-        if (feature.off) return null;
+        if (feature.off) throwMarked(turnedOff(feature.label));
         try {
           return Framework.getData(key);
         } catch (error) {
@@ -1583,7 +1588,8 @@ ${stack}`;
     const within = (value, limit) => Math.min(limit, Math.max(0, value));
     const [x0, x1] = [within(left, width), within(right, width)];
     const [y0, y1] = [within(top, height), within(bottom, height)];
-    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+    const empty = x1 <= x0 || y1 <= y0;
+    return { left: x0, top: y0, width: empty ? 0 : x1 - x0, height: empty ? 0 : y1 - y0 };
   }
   function roomOf(area, controls) {
     if (!controls) return area;
@@ -2145,7 +2151,8 @@ ${stack}`;
       }
       const geometry = { ...boardView(), frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
-      const place = boxOf(geometry, windowArea());
+      const place = boxOf(geometry, viewRoom());
+      box.hidden = !place.width;
       Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
@@ -2227,7 +2234,7 @@ ${stack}`;
       return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function viewRoom() {
-      const controls = document.querySelector("#controls");
+      const controls = document.querySelector(CONTROLS_SELECTOR);
       return roomOf(windowArea(), controls ? rectOf(controls) : null);
     }
     function panBy(dx, dy) {
@@ -2261,12 +2268,22 @@ ${stack}`;
         end: feature.bind((_released, at) => at?.stopPropagation())
       });
     }
+    function watchColumn() {
+      const column = document.querySelector(CONTROLS_SELECTOR);
+      if (!column) return;
+      const follow = feature.bind(() => {
+        if (shown) moveBox();
+      });
+      new window.MutationObserver(follow).observe(column, { attributes: true, attributeFilter: ["style"] });
+      new window.ResizeObserver(follow).observe(column);
+    }
     let started = false;
     function start() {
       if (started) return;
       started = true;
       new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ["style"] });
       headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+      watchColumn();
       window.addEventListener("resize", feature.bind(refresh));
       window.addEventListener("scroll", feature.bind(refresh));
       refresh();

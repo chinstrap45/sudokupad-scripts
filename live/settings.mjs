@@ -144,22 +144,22 @@ export async function paste (p, text) {
 // The stack frame of SudokuPad's own settings save, as Chromium or Firefox writes it: a getData stand-in lets a call from it through to the real one.
 export const SAVE_SETTINGS_FRAME = /\bF\.saveSettings( \(|@)/
 
-// An `afterStart` for `openWith` that hides `Framework.getData` from a script until a `console.warn` matching `warning` is logged
+// An `afterStart` for `openWith` that hides `Framework[member]` from a script until a `console.warn` matching `warning` is logged
 // (never, with no `warning`). SudokuPad's own `F.saveSettings` frame still gets the real one: its throttled save runs on a timer.
-/** @type {(warning?: RegExp) => (p: Page) => Promise<void>} */
-export const hideGetDataUntilWarn = (warning) => (p) => p.evaluate(({ source, flags, frame }) => {
+/** @type {(member: string, warning?: RegExp) => (p: Page) => Promise<void>} */
+export const hideUntilWarn = (member, warning) => (p) => p.evaluate(({ member, source, flags, frame }) => {
   const saveFrame = new RegExp(frame)
-  const getData = Framework.getData
+  const original = Framework[member]
   const warn = console.warn
-  Object.defineProperty(Framework, 'getData', {
+  Object.defineProperty(Framework, member, {
     configurable: true,
-    get: () => (saveFrame.test(new Error().stack) ? getData : undefined)
+    get: () => (saveFrame.test(new Error().stack) ? original : undefined)
   })
   console.warn = function (...args) {
     warn.apply(this, args)
     if (source !== undefined && new RegExp(source, flags).test(String(args[0]))) {
-      Object.defineProperty(Framework, 'getData', { configurable: true, writable: true, value: getData })
+      Object.defineProperty(Framework, member, { configurable: true, writable: true, value: original })
       console.warn = warn
     }
   }
-}, { source: warning?.source, flags: warning?.flags, frame: SAVE_SETTINGS_FRAME.source })
+}, { member, source: warning?.source, flags: warning?.flags, frame: SAVE_SETTINGS_FRAME.source })

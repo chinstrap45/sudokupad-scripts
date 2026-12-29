@@ -146,7 +146,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     })
   }
 
-  // SudokuPad writes its progress, digits and undo stack, whole on every move and at unload, and the last tab to write wins. The notes and their record go with it, so a reload
+  // SudokuPad writes its progress, digits and undo stack, whole on every move and at unload, and the last tab to write wins. The notes, their record and any lost note colors go with it, so a reload
   // shows the notes that belong to the stack it shows; a value the store already holds is not written again (`saveEnveloped`). An open note is saved as typed so far, before the
   // record, which has no change for it yet: Puzzle History takes a record that comes to no notes, with none saved beside it, as notes deleted (#2261). Nothing is written while a gesture still changes the notes,
   // or for a save that comes while the Undo or Redo is being shown, which saves at its own end.
@@ -156,6 +156,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     if (state.markShow || gestureHold.active() || pressOf(state)) return
     if (state.textBox) parts.textBox.saveOpenNote()
     if (!state.textBox?.saved) writeNotes()
+    parts.looks.saveLostColors()
     undoMarks.run(() => {
       if (!marks.rebuildDue()) savedNotes.saveChanges(marks.snapshot())
     })

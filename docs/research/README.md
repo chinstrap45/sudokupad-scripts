@@ -380,6 +380,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   (2026-12-26, #2193): 88 bugs planted, 18 missed and now covered, 9 tests and 5 rows deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-auto-rules-resizer.md` — Which Auto Rules Resizer tests are redundant, and which bugs its tests miss
   (2026-12-26, #2212): 110 bugs planted, 9 missed and now covered, 5 tests and 27 rows deleted, each with the test that still covers it.
+- `docs/research/tooling/test-cut/review-logic-masters.md` — Which Logic Masters List Tools and Puzzle Preview tests are redundant, and which bugs
+  their tests miss (2026-12-29, #2320): 163 bugs planted, 26 missed and now covered, 11 tests and 5 rows deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-auto-color-cells.md` — Which Auto Color Cells tests are redundant, and which bugs its tests miss
   (2026-12-25, #2130): 154 bugs planted, 13 missed and now covered, 37 entries deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-dark-page-and-penpa-redirect.md` — Which Dark Page and Penpa+ Redirect tests are redundant, and

@@ -1,11 +1,11 @@
 /* global PuzzleTools, SvgRenderer */
-// The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the board in a corner of the window, with a box round the part on screen.
+// The minimap: while Test Large Puzzle UI is zoomed in, a small picture of the board in a corner of the window, with a box round the part the controls column leaves in view.
 import { PRIMARY_BUTTON, writeStyle } from '../../lib/basics.js'
 import { fogReady, withBoardImage } from '../../lib/board-picture.js'
 import { boxAround } from '../../lib/box-around.js'
 import { GRID_LABELS_GROUP_ID, GRID_LABELS_NUMBERS_ID, GRID_LABELS_SELECTION_CLASSES } from '../../lib/grid-labels-marks.js'
 import { trackDrag } from '../../lib/pointer-session.js'
-import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
+import { BOARD_SELECTOR, CONTROLS_SELECTOR } from '../../lib/sudokupad.js'
 import { HALO_LAYER_ID, UI_TWEAKS_STYLE_IDS } from '../../lib/ui-tweaks-halo.js'
 import { CLASS_PREFIX, TILED_ATTR } from './names.js'
 import { LARGE_PUZZLE } from './first-run.js'
@@ -157,13 +157,15 @@ export function createMinimap (guard, { options }) {
     timer = setTimeout(feature.bind(redraw), atOnce ? 0 : REDRAW_WAIT_MS)
   }
 
-  // The part of the board in the window, from where the board is now; no new picture.
+  // The part of the board in its room, from where the board and the controls column are now; no new picture.
   function moveBox () {
     // A map not yet drawn has its first picture waiting; one that is drawn and has changed size draws again at once.
     if (placeMap() && pictured) { atOnce = true; schedule() }
     const geometry = { ...boardView(), frame: mapFrame.current(), size }
     held = { geometry, pan: [...largePuzzle().panPos] }
-    const place = boxOf(geometry, windowArea())
+    const place = boxOf(geometry, viewRoom())
+    // Hidden with no size, since its border would still show.
+    box.hidden = !place.width
     Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` })
   }
 
@@ -252,7 +254,7 @@ export function createMinimap (guard, { options }) {
 
   // The part of the window the board has room in: the page below the top bar, without the controls column.
   function viewRoom () {
-    const controls = document.querySelector('#controls')
+    const controls = document.querySelector(CONTROLS_SELECTOR)
     return roomOf(windowArea(), controls ? rectOf(controls) : null)
   }
 
@@ -298,19 +300,30 @@ export function createMinimap (guard, { options }) {
     })
   }
 
+  // Auto Rules Resizer's corners and a button added to the column move or resize it with no change to the board's transform.
+  function watchColumn () {
+    const column = document.querySelector(CONTROLS_SELECTOR)
+    if (!column) return
+    const follow = feature.bind(() => { if (shown) moveBox() })
+    new window.MutationObserver(follow).observe(column, { attributes: true, attributeFilter: ['style'] })
+    // Its place is all in its style, and its size is not.
+    new window.ResizeObserver(follow).observe(column)
+  }
+
   let started = false
-  // The watchers of the board's transform (a zoom, a pan, the board put at its size after a resize) and of the window's size and scroll, once.
+  // The watchers of the board's transform (a zoom, a pan, the board put at its size after a resize), of the controls column and of the window's size and scroll, once.
   function start () {
     if (started) return
     started = true
     new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ['style'] })
     headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true })
+    watchColumn()
     window.addEventListener('resize', feature.bind(refresh))
     window.addEventListener('scroll', feature.bind(refresh))
     refresh()
   }
 
-  // For a feature that has turned off. The observer and the window's listeners `start` added stay, idle while the feature is off.
+  // For a feature that has turned off. The observers and the window's listeners `start` added stay, idle while the feature is off.
   function remove () {
     watcher.disconnect()
     watched = null

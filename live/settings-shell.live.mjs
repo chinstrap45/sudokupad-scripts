@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, editFirstControl, hideGetDataUntilWarn, openScriptDialog, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
+import { actButton, closeDialogWith, editFirstControl, hideUntilWarn, openScriptDialog, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { SETTINGS_SCRIPTS, settingsScript } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -97,7 +97,7 @@ describe('a script\'s dialog names the parts that are off because SudokuPad chan
   before(async () => {
     // Dark Page's saved color needs Framework.getData and its settings entry does not, so the entry still opens.
     ({ context, p, errors } = await openWith(browser(), ['dark-page.user.js'], {
-      afterStart: hideGetDataUntilWarn(/^dark-page: saved color skipped/),
+      afterStart: hideUntilWarn('getData', /^dark-page: saved color skipped/),
       expectedSkips: [/^dark-page: saved color skipped because SudokuPad has no Framework\.getData/]
     }))
   })
@@ -120,7 +120,7 @@ describe('hiding Framework.getData from a script leaves SudokuPad\'s own setting
   let context, p, errors
   before(async () => {
     // No script is injected, so nothing logs the warning and getData stays hidden for the whole test.
-    ({ context, p, errors } = await openWith(browser(), [], { afterStart: hideGetDataUntilWarn() }))
+    ({ context, p, errors } = await openWith(browser(), [], { afterStart: hideUntilWarn('getData') }))
   })
   after(async () => { await context?.close() })
 
