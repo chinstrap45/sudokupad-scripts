@@ -1370,7 +1370,6 @@ ${stack}`;
     else if (row.envelope) row.envelope.save(store, row.key, value);
     else store.setData(row.key, value);
   }
-  var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
   var pastedNames = (rows, values) => new Set(rows.filter((row) => row.key in values).map((row) => row.name));
   function saveChangedTable(store, rows, draft, current, forced = /* @__PURE__ */ new Set()) {
     const changed = rows.filter((row) => forced.has(row.name) || changedRows([row], draft, current).length > 0);
@@ -1388,11 +1387,6 @@ ${stack}`;
       defaults: tableDefaults(rows),
       /** @param {Store} store */
       read: (store) => readTable(rows, store),
-      /**
-       * @param {Store} store
-       * @param {Record<string, unknown>} values
-       */
-      save: (store, values) => saveTable(store, rows, values),
       /**
        * @param {Store} store
        * @param {Record<string, unknown>} draft
