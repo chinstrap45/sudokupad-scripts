@@ -1625,7 +1625,7 @@ ${stack}`;
     const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
     rules.style.paddingTop = `${padding.Top}px`;
     rules.style.paddingBottom = `${padding.Bottom}px`;
-    const held = base && sameColumn(base.column, column) ? base : withAllSets((text) => fitBase({ ...page, readable: (fontPx2) => readable(fontPx2, text()) }, { home, column, scale, ownPx, ownMaxHeight }));
+    const held = base && sameColumn(base.column, column) ? base : withAllSets((text) => fitBase({ ...page, readable: (px) => readable(px, text()) }, { home, column, scale, ownPx, ownMaxHeight }));
     if (!held) {
       FIT_STYLES.forEach((k, n) => {
         rules.style[k] = before[n];

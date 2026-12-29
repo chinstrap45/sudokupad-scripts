@@ -164,7 +164,7 @@ function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, readabl
   // Before the fits, which measure the text with them.
   rules.style.paddingTop = `${padding.Top}px`
   rules.style.paddingBottom = `${padding.Bottom}px`
-  const held = base && sameColumn(base.column, column) ? base : withAllSets((text) => fitBase({ ...page, readable: (fontPx) => readable(fontPx, text()) }, { home, column, scale, ownPx, ownMaxHeight }))
+  const held = base && sameColumn(base.column, column) ? base : withAllSets((text) => fitBase({ ...page, readable: (px) => readable(px, text()) }, { home, column, scale, ownPx, ownMaxHeight }))
   if (!held) { // before layout, or a collapsed container: keep the last fit until the next one
     FIT_STYLES.forEach((k, n) => { rules.style[k] = before[n] })
     controls.style.translate = movedBefore
