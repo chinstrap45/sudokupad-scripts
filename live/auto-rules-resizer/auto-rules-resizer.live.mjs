@@ -336,12 +336,12 @@ const hideSelect = async (p, hidden) => {
 }
 const ROW_WINDOW = { width: 1200, height: 900 }
 const rowPage = async (rules) => {
-  const opened = await rulesPage(ROW_WINDOW, undefined, rules, { permissions: IS_FIREFOX ? undefined : ['clipboard-read', 'clipboard-write'] })
-  await inject(opened.p, ROW_SCRIPTS)
-  await settle(async () => (await fontPx(opened.p)) > 0, true)
-  await hideSelect(opened.p, true)
-  await stable(() => pane(opened.p))
-  return opened
+  const { context, p, errors } = await rulesPage(ROW_WINDOW, undefined, rules, { permissions: IS_FIREFOX ? undefined : ['clipboard-read', 'clipboard-write'] })
+  await inject(p, ROW_SCRIPTS)
+  await settle(async () => (await fontPx(p)) > 0, true)
+  await hideSelect(p, true)
+  await stable(() => pane(p))
+  return { context, p, errors }
 }
 const assertButtonsInside = async (p) => {
   const bottom = await lowestButton(p)
