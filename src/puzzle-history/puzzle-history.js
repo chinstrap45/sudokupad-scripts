@@ -91,12 +91,8 @@ function startBackups () {
     }
     return pictures.draw({ timer })
   }
-  let saveLastMove = () => {}
-  const saveCopyAndDraw = () => {
-    saveLastMove()
-    return copyAndDraw()
-  }
-  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: saveCopyAndDraw, dropOld: pictures.dropOld })
+  let saveLastMove = () => false
+  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, saveLastMove: () => saveLastMove(), copy: copyAndDraw, dropOld: pictures.dropOld })
   const tellFull = () => backup.run(() => {
     writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, 'open-list'))
     const action = { act: 'open-list', label: OPEN_LABEL }

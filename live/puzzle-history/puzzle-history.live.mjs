@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import { anchor, estimate, lmdPage } from '../../test/lmd-page.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { flushSave } from '../all-scripts.mjs'
 import { clickCell, noteStart, pickTool, placeNote, SELECTED, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle, waitedForStart } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
@@ -1460,7 +1461,7 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await open('first')
     await holdOwnSaves(p)
     await placeNote(p, [2.5, 2.5], 'gone')
-    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await flushSave(p)
     const withNote = await saved(p, 'progress_history-first')
     await pickTool(p, 'textanywhere')
     await p.mouse.click(...await noteStart(p, 'gone'))
@@ -1478,9 +1479,12 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await play(p, open, 'first')
     await p.reload({ waitUntil: 'load' })
     await startPuzzle(p)
+    // The older tab's own board: moves played back as it loaded, and a move SudokuPad has saved.
+    await typeDigit(p, 5, 5, '9')
+    await flushSave(p)
     const { other, errors } = await secondWindow(p)
     await typeDigit(other, 3, 3, '7')
-    await other.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await flushSave(other)
     const newer = await saved(p, 'progress_history-first')
     await p.bringToFront()
     assert.equal(await digitAt(p, 3, 3), undefined, 'the older tab has its own board')
@@ -1518,10 +1522,13 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     await openDialog(p)
     const digitsSaved = async () => digitsIn(p, JSON.parse((await saveAll(p)).text).puzzles[0].progress.text)
     assert.equal(await digitsSaved(), 1)
+    const line = p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`)
+    assert.equal(await line.textContent(), 'The browser has no room left, so your last move could not be saved and is not in this list.')
     await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
     await p.evaluate(() => /** @type {any} */ (window).__room())
     await openDialog(p)
     assert.equal(await digitsSaved(), 2)
+    assert.equal(await line.count(), 0)
   }))
 
   it('a file saved in one profile and loaded in an empty one gives the same list, less the pictures, and writes nothing to SudokuPad\'s storage', () => withPage(async ({ p, open, add }) => {

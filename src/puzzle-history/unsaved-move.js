@@ -1,8 +1,8 @@
 import { isRefusedWrite } from '../../lib/sudokupad.js'
 
 // SudokuPad saves about 1 s after the last move. Returns a function that has it save now, only when this tab has a move whose save it still waits
-// to make: a save forced from an idle tab would write its older board over a newer tab's.
-/** @param {Guard} guard */
+// to make: a save forced from an idle tab would write its older board over a newer tab's. It returns true when the browser had no room for that save.
+/** @param {Guard} guard @returns {() => boolean} */
 export function saveUnsavedMove (guard) {
   const feature = guard.features.unsavedMove
   const { puzzle } = Framework.app
@@ -17,12 +17,14 @@ export function saveUnsavedMove (guard) {
   // A move belongs to the puzzle it was made on.
   puzzle.on('loaded', feature.bind(() => { waiting = false }))
   return feature.bind(() => {
-    if (!waiting) return
+    if (!waiting) return false
     try {
       puzzle.saveProgress(true)
+      return false
     } catch (error) {
       if (!isRefusedWrite(error)) throw error
       console.warn('puzzle-history: the browser has no room for the last move, so the list is without it:', error)
+      return true
     }
-  })
+  }, () => false)
 }

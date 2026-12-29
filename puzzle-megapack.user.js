@@ -11644,6 +11644,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
   var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.";
+  var LAST_MOVE_LINE = "The browser has no room left, so your last move could not be saved and is not in this list.";
   var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
@@ -11970,7 +11971,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     dialog.querySelector(".dialog-options").prepend(element("span", { className: historyClass("help") }, undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small2));
     return undoSlot;
   }
-  function createDialog3(guard, { name, version, copy, dropOld }) {
+  function createDialog3(guard, { name, version, saveLastMove, copy, dropOld }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     const { titles } = guard.features;
@@ -11992,6 +11993,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function openDialog3() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
+      const lastMoveRefused = saveLastMove();
       const drawn = copy();
       guard.features.pictures.run(dropOld);
       let find = async () => {
@@ -12033,6 +12035,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         /** @type {HTMLButtonElement} */
         dialog.querySelector(".dialog-options button")
       ), titles, undoSlot, readRows, guarded: entry.run, tellPartial });
+      if (lastMoveRefused) body.prepend(element("p", { className: historyClass("storage"), textContent: LAST_MOVE_LINE }));
       find = list.find;
       drawn.then(() => {
         if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId));
@@ -12626,14 +12629,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
       waiting = false;
     }));
     return feature.bind(() => {
-      if (!waiting) return;
+      if (!waiting) return false;
       try {
         puzzle.saveProgress(true);
+        return false;
       } catch (error) {
         if (!isRefusedWrite(error)) throw error;
         console.warn("puzzle-history: the browser has no room for the last move, so the list is without it:", error);
+        return true;
       }
-    });
+    }, () => false);
   }
 
   // src/puzzle-history/puzzle-history.js
@@ -12701,13 +12706,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       return pictures.draw({ timer });
     };
-    let saveLastMove = () => {
-    };
-    const saveCopyAndDraw = () => {
-      saveLastMove();
-      return copyAndDraw();
-    };
-    const open = createDialog3(scriptGuard7, { name: SCRIPT_NAME7, version: VERSION7, copy: saveCopyAndDraw, dropOld: pictures.dropOld });
+    let saveLastMove = () => false;
+    const open = createDialog3(scriptGuard7, { name: SCRIPT_NAME7, version: VERSION7, saveLastMove: () => saveLastMove(), copy: copyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
       writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, "open-list"));
       const action = { act: "open-list", label: OPEN_LABEL };
