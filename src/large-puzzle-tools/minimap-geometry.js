@@ -178,7 +178,7 @@ export function mapToScreen (geometry, mx, my) {
   return boardToScreen(geometry, frame.x + mx / size.width * frame.width, frame.y + my / size.height * frame.height)
 }
 
-// The part of the board inside `area`, the window below the top bar, as a box on the map; width and height 0 where none of the board is.
+// The part of the board inside `area`, the room the board has, as a box on the map; width and height 0 where none of the board is, or where the controls leave no room.
 /**
  * @param {Geometry} geometry
  * @param {Area} area
@@ -194,7 +194,8 @@ export function boxOf (geometry, area) {
   const within = (value, limit) => Math.min(limit, Math.max(0, value))
   const [x0, x1] = [within(left, width), within(right, width)]
   const [y0, y1] = [within(top, height), within(bottom, height)]
-  return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }
+  const empty = x1 <= x0 || y1 <= y0
+  return { left: x0, top: y0, width: empty ? 0 : x1 - x0, height: empty ? 0 : y1 - y0 }
 }
 
 // The part of `area` the page's controls column leaves for the board. SudokuPad draws the column over the board once it is zoomed: at its right, below it in a tall window, or at its

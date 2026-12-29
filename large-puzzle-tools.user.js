@@ -216,6 +216,7 @@ var __exports = (() => {
   var hostWithDialog = (holding = "") => `:is(.dialog-overlay${holding && `:has(${holding})`} ~ #${NOTICE_HOST_ID}, #${NOTICE_HOST_ID}:has(~ .dialog-overlay ${holding}))`;
   var BOARD_SELECTOR = "#board";
   var SOLVER_LAYER_IDS = ["cell-highlights", "cell-errors", "cell-pen", "cell-pencilmarks", "cell-candidates", "cell-values"];
+  var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -1583,7 +1584,8 @@ ${stack}`;
     const within = (value, limit) => Math.min(limit, Math.max(0, value));
     const [x0, x1] = [within(left, width), within(right, width)];
     const [y0, y1] = [within(top, height), within(bottom, height)];
-    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+    const empty = x1 <= x0 || y1 <= y0;
+    return { left: x0, top: y0, width: empty ? 0 : x1 - x0, height: empty ? 0 : y1 - y0 };
   }
   function roomOf(area, controls) {
     if (!controls) return area;
@@ -2145,7 +2147,8 @@ ${stack}`;
       }
       const geometry = { ...boardView(), frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
-      const place = boxOf(geometry, windowArea());
+      const place = boxOf(geometry, viewRoom());
+      box.hidden = !place.width;
       Object.assign(box.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, height: `${place.height}px` });
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
@@ -2227,7 +2230,7 @@ ${stack}`;
       return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function viewRoom() {
-      const controls = document.querySelector("#controls");
+      const controls = document.querySelector(CONTROLS_SELECTOR);
       return roomOf(windowArea(), controls ? rectOf(controls) : null);
     }
     function panBy(dx, dy) {
@@ -2261,12 +2264,22 @@ ${stack}`;
         end: feature.bind((_released, at) => at?.stopPropagation())
       });
     }
+    function watchColumn() {
+      const column = document.querySelector(CONTROLS_SELECTOR);
+      if (!column) return;
+      const follow = feature.bind(() => {
+        if (shown) moveBox();
+      });
+      new window.MutationObserver(follow).observe(column, { attributes: true, attributeFilter: ["style"] });
+      new window.ResizeObserver(follow).observe(column);
+    }
     let started = false;
     function start() {
       if (started) return;
       started = true;
       new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ["style"] });
       headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+      watchColumn();
       window.addEventListener("resize", feature.bind(refresh));
       window.addEventListener("scroll", feature.bind(refresh));
       refresh();

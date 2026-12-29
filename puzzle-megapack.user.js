@@ -6368,7 +6368,8 @@ ${stack}`;
     const within = (value, limit) => Math.min(limit, Math.max(0, value));
     const [x0, x1] = [within(left, width), within(right, width)];
     const [y0, y1] = [within(top, height), within(bottom, height)];
-    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+    const empty = x1 <= x0 || y1 <= y0;
+    return { left: x0, top: y0, width: empty ? 0 : x1 - x0, height: empty ? 0 : y1 - y0 };
   }
   function roomOf(area, controls) {
     if (!controls) return area;
@@ -6841,7 +6842,8 @@ ${stack}`;
       }
       const geometry = { ...boardView(), frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
-      const place2 = boxOf(geometry, windowArea());
+      const place2 = boxOf(geometry, viewRoom());
+      box.hidden = !place2.width;
       Object.assign(box.style, { left: `${place2.left}px`, top: `${place2.top}px`, width: `${place2.width}px`, height: `${place2.height}px` });
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
@@ -6923,7 +6925,7 @@ ${stack}`;
       return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function viewRoom() {
-      const controls = document.querySelector("#controls");
+      const controls = document.querySelector(CONTROLS_SELECTOR);
       return roomOf(windowArea(), controls ? rectOf(controls) : null);
     }
     function panBy(dx, dy) {
@@ -6957,12 +6959,22 @@ ${stack}`;
         end: feature.bind((_released, at) => at?.stopPropagation())
       });
     }
+    function watchColumn() {
+      const column = document.querySelector(CONTROLS_SELECTOR);
+      if (!column) return;
+      const follow = feature.bind(() => {
+        if (shown) moveBox();
+      });
+      new window.MutationObserver(follow).observe(column, { attributes: true, attributeFilter: ["style"] });
+      new window.ResizeObserver(follow).observe(column);
+    }
     let started = false;
     function start() {
       if (started) return;
       started = true;
       new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ["style"] });
       headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+      watchColumn();
       window.addEventListener("resize", feature.bind(refresh));
       window.addEventListener("scroll", feature.bind(refresh));
       refresh();
