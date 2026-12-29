@@ -81,6 +81,24 @@ describe('the rules', () => {
     it('fails for a note drawn and not saved', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: null, notesDrawn: ['15'] }), ['drawn but not saved: "15"'])
     })
+    it('holds for a saved note that is open for typing, which is seen and not drawn (#2305)', () => {
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('15', '4'), notesDrawn: ['15'], notesSeen: ['15', '4'] }), [])
+    })
+    it('fails for a saved note that is neither drawn nor open, with another note open (#2305)', () => {
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('15', '4'), notesDrawn: [], notesSeen: ['4'] }), ['saved but not drawn: "15"'])
+    })
+    it('lets one open note stand for one saved note, so a second with the same text is reported (#2305)', () => {
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('4', '4'), notesDrawn: [], notesSeen: ['4'] }), ['saved but not drawn: "4"'])
+    })
+    it('holds while the save of the open note is behind its typing, wherever in the note that went (#2305)', () => {
+      for (const seen of ['456', '645', '465']) assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('45'), notesDrawn: [], notesSeen: [seen] }), [], seen)
+    })
+    it('fails for a saved text that typing could not have made into the open note (#2305)', () => {
+      for (const text of ['54', '47', '4567']) assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes(text), notesDrawn: [], notesSeen: ['456'] }), [`saved but not drawn: ${JSON.stringify(text)}`])
+    })
+    it('names the lost note, not the open one, when the open one could have been typed from both (#2305)', () => {
+      for (const saved of [['4', '45'], ['45', '4']]) assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes(...saved), notesDrawn: [], notesSeen: ['45'] }), ['saved but not drawn: "4"'])
+    })
     it('ignores a saved entry that is not a note', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: [{ kind: 'stroke' }, { kind: 'text', text: '15' }], notesDrawn: ['15'] }), [])
     })

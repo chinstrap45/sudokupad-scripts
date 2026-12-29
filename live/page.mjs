@@ -79,6 +79,14 @@ export const plantPictureSettings = (target) => target.addInitScript((picture) =
 // How long the page's animations and transitions get to finish before a picture; one that never ends (an infinite loop) or is paused is not waited for.
 const QUIET_MS = 5000
 
+// Holds SudokuPad's header timer at 00:00 until the next load or resume. `Timer.stop` would redraw the header button as paused, so only the redraw interval is cleared.
+/** @param {Page} p */
+export const holdTimer = (p) => p.evaluate(() => {
+  const { timer } = Framework.app
+  clearInterval(timer.intervalId)
+  timer.getTimerElem().textContent = '00:00'
+})
+
 // Quiets a page for a picture: nothing selected, no focus, the mouse off every control (nothing hovered, no tooltip), every running animation and transition finished, and SudokuPad's header timer held at 00:00. Unless `keepDialog`, a dialog is closed with Escape and one that survives it throws.
 /** @param {Page} p @param {{ keepDialog?: boolean }} [options] */
 export async function readyForPicture (p, { keepDialog = false } = {}) {
@@ -97,12 +105,8 @@ export async function readyForPicture (p, { keepDialog = false } = {}) {
     .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
     .map((a) => a.finished.catch(() => {}))).then(() => true), null, { timeout: QUIET_MS })
   if (!keepDialog) assert.equal(await p.locator('.dialog').count(), 0, 'a dialog is still open: close it before the picture')
-  // Last, since Escape on SudokuPad's pause dialog resumes the timer. `Timer.stop` would redraw the header button as paused, so only the redraw interval is cleared.
-  await p.evaluate(() => {
-    const { timer } = Framework.app
-    clearInterval(timer.intervalId)
-    timer.getTimerElem().textContent = '00:00'
-  })
+  // Last, since Escape on SudokuPad's pause dialog resumes the timer.
+  await holdTimer(p)
 }
 
 // Taken once the page is quiet (`readyForPicture`); of the first element `selector` matches when given.

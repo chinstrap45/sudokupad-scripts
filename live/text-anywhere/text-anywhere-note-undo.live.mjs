@@ -2,7 +2,8 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
-import { emptyCell, finishNote, gridPoint, undoDepth } from '../board.mjs'
+import { holdTimer } from '../page.mjs'
+import { boxOpen, emptyCell, finishNote, gridPoint, undoDepth } from '../board.mjs'
 
 const SPOT = [3.5, 3.5]
 
@@ -19,8 +20,12 @@ describe('Text Anywhere\'s undo inside an open note', { concurrency: false }, ()
   })
   after(async () => { await context.close() })
   beforeEach(async () => {
+    // A failed test leaves its note open, and the reload would save it for the next test.
+    if (await boxOpen(p)) await finishNote(p)
     await textAnywhere.forgetNotes(p)
     await textAnywhere.reloadOnTextAnywhere(p)
+    // Chromium ends the undo step being typed when any element of the page has its children replaced, as each redraw of the timer does (#2302).
+    await holdTimer(p)
   })
 
   it('Ctrl+Z twice after typing abc leaves a, Ctrl+Y gives ab, and SudokuPad\'s undo stack', async () => {
