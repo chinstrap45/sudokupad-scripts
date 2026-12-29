@@ -1261,7 +1261,7 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
   })
 
   it('keep the line at the top at the top after a resize', async () => {
-    // The text offset of the line at the pane's top: the width holds across both windows, so the lines break alike. A pixel offset kept instead drifts a whole line (about 90).
+    // The text offset of the line at the pane's top: the width holds across both windows, so the lines break alike.
     // A line and a half down, so the probe lands mid-line, not on the border of two.
     const { lineHeight } = await lineStats(p)
     await p.evaluate((lh) => {
