@@ -86,7 +86,7 @@ The settings dialogs' buttons are `live/settings.mjs`'s (`STATUS`, `actButton`).
 `live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` check Logic Masters Puzzle Preview and Logic Masters List Tools, which run on another site than SudokuPad. Each answers every request itself, from its own
 routes with synthetic pages, and aborts the rest, so nothing reaches logic-masters.de. It opens its pages through `launchPersistent` (`live/session.mjs`), a context that
 keeps its profile in a directory the check owns, and never loads SudokuPad.
-`live/penpa-redirect/` checks Penpa+ Redirect and its dev copy on blank pages it serves at the Penpa+ addresses, and aborts every other request.
+`live/penpa-redirect/` checks Penpa+ Redirect and its dev copy on blank pages it serves itself, so no request reaches the network.
 Puzzle History's Logic Masters test (`live/puzzle-history/`) also answers its synthetic puzzle page itself and aborts the rest of that site.
 
 ## Injection time
@@ -109,10 +109,11 @@ A case about the injection time itself runs at all three times:
 - The two "auto mode saved on and no mode saved" groups of `live/auto-color-cells/auto-color-cells-mode.live.mjs` do too.
 - Dark Page's page color dialog group injects at `DOMContentLoaded` only.
 
-Three checks load a script another way, each because no time `live/session.mjs` offers is the one under test:
+Four checks load a script another way, each because no time `live/session.mjs` offers is the one under test:
 
 - Dark Page's `at document-start` group (`live/dark-page/dark-page.live.mjs`) runs it as an init script, before the page's own
   scripts and before Framework exists: the time its `@run-at document-start` asks a manager for, which no other script uses.
+- Its `a saved color SudokuPad cannot read as the page starts` case (`live/dark-page/dark-page-look.live.mjs`) does too, so the early read of the color comes first.
 - Its `a page with no puzzle` case adds it to a blank page that never loads SudokuPad.
 - `npm run test:tampermonkey` (`live/tampermonkey/install.tampermonkey.mjs`) lets a real Tampermonkey inject each script.
 

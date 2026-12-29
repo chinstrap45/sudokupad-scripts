@@ -1588,11 +1588,6 @@ ${stack}`;
       read: (store2) => readTable(rows, store2),
       /**
        * @param {Store} store
-       * @param {Record<string, unknown>} values
-       */
-      save: (store2, values) => saveTable(store2, rows, values),
-      /**
-       * @param {Store} store
        * @param {Record<string, unknown>} draft
        * @param {Record<string, unknown>} current
        * @param {Set<string>} [forced]
@@ -11644,6 +11639,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var BODY_ID = `${PREFIX}dialog`;
   var FIND_ROLE = `${PREFIX}find`;
   var FULL_LINE = "New progress is no longer being backed up: Puzzle History is full. Save older puzzles to a file, then remove them in Puzzle History.";
+  var LAST_MOVE_LINE = "The browser has no room left, so your last move could not be saved and is not in this list.";
   var warnLine = (bytes) => `Puzzle History holds ${Math.round(bytes / 1e6)} MB. All your Tampermonkey scripts share about 64 MB in Chrome, and past it none of them runs: save older puzzles to a file, then remove them.`;
   var inBody = (selector) => `#${BODY_ID} ${selector}`;
   var STARS = { rated: ["#cc3333", "#cccccc"], estimated: ["#418aaf", "#b3d3e4"] };
@@ -11970,7 +11966,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     dialog.querySelector(".dialog-options").prepend(element("span", { className: historyClass("help") }, undoSlot, dialog.querySelector(`.${PREFIX}bottom-row a`), " \xB7 ", small2));
     return undoSlot;
   }
-  function createDialog3(guard, { name, version, copy, dropOld }) {
+  function createDialog3(guard, { name, version, saveLastMove, copy, dropOld }) {
     const entry = guard.features.settings;
     const dialogs = guard.dialogsFor(entry);
     const { titles } = guard.features;
@@ -11992,6 +11988,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function openDialog3() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
+      const lastMoveRefused = saveLastMove();
       const drawn = copy();
       guard.features.pictures.run(dropOld);
       let find = async () => {
@@ -12033,6 +12030,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         /** @type {HTMLButtonElement} */
         dialog.querySelector(".dialog-options button")
       ), titles, undoSlot, readRows, guarded: entry.run, tellPartial });
+      if (lastMoveRefused) body.prepend(element("p", { className: historyClass("storage"), textContent: LAST_MOVE_LINE }));
       find = list.find;
       drawn.then(() => {
         if (body.isConnected) list.redraw(String(Framework.app.puzzle.puzzleId));
@@ -12610,6 +12608,34 @@ ${editor} .${prefix}divider { margin-left: 0; }
     fit();
   }
 
+  // src/puzzle-history/unsaved-move.js
+  function saveUnsavedMove(guard) {
+    const feature = guard.features.unsavedMove;
+    const { puzzle } = Framework.app;
+    let waiting = false;
+    feature.wrap(puzzle, "saveProgress", (stock, ...args) => {
+      if (!puzzle.replayPlaying) waiting = true;
+      return stock(...args);
+    });
+    puzzle.on("progresssaved", feature.bind(() => {
+      waiting = false;
+    }));
+    puzzle.on("loaded", feature.bind(() => {
+      waiting = false;
+    }));
+    return feature.bind(() => {
+      if (!waiting) return false;
+      try {
+        puzzle.saveProgress(true);
+        return false;
+      } catch (error) {
+        if (!isRefusedWrite(error)) throw error;
+        console.warn("puzzle-history: the browser has no room for the last move, so the list is without it:", error);
+        return true;
+      }
+    }, () => false);
+  }
+
   // src/puzzle-history/puzzle-history.js
   var VERSION7 = "0.1.111";
   var SCRIPT_ID7 = "puzzle-history";
@@ -12633,6 +12659,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
       label: "pictures in the restore dialog",
       needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function", "Framework.getData": "function" }
     },
+    unsavedMove: {
+      label: "last move in the list",
+      needs: { "Framework.app.puzzle.on": "function", "Framework.app.puzzle.saveProgress": "function" }
+    },
     records: {
       label: "puzzle records",
       needs: { "Framework.app.on": "function", "Framework.app.puzzle.on": "function", "Framework.getSetting": "function" }
@@ -12655,7 +12685,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   var scriptGuard7 = createGuard({ script: SCRIPT_ID7, name: SCRIPT_NAME7, version: VERSION7, features: FEATURES7 });
   function startBackups() {
-    const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard7.features;
+    const { backup, records, restore, settings, topButton, unsavedMove, welcomeBar } = scriptGuard7.features;
     const dialogs = scriptGuard7.dialogsFor(settings);
     const copy = backup.bind(copier());
     const pictures = createPictures({ feature: scriptGuard7.features.pictures });
@@ -12671,7 +12701,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       return pictures.draw({ timer });
     };
-    const open = createDialog3(scriptGuard7, { name: SCRIPT_NAME7, version: VERSION7, copy: copyAndDraw, dropOld: pictures.dropOld });
+    let saveLastMove = () => false;
+    const open = createDialog3(scriptGuard7, { name: SCRIPT_NAME7, version: VERSION7, saveLastMove: () => saveLastMove(), copy: copyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
       writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, "open-list"));
       const action = { act: "open-list", label: OPEN_LABEL };
@@ -12683,6 +12714,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID7, name: SCRIPT_NAME7, about: WELCOME, store: scriptGuard7.storeFor(welcomeBar), feature: welcomeBar, settings, open });
     records.run(() => {
       ensureRecord = recordPuzzles(scriptGuard7);
+    });
+    unsavedMove.run(() => {
+      saveLastMove = saveUnsavedMove(scriptGuard7);
     });
     restore.run(() => offerRestore(scriptGuard7));
     scriptGuard7.features.pictures.run(pictures.dropOld);
@@ -14298,24 +14332,27 @@ ${editor} .${prefix}divider { margin-left: 0; }
         expected = change;
         items = notes.slice();
       },
-      // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+      // An edit with no mark. One note changed or removed goes with the last applied change: taken back out of `notes`, the older changes would not find the note they wrote, and Redo would
+      // write it a second time (#2311). Any other edit goes into the starting set.
       /** @param {Entry[]} notes */
       unmarkedEdit(notes) {
         endRestart();
+        const edit = oneNoteChange(items, notes);
         items = notes.slice();
-        let before = items;
-        for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k]);
-        startSet = before;
+        const done = markChanges.slice(0, applied);
+        if (applied > 0 && edit?.[0].removed.length === 1) done.push([...done.pop(), ...edit]);
+        else startSet = done.reduceRight(unapplyChange, items);
+        markChanges = [...done, ...redoneOnto(items, markChanges.slice(applied))];
       },
       // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
       /** @param {Entry[]} notes */
       describes: (notes) => someState((shown) => sameItems(shown, notes)),
       // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
       /** @param {Entry[]} notes */
-      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+      describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteChange(shown, notes) !== null),
       // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
       /** @param {Entry[]} notes */
-      shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
+      shownWithOneNoteEdit: (notes) => oneNoteChange(items, notes) !== null,
       // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
       // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
       // now is the empty one the first left.
@@ -14327,9 +14364,18 @@ ${editor} .${prefix}divider { margin-left: 0; }
       snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
     };
   }
-  var oneNoteApart = (a, b) => {
-    const change = diffItems(a, b);
-    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1;
+  function redoneOnto(items, changes) {
+    let before = items;
+    return changes.map((change) => {
+      const after = applyChange(before, change);
+      const effect = diffItems(before, after);
+      before = after;
+      return effect;
+    });
+  }
+  var oneNoteChange = (before, after) => {
+    const change = diffItems(before, after);
+    return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1 ? change : null;
   };
 
   // src/text-anywhere/notes-store.js
@@ -14777,9 +14823,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     function saveOpenNote() {
       clearTimeout(openNoteSaveTimer);
       if (!state.textBox) return;
+      const { index, note, saved } = state.textBox;
       const text = closingText(state.textBox);
-      if (text === "" && !state.textBox.saved) return;
-      const { index, note } = state.textBox;
+      if (text === "" && index === -1 && !saved) return;
       state.textBox.saved = true;
       parts.saving.writeNotes(notesAfterClose(state.puzzleNotes, index, note, text).notes);
     }

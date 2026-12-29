@@ -384,6 +384,9 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   their tests miss (2026-12-29, #2320): 163 bugs planted, 26 missed and now covered, 11 tests and 5 rows deleted, each with the test that still covers it.
 - `docs/research/tooling/test-cut/review-auto-color-cells.md` — Which Auto Color Cells tests are redundant, and which bugs its tests miss
   (2026-12-25, #2130): 154 bugs planted, 13 missed and now covered, 37 entries deleted, each with the test that still covers it.
+- `docs/research/tooling/test-cut/review-dark-page-and-penpa-redirect.md` — Which Dark Page and Penpa+ Redirect tests are redundant, and
+  which bugs their tests miss (2026-12-29, #2319): 133 bugs planted, 16 missed and now covered, 12 tests and 14 rows deleted, each with the
+  test that still covers it.
 
 ## The site
 

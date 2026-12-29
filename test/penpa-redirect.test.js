@@ -3,7 +3,7 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
+const { compareVersions, headerField, headerFields, headerVersion } = require('../userscript-header.js')
 const { redirectOf: redirectBy } = require('./redirect-of.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
@@ -19,12 +19,12 @@ describe('Penpa+ Redirect', () => {
     assert.equal(redirectOf(PENPA + 'index.html#m=solve&p=abc%2Fdef'), FORK + 'solve.html#m=solve&p=abc%2Fdef')
   })
 
-  it('sends a solve link on the bare page to solve.html', () => {
-    assert.equal(redirectOf(PENPA + '#m=solve&p=abc%2Fdef'), FORK + 'solve.html#m=solve&p=abc%2Fdef')
-  })
-
   it('sends a ?-style solve link to solve.html, keeping its query', () => {
     assert.equal(redirectOf(PENPA + '?m=solve&p=abc'), FORK + 'solve.html?m=solve&p=abc')
+  })
+
+  it('sends a solve link to solve.html wherever m=solve stands in it', () => {
+    for (const tail of ['#p=abc&m=solve', '?x=1#m=solve&p=abc', '?p=abc&m=solve']) assert.equal(redirectOf(PENPA + tail), FORK + 'solve.html' + tail, tail)
   })
 
   it('keeps an edit link on the same path', () => {
@@ -86,7 +86,7 @@ describe('Penpa+ Redirect\'s header', () => {
   })
 
   it('runs at document start on Penpa+ and on Zach Wegner\'s copy, and nowhere else', () => {
-    assert.deepEqual([...header.matchAll(/^\/\/ @match\s+(.*)$/gm)].map((m) => m[1]), [PENPA + '*', ZWEGNER + '*'])
+    assert.deepEqual(headerFields(header, 'match'), [PENPA + '*', ZWEGNER + '*'])
     assert.equal(headerField(header, 'run-at'), 'document-start')
   })
 })

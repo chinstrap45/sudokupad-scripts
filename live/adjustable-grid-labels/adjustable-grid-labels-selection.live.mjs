@@ -6,7 +6,7 @@ import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, NUMBERS_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, NUMBERS_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
 
 const BAND_CLASS = 'adjustable-grid-labels-band'
 const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`
@@ -342,16 +342,39 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
 
   describe('under the guard', () => {
     it('a throw in the highlight turns only it off with a skip line: the labels stay and a selection still works', async () => {
-      const skip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
       const code = scriptSource(FILE).replace('function selectionBands(cells, cellSize, bands, labels) {', 'function selectionBands(cells, cellSize, bands, labels) {\n    throw new Error(\'planted\')')
       let oneSkip
-      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip, { seed: plantEarlierInstall }))
+      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, HIGHLIGHT_SKIP, { seed: plantEarlierInstall }))
       await p.locator(LABELS).first().waitFor({ state: 'attached' })
       await clickCell(p, 3, 3)
       await oneSkip()
       await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[3,3]]')
       assert.equal(await p.locator(BANDS).count(), 0)
       assert.equal(await p.locator(LABELS).count(), 36, 'the labels stay')
+    })
+
+    it('a throw in the highlight at a redraw of the labels takes the bands off the page', async () => {
+      const anchor = 'function cornerName(text, box, fontSize, inkOf) {'
+      const source = scriptSource(FILE)
+      assert.equal(source.split(anchor).length, 2, 'the script holds the anchor once')
+      // The corner name is drawn after the bands, so a throw in it leaves them painted.
+      const code = source.replace(anchor, `${anchor}\n    if (window.failName) throw new Error('planted')`)
+      let oneSkip
+      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, HIGHLIGHT_SKIP, {
+        seed: async (page) => {
+          await plantEarlierInstall(page)
+          await plantSaved(page, { nameSelected: true })
+        }
+      }))
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await clickCell(p, 3, 3)
+      assert.equal((await bandsAre(p, 4)).length, 4)
+      await openMenu(p)
+      await p.evaluate(() => Object.assign(window, { failName: true }))
+      await p.locator(`${MENU} [data-sides="2"]`).click()
+      await oneSkip()
+      assert.equal(await p.locator(BANDS).count(), 0, 'no band is left')
+      assert.equal(await p.locator(LABELS).count(), 18, 'the labels stay, on the two sides picked')
     })
 
     it('labels turned off by a failure draw no band, attach none of the highlight\'s listeners, and a selection raises no error', async () => {

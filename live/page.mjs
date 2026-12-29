@@ -226,6 +226,22 @@ export async function openPage (browser, { contextOptions = {}, seed, expectedSk
   }
 }
 
+// The `nth` write of the text of what `selector` finds, a script's stylesheet, throws once, as if the page refused it.
+/** @param {Page} p @param {string} selector @param {number} [nth] */
+export const refuseStyleWrite = (p, selector, nth = 1) => p.locator(selector).evaluate((style, refused) => {
+  const own = Object.getOwnPropertyDescriptor(window.Node.prototype, 'textContent')
+  let writes = 0
+  Object.defineProperty(style, 'textContent', {
+    configurable: true,
+    get () { return own.get.call(this) },
+    set (value) {
+      writes++
+      if (writes === refused) throw new Error('style refused')
+      own.set.call(this, value)
+    }
+  })
+}, nth)
+
 /** @param {Page} p @param {number} [timeout] */
 const waitForFramework = (p, timeout = FRAMEWORK_MS) => p.waitForFunction(() => typeof Framework !== 'undefined' && Framework.app && Framework.app.puzzle && Framework.app.puzzle.cells && Framework.app.puzzle.cells.length, null, { timeout })
 

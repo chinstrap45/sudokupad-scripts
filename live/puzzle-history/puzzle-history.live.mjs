@@ -1,10 +1,11 @@
 // The fixture puzzles carry an id of their own: SudokuPad saves every puzzle without one under `progress_undefined`.
-/* global Framework, PuzzleTools, requestAnimationFrame */
+/* global Framework, PuzzleTools, Replay, requestAnimationFrame */
 import { describe, it } from 'node:test'
 import { anchor, estimate, lmdPage } from '../../test/lmd-page.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { clickCell, pickTool, placeNote, texts } from '../board.mjs'
+import { flushSave } from '../all-scripts.mjs'
+import { clickCell, noteStart, pickTool, placeNote, SELECTED, texts } from '../board.mjs'
 import { ERROR_LOG_KEY, gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle, waitedForStart } from '../page.mjs'
 import { CLASSIC_SOLUTION, puzzleData, puzzleIdFor, answerTagManager } from '../puzzles.mjs'
 import { AUTO_COLOR_CELLS_BUTTON, PUZZLE_HISTORY_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -1375,6 +1376,13 @@ async function downloaded (p, press) {
 }
 const saveAll = (p) => downloaded(p, () => fileButton(p, 'Save all').click())
 const loadFile = (p, text) => p.locator(FILE_INPUT).setInputFiles({ name: 'puzzle-history.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+// SudokuPad saves 1 s after the last move, 10 s after the first at most: neither comes from here on, however slow the machine is.
+const holdOwnSaves = (p) => p.evaluate(() => {
+  const real = window.setTimeout
+  Object.assign(window, { setTimeout: (run, ms, ...rest) => ms === 1000 || ms === 10000 ? 0 : real(run, ms, ...rest) })
+})
+// How many digits a saved progress's moves typed.
+const digitsIn = (p, text) => p.evaluate((progress) => Replay.decode(JSON.parse(progress).replay).actions.filter((action) => action.startsWith('vl:')).length, text)
 const said = (p) => p.locator(BOTTOM_NOTE).textContent()
 const idsIn = (text) => JSON.parse(text).puzzles.map(({ id }) => id).sort()
 const gmEntries = (p) => p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)).sort(), GM_PREFIX)
@@ -1435,6 +1443,92 @@ describe('Puzzle History: files', { concurrency: 3 }, () => {
     assert.deepEqual(idsIn(ticked1.text), ['history-ann'])
     assert.deepEqual([await tabTexts(p), await titlesOf(p)], [['Recent1', 'In progress1', 'Solved0', 'Not known0', 'Older1'], ['Ann\'s']])
     assert.deepEqual(await gmEntries(p), before)
+  }))
+
+  it('Save all holds a digit typed just before the list opened on a puzzle never saved before', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await holdOwnSaves(p)
+    await typeDigit(p, 1, 2, '5')
+    assert.equal(await saved(p, 'progress_history-first'), null)
+    await openDialog(p)
+    assert.equal(await p.locator(ROWS).count(), 1)
+    const digitFile = JSON.parse((await saveAll(p)).text)
+    assert.deepEqual(digitFile.puzzles.map(({ id }) => id), ['history-first'])
+    assert.equal(await digitsIn(p, digitFile.puzzles[0].progress.text), 1)
+  }))
+
+  it('Save all holds the deletion of a note deleted just before the list opened', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await holdOwnSaves(p)
+    await placeNote(p, [2.5, 2.5], 'gone')
+    await flushSave(p)
+    const withNote = await saved(p, 'progress_history-first')
+    await pickTool(p, 'textanywhere')
+    await p.mouse.click(...await noteStart(p, 'gone'))
+    await p.locator(SELECTED).waitFor()
+    await p.keyboard.press('Delete')
+    assert.deepEqual(await texts(p), [])
+    assert.equal(await saved(p, 'progress_history-first'), withNote)
+    await openDialog(p)
+    const [entry] = JSON.parse((await saveAll(p)).text).puzzles
+    assert.equal(JSON.parse(entry.notes?.text ?? '{"data":[]}').data.length, 0)
+    assert.notEqual(JSON.parse(entry.progress.text).replay, JSON.parse(withNote).replay)
+  }))
+
+  it('the list opened in an idle older tab leaves the newer tab\'s save be, and Save all holds that save', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    // The older tab's own board: moves played back as it loaded, and a move SudokuPad has saved.
+    await typeDigit(p, 5, 5, '9')
+    await flushSave(p)
+    const { other, errors } = await secondWindow(p)
+    await typeDigit(other, 3, 3, '7')
+    await flushSave(other)
+    const newer = await saved(p, 'progress_history-first')
+    await p.bringToFront()
+    assert.equal(await digitAt(p, 3, 3), undefined, 'the older tab has its own board')
+    await openDialog(p)
+    const [entry] = JSON.parse((await saveAll(p)).text).puzzles
+    assert.equal(await saved(p, 'progress_history-first'), newer)
+    assert.equal(entry.progress.text, newer)
+    assert.deepEqual(errors, [])
+  }))
+
+  it('a move made just before another puzzle opened in the page is not saved as that puzzle\'s when the list opens', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    const before = await saved(p, 'progress_history-first')
+    await holdOwnSaves(p)
+    await typeDigit(p, 3, 3, '7')
+    // As a pack's list loads a puzzle, whose progress is not back on the board yet.
+    await p.evaluate(() => { const { puzzle } = /** @type {any} */ (Framework.app); return puzzle.loadPuzzle(puzzle.currentPuzzle, { skipProgress: true }) })
+    await openDialog(p)
+    assert.equal(await p.locator(ROWS).count(), 1)
+    assert.equal(await saved(p, 'progress_history-first'), before)
+  }))
+
+  it('the list still opens when the browser has no room for the last move, and has it once there is room', () => withPage(async ({ p, open }) => {
+    await play(p, open, 'first')
+    await holdOwnSaves(p)
+    await p.evaluate(() => {
+      const real = window.Storage.prototype.setItem
+      Object.assign(window, { __room: () => { window.Storage.prototype.setItem = real } })
+      window.Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith('progress_')) throw new DOMException('full', 'QuotaExceededError')
+        real.call(this, key, value)
+      }
+    })
+    await typeDigit(p, 3, 3, '7')
+    await openDialog(p)
+    const digitsSaved = async () => digitsIn(p, JSON.parse((await saveAll(p)).text).puzzles[0].progress.text)
+    assert.equal(await digitsSaved(), 1)
+    const line = p.locator(`${PUZZLE_HISTORY_DIALOG} .puzzle-history-storage`)
+    assert.equal(await line.textContent(), 'The browser has no room left, so your last move could not be saved and is not in this list.')
+    await closeDialogWith(p, 'Close', PUZZLE_HISTORY_DIALOG)
+    await p.evaluate(() => /** @type {any} */ (window).__room())
+    await openDialog(p)
+    assert.equal(await digitsSaved(), 2)
+    assert.equal(await line.count(), 0)
   }))
 
   it('a file saved in one profile and loaded in an empty one gives the same list, less the pictures, and writes nothing to SudokuPad\'s storage', () => withPage(async ({ p, open, add }) => {
