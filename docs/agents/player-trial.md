@@ -12,6 +12,8 @@ confirmed bug is also a bug to plant when that script's tests are judged (#2014)
 - **Read first**: the script's page in `docs/` and `site/`, `docs/shared.md` and the script's `GLOSSARY.md` entries; the source and `live/<script name>/` stay closed until step 5.
 - **Tasks to include**: two with every other script on, one in Firefox, one on a puzzle with its own id (the recorded puzzle has none, which hid a bug), a
   puzzle pack stepped through, Replay's Load File, a Restart after a reload, and a reload after undo all and redo all.
+- **What the player sees is the window**: for a script that draws, one Firefox task photographs the real window after something is removed or undone
+  (headed, under `xvfb-run`). A Playwright screenshot redraws the page first, so it hides a line Firefox left painted (#2347).
 - **Leave a page by real navigation**, never `flushSave`: #1945 was missed because the live tests reload before the next move, and a player does not.
 - **The control** is the same steps without the script; the second agent also runs `origin/main`'s copy, to say whether players already have the bug.
 - **Unsupported**, so no problem: phones, tablets and SudokuPad's own dark mode.

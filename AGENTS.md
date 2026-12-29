@@ -73,6 +73,9 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **SudokuPad's own code is never published** (Chris, 2026-11-29): no artifact, upload, commit or page of this repo holds a file sudokupad.app served (its scripts, styles or the recording). A Playwright trace of a page served by `route.fulfill` holds every served body (#1318), so a trace is uploaded only once that is stripped.
 - **Nothing is reported to SudokuPad** (Chris, 2026-12-23): no bug report, message or issue goes to SudokuPad's author or site. A bug in SudokuPad's own code is worked around here and noted in a comment (#1914).
 - **Keys**: before you propose, add or change a keyboard shortcut: read `docs/agents/keys.md`. A key SudokuPad's own pen tool acts on is never a script's shortcut.
+- **A player's bug report** (Chris, 2026-12-29, #2347): first find out the browser, whether it happens with the script off, and what makes it go away. Test in
+  that browser before any other; while it is unknown, test Chromium and Firefox alike. For something seen on the screen, photograph the real window
+  (headed, under `xvfb-run`): a Playwright screenshot redraws the page first. A clean run names the browser and what it could not see.
 - **Pen values are not scarce** (#721): Pen Tool Extras is not running out. Before you say it is, read `docs/research/sudokupad-pen-edge-marks.md`
   § Pen values past `z` (which characters work as a pen value). `lib/pen-claims.js`
   lists the values claimed (#1580): a new one goes there, and its test fails on a value claimed twice.
