@@ -6,8 +6,7 @@ import { closeDialogWith, dialogButton, savedValue, STATUS, closeDialogsAFailedC
 import { refuseStyleWrite } from '../page.mjs'
 import { useBrowser } from '../session.mjs'
 
-const { COLORS_KEY, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR } = textAnywhere
-const COLORS_STYLE_ID = 'text-anywhere-colors'
+const { COLORS_KEY, COLORS_STYLE, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR } = textAnywhere
 const PRESET = `${EDITOR} select[data-role="color-choice"]`
 const SWATCH_2 = `${EDITOR} input[data-role="swatch"][data-key="2"]`
 
@@ -31,7 +30,7 @@ describe('Text Anywhere\'s Save is all-or-nothing', { concurrency: false }, () =
     const colorsBefore = await stored(COLORS_KEY)
 
     // Showing the new colors is the step after their write; its first write throws, once.
-    await refuseStyleWrite(p, `#${COLORS_STYLE_ID}`)
+    await refuseStyleWrite(p, COLORS_STYLE)
     await p.click(SETTINGS_BUTTON)
     await p.locator(SWATCH_2).fill('#123456')
     await p.locator(`${EDITOR} button[data-role="outline-pick"][aria-label="None"]`).click()
