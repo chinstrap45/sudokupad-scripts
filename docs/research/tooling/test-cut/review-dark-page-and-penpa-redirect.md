@@ -10,6 +10,7 @@ Part of the review in #2014, done on 2026-12-29 at `cf9c2489`. A second reader c
 - 10 unit tests (43 lines, no time to speak of) were redundant, and so were 2 live tests and 14 rows (17.2 of the 40.8 seconds of `dark-page.live.mjs` and the unit file together). They are deleted.
 - The new live tests take 9.4 seconds.
 - With the deletions made and the new tests in, the 128 bugs that were caught or missed, the 13 breaks used as proof and 3 more were planted again. Each turned a remaining test red, and the clean scripts pass.
+- The review of the change then moved some helpers of the new tests. The 16 misses and P17 to P17d, N22, M11 and N8late were planted once more after that, and are red.
 - Seconds are each test's own time in one clean run. Lines leave out the blank line after each test.
 
 ## Bugs in the script
@@ -237,7 +238,7 @@ They planted bugs of their own (M and Q) against the entries, in a worktree of t
 
 | Entry | Verdict | The bug that decided it |
 |---|---|---|
-| live 554, Save of a dark color switches the buttons dark without a reload | **keep** | M11, "Save compares with the color the page loaded with": save another color, then save the first one again, and it is not kept. Only this test is red |
+| live 554, Save of a dark color switches the buttons dark without a reload | **keep** | M11, "Save compares with the color the page loaded with": save another color, then save the first one again, and it is not kept. Of the tests then in place, only this one checks it; the later cases of its group are red with it, since they start from the color it saves |
 | unit 75, the replay readout | delete, once its check that the rule sets nothing else moves to "the credit line and the replay readout reach 4.5:1" | R5, the readout lies over the keypad, and R5h, the readout is hidden |
 
 - **Left uncovered:** the board's own box fixed white, in place of SudokuPad's page background (M8). Only unit 153 was red for it, and it shows only in SudokuPad's own dark mode, which is not supported (`.out-of-scope/sudokupad-dark-mode.md`).
