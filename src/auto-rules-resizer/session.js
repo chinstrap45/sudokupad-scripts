@@ -16,6 +16,8 @@ import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColum
 /** @typedef {import('./reading-place.js').Place} Place */
 
 const RESIZE_MS = 100
+// The first press of the pen tool makes SudokuPad's number pad a fraction of a px taller, which can round to a whole one.
+const ROUNDING_PX = 1
 
 /**
  * @param {() => unknown} fn
@@ -52,6 +54,11 @@ export function runPage (guard, script) {
   let textWatch = null
   /** @type {Element | null} */
   let watchedPane = null
+  /** @type {ResizeObserver | null} */
+  let belowWatch = null
+  /** @type {Element[]} */
+  let below = []
+  let fittedBelow = 0
 
   // The current puzzle's sizing: `wanted` is the user's own, as saved, and `applied` what the last fit could apply of it in this window. A
   // fit changes only `applied`, so a narrower window or a roomier automatic size never rewrites what is saved.
@@ -118,6 +125,22 @@ export function runPage (guard, script) {
     watchedPane = rules
   }
 
+  // The height of the column's parts under the pane, which a button added, hidden or wrapped changes with no layout pass of SudokuPad's. In css px, so a rescaled column is no change.
+  const belowHeight = () => below.reduce((sum, el) => sum + /** @type {HTMLElement} */ (el).offsetHeight, 0)
+
+  // The height is noted after each fit, so one the fit itself changed (a wider pane can unwrap a row) sets off no other fit.
+  /**
+   * @param {Element} rules
+   * @param {Element} controls
+   */
+  function watchBelow (rules, controls) {
+    if (!belowWatch) return
+    below = [...controls.children].filter((el) => !el.contains(rules))
+    fittedBelow = belowHeight()
+    belowWatch.disconnect()
+    for (const el of below) belowWatch.observe(el)
+  }
+
   // `given` is the reading place kept from before the fit came off: null is nothing to keep, and undefined reads the pane's current place.
   /**
    * @param {Place | null} [given]
@@ -161,7 +184,10 @@ export function runPage (guard, script) {
         grayFontButtons(applied.fontEnds)
       }
       keepReadingPlace(rules, kept)
-      rulesRefit.run(() => watchText(rules))
+      rulesRefit.run(() => {
+        watchText(rules)
+        watchBelow(rules, controls)
+      })
       showControls(Boolean(applied))
       if (applied) placeControls(rules, barKept)
     })
@@ -243,7 +269,10 @@ export function runPage (guard, script) {
     }))
     const refitSoon = makeTrailing(fitPage, RESIZE_MS)
     window.addEventListener('resize', refitSoon)
-    rulesRefit.run(() => { textWatch = new window.MutationObserver(refitSoon) })
+    rulesRefit.run(() => {
+      textWatch = new window.MutationObserver(refitSoon)
+      belowWatch = new window.ResizeObserver(rulesRefit.bind(() => { if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) refitSoon() }))
+    })
     fitPage()
   }
   guard.start(start)

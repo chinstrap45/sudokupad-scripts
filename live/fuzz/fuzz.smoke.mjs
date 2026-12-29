@@ -65,6 +65,12 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
 
+  it('a bottom row that UI Tweaks makes a line taller after the large A leaves the Auto Color Cells arrow in the window, so the pad menu opens (#1609)', async () => {
+    // Seed 141625782's shrink.
+    const steps = [['ui tweaks settings text', ['{"UiTweaks_hideSelect":true}', false]], ['rules font', [1, 1]], ['ui tweaks settings text', ['{"UiTweaks_wrapButtons":true,"UiTweaks_hideSelect":false}', false]], ['profile switch', 0]]
+    await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
+  })
+
   it('a click on a button that a moved, resized note covers moves the note off it first, as a player does (#880)', async () => {
     // Seed 270472555's shrink.
     const steps = [['note resize', [[1, 2], 2, 0, 50]], ['move note', null], ['dark page', ['#002010', false]]]

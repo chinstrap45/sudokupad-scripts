@@ -1,6 +1,7 @@
 // The recorded puzzle has no rules, so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { BOTTOM_ROW } from '../../lib/bottom-row.js'
 import { STATUS_ERROR_COLOR } from '../../lib/settings-dialog.js'
 import { addPage, addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
@@ -10,6 +11,7 @@ import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, paste, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
+import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
 
@@ -317,6 +319,78 @@ describe('a ur corner drag that shrinks a pane, then the small A, with Auto Colo
     } finally {
       await context.close()
     }
+  })
+})
+
+// The fuzz's seed 141625782 (#1609): the bottom row grows by a line after the fit, and the lowest buttons went off the window's bottom until something else refitted the pane.
+describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start', { concurrency: false }, () => {
+  const window = { width: 1200, height: 900 }
+  const SCRIPTS = [SCRIPT_FILE, 'ui-tweaks.user.js', 'auto-color-cells.user.js', 'adjustable-grid-labels.user.js']
+  const lowestButton = (p) => p.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('#controls button')].map((b) => b.getBoundingClientRect().bottom))))
+  const rowHeight = (p) => p.evaluate((row) => /** @type {HTMLElement} */ (document.querySelector(row)).offsetHeight, BOTTOM_ROW)
+  const hideSelect = async (p, hidden) => {
+    await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
+    await paste(p, JSON.stringify({ UiTweaks_hideSelect: hidden }))
+    await closeDialogWith(p, 'Cancel', UI_TWEAKS_DIALOG)
+  }
+  let context, p, errors
+  beforeEach(async () => {
+    ;({ context, p, errors } = await rulesPage(window, undefined, RULES_TEXT, { permissions: IS_FIREFOX ? undefined : ['clipboard-read', 'clipboard-write'] }))
+    await inject(p, SCRIPTS)
+    await settle(async () => (await fontPx(p)) > 0, true)
+    await hideSelect(p, true)
+    await stable(() => pane(p))
+  })
+  afterEach(async () => { await context.close() })
+
+  const showSelect = async () => {
+    const row = await rowHeight(p)
+    await hideSelect(p, false)
+    await stable(() => pane(p))
+    assert.equal(await rowHeight(p) > row, true, `the row grew a line: ${row} -> ${await rowHeight(p)} css px`)
+  }
+
+  it('Hide Select turned off after the large A leaves every button inside the window', async () => {
+    await clickFont(p, 1)
+    await stable(() => pane(p))
+    await showSelect()
+    const bottom = await lowestButton(p)
+    assert.equal(bottom <= window.height, true, `the lowest button ends at ${bottom} px of a ${window.height} px window`)
+    assert.deepEqual(errors, [])
+  })
+
+  it('the same holds for a pane dragged by hand, and Hide Select turned on again gives the drag back', async () => {
+    await dragCorner(p, 'dl', -60, 60)
+    const dragged = await stable(() => pane(p))
+    await showSelect()
+    const bottom = await lowestButton(p)
+    assert.equal(bottom <= window.height, true, `the lowest button ends at ${bottom} px of a ${window.height} px window`)
+    await hideSelect(p, true)
+    assert.deepEqual(await stable(() => pane(p)), dragged)
+    assert.deepEqual(errors, [])
+  })
+
+  // Every fit clears and writes the pane's inline styles, and nothing else does. The two counts of 0 are "nothing happened" checks: `stable` holds a count for STABLE_MS (300 ms), and a refit would come after the script's 100 ms.
+  it('a change that keeps the row\'s height refits nothing, and a line more refits the pane once', async () => {
+    await p.evaluate(() => {
+      const seen = /** @type {any} */ (globalThis)
+      seen.__fits = 0
+      new globalThis.MutationObserver(() => { seen.__fits++ }).observe(document.querySelector('.puzzle-rules'), { attributes: true, attributeFilter: ['style'] })
+    })
+    const fits = () => p.evaluate(() => /** @type {any} */ (globalThis).__fits)
+    const row = await rowHeight(p)
+    await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('#control-undo')).style.display = 'none' })
+    assert.equal(await stable(fits), 0, 'fits after a button went from a row that stays one line')
+    assert.equal(await rowHeight(p), row, 'the row kept its height')
+    await p.evaluate((selectors) => {
+      const [undo, row] = /** @type {HTMLElement[]} */ (selectors.map((selector) => document.querySelector(selector)))
+      undo.style.display = ''
+      row.style.paddingBottom = '1px'
+    }, ['#control-undo', BOTTOM_ROW])
+    assert.equal(await stable(fits), 0, 'fits after the row grew 1 px, as rounding can make it')
+    await showSelect()
+    assert.equal(await stable(fits), 1, 'fits after the row grew a line')
+    assert.deepEqual(errors, [])
   })
 })
 

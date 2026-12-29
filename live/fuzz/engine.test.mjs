@@ -226,6 +226,13 @@ describe('the fuzz engine on a fake page', () => {
       assert.equal(targets.length, 1)
     })
 
+    it('a replay of a shrunk path that passes runs that one list too, though fast-check walks on past a path with a colon (#1609)', { timeout: 20000 }, async () => {
+      const { openTarget, targets } = fakeTargets()
+      const again = await runFuzz({ openTarget, puzzles: PUZZLES, kinds: KINDS, seed: found.seed, path: `${found.path.split(':')[0]}:0`, replayPath: found.replayPath, ...FIXED_WAIT })
+      assert.equal(again.failed, false)
+      assert.equal(targets.length, 1)
+    })
+
     it('a replay of a failure that does not repeat runs the one list its path names, and does not hunt on past it (#1213)', async () => {
       const { openTarget, targets } = fakeTargets()
       const again = await runFuzz({ openTarget, puzzles: PUZZLES, kinds: KINDS, seed: found.seed, path: found.path, replayPath: found.replayPath, ...FIXED_WAIT })
