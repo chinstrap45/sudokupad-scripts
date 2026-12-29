@@ -1,5 +1,23 @@
 [
   {
+    "heading": "2026-12-29",
+    "scripts": [
+      {
+        "script": "Auto Rules Resizer",
+        "changes": [
+          "Every button stays on screen when the button rows change."
+        ]
+      },
+      {
+        "script": "Puzzle History",
+        "changes": [
+          "Restoring a puzzle no longer brings back notes you deleted.",
+          "Restored notes keep their colors."
+        ]
+      }
+    ]
+  },
+  {
     "heading": "2026-12-28",
     "scripts": [
       {
