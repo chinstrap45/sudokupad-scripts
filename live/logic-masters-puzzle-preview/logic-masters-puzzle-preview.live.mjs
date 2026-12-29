@@ -15,7 +15,6 @@ const LINK_COUNT = 40
 const ROW_HEIGHT = 150
 const VIEWPORT = { width: 1200, height: 768 }
 const NEAR_MARGIN = 400 // the script's NEAR_SCREEN_PX
-const LOADING_DELAY_MS = 100
 const ANSWER_MS = 300
 const QUIET_MS = 2000
 const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS
@@ -61,7 +60,7 @@ const browser = useBrowser()
 
 // `failPages` and `failImages` map an id to how its request fails (`drop` the connection, or an HTTP status), until the test deletes the id; `scrollAfter` is a time in ms after which the page jumps to its end.
 // `profile` is the folder a later session finds again, or null. `rowHeight` 0 is a row as tall as what is in it; `picture` replaces the 1x1 PNG; `holdWrite` is a cache key the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
-async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS, failPages = {}, failImages = {}, scrollAfter = 0, extraRows = '' } = {}) {
+async function session (profile, { busyPages = [], busyImages = [], hangPages = [], hangImages = [], fault = '', delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS, failPages = {}, failImages = {}, scrollAfter = 0, extraRows = '' } = {}) {
   const context = profile
     ? await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
     : await browser().newContext({ ...PICTURE_CONTEXT, viewport: VIEWPORT })
@@ -91,6 +90,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     }
     if (url.pathname.endsWith('/bild.php')) {
       const id = url.searchParams.get('data').replace('synthetic-', '')
+      if (hangImages.includes(id)) return new Promise(() => {})
       hits.images.push(id)
       if (failImages[id] === 'drop') return route.abort('connectionreset')
       if (failImages[id]) return route.fulfill({ status: failImages[id], body: 'failed' })
@@ -99,6 +99,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     }
     return route.fulfill({ status: 404, body: '' })
   })
+  if (fault) await context.addInitScript({ content: fault })
   if (holdWrite) {
     const holdScript = `(() => {
       const put = IDBObjectStore.prototype.put
@@ -125,14 +126,13 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
   return { context, page, hits, errors }
 }
 
-const retry = (page, id, name = BUSY_TEXT) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name }).click()
+const retry = (page, id) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name: BUSY_TEXT }).click()
 const times = (hits, id) => hits.filter((hit) => hit === id).length
 
 const nearIds = (page) => page.evaluate(({ margin, links }) => [...document.querySelectorAll(links)]
   .filter((a) => { const r = a.getBoundingClientRect(); return r.bottom > -margin && r.top < window.innerHeight + margin })
   .map((a) => new URL(a.href).searchParams.get('id')), { margin: NEAR_MARGIN, links: PUZZLE_LINKS })
 
-const shown = (page) => page.$$eval('.puzzle-preview img', (imgs) => imgs.filter((i) => i.complete && i.naturalWidth > 0).length)
 const waitForShown = (page, count, timeout) => page.waitForFunction((n) => /** @type {HTMLImageElement[]} */ ([...document.querySelectorAll('.puzzle-preview img')]).filter((i) => i.complete && i.naturalWidth > 0).length >= n, count, { timeout })
 const waitForLabels = (page, text, count, timeout) => page.waitForFunction(({ text, count }) => [...document.querySelectorAll('.puzzle-preview div')].filter((d) => d.textContent === text).length === count, { text, count }, { timeout })
 const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySelectorAll('.puzzle-preview')]
@@ -205,10 +205,14 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
         const { context, page, hits, errors } = await session(profile, { links: 3, rowHeight: 0, picture })
         await waitForShown(page, 3, 60000)
         const first = await page.evaluate(() => window.firstRowHeights)
+        assert.ok(first.every((height) => height >= BOX_PX), `a row holds its box: ${first}`)
+        await page.waitForFunction(() => document.querySelectorAll('.puzzle-preview > div').length === 0, null, { timeout: 5000 }) // the label goes once the picture has loaded
+        assert.deepEqual(await page.$$eval('.puzzle-preview img', (/** @type {HTMLImageElement[]} */ imgs) => imgs.map((img) => img.alt)), ['Preview of Puzzle 1', 'Preview of Puzzle 2', 'Preview of Puzzle 3'])
         assert.deepEqual(await page.evaluate(rowHeights), first, visit)
         assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]), visit)
         assert.deepEqual(await imageSizes(page), Array(3).fill(shownAt), visit)
         assert.equal(hits.images.length, visit === 'first' ? 3 : 0)
+        assert.deepEqual(hits.aborted, [], 'no request leaves logic-masters.de')
         assert.deepEqual(errors, [])
         await context.close()
       }
@@ -246,14 +250,6 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.deepEqual((await labelLooks(page, 'No preview')).map((look) => [look.border, look.tinted]), [['none', false]])
   })
 
-  it("the portal menu's zeigen.php links get no box and are not fetched", async () => {
-    const { page, hits } = await session(null)
-    await waitForShown(page, LINK_COUNT, 120000)
-    assert.equal(await page.$$eval('nav .puzzle-preview', (boxes) => boxes.length), 0)
-    assert.equal(await page.$$eval('.puzzle-preview', (boxes) => boxes.length), LINK_COUNT)
-    assert.deepEqual(hits.requested.filter((path) => /zeigen\.php/.test(path) && !/^\/Raetselportal\/Raetsel\/zeigen\.php\?id=\d+$/.test(path)), [])
-  })
-
   it('a puzzle link that holds only a picture gets no box, no request and no style on its parent, and one with text beside its picture keeps its preview', async () => {
     const picture = '<img src="bilder/portal.png" width="60" height="60">'
     const { page, hits, errors } = await session(null, {
@@ -266,14 +262,50 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.equal(await page.$eval('.rp_schnell', (row) => row.getAttribute('style')), null)
     await quiet(QUIET_MS) // nothing more is fetched in this time
     assert.deepEqual(hits.pages, ['1', '2', '4'])
+    assert.equal(hits.requested.filter((path) => /zeigen\.php/.test(path)).length, 3, 'the menu links are not asked for')
     assert.deepEqual(errors, [])
   })
 
-  it("each preview picture's alt text names its link's puzzle", async () => {
-    const { page } = await session(null)
-    await waitForShown(page, LINK_COUNT, 120000)
-    assert.deepEqual(await page.$$eval('.puzzle-preview img', (/** @type {HTMLImageElement[]} */ imgs) => imgs.map((img) => img.alt)),
-      Array.from({ length: LINK_COUNT }, (_, i) => `Preview of Puzzle ${i + 1}`))
+  it('a link added on its own gets its picture, a row with two links has one box, and two rows of one puzzle ask once', async () => {
+    const { page, hits, errors } = await session(null, {
+      links: 1,
+      rowHeight: 0,
+      extraRows: '<div><a href="Raetsel/zeigen.php?id=2">Puzzle 2</a> <a href="Raetsel/zeigen.php?id=2">its comments</a></div><div><a href="Raetsel/zeigen.php?id=1">Puzzle 1</a></div><div id="late"></div>'
+    })
+    await page.evaluate(() => {
+      const link = document.createElement('a')
+      link.href = 'Raetsel/zeigen.php?id=3'
+      link.textContent = 'Puzzle 3'
+      document.querySelector('#late').append(link)
+    })
+    await waitForShown(page, 4, 30000)
+    assert.deepEqual(await page.$$eval('body > div', (rows) => rows.map((row) => row.querySelectorAll('.puzzle-preview').length)), [1, 1, 1, 1])
+    assert.deepEqual([...hits.pages].sort(), ['1', '2', '3'])
+    assert.deepEqual([...hits.images].sort(), ['1', '2', '3'])
+    assert.deepEqual(errors, [])
+  })
+
+  for (const [what, fault] of [
+    ['cannot be opened', 'IDBFactory.prototype.open = () => { const request = {}; setTimeout(() => request.onerror?.(), 0); return request }'],
+    ['takes no write', '{ const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...args) { const request = put.apply(this, args); this.transaction.abort(); return request } }'],
+    ['gives no read', '{ const get = IDBObjectStore.prototype.get; IDBObjectStore.prototype.get = function (...args) { const request = get.apply(this, args); this.transaction.abort(); return request } }']
+  ]) {
+    it(`with a store that ${what} the pictures still show`, async () => {
+      const { page, errors } = await session(null, { links: 2, rowHeight: 0, fault })
+      await waitForShown(page, 2, 30000)
+      assert.deepEqual(errors, [])
+    })
+  }
+
+  it('a saved picture shown again is saved as used now', async () => {
+    const { page } = await session(null, { links: 2, rowHeight: 0 })
+    await waitForShown(page, 2, 30000)
+    await rewriteImages(page, (entry) => ({ ...entry, used: 1 }))
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await waitForShown(page, 2, 30000)
+    const read = () => imageStore(page, 'readonly', (store) => store.getAll())
+    const entries = await settled(read, (found) => found.every(({ used }) => used > 1)) // the new time is saved after the picture shows
+    assert.deepEqual(entries.map(({ used }) => used > 1), [true, true])
   })
 
   it('stored pictures over 600 are trimmed after a page load, the least recently used first', async () => {
@@ -284,35 +316,6 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     await page.reload({ waitUntil: 'domcontentloaded' })
     const keys = await settled(() => imageStore(page, 'readonly', (store) => store.getAllKeys()), (found) => found.length !== 603)
     assert.deepEqual(keys.sort(), Array.from({ length: 600 }, (_, i) => `image${i}`).sort())
-  })
-
-  it('a puzzle page that never answers ends as Failed – retry, and the queue goes on', async () => {
-    const { page } = await session(null, { hangPages: ['5'] })
-    await waitForShown(page, LINK_COUNT - 1, 120000)
-    await waitForLabels(page, FAILED_TEXT, 1, 5000)
-    const color = await page.$$eval('.puzzle-preview div', (labels) => window.getComputedStyle(labels.find((d) => d.textContent === 'Failed – retry')).color)
-    assert.equal(color, 'rgb(102, 102, 102)')
-    assert.deepEqual(await page.$$eval('.puzzle-preview', (boxes) => boxes.filter((b) => b.textContent === 'Failed – retry').map((b) => b.querySelector('img').getAttribute('alt'))), [''])
-    assert.equal(await page.$$eval('.puzzle-preview div', (labels) => labels.filter((d) => d.textContent === 'Loading...').length), 0)
-  })
-
-  it('a second load in the same profile fetches no puzzle page and no image', async () => {
-    const profile = join(dir, 'cache-profile')
-    const first = await session(profile)
-    await waitForShown(first.page, LINK_COUNT, 120000)
-    assert.equal(first.hits.pages.length, LINK_COUNT)
-    assert.equal(first.hits.images.length, LINK_COUNT)
-    assert.deepEqual(first.errors, [])
-    await first.context.close()
-
-    const second = await session(profile)
-    await waitForShown(second.page, LINK_COUNT, 60000)
-    await quiet(QUIET_MS)
-    assert.equal(await shown(second.page), LINK_COUNT)
-    assert.deepEqual(second.hits.pages, [])
-    assert.deepEqual(second.hits.images, [])
-    assert.deepEqual([...first.hits.aborted, ...second.hits.aborted], [])
-    assert.deepEqual(second.errors, [])
   })
 
   it('with indexedDB.open throwing, as in a Firefox that blocks all cookies, the pictures show and are fetched on each load', async () => {
@@ -329,33 +332,24 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.deepEqual(errors, [])
   })
 
-  for (const [what, holdWrite] of [['picture', `synthetic-${LINK_COUNT}`], ['page entry', `zeigen.php?id=${LINK_COUNT}`]]) {
+  for (const [what, holdWrite] of [['picture', 'synthetic-3'], ['page entry', 'zeigen.php?id=3']]) {
     it(`a preview shows only once its ${what} is saved, so closing the tab at that moment loses no entry`, async () => {
       const profile = join(dir, `close-${what.replace(' ', '-')}-profile`)
-      const first = await session(profile, { holdWrite })
-      await waitForShown(first.page, LINK_COUNT, 120000)
+      const first = await session(profile, { links: 3, holdWrite })
+      await waitForShown(first.page, 3, 30000)
       await first.context.close()
 
-      const second = await session(profile)
-      await waitForShown(second.page, LINK_COUNT, 60000)
+      const second = await session(profile, { links: 3 })
+      await waitForShown(second.page, 3, 30000)
       await quiet(QUIET_MS)
       assert.deepEqual(second.hits.pages, [])
       assert.deepEqual(second.hits.images, [])
     })
   }
 
-  it('every link has a box at once, some still saying Loading..., and every puzzle is fetched with no scroll', async () => {
-    const { page, hits, errors } = await session(null, { delay: LOADING_DELAY_MS })
-    await page.waitForFunction((n) => document.querySelectorAll('.puzzle-preview').length === n, LINK_COUNT, { timeout: 5000 })
-    assert.ok(await page.$$eval('.puzzle-preview div', (labels) => labels.some((d) => d.textContent === 'Loading...')))
-    await waitForShown(page, LINK_COUNT, 120000)
-    assert.equal(await page.evaluate(() => window.scrollY), 0)
-    assert.deepEqual([...hits.pages].sort((a, b) => a - b), Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)))
-    assert.deepEqual(errors, [])
-  })
-
   it('links on or near the screen go first, then the rest in page order', async () => {
     const { page, hits } = await session(null, { scrollTo: 3000 })
+    assert.equal(await page.$$eval('.puzzle-preview', (boxes) => boxes.length), LINK_COUNT, 'every link has its box at once')
     const near = await nearIds(page)
     assert.ok(near.length > 0 && near.length < LINK_COUNT && near[0] !== '1', `near links: ${near}`)
     await waitForShown(page, LINK_COUNT, 120000)
@@ -377,21 +371,24 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
     assert.deepEqual(hits.pages, [...new Set(hits.pages)], 'no puzzle page is asked twice') // the same requests as before, only in another order
   })
 
-  for (const [what, answer, option] of /** @type {[string, string | number | null, 'failPages' | 'failImages' | 'hangPages'][]} */ ([
+  for (const [what, answer, option] of /** @type {[string, string | number | null, 'failPages' | 'failImages' | 'hangPages' | 'hangImages'][]} */ ([
+    ['a picture that never answers', null, 'hangImages'],
     ['a dropped connection', 'drop', 'failPages'], ['a timeout', null, 'hangPages'], ['a 500', 500, 'failPages'], ['a 502', 502, 'failPages'],
     ['a dropped picture', 'drop', 'failImages'], ['a 500 on the picture', 500, 'failImages']
   ])) {
     it(`${what} shows Failed – retry, not No preview, and a click then shows the picture`, async () => {
-      const failing = option === 'hangPages' ? ['2'] : { 2: answer }
+      const failing = answer === null ? ['2'] : { 2: answer }
       const { page, hits, errors } = await session(null, { links: 3, rowHeight: 0, [option]: failing })
       await waitForShown(page, 2, 30000)
       await waitForLabels(page, FAILED_TEXT, 1, 10000)
       assert.deepEqual(await idsLabelled(page, FAILED_TEXT), ['2'])
       assert.deepEqual(await idsLabelled(page, 'No preview'), [])
+      assert.deepEqual(await page.$$eval('.puzzle-preview', (boxes) => boxes.filter((box) => box.querySelector('div')).map((box) => [window.getComputedStyle(box.querySelector('button')).color, box.querySelector('img').alt])), [['rgb(102, 102, 102)', '']])
       const before = await boxSizes(page)
       if (Array.isArray(failing)) failing.length = 0
       else delete failing[2]
-      await retry(page, '2', FAILED_TEXT)
+      const pressed = await page.$eval('.puzzle-preview button', (/** @type {HTMLButtonElement} */ button) => { const box = button.closest('.puzzle-preview'); button.click(); return box.textContent })
+      assert.equal(pressed, 'Loading...', 'the press shows at once')
       await waitForShown(page, 3, 30000)
       assert.equal(times(hits.pages, '2'), option === 'failPages' ? 2 : 1) // a page that hangs is not counted until it answers
       assert.deepEqual(await boxSizes(page), before)

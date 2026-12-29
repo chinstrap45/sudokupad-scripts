@@ -32,6 +32,8 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 
 | Script | Owner | Member | Kind | Why |
 |---|---|---|---|---|
+| `adjustable-grid-labels.user.js` | `app.svgRenderer` | `getContentBounds` | replaces | Leaves the script's labels and frame, and the labels of SudokuPad's own that the script hides, out of the bounds while the script's are hidden (in a copy of the board), so the Screenshot's Trim Whitespace leaves no strip where the labels stand; on the page, where they show, it answers as before. |
+| `adjustable-grid-labels.user.js` | `Framework.features.screenshot` | `setOption` | replaces | With Trim Whitespace on, hides the labels while SudokuPad takes the picture's shape from the board, and has it take the shape again when Trim is switched, so a grid that is not square gets no strips. |
 | `auto-rules-resizer.user.js` | `app` | `resize` | replaces | Measures the controls column with its fit off, so the taller rules pane does not shrink the column. |
 | `large-puzzle-tools.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre (the same wrap as UI Tweaks', from `lib/right-drag.js`); a second wrap ends the app's wait for a press and hold (`clearTimeout(app.longInputTimoutId)`) once a drag pans. |
 | `large-puzzle-tools.user.js` | `app` | `waitingForDoubleInput` | writes | Set to false once a right-drag pans the board, so the drag is not the first press of a double press. |

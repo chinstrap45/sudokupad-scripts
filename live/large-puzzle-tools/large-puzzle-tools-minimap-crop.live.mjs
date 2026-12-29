@@ -9,7 +9,7 @@ import { canvasPixels } from '../pixels.mjs'
 import { openPenTool } from '../pen.mjs'
 import { AUTO_COLOR_CELLS_BUTTON, shownColorsOf } from '../scripts.mjs'
 import { readUntil, settle, SETTLE_MS } from '../settle.mjs'
-import { MAP, MINIMAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, roomArea } from './large-puzzle-tools-fixtures.mjs'
+import { BOX, MAP, MINIMAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, roomArea } from './large-puzzle-tools-fixtures.mjs'
 
 const MAP_PX = 200
 const [ROWS, COLS] = [20, 12]
@@ -114,7 +114,8 @@ describe('a board with empty rows below and empty columns at the left', { concur
     const { top, height } = await boxOnMap(p)
     assert.ok(top > 100 && Math.abs(top + height - MAP_PX) <= TOLERANCE_PX, `from below the middle to the map's edge: ${height} from ${top}`)
     await moveTo(9)
-    assert.ok(await settle(async () => (await boxOnMap(p)).top >= MAP_PX - TOLERANCE_PX, true), `nothing of the map: ${JSON.stringify(await boxOnMap(p))}`)
+    await assertBoxMatches(p, 'nothing of the map', NINE)
+    assert.equal(await p.locator(BOX).isVisible(), false, 'the box is gone')
     await moveTo(0)
   })
 
