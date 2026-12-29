@@ -4,7 +4,7 @@ import { before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { restartPuzzle } from '../page.mjs'
-import { clickAt, gridPoint, mouseDrag, placeNote, undoDepth } from '../board.mjs'
+import { clickAt, gridPoint, placeNote, undoDepth } from '../board.mjs'
 import { drag, openPenTool, penEntries, selectPenOnPage } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
@@ -148,7 +148,10 @@ describe('Pen Tool Extras: a line whose drag ends in another tool', { concurrenc
   })
 
   it('a drag taken back almost to where it began leaves no preview behind', async () => {
-    await mouseDrag(p, [[1.5, 1.5], [1.5, 2.5], [1.5, 1.75]])
+    await startLine()
+    for (const c of [3.5, 2.5, 1.75]) await p.mouse.move(...await gridPoint(p, [1.5, c]), { steps: 8 })
+    await p.mouse.up()
+    assert.deepEqual(await penEntries(p), [])
     assert.equal(await settle(hints, 0), 0)
   })
 
