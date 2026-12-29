@@ -19,12 +19,12 @@ describe('Penpa+ Redirect', () => {
     assert.equal(redirectOf(PENPA + 'index.html#m=solve&p=abc%2Fdef'), FORK + 'solve.html#m=solve&p=abc%2Fdef')
   })
 
-  it('sends a solve link on the bare page to solve.html', () => {
-    assert.equal(redirectOf(PENPA + '#m=solve&p=abc%2Fdef'), FORK + 'solve.html#m=solve&p=abc%2Fdef')
-  })
-
   it('sends a ?-style solve link to solve.html, keeping its query', () => {
     assert.equal(redirectOf(PENPA + '?m=solve&p=abc'), FORK + 'solve.html?m=solve&p=abc')
+  })
+
+  it('sends a solve link to solve.html wherever m=solve stands in it', () => {
+    for (const tail of ['#p=abc&m=solve', '?x=1#m=solve&p=abc', '?p=abc&m=solve']) assert.equal(redirectOf(PENPA + tail), FORK + 'solve.html' + tail, tail)
   })
 
   it('keeps an edit link on the same path', () => {

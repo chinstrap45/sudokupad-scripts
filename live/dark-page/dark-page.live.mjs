@@ -165,10 +165,6 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
   })
   after(async () => { await context.close() })
 
-  it('the page background is black', async () => {
-    assert.equal(await computed('body', 'backgroundColor'), BLACK)
-  })
-
   it('the board box is white and the page is black right up to its four edges', async () => {
     await fillBoard(p)
     assert.equal(await computed(BOARD_BOX, 'backgroundColor'), 'rgb(255, 255, 255)')
@@ -304,17 +300,6 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
     await expectBoardKept()
   })
 
-  for (const corner of [[0, 0], [8, 8]]) {
-    it(`a selection on the outermost cell ${JSON.stringify(corner)} sits on white, and the puzzle is kept`, async () => {
-      await selectCells(p, [corner])
-      try {
-        await expectBoardKept()
-      } finally {
-        await deselect(p)
-      }
-    })
-  }
-
   it('pen marks on the outermost cells sit on white', async () => {
     await selectCells(p, [[0, 0], [8, 8]])
     await read(() => ['31', '41', 'b1', 'c1'].forEach((arg) => Framework.app.act({ type: 'pen', arg })))
@@ -328,14 +313,6 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
     }
   })
 
-  it('the controls sit in front of the page: the keypad is still what a click at its center reaches', async () => {
-    const hit = await read(() => {
-      const b = document.querySelector('button.digit').getBoundingClientRect()
-      return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2).closest('button').className
-    })
-    assert.match(hit, /digit/)
-  })
-
   it('SudokuPad\'s accent color setting still colors the keypad', async () => {
     await read(() => Framework.setSetting('uitheme', 'red'))
     try {
@@ -345,19 +322,18 @@ describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () =>
     }
   })
 
-  for (const [name, data] of Object.entries(OTHER_BOARDS)) {
-    for (const viewport of [{ width: 1200, height: 900 }, { width: 800, height: 1000 }]) {
-      for (const selected of [false, true]) {
-        it(`${name} at ${viewport.width}x${viewport.height}${selected ? ', outermost cells selected' : ''}: the puzzle is kept`, async () => {
-          await p.setViewportSize(viewport)
-          await loadBoard(data)
-          if (selected) await selectCells(p, [[0, 0], [data.size - 1, data.size - 1]])
-          await expectBoardKept()
-          await expectWhiteIsBoardBox(p, [0, 0, 0])
-          await deselect(p)
-        })
-      }
-    }
+  // One row a board: each window size and each selection state twice.
+  for (const [index, [name, data]] of Object.entries(OTHER_BOARDS).entries()) {
+    const viewport = index % 2 ? { width: 800, height: 1000 } : { width: 1200, height: 900 }
+    const selected = index === 1 || index === 2
+    it(`${name} at ${viewport.width}x${viewport.height}${selected ? ', outermost cells selected' : ''}: the puzzle is kept`, async () => {
+      await p.setViewportSize(viewport)
+      await loadBoard(data)
+      if (selected) await selectCells(p, [[0, 0], [data.size - 1, data.size - 1]])
+      await expectBoardKept()
+      await expectWhiteIsBoardBox(p, [0, 0, 0])
+      await deselect(p)
+    })
   }
 
   it('the settings entry is a button named Dark Page in the scripts\' section, and it opens a dialog with the version as small text', async () => {

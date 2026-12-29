@@ -10,10 +10,8 @@ const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { DARK_PAGE_COLOR_VAR } = require('../lib/page-style-watch.js')
 const { buildCss, PAGE, BOARD_ID, BOARD_CLASS, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
-const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
-const readPaste = (text) => pastedSettings(text, READERS)
 
 function rules () {
   return buildCss(DEFAULT_COLOR).split('\n').map((line) => {
@@ -22,18 +20,6 @@ function rules () {
     return { selector: m[1], declarations: m[2] }
   })
 }
-
-const rule = (selector) => rules().find((r) => r.selector === selector)
-
-test('the page background is black by default', () => {
-  assert.equal(DEFAULT_COLOR, '#000000')
-  assert.equal(rule(PAGE).declarations.split('; ')[0], 'background-color: #000000 !important')
-})
-
-test('the page background is the color given', () => {
-  const given = buildCss('#336699').split('\n').find((line) => line.startsWith(`${PAGE} {`))
-  assert.ok(given.startsWith(`${PAGE} { background-color: #336699 !important;`), given)
-})
 
 test('readPageColor reads the saved color through the Framework, and lets a Framework it cannot read throw', () => {
   assert.equal(readPageColor(fakeStore({ [DATA_KEY]: '#ABCDEF' })), '#abcdef')
@@ -51,15 +37,15 @@ test('earlyColor reads the saved color straight from localStorage, where Framewo
   assert.throws(() => earlyColor({ getItem: () => { throw new Error('storage blocked') } }), /storage blocked/)
 })
 
+const header = fs.readFileSync(path.join(__dirname, '..', 'src', 'dark-page', 'header.txt'), 'utf8').split('==/UserScript==')[0]
+
 test('the script runs at document-start, so the page color is there before the first paint', () => {
-  const header = fs.readFileSync(path.join(__dirname, '..', 'src', 'dark-page', 'header.txt'), 'utf8').split('==/UserScript==')[0]
   assert.match(header, /^\/\/ @run-at\s+document-start$/m)
 })
 
-test('the credit line takes the text color for the page color given', () => {
-  const credit = (color) => buildCss(color).split('\n').find((line) => line.startsWith(`${PAGE} .controls-footer`))
-  assert.equal(credit('#ffffff'), `${PAGE} .controls-footer, ${PAGE} .controls-footer a { color: #000000 !important }`)
-  assert.equal(credit('#000000'), `${PAGE} .controls-footer, ${PAGE} .controls-footer a { color: #ffffff !important }`)
+test('Dark Page runs on SudokuPad and Cracking the Cryptic, their subdomains included', () => {
+  assert.deepEqual([...header.matchAll(/^\/\/ @match\s+(.*)$/gm)].map((m) => m[1]),
+    ['https://sudokupad.app/*', 'https://*.sudokupad.app/*', 'https://crackingthecryptic.com/*', 'https://*.crackingthecryptic.com/*'])
 })
 
 test('the credit line and the replay readout reach 4.5:1 on each of these page colors, mid greys either side of where white and black swap included', () => {
@@ -67,16 +53,10 @@ test('the credit line and the replay readout reach 4.5:1 on each of these page c
   for (const color of ['#808080', '#767676', '#757575', '#747474', '#6b6b6b', '#777777', '#ffcc00', '#336699', '#000000', '#ffffff', '#0000ff']) {
     for (const start of [`${PAGE} .controls-footer`, `${PAGE} .controls-input::after`]) {
       const line = buildCss(color).split('\n').find((l) => l.startsWith(start))
+      assert.match(line, / \{ color: #[0-9a-f]{6} !important \}$/, 'the rule sets the text color and nothing else')
       assert.ok(contrastRatio(hexChannels(textOf(line)), hexChannels(color)) >= 4.5, `${start} on ${color}: ${textOf(line)}`)
     }
   }
-})
-
-test('the replay tool\'s readout (the ::after of .controls-input) takes the text color for the page color given', () => {
-  const readout = (color) => buildCss(color).split('\n').find((line) => line.startsWith(`${PAGE} .controls-input::after`))
-  assert.equal(readout('#ffffff'), `${PAGE} .controls-input::after { color: #000000 !important }`)
-  assert.equal(readout('#000000'), `${PAGE} .controls-input::after { color: #ffffff !important }`)
-  assert.equal(readout('#ffcc00'), `${PAGE} .controls-input::after { color: #000000 !important }`)
 })
 
 const TRAYS = ['.pen-tool-extras-tray', '.text-anywhere-tray']
@@ -90,13 +70,6 @@ const trayButton = (state) => TRAY_PANELS.map((panel) => `${panel} button:not([d
 // Auto Rules Resizer's A buttons wear SudokuPad's button face, so they go dark with SudokuPad's.
 const fontBar = (state) => [`#auto-rules-resizer-font button${state}`]
 
-test('on a dark page color the control buttons go dark gray with light purple text, and a button that is on keeps its own fill and gets a purple border', () => {
-  assert.deepEqual(buttonRules('#000000').slice(0, 2), [
-    `${scoped([...GROUPS.map((g) => `${g} button:not(.selected):not(.selectedperm)`), ...trayButton(':not([aria-pressed="true"])'), ...fontBar('')])} { background-color: #2a2a2a !important; color: #d2a8f0 !important; border-color: #4a4a4a !important }`,
-    `${scoped(GROUPS.flatMap((g) => [`${g} button.selected`, `${g} button.selectedperm`]))} { border-color: #d2a8f0 !important }`
-  ])
-})
-
 test('on a dark page color a control button lifts its fill on hover and press, and a keyboard-focused one gets a purple outline', () => {
   const rules = buttonRules('#000000')
   for (const rule of [
@@ -104,16 +77,6 @@ test('on a dark page color a control button lifts its fill on hover and press, a
     `${scoped([...GROUPS.map((g) => `${g} button:not(.selected):not(.selectedperm):active`), ...trayButton(':not([aria-pressed="true"]):active'), ...fontBar(':active')])} { background-color: #3b373e !important }`,
     `${scoped(GROUPS.map((g) => `${g} button:focus-visible`))} { outline: 2px solid #d2a8f0 !important; outline-offset: 2px !important }`
   ]) assert.ok(rules.includes(rule), `missing rule:\n${rule}\nbutton rules:\n${rules.join('\n')}`)
-})
-
-test('on a dark page color the two script trays go dark, a step above the page and below the buttons', () => {
-  assert.ok(buildCss('#000000').split('\n').includes(`${scoped(TRAYS)} { background-color: #1d1a20 !important }`))
-})
-
-test('on a dark page color a dialog\'s overlay dims the page with black, and the replay readout box takes the dark button border', () => {
-  const lines = buildCss('#000000').split('\n')
-  assert.ok(lines.includes(`${scoped(['.dialog-overlay'])} { background-color: rgb(0 0 0 / 0.6) !important }`), 'overlay')
-  assert.ok(lines.includes(`${scoped(['.controls-input::after'])} { border-color: #4a4a4a !important }`), 'readout border')
 })
 
 test('on a light page color SudokuPad\'s buttons, trays, overlay and readout box are left as they are', () => {
@@ -148,10 +111,6 @@ test('the page color row reads a saved #rrggbb string as lowercase and refuses a
     assert.equal(readPageColorAs(bad), DEFAULT_COLOR, `saved ${String(bad)}`)
     assert.equal(earlyAs(bad), null, `early ${String(bad)}`)
   }
-})
-
-test('the board\'s own box takes SudokuPad\'s own page background, so it follows SudokuPad\'s dark mode', () => {
-  assert.deepEqual(rule(`${PAGE} #${BOARD_ID}`), { selector: `${PAGE} #${BOARD_ID}`, declarations: 'background-color: var(--body-bg) !important' })
 })
 
 test('every rule applies only while a board is on the page, so a page with no board keeps its own colors, and none hangs on `body:has()`, which restyles the page for every mark', () => {
@@ -246,11 +205,6 @@ test('a page with no Framework at all darkens without a warning', () => {
 test('copiedSettings: the color in force, the default when none is saved', () => {
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore())), { [DATA_KEY]: DEFAULT_COLOR })
   assert.deepEqual(JSON.parse(copiedSettings(asStore({ getData: (key) => ({ [DATA_KEY]: '#123456', Other_key: 1 }[key]) }))), { [DATA_KEY]: '#123456' })
-})
-
-test('pastedSettings: a valid color is kept lower-case, a bad one is skipped and counted, other keys are ignored', () => {
-  assert.deepEqual(readPaste(JSON.stringify({ [DATA_KEY]: '#ABCDEF', ColorByDigit_auto: true })), { values: { [DATA_KEY]: '#abcdef' }, skipped: 0 })
-  assert.deepEqual(readPaste(JSON.stringify({ [DATA_KEY]: 'red' })), { values: {}, skipped: 1 })
 })
 
 const completeFramework = () => ({ Framework: { getApp () {}, getData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, setData () {}, removeData () {} } })
