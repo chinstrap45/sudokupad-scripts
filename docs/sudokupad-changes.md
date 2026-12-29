@@ -62,7 +62,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `pen-tool-extras.user.js` | pen tool | `selectedColor` | replaces | Lends the tool the pen of the line a drag started on, for the length of the drag's preview and send. |
 | `pen-tool-extras.user.js` | pen tool | `setSelectedColor` | replaces | Shows the pad page of the chosen pen, and saves the pen and, as the color number, `ToolPen_color`. |
 | `pen-tool-extras.user.js` | svg renderer prototype | `renderPen` | replaces | Draws the mark values and the arrow lines, which SudokuPad's `renderPen` has no case for. |
-| `puzzle-history.user.js` | `puzzle` | `saveProgress` | replaces | Saves nothing while the restore dialog waits for its answer, so leaving the page neither overwrites the save nor removes it. |
+| `puzzle-history.user.js` | `puzzle` | `saveProgress` | replaces | Saves nothing while the restore dialog waits for its answer, so leaving the page neither overwrites the save nor removes it. Otherwise it only notes that a save is waiting, so opening the list can have SudokuPad make it (`saveProgress(true)`) (#2310). |
 | `text-anywhere.user.js` | `app` | `getToolNames` | replaces | Adds the text tool to the tool list for the current event. |
 | `ui-tweaks.user.js` | color tool | `setPalette` | replaces | Renames a key SudokuPad cannot paint with, and writes the stylesheet rules for keys past its thirty after each palette change. |
 | `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | replaces | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |

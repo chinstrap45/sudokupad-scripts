@@ -6,7 +6,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { SETTLE_MS, settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { boxOpen, clickAt, finishNote, gridPoint, mouseDrag, restart, typeText, undoDepth } from '../board.mjs'
+import { boxOpen, clickAt, emptyBox, finishNote, gridPoint, mouseDrag, restart, typeText, undoDepth } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
 import { flushSave } from '../all-scripts.mjs'
 
@@ -133,8 +133,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
       await clickAt(p, SPOT)
       await p.keyboard.type('abc')
       assert.deepEqual(await settle(savedTexts, ['abc'], SETTLE_MS, SAVE_QUIET_MS), ['abc'])
-      await p.keyboard.press('Control+a')
-      await p.keyboard.press('Backspace')
+      await emptyBox(p)
       if (waitForSave) assert.deepEqual(await settle(savedTexts, [], SETTLE_MS, SAVE_QUIET_MS), [], 'the pause save took the emptied note out')
       await reload()
       await noOpenBox()
@@ -158,7 +157,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     await finishNote(p)
     assert.deepEqual(await shown(), [], 'Restart cleared the notes')
     await undoButton()
-    assert.deepEqual(await settle(shown, ['old+new']), ['old+new'], 'Undo brings back the notes no undo mark carried, as they were')
+    assert.deepEqual(await settle(shown, ['old+new']), ['old+new'], 'Undo brings back the notes as they were, with the typing the reload saved')
     assert.deepEqual(await savedTexts(), ['old+new'])
   })
 

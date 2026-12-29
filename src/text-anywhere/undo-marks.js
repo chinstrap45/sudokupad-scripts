@@ -189,24 +189,27 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
       expected = change
       items = notes.slice()
     },
-    // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+    // An edit with no mark. One note changed or removed goes with the last applied change: taken back out of `notes`, the older changes would not find the note they wrote, and Redo would
+    // write it a second time (#2311). Any other edit goes into the starting set.
     /** @param {Entry[]} notes */
     unmarkedEdit (notes) {
       endRestart()
+      const edit = oneNoteChange(items, notes)
       items = notes.slice()
-      let before = items
-      for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k])
-      startSet = before
+      const done = markChanges.slice(0, applied)
+      if (applied > 0 && edit?.[0].removed.length === 1) done.push([...done.pop(), ...edit])
+      else startSet = done.reduceRight(unapplyChange, items)
+      markChanges = [...done, ...redoneOnto(items, markChanges.slice(applied))]
     },
     // Whether `notes` are the starting set with the first j changes applied, for some j. Notes something else saved (an older Text Anywhere, a planted value) are not.
     /** @param {Entry[]} notes */
     describes: (notes) => someState((shown) => sameItems(shown, notes)),
     // Whether `notes` are one of those states with one note added, removed or changed: the open note saved while it is typed in (`saveOpenNote`), which no mark describes yet.
     /** @param {Entry[]} notes */
-    describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteApart(shown, notes)),
+    describesWithOneNoteEdit: (notes) => someState((shown) => oneNoteChange(shown, notes) !== null),
     // The same, against the notes shown now, which `rebuild` has made the state the stack is at.
     /** @param {Entry[]} notes */
-    shownWithOneNoteEdit: (notes) => oneNoteApart(items, notes),
+    shownWithOneNoteEdit: (notes) => oneNoteChange(items, notes) !== null,
     // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
     // A second Restart with no mark or edit since the first keeps what the first set aside: SudokuPad still holds the board from before the first, and the starting set
     // now is the empty one the first left.
@@ -219,11 +222,26 @@ export function createMarkTimeline ({ pen, start = [], changes = [] }) {
   }
 }
 
+// The changes still in Redo as they will apply to `items`: a splice whose note is gone would be skipped by Redo and yet put that note back at the Undo after it (#2311).
 /**
- * @param {Entry[]} a
- * @param {Entry[]} b
+ * @param {Entry[]} items
+ * @param {UndoChange[]} changes
  */
-const oneNoteApart = (a, b) => {
-  const change = diffItems(a, b)
-  return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1
+function redoneOnto (items, changes) {
+  let before = items
+  return changes.map((change) => {
+    const after = applyChange(before, change)
+    const effect = diffItems(before, after)
+    before = after
+    return effect
+  })
+}
+
+/**
+ * @param {Entry[]} before
+ * @param {Entry[]} after
+ */
+const oneNoteChange = (before, after) => {
+  const change = diffItems(before, after)
+  return change.length === 1 && change[0].removed.length <= 1 && change[0].added.length <= 1 ? change : null
 }

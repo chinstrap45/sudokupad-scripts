@@ -186,6 +186,13 @@ export async function finishNote (page) {
   if (await page.locator(SELECTED).count() > 0) await page.keyboard.press('Escape')
 }
 
+// Takes all the text out of the open note and leaves it open.
+/** @param {Page} page */
+export async function emptyBox (page) {
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Backspace')
+}
+
 /** @param {Page} page @param {Cell} at @param {string} text */
 export async function typeText (page, at, text) {
   await clickAt(page, at)

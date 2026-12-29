@@ -4,12 +4,14 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import * as extras from './pen-tool-extras-fixtures.mjs'
-import { captureConsoleErrors, collectWarnings } from '../page.mjs'
+import { captureConsoleErrors, collectWarnings, refuseStyleWrite } from '../page.mjs'
 import { gridPoint, undoAll } from '../board.mjs'
+import { holdUntil } from '../input.mjs'
 import { drag, openPenTool, PAGE_BUTTON, padValues, penEntries } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
 import { useBrowser } from '../session.mjs'
+import { savedValue } from '../settings.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
 
 const { script } = extras
@@ -20,6 +22,7 @@ const NOTHING_OFF = ''
 const COLOR_TOOL_TIMEOUT_MS = 10000
 const PANEL_CHECK_MS = 1000
 const WARNING = /^pen-tool-extras: /
+const BAR = '#sudokupad-scripts-notices [data-script="pen-tool-extras"]'
 const missing = (steps, internal) => new RegExp(`^pen-tool-extras: ${steps} skipped because SudokuPad has no ${internal.replaceAll('.', '\\.')}$`)
 const changed = (step) => new RegExp(`^pen-tool-extras: ${step} skipped because SudokuPad changed: `)
 
@@ -218,7 +221,7 @@ describe('Pen Tool Extras guard: injected after Start Puzzle', { concurrency: fa
       })
 
       it('the bar at the bottom of the page names the skipped steps with a Report link and goes when dismissed, or no bar shows when none is', async () => {
-        const bar = p.locator('#sudokupad-scripts-notices [data-script="pen-tool-extras"]')
+        const bar = p.locator(BAR)
         if (kase.off === NOTHING_OFF) {
           assert.equal(await bar.count(), 0)
           return
@@ -399,5 +402,27 @@ describe('no color tool at startup and no colors saved', { concurrency: false },
 
   it('SudokuPad\'s own colors are saved, under their name', async () => {
     assert.equal(await settle(() => p.evaluate(() => Framework.getData('PenColor_colors')?.preset), 'sudokupad'), 'sudokupad')
+  })
+})
+
+describe('a color picked in edit mode cannot be shown', { concurrency: false }, () => {
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await extras.open(browser(), { expectedSkips: [changed('colors')] }))
+  })
+  after(async () => { await context.close() })
+
+  it('the colors turn off, the bar says so, and the page gets no error', async () => {
+    const picker = '.pen-tool-extras-picker input[data-key="7"]'
+    await holdUntil(p, '.tool-pen button[data-key="7"]', picker, { state: 'visible', timeout: extras.HOLD_WAIT_MS })
+    await refuseStyleWrite(p, extras.STYLE)
+    await p.locator(picker).fill('#654321')
+    const bar = p.locator(BAR)
+    await bar.waitFor({ state: 'attached' })
+    assert.match(await bar.textContent(), /^Pen Tool Extras: colors is off because SudokuPad changed\./)
+    const stored = await savedValue(p, 'PenColor_colors')
+    await p.locator(picker).fill('#00aa11')
+    assert.deepEqual(await savedValue(p, 'PenColor_colors'), stored, 'a color picked with the colors off is not saved')
+    assert.deepEqual(errors, [])
   })
 })
