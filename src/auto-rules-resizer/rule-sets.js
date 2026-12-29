@@ -6,7 +6,7 @@ const SECTION = '.gridrulessection'
 /** @typedef {{ title?: string, author?: string }} RuleSet One of `metadata.grids`, with its rules and the area of the board they are for. */
 
 /**
- * The sets of rules a puzzle shows by the selected cell, each for an area of the board.
+ * The sets of rules a puzzle shows by the selected cell, each for an area of the board. Most puzzles have no list, which SudokuPad reads as an empty one too.
  * @param {any} puzzle SudokuPad's `app.puzzle`
  * @returns {RuleSet[]}
  */
@@ -15,7 +15,7 @@ function ruleSets (puzzle) {
   return Array.isArray(grids) ? grids.filter(isPlainObject) : []
 }
 
-// With SudokuPad's own markup, so its styles give a set the height it has when it is shown.
+// SudokuPad's own markup of a set, so its styles give the set the height it has when it is shown. The spaces count too: rules that scroll get their width from their average character.
 /**
  * @param {any} puzzle
  * @param {RuleSet} set
@@ -23,7 +23,8 @@ function ruleSets (puzzle) {
 function setElement (puzzle, set) {
   const el = document.createElement('div')
   el.className = 'gridrules'
-  el.innerHTML = `<div class="titleandauthor"><span class="title"></span> <span class="author"></span></div>\n${puzzle.getRules(true, set)}`
+  const [inSet, inTitle] = ['\n\t\t\t', '\n\t\t\t\t']
+  el.innerHTML = `${inSet}<div class="titleandauthor">${inTitle}<span class="title"></span>${inTitle}<span class="author"></span>${inSet}</div>${inSet}${puzzle.getRules(true, set)}\n\t\t`
   el.querySelector('.title').textContent = set.title
   el.querySelector('.author').textContent = `by ${set.author || 'Unknown'}`
   return el
@@ -32,7 +33,6 @@ function setElement (puzzle, set) {
 /**
  * Puts every set in the pane in place of the one shown, all in one grid cell, so the pane is as tall as with its tallest set at any width and font, and one layout measures them all.
  * The section of the set shown is hidden and not taken out, which keeps text the player selected in it.
- * Null for a puzzle with no sets. `text` is the rules' text with the tallest set, and `remove` puts the pane back.
  * @param {HTMLElement} rules
  * @param {any} puzzle
  */

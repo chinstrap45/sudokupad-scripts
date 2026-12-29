@@ -8,7 +8,7 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, noLimits, autoPaneFit,
-  largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
+  largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit, madeFor, ruleSets,
   copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, saveBase, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -126,7 +126,7 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
   }
   const own = { width: 480, height: ownHeight }
   const fit = (opts = {}) => fitRulesPane(/** @type {Parameters<typeof fitRulesPane>[0]} */ (/** @type {unknown} */ ({
-    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), own, limits: noLimits(), ...opts
+    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), own, limits: noLimits(), readable: () => Infinity, withAllSets: (fit) => fit(() => ''), ...opts
   })))
   return /** @type {{ rules: HTMLElement, container: typeof container, controls: HTMLElement, fit: typeof fit, height: typeof height, text: typeof text }} */ (/** @type {unknown} */ ({ rules, container, controls, fit, height, text }))
 }
@@ -248,7 +248,7 @@ test('fitRulesPane: a new automatic fit is made with every set of rules in the p
   assert.deepEqual(size(), [longest.rules.style.width, longest.rules.style.height])
 })
 
-test('fitRulesPane: a base made for another window, other limits or another layout of the column is not used, and one a rounding apart is', () => {
+test('fitRulesPane: a base made for another layout of the column is not used, and one a rounding apart is', () => {
   const { rules, fit, text } = fakePane(140, 1, 0, 50)
   const { box: { base } } = fit({ pageTop: 0 })
   text.chars = 5000
@@ -259,8 +259,21 @@ test('fitRulesPane: a base made for another window, other limits or another layo
   assert.equal(grown({}), false)
   assert.equal(grown({ column: { ...base.column, top: base.column.top + 1.5 } }), false, 'the pen tool\'s first press')
   assert.equal(grown({ column: { ...base.column, height: base.column.height - 20 } }), true, 'a row of buttons more')
-  assert.equal(grown({ window: { ...base.window, height: base.window.height + 1 } }), true)
-  assert.equal(grown({ limits: { maxWidth: null, maxHeight: 900 } }), true)
+})
+
+test('madeFor: a base holds for the window and the limits it was made for only', () => {
+  const { box: { base } } = fakePane(140).fit()
+  assert.equal(madeFor(base, VIEWPORT, noLimits()), true)
+  assert.equal(madeFor(base, { ...VIEWPORT, height: VIEWPORT.height + 1 }, noLimits()), false)
+  assert.equal(madeFor(base, VIEWPORT, { maxWidth: null, maxHeight: 900 }), false)
+})
+
+test('ruleSets: the puzzle\'s sets, and none for a puzzle with no list or one that is no list', () => {
+  const set = { title: 'A', author: 'B', rules: 'C' }
+  const setsOf = (metadata) => ruleSets({ currentPuzzle: { metadata } })
+  assert.deepEqual(setsOf({ grids: [set, null, 'x'] }), [set])
+  for (const metadata of [undefined, {}, { grids: null }, { grids: 'x' }, { grids: { length: 1 } }]) assert.deepEqual(setsOf(metadata), [])
+  assert.deepEqual(ruleSets({ currentPuzzle: null }), [])
 })
 
 test('fitRulesPane: the board\'s edge is the one the base was fitted with', () => {

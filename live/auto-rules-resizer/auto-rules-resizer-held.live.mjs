@@ -2,6 +2,7 @@
 // A made-up puzzle whose rules change with the selected cell's grid (`metadata.grids`): the pane and the controls column stay where they were put (#2322).
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData } from '../puzzles.mjs'
 import { startPuzzle, saveSettings } from '../page.mjs'
@@ -31,14 +32,14 @@ const BANDS = ['short', 'middle', 'long']
 const SIDE = 9
 // SudokuPad zooms in on a board only while it draws it under its full size.
 const LARGE_SIDE = 18
-const puzzleOf = (/** @type {number} */ side, sections = SECTIONS) => puzzleData({
+const puzzleOf = (/** @type {number} */ side, sections = SECTIONS, common = COMMON_RULES) => puzzleData({
   id: `rules-by-grid-${side}-${sections.long.length}`,
   rows: side,
   cols: side,
   metadata: {
     title: 'Rules by grid',
     author: 'nobody',
-    rules: COMMON_RULES,
+    rules: common,
     grids: BANDS.map((title, i) => ({ title, author: 'nobody', rules: sections[title], top: i * side / 3, left: 0, width: side, height: side / 3 }))
   }
 })
@@ -139,12 +140,19 @@ async function resetPuzzleSize () {
   await closeDialogWith(p, 'Cancel', MAX_HEIGHT_INPUT)
 }
 
-// To a px: rules that scroll get their width from their average character, spaces included, and SudokuPad's own markup of a set has more of them than the script's.
 async function assertShownNeeds (/** @type {Awaited<ReturnType<typeof layout>>} */ wanted) {
   await fitToShown()
-  const now = await stable(() => layout(p))
-  const off = (/** @type {typeof now.pane} */ is, /** @type {typeof now.pane} */ was) => Math.max(...(/** @type {const} */ (['left', 'top', 'width', 'height'])).map((k) => Math.abs(is[k] - was[k])))
-  assert.equal(Math.max(off(now.pane, wanted.pane), off(now.column, wanted.column)) <= 1, true, `the ${await shownSection(p)} rules alone get ${JSON.stringify(now)}, not ${JSON.stringify(wanted)}`)
+  assert.deepEqual(await stable(() => layout(p)), wanted, `the ${await shownSection(p)} rules alone`)
+}
+// With no press, which would end the opening.
+/** @param {Section} section */
+async function showWhileOpening (section) {
+  await p.evaluate((row) => {
+    const { puzzle } = Framework.app
+    puzzle.clearSelection()
+    puzzle.select([puzzle.cells.find((cell) => cell.row === row && cell.col === 0)])
+  }, BANDS.indexOf(section) * SIDE / 3)
+  await p.waitForFunction((title) => document.querySelector('.puzzle-rules .gridrulessection .title')?.textContent === title, section)
 }
 
 /** @type {Section[]} */
@@ -201,8 +209,9 @@ describe('the pane opens at the size of the longest set of rules', { concurrency
       await open(WINDOW, SIDE, sections)
       const opened = await stable(() => layout(p))
       for (const section of BANDS) {
-        await select(p, section)
-        assert.deepEqual(await reload(p), opened, `opened on the ${section} rules`)
+        await showWhileOpening(section)
+        await resizeAndBack()
+        assert.deepEqual(await stable(() => layout(p)), opened, `opened on the ${section} rules`)
       }
       await select(p, 'long')
       assert.equal((await text(p)).scrolls, scrolls)
@@ -268,6 +277,22 @@ describe('a drag saved by a version that fitted the pane to the rules shown', { 
     await resizeAndBack()
     assert.deepEqual(await stable(() => layout(p)), saved)
   })
+})
+
+it('with the rules refit off the pane still gets one width, whichever set is shown', { concurrency: false }, async () => {
+  ;({ context, p, errors } = await openWith(browser(), [], { contextOptions: { viewport: WINDOW }, expectedSkips: [/rules refit skipped/] }))
+  await installAtIdle(p, [{ code: `Framework.getApp().then((app) => { const { resize } = app; app.resize = undefined; Framework.getApp().then(() => { app.resize = resize }) });\n${readFileSync(new URL(`../../${SCRIPT_FILE}`, import.meta.url), 'utf8')}` }])
+  await openPuzzleStarted(p, puzzleOf(SIDE, { ...SECTIONS, long: ruleLines(1) }, 'Sudoku.'))
+  await p.locator(FONT_BAR).waitFor({ state: 'attached' })
+  const widths = []
+  for (const section of BANDS) {
+    await select(p, section)
+    await resizeAndBack()
+    widths.push(await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.width))
+  }
+  assert.match(widths[2], /^\d+px$/)
+  assert.deepEqual(widths, widths.map(() => widths[2]))
+  await closeClean()
 })
 
 describe('while the puzzle opens and after', { concurrency: false }, () => {
@@ -351,8 +376,8 @@ describe('what still fits the pane again, to the longest set of rules', { concur
     assert.deepEqual(await reload(p), saved)
   })
 
-  it('a row of buttons gained, which gives the layout a window resize gives', async () => {
-    const opened = await select(p, 'long')
+  it('a row of buttons gained, which gives the layout a window resize gives, with the short rules shown', async () => {
+    const opened = await select(p, 'short')
     await p.evaluate(() => { const row = /** @type {HTMLElement} */ (document.querySelector('.controls-app')); row.style.paddingBottom = '60px' })
     const grown = await settle(() => layout(p), null)
     assert.notDeepEqual(grown, opened)

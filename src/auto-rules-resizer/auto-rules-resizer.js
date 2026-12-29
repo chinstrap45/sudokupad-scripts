@@ -4,8 +4,9 @@ import { createGuard } from '../../lib/sudokupad.js'
 import { welcomeBarFeature } from '../../lib/welcome-bar.js'
 import { CLASS_PREFIX, FONT_BAR_ID } from './ids.js'
 import { LIMITS, limitFromBox, noLimits, readLimits, READERS, copiedSettings } from './limits.js'
-import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, draggedPane, isLandscape } from './fit-math.js'
+import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneFit, noRulesDrag, madeFor, dragRulesBox, clampDrag, draggedPane, isLandscape } from './fit-math.js'
 import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
+import { ruleSets } from './rule-sets.js'
 import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, saveBase, stepSizing } from './sizing.js'
 import { watchCornerDrag, watchFontHold } from './pointer-drag.js'
 import { rulesPane, controlsColumn, showControls, takeOffFit, watchHover, HOVER_CLASS } from './controls.js'
@@ -59,6 +60,8 @@ export {
   autoFontPx,
   offsetFontPx,
   fitRulesPane,
+  madeFor,
+  ruleSets,
   clearFit,
   dragRulesBox,
   clampDrag,

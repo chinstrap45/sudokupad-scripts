@@ -3,7 +3,7 @@ import { writeStyle, MIN_TARGET_PX } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'
-import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, sameWindow, sameLimits, sameColumn } from './fit-math.js'
+import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, madeFor, sameColumn } from './fit-math.js'
 import { rulesContainer, cssSizeOf, holdOwnSize, fitRulesPane } from './fit-pane.js'
 import { noLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
@@ -63,7 +63,7 @@ export function runPage (guard, script) {
   const state = { limits: noLimits() }
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
-  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitAgain(), restoreSizing: () => restoreSizing() })
+  const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitAgain: () => fitAgain(), restoreSizing: () => restoreSizing() })
 
   /** @type {MutationObserver | null} */
   let textWatch = null
@@ -79,8 +79,6 @@ export function runPage (guard, script) {
   let laidOut
   // Set while SudokuPad lays the page out for a new fit, which the base on the page takes no part in.
   let baseDropped = false
-  /** @type {ReturnType<typeof showAllSets>} */
-  let allSets = null
 
   // The current puzzle's sizing: `wanted` is the user's own, as saved, and `applied` what the last fit could apply of it in this window. A
   // fit changes only `applied`, so a narrower window or a roomier automatic size never rewrites what is saved.
@@ -106,7 +104,7 @@ export function runPage (guard, script) {
     const { wanted, applied, opening } = currentSizing()
     const viewport = viewportSize()
     /** @param {Base | undefined} base */
-    const here = (base) => (base && sameWindow(base, viewport) && sameLimits(base, state.limits) ? base : undefined)
+    const here = (base) => (base && madeFor(base, viewport, state.limits) ? base : undefined)
     return { held: opening || baseDropped ? undefined : here(applied.box.base), saved: isDragged(wanted.box) ? here(wanted.box.base) : undefined }
   }
 
@@ -160,17 +158,16 @@ export function runPage (guard, script) {
   /**
    * @template T
    * @param {HTMLElement} rules
-   * @param {() => T} measure
+   * @param {(text: () => string) => T} measure
    * @returns {T}
    */
   function withAllSets (rules, measure) {
-    allSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null)
-    if (!allSets) return measure()
+    const allSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null)
+    if (!allSets) return measure(() => rules.textContent)
     try {
-      return measure()
+      return measure(allSets.text)
     } finally {
       allSets.remove()
-      allSets = null
       textWatch?.takeRecords()
     }
   }
@@ -251,7 +248,7 @@ export function runPage (guard, script) {
         fontOffsetPx: now.wanted.fontOffsetPx,
         box: now.wanted.box,
         limits: state.limits,
-        readable: (/** @type {number} */ fontPx) => readableWidth(rules, fontPx, allSets ? allSets.text() : rules.textContent),
+        readable: (fontPx, text) => readableWidth(rules, fontPx, text),
         withAllSets: (fit) => withAllSets(rules, fit)
       })
       if (applied) {
