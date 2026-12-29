@@ -72,6 +72,9 @@ export function runPage (guard, script) {
   /** @type {Element[]} */
   let below = []
   let fittedBelow = 0
+  // The size the pane had when SudokuPad last laid the column out for it, which rules that change with no layout do not have.
+  /** @type {import('./fit-math.js').Size | undefined} */
+  let laidOut
 
   // The current puzzle's sizing: `wanted` is the user's own, as saved, and `applied` what the last fit could apply of it in this window. A
   // fit changes only `applied`, so a narrower window or a roomier automatic size never rewrites what is saved.
@@ -185,9 +188,8 @@ export function runPage (guard, script) {
       const now = currentSizing()
       const kept = given === undefined ? readingPlace(rules) : given // before the text class and the fit change the layout
       const { held, saved } = basesHere()
-      // SudokuPad laid the column out for the size in the base; with none, for the rules shown.
-      let own = (held ?? saved)?.own
-      if (!own) {
+      let own = laidOut
+      if (!own || rulesRefit.off) {
         takeOffFit(rules, controls)
         own = paneSize(rules, computedStyle)
       }
@@ -292,6 +294,8 @@ export function runPage (guard, script) {
           const { held, saved } = basesHere()
           const base = held ?? saved
           if (base) holdOwnSize(rules, base.own)
+          const own = paneSize(rules, computedStyle)
+          laidOut = own.width > 0 ? own : undefined
         })
       }
       try {
@@ -308,9 +312,9 @@ export function runPage (guard, script) {
       const layoutSoon = makeTrailing(() => app.resize(), RESIZE_MS)
       belowWatch = new window.ResizeObserver(rulesRefit.bind(() => { if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) layoutSoon() }))
     })
-    // SudokuPad laid this page out for the rules it shows, which can be others than those a saved drag was made on.
-    if (basesHere().saved && !rulesRefit.off) app.resize()
-    else fitPage()
+    // SudokuPad may have laid this page out for other rules than it shows now, or than a saved drag was made on.
+    if (rulesRefit.off) fitPage()
+    else app.resize()
   }
   guard.start(start)
 }

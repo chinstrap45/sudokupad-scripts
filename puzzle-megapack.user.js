@@ -5712,6 +5712,7 @@ ${stack}`;
     let belowWatch = null;
     let below = [];
     let fittedBelow = 0;
+    let laidOut;
     let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing(), opening: true };
     let adopted = false;
     function currentSizing() {
@@ -5779,8 +5780,8 @@ ${stack}`;
         const now = currentSizing();
         const kept2 = given === void 0 ? readingPlace(rules) : given;
         const { held, saved } = basesHere();
-        let own = (held ?? saved)?.own;
-        if (!own) {
+        let own = laidOut;
+        if (!own || rulesRefit.off) {
           takeOffFit(rules, controls);
           own = paneSize(rules, computedStyle);
         }
@@ -5872,6 +5873,8 @@ ${stack}`;
             const { held, saved } = basesHere();
             const base = held ?? saved;
             if (base) holdOwnSize(rules, base.own);
+            const own = paneSize(rules, computedStyle);
+            laidOut = own.width > 0 ? own : void 0;
           });
         }
         try {
@@ -5889,8 +5892,8 @@ ${stack}`;
           if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) layoutSoon();
         }));
       });
-      if (basesHere().saved && !rulesRefit.off) app.resize();
-      else fitPage();
+      if (rulesRefit.off) fitPage();
+      else app.resize();
     };
     guard.start(start);
   }

@@ -163,6 +163,35 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
   })
 })
 
+describe('while the puzzle opens and after', { concurrency: false }, () => {
+  beforeEach(() => open())
+  const addText = () => p.evaluate((text) => document.querySelector('.puzzle-rules').insertAdjacentText('beforeend', text), ruleLines(6))
+
+  it('rules SudokuPad adds before the first press fit the pane again, and ones added after it do not', async () => {
+    const opened = await stable(() => layout(p))
+    await addText()
+    const grown = await stable(() => layout(p))
+    assert.equal(grown.pane.height > opened.pane.height, true, `${opened.pane.height} -> ${grown.pane.height} px`)
+    await select(p, 'short')
+    await addText()
+    assert.deepEqual(await stable(() => layout(p)), grown)
+  })
+
+  it('a tool that is picked and used leaves the pane where it was when other rules come in', async () => {
+    const opened = await stable(() => layout(p))
+    await p.evaluate(() => Framework.setSetting('toolpen', true))
+    await p.locator('#control-pen').waitFor({ state: 'visible' })
+    const withPen = await stable(() => layout(p))
+    for (const tool of ['pen', 'colour', 'normal']) {
+      await p.click(`#control-${tool}`)
+      await stable(() => layout(p))
+      await p.click('#control-normal')
+      await assertHeld(withPen, ['long', 'short'])
+    }
+    assert.equal(opened.pane.left, withPen.pane.left)
+  })
+})
+
 describe('what still fits the pane again to the rules shown', { concurrency: false }, () => {
   beforeEach(() => open())
 
