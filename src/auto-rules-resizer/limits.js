@@ -3,6 +3,8 @@ import { settingsOf } from '../../lib/settings-table.js'
 import { RULES_MIN } from './fit-math.js'
 import { ID } from './ids.js'
 
+/** @typedef {import('./fit-math.js').SizeLimits} SizeLimits */
+
 /**
  * @param {{ floor: number }} limit
  * @param {number} px
@@ -45,7 +47,9 @@ const LIMITS = [
 
 // The reader of a pasted limit is strict (`pastedLimit`), as the dialog is. null is no limit, so a paste can clear one.
 const table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
-const noLimits = () => ({ ...table.defaults })
-const { read: readLimits, saveChanged: saveChangedLimits, readers: READERS, copied: copiedSettings } = table
+const noLimits = () => /** @type {SizeLimits} */ ({ ...table.defaults })
+/** @param {Parameters<typeof table.read>} args */
+const readLimits = (...args) => /** @type {SizeLimits} */ (table.read(...args))
+const { saveChanged: saveChangedLimits, readers: READERS, copied: copiedSettings } = table
 
 export { LIMITS, limitFromBox, noLimits, readLimits, saveChangedLimits, READERS, copiedSettings }

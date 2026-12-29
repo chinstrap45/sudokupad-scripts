@@ -51,7 +51,9 @@ function sudokupadStandIn (features, record, broken) {
     for (const [path, kind] of Object.entries(needs)) declared.set(fromPage(path), kind)
   }
   const leadsToDeclared = (path) => [...declared.keys()].some((full) => full === path || full.startsWith(`${path}.`))
+  const ownNodes = new Set()
   const handedOver = (where, value, depth = 0) => {
+    if (ownNodes.has(value)) return // SudokuPad's own object, as the `this` of a stock method the script calls: no way into the script
     if (typeof value === 'function') record.add({ where, on: 'sudokupad', fn: value })
     else if (value && typeof value === 'object' && !Array.isArray(value) && depth < 2) {
       Object.entries(value).forEach(([key, inner]) => handedOver(`${where}.${key}`, inner, depth + 1))
@@ -88,6 +90,7 @@ function sudokupadStandIn (features, record, broken) {
       }
     })
     nodes.set(path, proxy)
+    ownNodes.add(proxy)
     return proxy
   }
   // `Framework.getApp()` resolves on a later turn; the stand-in runs its callback itself, at startup, so a throw from it is counted.

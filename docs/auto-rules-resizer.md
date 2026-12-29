@@ -9,13 +9,36 @@ shares](shared.md).
 
 After install a bar says the script is on and opens its dialog: [The welcome bar](shared.md#the-welcome-bar).
 
+## When the pane is fitted
+
+The pane gets its place and size once, when the puzzle opens. Opening lasts until your first press or key while no dialog is open, so what
+SudokuPad adds to the rules before it (a support link, emoji pictures) still counts, and pressing Start Puzzle does not end it.
+
+After that, rules that change, as in a puzzle that swaps them with the selected cell, change neither the pane's place and size nor the
+controls column's place. The text is fitted inside the pane: it takes the largest size that fits, from 70% to 150% of SudokuPad's own, with
+the font offset on it, and scrolls when the smallest does not fit. Rules that open short therefore open a small pane; drag a corner to
+make it larger.
+
+These fit the pane again, to the rules shown then:
+
+- a change of the window's size;
+- a change of the height of the buttons under the pane, as a row gained or lost;
+- a Save (or a paste) that changes the dialog's limits;
+- a double-click on a corner, or Reset puzzle size;
+- another puzzle.
+
+A pane you dragged keeps its drag on top of the new fit, except after a double-click or Reset puzzle size, and comes back
+there after a reload.
+
+Zooming or moving the board with SudokuPad's Test Large Puzzle UI changes nothing: the pane is kept clear of the board as it stands at zoom 1.
+
 ## The font offset
 
 The px the A buttons add to or take from the automatic font size, one a press, the font kept between 70% and 150% of SudokuPad's own.
 Held past 0.3 s, a button repeats its step, 1 px every 0.1 s, until you let go, the pointer moves off the button,
 the window loses focus or the font reaches the end of its range; the font is saved once, when the hold ends.
 A button whose end the font is at is grayed, and a press on it does nothing. The last press before an end can move the font by
-a fraction of a px, so an offset stopped at either can be one.
+a fraction of a px, so an offset stopped at either can be one. The offset changes the text only, never the pane: a larger text can scroll.
 
 A corner drag keeps the size you picked. The text changes only by what the dragged box itself calls for, as it does with no A press:
 it shrinks when the box is too small for it and may grow when the box is made taller, held to the same 70% to 150%. A drag that only
@@ -28,10 +51,14 @@ shrank the pane, and moved the controls column).
 
 - It is saved under `AutoRulesResizer_sizing_<puzzle>` (the puzzle's id, else its page URL) as `{ nudgePx, box }`, `nudgePx` being
   the font offset's stored name.
-- Only the A buttons, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
+- `box` is the drag, an amount added to the automatic fit, and `box.base` is the last fit it was put on: the pane's place and size, and the
+  window, limits and controls column it was made for. With the same ones the puzzle opens on that base, so a dragged pane comes back
+  exactly where it was, whichever rules were shown then. In another window, and for a drag saved before the base was, the drag is
+  added to a new automatic fit.
+- A new fit of a dragged pane saves its `base`. Else only the A buttons, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
   saves once, on release; Escape or a lost pointer restores the box as it was at the press and saves nothing, and a press with
   no move saves nothing. A double-click on a corner clears the box only (the pane returns to the automatic fit, inside the
-  limits) and keeps the font offset. A window too small for all of it, or an automatic size already at
+  limits) and keeps the font offset. A window too small for all of it, or a text size already at
   the cap, applies less of it and leaves what is saved alone.
 - The font offset and the drag are saved apart: a tab saves only the one it changed, over what is saved now, so a tab opened earlier
   and not reloaded does not put back the text size or the box another tab saved. The other tab's change shows after a reload. Reset

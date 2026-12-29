@@ -6,7 +6,14 @@ export const RULES_MIN = { width: 15 * REM_PX, height: 7 * REM_PX } // css px, w
 export const RULES_CORNERS = ['ur', 'dl']
 
 /** @typedef {{ width: number, height: number }} Size */
-/** @typedef {{ w: number, h: number, x: number, y: number }} Drag A drag of the pane's corner, in visual px. */
+/** @typedef {{ maxWidth: number | null, maxHeight: number | null }} SizeLimits */
+/** @typedef {{ left: number, top: number, width: number, height: number }} Box */
+/**
+ * @typedef {Box & { boardRight: number, own: Size, column: Box, window: Size, limits: SizeLimits }} Base
+ *   The pane as the automatic fit placed and sized it, before any drag: `left` and `top` in visual px, `width` and `height` in css px. The rest is what it was fitted to: the board's right
+ *   edge, the pane's css size and the controls column's visual box as SudokuPad laid them out, the window and the limits.
+ */
+/** @typedef {{ w: number, h: number, x: number, y: number, base?: Base }} Drag A drag of the pane's corner, in visual px, and the base it was made on. */
 /** @typedef {{ fontOffsetPx: number, box: Drag }} Sizing */
 /** @typedef {(el: Element) => CSSStyleDeclaration} GetStyle */
 
@@ -73,33 +80,38 @@ const FONT_END_SLACK_PX = 0.01
 const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < FONT_END_SLACK_PX, larger: ownPx * MAX_FONT_RATIO - fontPx < FONT_END_SLACK_PX })
 
 // The pane has all the height already; `fits(width, font)` is true from some width up. Width comes first, at SudokuPad's font, then a smaller font at the widest width, then the scroll.
-// Rules that fit at SudokuPad's font may grow it, and the large A then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width: a wider pane would shorten the scroll and lengthen every line.
-/** @param {{ natural: number, widthLimit: number, ownPx: number, fontOffsetPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
-function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, readable = () => Infinity }) {
-  /**
-   * @param {number} from
-   * @param {(width: number) => boolean} fitsAt
-   */
-  const narrowest = (from, fitsAt) => limit - largestSize((slack) => fitsAt(limit - slack), 0, limit - from)
-  // `fontOffsetPx` comes back as the offset that took effect (a fraction of a px at the floor or cap), so a press they cancelled is not kept.
-  /** @param {number} autoPx */
-  const offset = (autoPx) => {
-    const fontPx = offsetFontPx(autoPx, fontOffsetPx, ownPx)
-    return { fontPx, fontOffsetPx: fontPx - autoPx }
-  }
+// Rules that fit at SudokuPad's font may grow it. Rules that scroll even at 70% get only the `readable(font)` width: a wider pane would shorten the scroll and lengthen every line.
+/** @param {{ natural: number, widthLimit: number, ownPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
+function autoPaneFit ({ natural, widthLimit: limit, ownPx, fits, readable = () => Infinity }) {
   if (!fits(limit, ownPx)) {
-    const autoPx = autoFontPx((n) => fits(limit, n), ownPx)
-    const limited = offset(autoPx)
-    return { width: fits(limit, autoPx) ? limit : Math.max(natural, Math.min(limit, readable(limited.fontPx))), ...limited }
+    const fontPx = autoFontPx((n) => fits(limit, n), ownPx)
+    return { width: fits(limit, fontPx) ? limit : Math.max(natural, Math.min(limit, readable(fontPx))), fontPx }
   }
-  let width = fits(natural, ownPx) ? natural : narrowest(natural, (w) => fits(w, ownPx))
-  const font = offset(autoFontPx((n) => fits(width, n), ownPx))
-  if (font.fontOffsetPx > 0 && !fits(width, font.fontPx)) width = narrowest(width, (w) => fits(w, font.fontPx))
-  return { width, ...font }
+  const width = fits(natural, ownPx) ? natural : limit - largestSize((slack) => fits(limit - slack, ownPx), 0, limit - natural)
+  return { width, fontPx: autoFontPx((n) => fits(width, n), ownPx) }
 }
+
+// The first press of the pen tool makes SudokuPad's number pad a fraction of a px taller, which moves and rescales the column by about as much; a row of buttons gained or lost moves it by far more.
+const COLUMN_SLACK_PX = 2
+/**
+ * @param {Box} was
+ * @param {Box} is
+ */
+const sameColumn = (was, is) => /** @type {const} */ (['left', 'top', 'width', 'height']).every((k) => Math.abs(was[k] - is[k]) <= COLUMN_SLACK_PX)
+/**
+ * @param {Base} base
+ * @param {Size} viewport
+ */
+const sameWindow = ({ window: was }, viewport) => was.width === viewport.width && was.height === viewport.height
+/**
+ * @param {Base} base
+ * @param {SizeLimits} limits
+ */
+const sameLimits = ({ limits: was }, limits) => was.maxWidth === limits.maxWidth && was.maxHeight === limits.maxHeight
 
 // A drag is {w, h, x, y} in visual px: extra width, extra height, and how far the controls column moved. "ur" grows the pane right and up, moving the controls up; "dl" grows it left and down, moving them left.
 // The controls move by what the pane grew, not by the pointer, so a stopped corner stays under it. `clampDrag` says where the window and the board stop a drag, at each fit.
+/** @returns {Drag} */
 const noRulesDrag = () => ({ w: 0, h: 0, x: 0, y: 0 })
 /**
  * @param {Drag} box
@@ -124,7 +136,7 @@ function dragRulesBox (box, corner, dx, dy, paneSize, minSize) {
 }
 
 // The drag as far as the layout allows now, which can be less than when it was made: the controls column stays inside the window and the pane clear of the board.
-// `pane` is the undragged pane's visual left and right at its fitted width, `column` the undragged controls column's visual top and bottom.
+// `pane` is the undragged pane's visual left and right, `column` the undragged controls column's visual top and bottom.
 /**
  * @param {Drag} box
  * @param {{ pane: { left: number, right: number }, column: { top: number, bottom: number }, boardRight: number, viewport: Size }} layout
@@ -158,4 +170,4 @@ function draggedPane ({ width, room, box, scale }) {
 /** @param {{ width: number, height: number }} gameRect */
 const isLandscape = (gameRect) => gameRect.width > gameRect.height
 
-export { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, fontEndsAt, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, changesHeight, draggedPane, isLandscape }
+export { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, fontEndsAt, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, changesHeight, draggedPane, isLandscape, sameColumn, sameWindow, sameLimits }

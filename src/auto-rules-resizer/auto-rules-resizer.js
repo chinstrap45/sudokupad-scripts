@@ -6,7 +6,7 @@ import { CLASS_PREFIX, FONT_BAR_ID } from './ids.js'
 import { LIMITS, limitFromBox, noLimits, readLimits, READERS, copiedSettings } from './limits.js'
 import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneFit, noRulesDrag, dragRulesBox, clampDrag, draggedPane, isLandscape } from './fit-math.js'
 import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
-import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, stepSizing } from './sizing.js'
+import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, savePart, saveBase, stepSizing } from './sizing.js'
 import { watchCornerDrag, watchFontHold } from './pointer-drag.js'
 import { rulesPane, controlsColumn, showControls, takeOffFit, watchHover, HOVER_CLASS } from './controls.js'
 import { resetSizeIn } from './limits-dialog.js'
@@ -65,6 +65,7 @@ export {
   loadSizing,
   saveSizing,
   savePart,
+  saveBase,
   stepSizing,
   noSizing,
   SIZING_KEY_PREFIX,

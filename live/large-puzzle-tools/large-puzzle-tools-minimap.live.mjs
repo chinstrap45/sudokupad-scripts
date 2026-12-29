@@ -956,8 +956,7 @@ it('a corner drag of the rules pane moves the box with the controls while it las
     const { x, y } = await corner.boundingBox()
     await p.mouse.move(x + 8, y + 8)
     await p.mouse.down()
-    await p.mouse.move(x - 52, y + 8, { steps: 8 })
-    // Auto Rules Resizer keeps the pane clear of the zoomed board, so the drag puts the column further right.
+    await p.mouse.move(x + 108, y + 8, { steps: 8 })
     assert.ok(await settle(async () => (await rectOf(p, '#controls')).left > controls.left + 50, true), 'the drag moves the column')
     await assertBoxMatches(p, 'during the drag')
     const during = await boxOnMap(p)
