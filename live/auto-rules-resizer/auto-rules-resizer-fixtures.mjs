@@ -18,10 +18,11 @@ export const REFUSAL = '.dialog [data-role="refusal"]'
 export const refusalUnder = (box) => `${box}-refusal`
 
 /** @typedef {import('../session.mjs').Page} Page */
+// Read in the page, since a pane SudokuPad hides, as in portrait, has no `boundingBox`.
 /** @param {Page} p */
 export async function hoverPane (p) {
-  const box = await p.locator(RULES_PANE).boundingBox()
-  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  const { x, y, width, height } = await p.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().toJSON(), RULES_PANE)
+  await p.mouse.move(x + width / 2, y + height / 2)
 }
 /** @param {Page} p @param {number} step */
 export async function clickFont (p, step) {

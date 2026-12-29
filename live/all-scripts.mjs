@@ -45,7 +45,7 @@ export async function setLongRules (p) {
     await p.setViewportSize({ ...size, height })
     // Two frames: SudokuPad lays the page out in the resize event, which comes with the first.
     await p.waitForFunction((height) => window.innerHeight === height, height)
-    await p.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)) }))
+    await p.evaluate(() => new Promise((resolve) => { window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)) }))
   }
 }
 /** @param {import('playwright').Page} p */
