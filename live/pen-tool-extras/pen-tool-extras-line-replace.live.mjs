@@ -95,7 +95,7 @@ describe('a drag over another line type', { concurrency: false }, () => {
     assert.deepEqual(await entries(), [])
   })
 
-  it("a throw in the script's own line type check turns line replace off, and the drag is SudokuPad's own", async () => {
+  it("a throw in the script's own line type check turns line replace off with a skip line", async () => {
     await p.evaluate(() => Framework.removeData('PenColor_dragcolor'))
     await extras.reload(p)
     const warnings = []

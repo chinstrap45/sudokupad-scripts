@@ -1,9 +1,9 @@
 // Text Anywhere's snap onto the ring of cells around the board is not checked here.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage } from './page.mjs'
+import { closeClean, openPage } from './page.mjs'
 import { SELECTION, TEXTS } from './text-anywhere/text-anywhere-fixtures.mjs'
-import { cellCentre, clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
+import { cellCentre, clickCell, columnLineX, mouseDrag, pickTool, placeNote } from './board.mjs'
 import { openPenTool, penEntries } from './pen.mjs'
 import { boardOf, CLASSIC_GIVENS, installAll, NOTE_POINT, openPuzzleId, puzzleData, puzzleIdFor } from './puzzles.mjs'
 import { plantOddEvenCells } from './auto-color-cells/auto-color-cells-fixtures.mjs'
@@ -29,20 +29,11 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
   beforeEach(async () => {
     ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await installAll(page); await plantOddEvenCells(page) } }))
   })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const open = async (data) => openPuzzleId(p, await puzzleIdFor(p, data))
   const gridSize = () => p.evaluate(() => [Framework.app.puzzle.rows, Framework.app.puzzle.cols])
-  const lineX = async (k) => {
-    const [x0, , size] = await cellCentre(p, 0, 0)
-    return x0 - size / 2 + k * size
-  }
+  const lineX = (k) => columnLineX(p, k)
   const boardBox = () => p.evaluate(() => {
     const cells = Framework.app.puzzle.cells
     const [first, last] = [cells[0].elem.getBoundingClientRect(), cells[cells.length - 1].elem.getBoundingClientRect()]

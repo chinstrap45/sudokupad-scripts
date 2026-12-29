@@ -457,11 +457,14 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await reload()
     await pickTextAnywhere()
     const first = errors.length
+    const warnedBefore = warnings.length
     await p.evaluate(([tray, sliders]) => { document.querySelector(tray).remove(); document.querySelector(sliders).remove() }, [textAnywhere.TRAY, textAnywhere.SLIDERS])
     await typeText(p, [2.5, 2.5], '15')
     assert.deepEqual(await texts(), ['15'])
     assert.deepEqual((await saved()).map((note) => note.text), ['15'])
     assert.deepEqual(errors.slice(first), [])
+    // The suite expects the skip line of a held redraw, so it never reaches the errors: a throw in the panel redraw shows only here.
+    assert.deepEqual(warnings.slice(warnedBefore).filter((w) => /skipped because SudokuPad changed/.test(w)), [])
     await restart(p)
   })
 

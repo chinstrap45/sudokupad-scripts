@@ -61,6 +61,7 @@ describe('Auto Color Cells when a throw turns cell coloring off', { concurrency:
     assert.equal(await settle(() => p.locator(BUTTON).getAttribute('aria-pressed'), null), null)
     assert.equal(await p.locator(AUTO_COLOR_LAYER).count(), 0)
     assert.equal(await settle(() => p.evaluate((menu) => /** @type {HTMLElement | null} */ (document.querySelector(`${menu} [data-act=pick]`))?.dataset.drawn ?? null, MENU), null), null, 'the menu was drawn again')
+    assert.equal(await p.locator(`${MENU} [data-act=pick]`).count(), 1, 'and it still has its pick row, so a menu that is gone is not a menu drawn again')
   })
 })
 

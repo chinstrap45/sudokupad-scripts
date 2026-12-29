@@ -1,12 +1,11 @@
 // The checks of the welcome bar (lib/welcome-bar.js), run by each script that has one. A check here opens with `firstRun`, since the
 // harness otherwise plants the bar as answered. Not a check itself, so `live/**/*.live.mjs` skips it.
-/* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { assertNoCrash } from './all-scripts.mjs'
 import { closeRouted } from './cache.mjs'
-import { clickCell, currentTool, selectCell } from './board.mjs'
+import { clickCell, currentTool, selectCell, selected } from './board.mjs'
 import { captureConsoleErrors, openPage, startPuzzle } from './page.mjs'
 import { DARK_PAGE_STYLE, settingsScript } from './scripts.mjs'
 import { installAtIdle, openFresh, openWith, reloadWith } from './session.mjs'
@@ -22,7 +21,6 @@ const TABS = 40
 
 const openOptions = (bar) => bar.getByRole('button', { name: 'Open options' })
 const dismiss = (bar) => bar.getByRole('button', { name: 'Dismiss' })
-const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
 
 async function tabTo (p, button) {
   for (let i = 0; i < TABS; i++) {

@@ -1,7 +1,7 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
+import { clickCell, gridPoint, mouseDrag, pickTool, selected } from '../board.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
@@ -23,7 +23,6 @@ const bands = (p) => p.evaluate((selector) => {
 }, BANDS)
 const cellSize = (p) => p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
 const bandsAre = (p, count) => readUntil(() => bands(p), (found) => found.length === count)
-const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
 const SIDES = ['bottom', 'left', 'right', 'top']
 const banded = async (p) => {
   const size = await cellSize(p)

@@ -1,16 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { fakeStore } = require('./fake-store.js')
 const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
-const { noteOpacityPercent, readNotes } = require('../lib/note-render.js')
 const { HELD_RAMP_MS, HELD_REPEAT_MS, HELD_SLIDER_MAX_STEPS, heldSliderSteps } = require('../lib/panel.js')
-const { pastedSettings } = require('../lib/settings-dialog.js')
-
-// Typed out from SudokuPad's tool-pen.css as the independent source of its nine pen colors.
-const SUDOKUPAD = { 1: '#1f8020', 2: '#e87cf1', 3: '#e49632', 4: '#f53a37', 5: '#d2be32', 6: '#3d99f5', 7: '#d6d6d6', 8: '#7c7c7c', 9: '#000000' }
-const PEN = { 1: '#112233', 2: '#223344', 3: '#334455', 4: '#445566', 5: '#556677', 6: '#667788', 7: '#778899', 8: '#8899aa', 9: '#99aabb' }
-const readPen = (n) => PEN[n]
 
 // Blind to real SudokuPad: the hold-to-repeat on the real button, and a drag on the board are `npm run test:live`'s.
 test('a new note\'s size follows the cell size against a 9x9, and holding + or - repeats faster as it is held, up to a cap', () => {

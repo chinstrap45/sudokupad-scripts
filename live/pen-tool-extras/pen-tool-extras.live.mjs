@@ -641,9 +641,10 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
       assert.equal(await editModeOn(), 1, 'the panel\'s own button keeps edit mode')
       await restoreDefaults()
       assert.equal(await settle(editModeOn, 0), 0)
-      // The press that ended edit mode and its click were swallowed, so Restore defaults has not run yet.
-      assert.equal((await saved()).preset, undefined)
+      // The press that ended edit mode and its click were swallowed, so Restore defaults has not run yet: the draft is still the edited set.
+      assert.equal(await presetShown(), 'custom')
       await restoreDefaults()
+      assert.equal(await presetShown(), 'page-1', 'the second press restored the draft')
       await closeExtrasEditorWith(p, 'Save')
       assert.deepEqual(await saved(), INSTALLED)
     })

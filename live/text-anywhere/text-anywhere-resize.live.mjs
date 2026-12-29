@@ -40,10 +40,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     }
   }, selector)
   const handleCount = () => p.locator(HANDLES).count()
-  const handleMiddle = async (which = BOTTOM_RIGHT) => {
-    const { x, y, width, height } = await p.locator(HANDLES).nth(which).boundingBox()
-    return [x + width / 2, y + height / 2]
-  }
+  const handleMiddle = (which = BOTTOM_RIGHT) => textAnywhere.handleMiddle(p, which)
   const dragHandle = async (dx, dy, which = BOTTOM_RIGHT) => {
     const [x, y] = await handleMiddle(which)
     await p.mouse.move(x, y)
@@ -311,7 +308,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     await textAnywhere.frames(p)
     await p.mouse.up()
     await textAnywhere.frames(p)
-    assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).count(), 1, 'the Text tool is still on')
+    assert.equal(await textAnywhere.toolButtonGrayed(p), false, 'the Text tool is still on')
     assert.equal(await saved(), null, 'no note is left saved')
     assert.deepEqual(await textAnywhere.texts(p), [])
   })

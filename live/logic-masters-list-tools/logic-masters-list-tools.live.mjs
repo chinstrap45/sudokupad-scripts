@@ -807,7 +807,7 @@ describe('Logic Masters List Tools', { timeout: SUITE_LIMIT_MS }, () => {
     await rows(page).nth(1).locator('input').fill('Observation list')
     await page.keyboard.press('Tab')
     assert.match(await page.textContent('#lm-list-tools-failure'), /\S/)
-    await page.keyboard.press('Escape')
+    await page.click('#lm-list-tools-done')
     assert.equal(await page.locator('#lm-list-tools-dialog').count(), 0)
   })
 

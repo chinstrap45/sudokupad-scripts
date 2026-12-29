@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
 import { toTenth } from '../page.mjs'
-import { STATUS, actButton, closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, paste, savedValue } from '../settings.mjs'
+import { copy, closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, openScriptDialog, paste, savedValue } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { addPage, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
@@ -79,9 +79,7 @@ describe('UI Tweaks: a Save in an older tab (#2032)', { concurrency: false }, ()
     await save(tabs.newer, { buttonOnly: true })
     await tabs.older.bringToFront()
     await openDialog(tabs.older)
-    await actButton(tabs.older, 'copy-settings').click()
-    await tabs.older.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    const copied = JSON.parse(await tabs.older.evaluate(() => navigator.clipboard.readText()))
+    const copied = JSON.parse(await copy(tabs.older))
     await closeDialogWith(tabs.older, 'Cancel', DIALOG)
     assert.equal(copied.UiTweaks_buttonOnly, true)
   })

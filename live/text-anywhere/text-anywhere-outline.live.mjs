@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { actButton, closeDialogWith, dialogButton, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { actButton, copy, closeDialogWith, dialogButton, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { typeText } from '../board.mjs'
 import { decode } from '../pixels.mjs'
@@ -104,9 +104,7 @@ describe('Text Anywhere\'s Outline setting', { concurrency: false }, () => {
   it('Copy then Paste in a fresh page carries the outline, and an invalid pasted one reads as Thick', async () => {
     await chooseOutline('None')
     await p.click(SETTINGS_BUTTON)
-    await actButton(p, 'copy-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    const copied = await p.evaluate(() => navigator.clipboard.readText())
+    const copied = await copy(p)
     assert.equal(JSON.parse(copied)[OUTLINE_KEY], 'none')
     await closeDialogWith(p, 'Cancel', EDITOR)
     const other = await textAnywhere.open(browser(), { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })

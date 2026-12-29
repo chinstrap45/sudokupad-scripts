@@ -105,6 +105,15 @@ export const cellCentre = (page, row, col) => page.evaluate(([r, c]) => {
   return /** @type {[number, number, number]} */ ([box.x + box.width / 2, box.y + box.height / 2, box.width])
 }, [row, col])
 
+/** The screen x of the k-th column line of the grid. @type {(page: Page, k: number) => Promise<number>} */
+export const columnLineX = async (page, k) => {
+  const [x0, , size] = await cellCentre(page, 0, 0)
+  return x0 - size / 2 + k * size
+}
+
+/** The selected cells as [row, col] pairs. @type {(page: Page) => Promise<[number, number][]>} */
+export const selected = (page) => page.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+
 /** @type {(page: Page, at: Cell) => Promise<[number, number]>} */
 export const gridPoint = async (page, [r, c]) => {
   const [x0, y0, size] = await cellCentre(page, 0, 0)

@@ -439,8 +439,12 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
       })
 
       it('Escape during a resize puts the note back, and a press that loses the pointer to a blur moves nothing and raises no page error', async () => {
-        assert.equal(savedFirst((await snapshotAfter(puzzle, [NOTE, ['note resize escape', [FIRST, 3, 40, 30]]])).page).box, undefined)
-        assert.deepEqual(await moved([['note press lost', FIRST]]), [0, 0])
+        const escaped = await snapshotAfter(puzzle, [NOTE, ['note resize escape', [FIRST, 3, 40, 30]]])
+        assert.equal(savedFirst(escaped.page).box, undefined)
+        assert.deepEqual(escaped.errors, [])
+        const lost = await snapshotAfter(puzzle, [NOTE, ['note press lost', FIRST]])
+        assert.deepEqual(savedFirst(lost.page).at, await savedAt([]), 'the lost press moved nothing')
+        assert.deepEqual(lost.errors, [])
       })
 
       it('a rich note with a header, an italic and inline code is drawn and raises no page error', async () => {
@@ -537,7 +541,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
       assert.equal(await after(['dark page settings text', ['{"DarkPage_color":"#101030"}', false]]), '#101030')
       assert.equal(await after(['dark page settings text', ['{"DarkPage_color":"blue"}', false]]), null)
       assert.equal(await after(['dark page settings text', ['{"DarkPage_color":"#101030"}', true]], ['dark page defaults', ['#002010', true]]), null)
-      assert.equal(await after(['dark page defaults', ['#002010', false]]), null, 'Cancel after Restore defaults saves nothing')
+      assert.equal(await after(['dark page settings text', ['{"DarkPage_color":"#101030"}', false]], ['dark page defaults', ['#002010', false]]), '#101030', 'Cancel after Restore defaults leaves the saved color as it was')
     })
   })
 
@@ -624,7 +628,7 @@ describe('the fuzz on SudokuPad', { concurrency: false, ...chromiumOnly('the fuz
     })
 
     it('Restore defaults leaves the puzzle\'s sizing saved', async () => {
-      assert.notEqual(await afterSteps(puzzle, [['rules drag', ['dl', -150, 0]], ['rules font', [-1, 1]], ['rules dialog', ['', '', true, false]]], sizing), undefined)
+      assert.notEqual(await afterSteps(puzzle, [['rules drag', ['dl', -150, 0]], ['rules font', [-1, 1]], ['rules dialog', ['', '', true, true]]], sizing), undefined)
     })
 
     it('a saved box is read back when the page loads again: the pane is as wide as after the drag, and wider than undragged', async () => {

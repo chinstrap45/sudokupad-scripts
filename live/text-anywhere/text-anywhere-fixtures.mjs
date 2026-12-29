@@ -5,8 +5,9 @@ import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 import { startPuzzle } from '../page.mjs'
 import { addScripts, openWith, reloadWith, scriptSource } from '../session.mjs'
 import { TEXT_ANYWHERE_BUTTON as TOOL_BUTTON, TEXT_ANYWHERE_EDITOR as SETTINGS_EDITOR } from '../scripts.mjs'
-import { currentTool, gridPoint, muteProgressSaved, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
+import { currentTool, gridPoint, selected, muteProgressSaved, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
 import { holdUntil } from '../input.mjs'
+import { buttonLook } from '../off-button.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {number[]} Point */
@@ -23,6 +24,10 @@ export const undoMarkCount = (p) => p.evaluate((pen) => Framework.app.puzzle.und
 export const TOOL_KEYS = ['z', 'x', 'c', 'v', 'b', 'n', 'm']
 
 export { TOOL_BUTTON, SETTINGS_EDITOR }
+
+// A tool turned off keeps its button on the page, grayed, so the button's count says nothing: the tool is on while its button is not grayed.
+/** @param {import('playwright').Page} p */
+export const toolButtonGrayed = async (p) => (await buttonLook(p, TOOL_BUTTON)).grayed
 export const DIGIT_BUTTON = '#control-normal'
 const NOTE_GROUPS = '.text-anywhere-board, .text-anywhere-screen'
 // Anything in the layer that is not a note, a handle, a selection outline or a group, such as a stroke or shape an earlier version drew: none is drawn now.
@@ -91,6 +96,11 @@ export const valueOf = (p, slider) => p.evaluate((selector) => Number(/** @type 
 
 /** @type {(p: Page) => Promise<unknown>} */
 export const pickTextAnywhere = (p) => pickTool(p, 'textanywhere')
+/** The middle of the n-th resize handle of the selected note. @param {import('playwright').Page} p @param {number} which */
+export const handleMiddle = async (p, which) => {
+  const { x, y, width, height } = await p.locator(HANDLES).nth(which).boundingBox()
+  return [x + width / 2, y + height / 2]
+}
 export { currentTool as tool, noteStart, NOTES_PREFIX, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts }
 
 // The notes saved for the puzzle on the page: the list inside the `{ v, data }` the store saves (or a planted list, not yet saved over), or null when nothing is saved.
@@ -207,7 +217,7 @@ export const topmostAtNotes = (p) => p.evaluate((selector) => [...document.query
 
 // The cells SudokuPad's own cell cursor is on.
 /** @type {(p: Page) => Promise<[number, number][]>} */
-export const cellCursor = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+export const cellCursor = selected
 // Whether two page pixels are the same after a drag by a resize handle or of a note: the mouse lands on whole pixels and a release moves a note by up to half a device pixel.
 export const HANDLE_NEAR_PX = 1.5
 /** @type {(a: number, b: number) => boolean} */

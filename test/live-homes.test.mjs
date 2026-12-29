@@ -25,7 +25,13 @@ test('each helper shared by several suites has one home', () => {
     for (const name of names) assert.deepEqual(declarersOf(name).filter((file) => file.startsWith(under) && !file.endsWith('.test.mjs')), [home], name)
   }
   only('live/pixels.mjs', ['decode', 'pixelsDiffering'])
-  only('live/board.mjs', ['enter', 'markMode'])
+  only('live/board.mjs', ['enter', 'markMode', 'columnLineX'])
+  // `selected` is a common local name, so its body is looked for instead.
+  assert.deepEqual(liveFiles.filter((file) => read(file).includes('selectedCells.map((c) => [c.row, c.col])')), ['live/board.mjs'])
+  only('live/page.mjs', ['closeClean'])
+  // `copy` is a common local name, so the wait for Copy settings' answer is looked for instead.
+  assert.deepEqual(liveFiles.filter((file) => read(file).includes("hasText: 'Settings copied.' }).waitFor()")), ['live/settings.mjs'])
+  only('live/large-puzzle.mjs', ['wheel', 'boardMiddle'], 'live/')
   only('live/input.mjs', ['menuPrevented'])
   only('live/session.mjs', ['missingBefore'])
   only('live/pen-tool-extras/pen-tool-extras-fixtures.mjs', ['edgeRight', 'innerCorner', 'back', 'unback'], 'live/pen-tool-extras/')
@@ -33,7 +39,7 @@ test('each helper shared by several suites has one home', () => {
   assert.ok(declares(read('live/pen-tool-extras/pen-tool-extras-fixtures.mjs'), 'shown'))
   assert.deepEqual(declarersOf('shown').filter((file) => file.includes('/pen-tool-extras-cycle-')), [])
   only('live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs', ['savedKeys', 'fontSize', 'openMenu', 'withPlant'], 'live/adjustable-grid-labels/')
-  only('live/text-anywhere/text-anywhere-fixtures.mjs', ['penColor', 'sizeShown', 'selectedTexts', 'noteAt', 'clickNote'])
+  only('live/text-anywhere/text-anywhere-fixtures.mjs', ['penColor', 'sizeShown', 'selectedTexts', 'noteAt', 'clickNote', 'handleMiddle'])
 })
 
 test('a screenshot is read back as pixels in live/pixels.mjs alone, and one probe finds the text at the top of the rules pane', () => {

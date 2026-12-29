@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage } from '../page.mjs'
+import { closeClean, openPage } from '../page.mjs'
 import { openPuzzleId, puzzleData, puzzleIdFor, installAll, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { clickAt, pickTool, typeText } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
@@ -23,13 +23,7 @@ describe('Text Anywhere\'s size slider follows the grid\'s size (#2049)', { conc
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page) })) })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const openShape = async ([name, size, box, givens], id = `size-range-${name}`) => {
     await openPuzzleId(p, await puzzleIdFor(p, puzzleData({ id, rows: size, cols: size, boxRows: box, boxCols: box, givens })))

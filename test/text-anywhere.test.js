@@ -17,7 +17,7 @@ const { CHANGES_PREFIX, COLORS_KEY, FONT_KEY, FRAME_KEY, INDEX_KEY, NOTES_PREFIX
 const { HELD_RAMP_MS, HELD_REPEAT_MS } = require('../lib/panel.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
-const { pasteReaders, tableKeys } = require('../lib/settings-table.js')
+const { pasteReaders } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { guardId, ownCode } = require('../script-registry.js')
 const { scriptFromSrc } = require('./script-from-src.js')

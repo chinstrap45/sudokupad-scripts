@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, cellsStateOn, coloredCountOn, EDITOR, GIVENS, labelOn, openSession, paintedKeys, modeTo, pressTo, PROFILES_KEY, reloadSession, PLANTED_PROFILES, watch, wrongColorCountOn, openEditorOn } from './auto-color-cells-fixtures.mjs'
-import { selectCell } from '../board.mjs'
+import { selectCell, selected } from '../board.mjs'
 import { closeDialogWith, openSettings, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, stable } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -108,7 +108,7 @@ describe('Auto Color Cells: injected after Start Puzzle', { concurrency: false }
   })
 
   it('the selection is restored', async () => {
-    assert.deepEqual(await read(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col])), [[8, 0]])
+    assert.deepEqual(await selected(p), [[8, 0]])
   })
 
   it('the colors render on the board', async () => {

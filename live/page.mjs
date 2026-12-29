@@ -181,6 +181,19 @@ export const keepMouseInWindow = (p) => {
   }
 }
 
+/**
+ * Ends a case: the page errors and skip lines collected on its page are none, and the context is closed even when they are not.
+ * @param {{ context?: import('playwright').BrowserContext, errors: string[] }} opened
+ * @param {string} [message]
+ */
+export async function closeClean ({ context, errors }, message = 'no page error or skip line') {
+  try {
+    assert.deepEqual(errors, [], message)
+  } finally {
+    await context?.close()
+  }
+}
+
 // Collects into `errors` the page's `console.error` lines, leaving out a resource that failed to load, which a
 // replay's aborted trackers print, and a skip line, which `newPage` collects whatever its console type. Fits a `seed` as it is.
 /** @type {(page: Page, errors: string[]) => void} */

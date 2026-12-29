@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
-import { captureConsoleErrors } from '../page.mjs'
+import { closeClean, captureConsoleErrors } from '../page.mjs'
 import { cellCentre, mouseDrag, undoAll } from '../board.mjs'
 import { goToPenPage, PAGE_ONE, PAGE_THREE, PAGE_TWO, penDrawnCount, penEntries } from '../pen.mjs'
 import { setInputValue } from '../input.mjs'
@@ -33,13 +33,7 @@ describe('attacks on Pen Tool Extras', { concurrency: false }, () => {
     ;({ context, p, errors } = await extras.open(browser(), { seed: captureConsoleErrors }))
     ;({ read, editor } = extras.tools(p))
   })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error, console error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }, 'no page error, console error or skip line'))
 
   const lineIn = (row, col) => mouseDrag(p, [[row + 0.5, col + 0.5], [row + 0.5, col + 2.5]])
 
