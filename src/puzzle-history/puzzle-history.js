@@ -15,6 +15,7 @@ import { filterRows, isInTab, puzzleRows, readDifficulty, relativeDate, rowState
 import { recordPuzzles } from './record.js'
 import { offerRestore } from './restore-dialog.js'
 import { addTopButton, TOP_BUTTON_CLASS } from './top-button.js'
+import { saveUnsavedMove } from './unsaved-move.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
 const VERSION = '0.1.111'
@@ -44,6 +45,10 @@ const FEATURES = {
     label: 'pictures in the restore dialog',
     needs: { 'PuzzleTools.puzzleToSvg': 'function', 'PuzzleTools.getSvgCSS': 'function', 'SvgRenderer.CellSize': 'number', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.svgRenderer.renderPart': 'function', 'Framework.app.svgRenderer.renderPen': 'function', 'Framework.getData': 'function' }
   },
+  unsavedMove: {
+    label: 'last move in the list',
+    needs: { 'Framework.app.puzzle.on': 'function', 'Framework.app.puzzle.saveProgress': 'function' }
+  },
   records: {
     label: 'puzzle records',
     needs: { 'Framework.app.on': 'function', 'Framework.app.puzzle.on': 'function', 'Framework.getSetting': 'function' }
@@ -70,7 +75,7 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 export { VERSION, READERS, FEATURES, createBudget, storedSize, WARN_BYTES, LIMIT_BYTES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedMoves, rowState, puzzleRows, filterRows, isInTab, tabCounts, sortRows, relativeDate, readPuzzlePage, readDifficulty, fileName, fileText, mergePuzzle, PROBLEMS, readFile }
 
 function startBackups () {
-  const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard.features
+  const { backup, records, restore, settings, topButton, unsavedMove, welcomeBar } = scriptGuard.features
   const dialogs = scriptGuard.dialogsFor(settings)
   const copy = backup.bind(copier())
   const pictures = createPictures({ feature: scriptGuard.features.pictures })
@@ -86,7 +91,12 @@ function startBackups () {
     }
     return pictures.draw({ timer })
   }
-  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: copyAndDraw, dropOld: pictures.dropOld })
+  let saveLastMove = () => {}
+  const saveCopyAndDraw = () => {
+    saveLastMove()
+    return copyAndDraw()
+  }
+  const open = createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, copy: saveCopyAndDraw, dropOld: pictures.dropOld })
   const tellFull = () => backup.run(() => {
     writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, 'open-list'))
     const action = { act: 'open-list', label: OPEN_LABEL }
@@ -97,6 +107,8 @@ function startBackups () {
   // The bar points at the button, so it says nothing without one.
   if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, about: WELCOME, store: scriptGuard.storeFor(welcomeBar), feature: welcomeBar, settings, open })
   records.run(() => { ensureRecord = recordPuzzles(scriptGuard) })
+  // Before the restore dialog's own hold on `saveProgress`, so a save it holds back is not one still to come.
+  unsavedMove.run(() => { saveLastMove = saveUnsavedMove(scriptGuard) })
   restore.run(() => offerRestore(scriptGuard))
   scriptGuard.features.pictures.run(pictures.dropOld)
   copyAndDraw()

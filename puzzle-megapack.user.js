@@ -12610,6 +12610,32 @@ ${editor} .${prefix}divider { margin-left: 0; }
     fit();
   }
 
+  // src/puzzle-history/unsaved-move.js
+  function saveUnsavedMove(guard) {
+    const feature = guard.features.unsavedMove;
+    const { puzzle } = Framework.app;
+    let waiting = false;
+    feature.wrap(puzzle, "saveProgress", (stock, ...args) => {
+      if (!puzzle.replayPlaying) waiting = true;
+      return stock(...args);
+    });
+    puzzle.on("progresssaved", feature.bind(() => {
+      waiting = false;
+    }));
+    puzzle.on("loaded", feature.bind(() => {
+      waiting = false;
+    }));
+    return feature.bind(() => {
+      if (!waiting) return;
+      try {
+        puzzle.saveProgress(true);
+      } catch (error) {
+        if (!isRefusedWrite(error)) throw error;
+        console.warn("puzzle-history: the browser has no room for the last move, so the list is without it:", error);
+      }
+    });
+  }
+
   // src/puzzle-history/puzzle-history.js
   var VERSION7 = "0.1.111";
   var SCRIPT_ID7 = "puzzle-history";
@@ -12633,6 +12659,10 @@ ${editor} .${prefix}divider { margin-left: 0; }
       label: "pictures in the restore dialog",
       needs: { "PuzzleTools.puzzleToSvg": "function", "PuzzleTools.getSvgCSS": "function", "SvgRenderer.CellSize": "number", "Framework.app.svgRenderer.getElem": "function", "Framework.app.svgRenderer.renderPart": "function", "Framework.app.svgRenderer.renderPen": "function", "Framework.getData": "function" }
     },
+    unsavedMove: {
+      label: "last move in the list",
+      needs: { "Framework.app.puzzle.on": "function", "Framework.app.puzzle.saveProgress": "function" }
+    },
     records: {
       label: "puzzle records",
       needs: { "Framework.app.on": "function", "Framework.app.puzzle.on": "function", "Framework.getSetting": "function" }
@@ -12655,7 +12685,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
   var scriptGuard7 = createGuard({ script: SCRIPT_ID7, name: SCRIPT_NAME7, version: VERSION7, features: FEATURES7 });
   function startBackups() {
-    const { backup, records, restore, settings, topButton, welcomeBar } = scriptGuard7.features;
+    const { backup, records, restore, settings, topButton, unsavedMove, welcomeBar } = scriptGuard7.features;
     const dialogs = scriptGuard7.dialogsFor(settings);
     const copy = backup.bind(copier());
     const pictures = createPictures({ feature: scriptGuard7.features.pictures });
@@ -12671,7 +12701,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
       }
       return pictures.draw({ timer });
     };
-    const open = createDialog3(scriptGuard7, { name: SCRIPT_NAME7, version: VERSION7, copy: copyAndDraw, dropOld: pictures.dropOld });
+    let saveLastMove = () => {
+    };
+    const saveCopyAndDraw = () => {
+      saveLastMove();
+      return copyAndDraw();
+    };
+    const open = createDialog3(scriptGuard7, { name: SCRIPT_NAME7, version: VERSION7, copy: saveCopyAndDraw, dropOld: pictures.dropOld });
     const tellFull = () => backup.run(() => {
       writeStyle(`${FULL_BAR_CLASS}-style`, actionBarCss(FULL_BAR_CLASS, "open-list"));
       const action = { act: "open-list", label: OPEN_LABEL };
@@ -12683,6 +12719,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
     if (!topButton.off) offerWelcomeBar({ script: SCRIPT_ID7, name: SCRIPT_NAME7, about: WELCOME, store: scriptGuard7.storeFor(welcomeBar), feature: welcomeBar, settings, open });
     records.run(() => {
       ensureRecord = recordPuzzles(scriptGuard7);
+    });
+    unsavedMove.run(() => {
+      saveLastMove = saveUnsavedMove(scriptGuard7);
     });
     restore.run(() => offerRestore(scriptGuard7));
     scriptGuard7.features.pictures.run(pictures.dropOld);
