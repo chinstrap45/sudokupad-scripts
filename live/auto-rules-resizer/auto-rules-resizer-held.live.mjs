@@ -72,6 +72,9 @@ async function select (p, section) {
   return stable(() => layout(p))
 }
 
+// As SudokuPad's support link and emoji pictures do, with no layout.
+/** @param {Page} p */
+const addText = (p) => p.evaluate((text) => document.querySelector('.puzzle-rules').insertAdjacentText('beforeend', text), ruleLines(6))
 /** @param {Page} p */
 async function hoverPane (p) {
   const { pane } = await layout(p)
@@ -146,6 +149,8 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
       assert.deepEqual([dragged.pane.width - opened.pane.width, dragged.pane.height - opened.pane.height], [...grown])
       await assertHeld(dragged)
       assert.deepEqual(await reload(p), dragged, 'after a reload')
+      await addText(p)
+      assert.deepEqual(await stable(() => layout(p)), dragged, 'with longer rules than the pane was fitted to, before any press')
       await assertHeld(dragged)
       await select(p, 'long')
       assert.deepEqual(await reload(p), dragged, 'after a reload with a cell of the long rules selected')
@@ -165,15 +170,14 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
 
 describe('while the puzzle opens and after', { concurrency: false }, () => {
   beforeEach(() => open())
-  const addText = () => p.evaluate((text) => document.querySelector('.puzzle-rules').insertAdjacentText('beforeend', text), ruleLines(6))
 
   it('rules SudokuPad adds before the first press fit the pane again, and ones added after it do not', async () => {
     const opened = await stable(() => layout(p))
-    await addText()
+    await addText(p)
     const grown = await stable(() => layout(p))
     assert.equal(grown.pane.height > opened.pane.height, true, `${opened.pane.height} -> ${grown.pane.height} px`)
     await select(p, 'short')
-    await addText()
+    await addText(p)
     assert.deepEqual(await stable(() => layout(p)), grown)
   })
 
