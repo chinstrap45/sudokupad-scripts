@@ -229,7 +229,7 @@ export function runPage (guard, script) {
       let own = laidOut
       if (!own || rulesRefit.off) {
         takeOffFit(rules, controls)
-        own = withAllSets(rules, () => cssSizeOf(rules, computedStyle))
+        own = cssSizeOf(rules, computedStyle)
       }
       rules.classList.add(TEXT_CLASS)
       const applied = fitRulesPane({
