@@ -7,6 +7,7 @@ import { TEXT_BOX } from '../board.mjs'
 import { BACKGROUND_BUTTON, BOX_KEY, KEYPAD, saved as savedNotes, SEEN_TEXTS, SELECTION, TEXT_BGS, TEXTS } from '../text-anywhere/text-anywhere-fixtures.mjs'
 import { POLL_MS } from '../settle.mjs'
 import { AUTO_COLOR_CELLS_BUTTON, AUTO_COLOR_CELLS_MODE_KEY, cellColorsOf } from '../scripts.mjs'
+import { isTransparent } from '../../lib/color-math.js'
 import { GRID_LABELS_FRAME_ID } from '../../lib/grid-labels-marks.js'
 import { rulesPaneFits } from './rules.mjs'
 
@@ -89,6 +90,7 @@ const readDom = ({ pickPrefix, autoColorCellsButton, texts, seenTexts, boxedText
     buttonTitle: document.querySelector(autoColorCellsButton)?.title ?? null,
     profiles: Framework.getData(profilesKey),
     modeData: Object.fromEntries(modeKeys.map((key) => [key, Framework.getData(key)])),
+    cellColors: Object.fromEntries(puzzle.cells.flatMap((cell) => cell.colours).map((key) => [key, rootVar(`--cell-color-${key}`)])),
     digits: puzzle.cells.map((cell) => String(cell.given || cell.value || '')),
     pageColor: window.getComputedStyle(document.body).backgroundColor,
     rulesPane: !shown ? null : { fontPx: parseFloat(window.getComputedStyle(rules).fontSize), ownFontPx, scrollHeight: rules.scrollHeight, clientHeight: rules.clientHeight, fontOffsetPx },
@@ -127,9 +129,9 @@ export async function readPageState (p, { expectRules }) {
   const notesSaved = await savedNotes(p)
   const mode = COLOR_BUTTON_TITLE.exec(dom.buttonTitle ?? '')?.[1]
   if (!mode) throw new Error(`Auto Color Cells' button has no mode in its title: ${JSON.stringify(dom.buttonTitle)}`)
-  const { profiles, modeData, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
+  const { profiles, modeData, cellColors, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
   const noteBoxes = await withExpectedFills(p, boxedNotes.filter(({ middle }) => !nearEdge(middle, board)), readBoxColor(savedBox), board)
   const savedMode = COLOR_BUTTON_TITLE.exec(buttonLabel(modeWord(storedMode({ getData: (key) => modeData[key] }))))?.[1]
   const { player, painted } = await cellColorsOf(p)
-  return { ...rest, notesSaved, noteBoxes, autoColorCells: { mode, savedMode, groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits.map((digit, i) => ({ digit, colours: player[i], painted: painted[i] })) } }
+  return { ...rest, notesSaved, noteBoxes, autoColorCells: { mode, savedMode, groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits.map((digit, i) => ({ digit, colours: player[i], shaded: player[i].some((key) => !isTransparent(cellColors[key])), painted: painted[i] })) } }
 }

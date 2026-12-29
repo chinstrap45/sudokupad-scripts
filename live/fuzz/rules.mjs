@@ -10,7 +10,7 @@
 //   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored entries; null when none is saved
 //   notesDrawn    the text of every finished note on the board
 //   notesSeen     the same plus the text typed so far in the note open for typing, which notesSaved can hold too, as typed so far or a few characters behind
-//   autoColorCells  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, colours, painted }] } with `digit` a given's too, `colours` the keys the cell holds, which are the player's,
+//   autoColorCells  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, colours, shaded, painted }] } with `digit` a given's too, `colours` the keys the cell holds, which are the player's, `shaded` whether one of them is visible,
 //                 and `painted` the key the script shows on it, '' for none;
 //                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
 //   pageColor     the page's background as a computed `rgb(r, g, b)`
@@ -223,11 +223,11 @@ export const RULES = [
   },
   {
     name: 'digit-cells-colored',
-    // Auto Color Cells: in On mode a cell with a digit shows its group's color, and a cell the player colored shows none of the script's; in Off mode no cell does. A cell with no digit may show one for its center marks, which are not read.
+    // Auto Color Cells: in On mode a cell with a digit shows its group's color, and a cell with a visible color of the player's shows none of the script's; in Off mode no cell does. A cell with no digit may show one for its center marks, which are not read.
     check: ({ now }) => {
       const { mode, groups, cells } = now.page.autoColorCells
-      return cells.flatMap(({ digit, colours, painted }, i) => {
-        const bare = mode !== 'On' || colours.length > 0
+      return cells.flatMap(({ digit, shaded, painted }, i) => {
+        const bare = mode !== 'On' || shaded
         if (digit === '' && !bare) return []
         const want = bare ? '' : groups.find((g) => g.digits.includes(digit))?.key ?? ''
         return painted === want ? [] : [`cell ${i} holds ${digit || 'no digit'} in ${mode} mode and shows ${painted || 'no color'}, not ${want || 'none'}`]

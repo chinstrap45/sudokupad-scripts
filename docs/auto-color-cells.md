@@ -76,8 +76,10 @@ group's color and keeps it in step as you solve. The button turns coloring on an
 - While on, the cell colors follow the board: a cell that holds one group's digit, or has only center marks of one group, shows that group's
   color, and any other cell shows none. Corner marks are ignored. A given the fog hides has no color until the fog lifts.
 - **The script's colors are its own**, in a layer beside the colors you give cells. It never adds, changes or takes off a color of yours.
-  - A cell you colored shows only your color, whatever digit it holds, a transparent one too. Take yours off and the group's shows again.
-    So the color tool cannot take a group's color off a cell; a transparent color hides it.
+  - A cell you colored shows only your color, whatever digit it holds. Take yours off and the group's shows again.
+    So the color tool cannot take a group's color off a cell.
+  - A transparent color, as the white button of each of SudokuPad's color pages gives, counts as no color: a cell with nothing else of yours
+    shows its group's. Yours stays on the cell, in Undo and in the saved progress. Which colors are transparent is read from your palette.
   - Turning coloring on or off, switching the profile and saving changed groups are no undo steps and leave your moves to redo. Undo, Redo,
     Restart and a replay bring digits back or take them away, and the colors follow them; the button and the profile stay as they are.
   - Nothing of it is saved with the puzzle, in its progress or its replay. An unplayed puzzle stays unplayed, and a puzzle opened

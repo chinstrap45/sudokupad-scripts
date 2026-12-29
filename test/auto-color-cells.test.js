@@ -20,7 +20,7 @@ const readPaste = (text) => pastedSettings(text, READERS)
 const groups = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['3'] }]
 /** @param {Record<string, any>} [cell] */
 const cellOf = ({ given = '', value = '', colours = [], centre = [], ...rest } = {}) => ({ given, value, colours, propVisible: () => true, propGet: () => centre, ...rest })
-const plan = (cells, g = groups) => shownColors(cells.map((cell) => toPlanCell(cellOf(cell))), g).flatMap((key, index) => key === undefined ? [] : [{ index, key }])
+const plan = (cells, g = groups) => shownColors(cells.map((cell) => toPlanCell(cellOf(cell))), g, (key) => !key.startsWith('clear')).flatMap((key, index) => key === undefined ? [] : [{ index, key }])
 
 test('a cell with both a given and an entered value is colored by the given', () => {
   assert.deepEqual(plan([{ given: '1', value: '3' }]), [{ index: 0, key: 'a' }])
@@ -55,8 +55,14 @@ test('a given or entered digit decides the color and its centre marks are ignore
   assert.deepEqual(centre(['1'], { given: '7' }), [])
 })
 
-test('a cell with a color of the player\'s shows none of the script\'s, be it the group\'s own, another, or a transparent one', () => {
-  for (const colours of [['a'], ['b'], ['z', 'a'], ['transparent']]) {
+test('a cell whose colors of the player\'s are all transparent shows its group\'s color, by its digit or its center marks', () => {
+  for (const colours of [['clear'], ['clear', 'clear2']]) {
+    assert.deepEqual(plan([{ given: '1', colours }, { value: '3', colours }, { centre: ['1', '2'], colours }, { colours }]), [{ index: 0, key: 'a' }, { index: 1, key: 'b' }, { index: 2, key: 'a' }])
+  }
+})
+
+test('a cell with a visible color of the player\'s shows none of the script\'s, be it the group\'s own or another, a transparent one beside it or not', () => {
+  for (const colours of [['a'], ['b'], ['z', 'a'], ['clear', 'b'], ['b', 'clear']]) {
     assert.deepEqual(plan([{ value: '1', colours }, { given: '1', colours }, { centre: ['1'], colours }, { value: '1' }]), [{ index: 3, key: 'a' }], colours.join())
   }
 })
@@ -736,7 +742,7 @@ const pageDocument = (extra = {}) => ({
   querySelector: (selector) => (selector === '.controls-aux' ? { querySelectorAll: () => [{}, {}, {}, {}] } : null),
   querySelectorAll: () => [],
   getElementById: () => null,
-  documentElement: {},
+  documentElement: { children: [] },
   head: { appendChild: () => {} },
   body: { appendChild: () => {}, append: () => {} },
   createElement: () => ({ style: {}, remove: () => {}, setAttribute: () => {}, append: () => {}, addEventListener: () => {} }),
