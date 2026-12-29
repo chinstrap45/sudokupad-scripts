@@ -1,9 +1,9 @@
 // The throw is in the first step because the redraw that an outline, box color, box border or font change makes runs under a guard that swallows a throw.
-/* global Node */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { closeDialogWith, dialogButton, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { refuseStyleWrite } from '../page.mjs'
 import { useBrowser } from '../session.mjs'
 
 const { COLORS_KEY, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR } = textAnywhere
@@ -31,19 +31,7 @@ describe('Text Anywhere\'s Save is all-or-nothing', { concurrency: false }, () =
     const colorsBefore = await stored(COLORS_KEY)
 
     // Showing the new colors is the step after their write; its first write throws, once.
-    await p.evaluate((id) => {
-      const style = document.getElementById(id)
-      const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')
-      let thrown = false
-      Object.defineProperty(style, 'textContent', {
-        configurable: true,
-        get () { return own.get.call(this) },
-        set (value) {
-          if (!thrown) { thrown = true; throw new Error('style refused') }
-          own.set.call(this, value)
-        }
-      })
-    }, COLORS_STYLE_ID)
+    await refuseStyleWrite(p, `#${COLORS_STYLE_ID}`)
     await p.click(SETTINGS_BUTTON)
     await p.locator(SWATCH_2).fill('#123456')
     await p.locator(`${EDITOR} button[data-role="outline-pick"][aria-label="None"]`).click()

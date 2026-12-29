@@ -6,9 +6,10 @@ import { buttonLook, pressMiddle } from '../off-button.mjs'
 import { chromiumOnly, openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 
-const { CLEAR_BUTTON, DIGIT_BUTTON, TOOL_BUTTON, pickTextAnywhere, script, tool } = textAnywhere
+const { BACKGROUND_BUTTON, CLEAR_BUTTON, DIGIT_BUTTON, SETTINGS_BUTTON, SLIDERS, TOOL_BUTTON, TRAY, pickTextAnywhere, script, tool } = textAnywhere
 
 const NOTE = { kind: 'text', color: 1, size: 20, opacity: 100, text: '15', at: [160, 160] }
+const PANEL = [TRAY, CLEAR_BUTTON, BACKGROUND_BUTTON, SETTINGS_BUTTON, SLIDERS].join()
 const SAYS = 'Text Anywhere: Text Anywhere tool is off because SudokuPad changed.'
 const OFF = { title: SAYS, label: SAYS, disabled: 'true', grayed: true }
 
@@ -24,6 +25,7 @@ describe('Text Anywhere\'s button when the tool turns off', { concurrency: false
     }))
     await pickTextAnywhere(p)
     await p.evaluate(() => { Framework.showDialog = () => { throw new Error('planted') } })
+    assert.equal(await p.locator(PANEL).count(), 5, 'the whole panel is there first')
     // Clear all asks through SudokuPad's dialog, so its throw is the tool's.
     await p.locator(CLEAR_BUTTON).click()
   })
@@ -31,6 +33,10 @@ describe('Text Anywhere\'s button when the tool turns off', { concurrency: false
 
   it('stays, grayed, and says why in its tooltip and accessible name', async () => {
     assert.deepEqual(await settle(() => buttonLook(p, TOOL_BUTTON), OFF), OFF)
+  })
+
+  it('its panel goes from the keypad', async () => {
+    assert.equal(await settle(() => p.locator(PANEL).count(), 0), 0)
   })
 
   it('a press, by mouse or touch, leaves the tool in use', chromiumOnly('the touch events are built with TouchEvent, which desktop Firefox does not have'), async () => {

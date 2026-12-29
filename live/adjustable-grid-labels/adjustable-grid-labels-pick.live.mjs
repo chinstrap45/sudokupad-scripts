@@ -350,6 +350,30 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true, 'Choose r1c1… is off in the menu')
   })
 
+  it('a pick that fails at a redraw of the labels, not at a press, ends pick mode at once', async () => {
+    const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
+    const warned = []
+    await open(RING, { expectedSkips: [skip], warned })
+    await startPick(p)
+    // Read in the page's same turn: pick mode's own next frame would end it as well.
+    const left = await p.evaluate(([line, picking, claim]) => {
+      const { getData } = Framework
+      Framework.getData = function (key, ...rest) {
+        if (key.startsWith('AdjustableGridLabels_pick')) throw new Error('planted')
+        return getData.call(this, key, ...rest)
+      }
+      try {
+        Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
+      } finally {
+        Framework.getData = getData
+      }
+      return { line: document.querySelector(line) !== null, picking: document.querySelector(picking) !== null, claimed: document.documentElement.hasAttribute(claim) }
+    }, [PICK_LINE, PICKING, PRESS_CLAIMED])
+    assert.deepEqual(left, { line: false, picking: false, claimed: false })
+    assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
+  })
+
   it('the r1c1 row and its reset are off in the menu while the saved Show labels is off', async () => {
     await open(RING)
     await startPick(p)
