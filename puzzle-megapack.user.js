@@ -16054,6 +16054,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var markWeightPx = (options) => options[MARK_WEIGHT] / 100;
   var MARK_WEIGHT_KEY = "UiTweaks_markWeight";
   var savedMarkWeight = oneOf(MARK_WEIGHTS);
+  var TUCK_TOTALS = "tuckTotals";
+  var TUCK_TOTALS_KEY = "UiTweaks_tuckTotals";
+  var BOARD_TEXT_NAMES = [...SIZE_NAMES, TUCK_TOTALS];
   var OPTION_ROWS2 = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
     { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
@@ -16061,7 +16064,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
     { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
     { name: CENTER_MARK_SIZE, key: CENTER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
     { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
-    { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight }
+    { name: MARK_WEIGHT, key: MARK_WEIGHT_KEY, fallback: MARK_WEIGHT_DEFAULT, read: savedMarkWeight },
+    { name: TUCK_TOTALS, key: TUCK_TOTALS_KEY, fallback: false, read: savedBoolean }
   ];
   var optionsTable2 = settingsOf(OPTION_ROWS2);
   var DEFAULT_OPTIONS2 = optionsTable2.defaults;
@@ -16210,8 +16214,9 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   ].join("\n");
   var NO_PUZZLE_FONT = ':not(body[class*="puzzlefont-"] *)';
   var digitSizeCss = (percent, { classes = [`.cell-given${NO_PUZZLE_FONT}`, `.cell-value${NO_PUZZLE_FONT}`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
+  var tuckTotalsCss = (selectors = [".cage-label"]) => `${selectors.join(", ")} { transform: translate(-0.7px, -2px) scale(0.85); transform-box: fill-box; transform-origin: 0 0; }`;
   function buildCss3(options) {
-    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)), markWeightCss(markWeightPx(options)), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: markWeightPx(options) }), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
+    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)), markWeightCss(markWeightPx(options)), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE], { weight: markWeightPx(options) }), cornerMarkCss(options[CORNER_MARK_SIZE]), options[TUCK_TOTALS] && tuckTotalsCss()].filter(Boolean).join("\n");
   }
   var buildHaloCss = (options) => haloCss(options[MARK_HALO], options[HALO_STRENGTH], markWeightPx(options)) || "";
   var buildBoardCss = (options) => buildCss3({ ...options, [MARK_HALO]: 0 });
@@ -16674,6 +16679,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       markWeightCss(markWeightPx(options), { center: `${scope} .sample-candidate`, corner: `${scope} .sample-pencilmark`, colors: [] }),
       centerMarkCss(options[CENTER_MARK_SIZE], { cls: ".sample-candidate", scope, always: true, weight: markWeightPx(options) }),
       cornerMarkCss(options[CORNER_MARK_SIZE], { cls: ".sample-pencilmark", scope, always: true }),
+      options[TUCK_TOTALS] && tuckTotalsCss([`${scope} .sample-label`, `${scope} .${CAGE_LABEL_BOX_CLASS}`]),
       halo && `${scope} text { stroke: none !important; }
 ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${haloWeightCss([`${scope} .${HALO_CLASS2} .sample-candidate`, `${scope} .${HALO_CLASS2} .sample-pencilmark`], halo, markWeightPx(options))}`
     ].filter(Boolean).join("\n");
@@ -16683,6 +16689,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
     const cells = SAMPLE_COLORS.map((key, i) => `<rect x="${i * size}" y="0" width="${size}" height="${size}" fill="var(--cell-color-${key}, #ccc)" fill-opacity="var(--cell-color-opacity, 0.6)" stroke="#888" stroke-width="1"/>`);
     const text = (cls, x, y, content, extra = "") => `<text class="${cls}" x="${x}" y="${y}"${extra}>${content}</text>`;
     const centered = (cls, cell, content, extra = "") => text(cls, rem(cell * size + size / 2), rem(SAMPLE_TEXT_Y), content, extra);
+    const corners = (cell, digits) => digits.map((digit, i) => centered(`sample-pencilmark cell-pencilmark pm-${i}`, cell, digit, ` data-val="${digit}"`));
     const left = 4 * size + CAGE_INSET;
     const right = 5 * size - CAGE_INSET;
     const nine = compactMarks ? "1-9" : "123456789";
@@ -16690,11 +16697,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       centered("sample-given", 0, "5"),
       centered("sample-value", 1, "7"),
       centered("sample-candidate", 2, nine, ` data-count="${nine.length}"`),
-      // SudokuPad's own `.pm-N` rules move each corner mark from the middle of its cell, under Large digits too, and its alt marks rules,
-      // on `.cell-pencilmark[data-val]`, place it by its value instead.
-      ...["1", "2", "3"].map((digit, i) => centered(`sample-pencilmark cell-pencilmark pm-${i}`, 3, digit, ` data-val="${digit}"`)),
+      ...corners(3, ["1", "2", "3"]),
       centered("sample-candidate", 3, "4567", ' data-count="4"'),
-      text("sample-label", rem(4 * size + CAGE_LABEL_X), rem(CAGE_LABEL_Y), "15")
+      text("sample-label", rem(4 * size + CAGE_LABEL_X), rem(CAGE_LABEL_Y), "15"),
+      ...corners(4, ["1", "2"])
     ].join("");
     const shapes = [
       `<path class="sample-cage" d="M${rem(left)} ${rem(CAGE_INSET)} H${rem(right)} V${rem(size - CAGE_INSET)} H${rem(left)} Z" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="5 3" shape-rendering="geometricPrecision"/>`,
@@ -16736,7 +16742,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
   var sliderRow = (name, label, hint2) => rangeRow(CLASS_PREFIX8, { name, label, hint: hint2, range: SIZE_RANGES[name] });
   var { layout: layout2, sectionTitle: sectionTitle2, divider } = twoColumnHtml(CLASS_PREFIX8);
   var SWITCH_ROWS_TITLE = sectionTitle2("Keys and buttons");
-  var BOARD_TEXT_ROWS = sectionTitle2("Board text") + `<div class="${CLASS_PREFIX8}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.");
+  var BOARD_TEXT_ROWS = sectionTitle2("Board text") + `<div class="${CLASS_PREFIX8}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline behind every number, so it reads on colored cells. Large sizes can slow big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Custom puzzle fonts keep their own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Marks stop growing at the edge of their cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Large marks may overlap.") + sliderRow(MARK_WEIGHT, MARK_WEIGHT_LABEL, "Thickens center and corner marks.") + optionRow({ id: TUCK_TOTALS, label: "Tuck killer totals into the corner", hint: "" });
   var COLOR_PAGE_ROWS = sectionTitle2("Color pages") + `<div class="${CLASS_PREFIX8}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>Each page adds nine cell colors. Removing one turns its cells gray.</small></div>`;
   var dialogBody2 = () => layout2(
     SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
@@ -16826,9 +16832,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       writeStyle(UI_TWEAKS_STYLE_ID, buildBoardCss(shown));
       showHalo(shown, digitHalo);
     }
-    function previewSizes(draft) {
+    function previewBoardText(draft) {
       const shown = { ...options };
-      for (const name of SIZE_NAMES) shown[name] = draft[name];
+      for (const name of BOARD_TEXT_NAMES) shown[name] = draft[name];
       showBoard(shown);
     }
     function applyOptions(next) {
@@ -16877,8 +16883,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
           }
         },
         restore: () => restoreDefaults(),
-        // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
-        onClosed: () => previewSizes(options)
+        // A Board text row has shown its change on the board; closing without Save puts the saved ones back (a Save has made them the saved ones).
+        onClosed: () => previewBoardText(options)
       });
       if (!body) return;
       const field = (name) => (
@@ -16886,7 +16892,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         body.querySelector(`[data-option="${name}"]`)
       );
       const drawSample = () => {
-        previewSizes(draft);
+        previewBoardText(draft);
         const holder = body.querySelector(`.${CLASS_PREFIX8}sample-holder`);
         if (!holder) return;
         holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting("compactmarks")) });
@@ -16959,7 +16965,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         field(row.name).addEventListener(sized ? "input" : "change", settingsEntry.bind((event) => {
           draft[row.name] = sized ? Number(event.target.value) : event.target.checked;
           showDraft(row.name);
-          if (sized) drawSample();
+          if (BOARD_TEXT_NAMES.includes(row.name)) drawSample();
         }));
       });
       drawSample();

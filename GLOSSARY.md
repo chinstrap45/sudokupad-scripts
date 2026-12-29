@@ -253,6 +253,7 @@ Behavior: the README's script notes.
 - **Halo strength** — UI Tweaks' Board text row that sets the opacity of the **digit halo**, hidden while **Halo size** is Off.
 - **Mark weight** — UI Tweaks' Board text row that thickens center and corner marks with a round-joined stroke in each mark's own fill color; its slider counts hundredths of a board px, so 0.75 px is a step.
 - **options** — UI Tweaks' settings, each a switch or a Board text row, all in its one dialog.
+- **Tuck killer totals into the corner** — UI Tweaks' Board text switch that draws each cage total smaller and nearer its cell's corner, clear of the corner marks.
 - **UI Tweaks** — the script `ui-tweaks.user.js`: **options** for SudokuPad's keys, buttons and board text.
 
 ## Adjustable Grid Labels

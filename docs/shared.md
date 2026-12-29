@@ -20,8 +20,8 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzl
   defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Three dialogs
   show their draft on the page while open: Dark Page, because a page color can only be judged on the page; Adjustable Grid
   Labels, on its labels and selection highlight, because the labels follow the Size slider as it is dragged (Chris, 2026-11-28)
-  and the dialog's other settings follow the same rule; and UI Tweaks, whose six size sliders show on the board as they are dragged
-  (its switches and color pages wait for Save). Cancel or Escape draws the saved look again. Every other dialog changes
+  and the dialog's other settings follow the same rule; and UI Tweaks, whose Board text rows show on the board as they are changed
+  (its Keys and buttons switches and color pages wait for Save). Cancel or Escape draws the saved look again. Every other dialog changes
   nothing on the page until Save.
 - **Restore defaults**, in the dialog's button row, sets the draft of every setting back to its default and saves nothing: Save or
   Cancel decides. What it leaves is each script's own: Auto Rules Resizer's
