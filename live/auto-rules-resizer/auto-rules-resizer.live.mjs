@@ -8,7 +8,7 @@ import { undoDepth } from '../board.mjs'
 import { closePauseDialog, loadInPlace, pauseGame } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
-import { settle, stable } from '../settle.mjs'
+import { settle, SETTLE_MS, stable } from '../settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, paste, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -1362,7 +1362,7 @@ describe('the first paint of the fit (#542, row 10)', { concurrency: false }, ()
         Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules })
         Framework.app.resize()
       }, RULES)
-      await settle(async () => (await p.evaluate(() => window.__frames.length)) >= 10, true)
+      await settle(async () => (await p.evaluate(() => window.__frames.length)) >= 10, true, SETTLE_MS, Infinity)
       const frames = await p.evaluate(() => window.__frames)
       assert.equal(frames.length >= 10, true, `${frames.length} frames with the pane shown`)
       assert.deepEqual(frames.filter((font) => font === SUDOKUPAD_FONT_PX), [], 'frames at SudokuPad\'s own size')
@@ -1550,7 +1550,12 @@ const logFrames = (p) => p.evaluate(() => {
   }
   window.requestAnimationFrame(sample)
 })
-const frames = (p) => p.evaluate(() => window.__frames)
+// A slowed browser can draw fewer frames than this in the time the pane takes to hold still, so they are waited for.
+const LEAST_FRAMES = 11
+const frames = async (p) => {
+  await settle(() => p.evaluate((least) => window.__frames.length >= least, LEAST_FRAMES), true, SETTLE_MS, Infinity)
+  return p.evaluate(() => window.__frames)
+}
 const near = (a, b, within) => Math.abs(a - b) <= within
 
 describe('the pane takes the page\'s spare height without SudokuPad shrinking the controls', { concurrency: false }, () => {
@@ -1602,7 +1607,7 @@ describe('the pane takes the page\'s spare height without SudokuPad shrinking th
     await p.evaluate(() => Framework.app.resize())
     await stable(() => pane(p))
     const seen = await frames(p)
-    assert.equal(seen.length > 10, true, `${seen.length} frames sampled`)
+    assert.equal(seen.length >= LEAST_FRAMES, true, `${seen.length} frames sampled`)
     for (const f of seen) {
       assert.equal(near(f.scale, off[f.width].scale, 0.01), true, `a frame at ${f.width} px had the column at scale ${f.scale}, script off ${off[f.width].scale}`)
       assert.equal(f.bottom <= f.height + 1, true, `a frame at ${f.width} px had the column's bottom at ${f.bottom} in a ${f.height} px window`)
@@ -1621,7 +1626,7 @@ describe('the pane takes the page\'s spare height without SudokuPad shrinking th
       assert.equal(near(now.cssHeight, first.cssHeight, 1), true, `pane ${first.cssHeight} -> ${now.cssHeight} css px`)
       assert.equal(near(await columnScale(again.p), off[LANDSCAPE.width].scale, 0.01), true)
       const seen = await frames(again.p)
-      assert.equal(seen.length > 10, true, `${seen.length} frames sampled`)
+      assert.equal(seen.length >= LEAST_FRAMES, true, `${seen.length} frames sampled`)
       for (const f of seen) {
         assert.equal(near(f.scale, off[LANDSCAPE.width].scale, 0.01), true, `a frame had the column at scale ${f.scale}`)
         assert.equal(near(f.pane, now.height, 1) || near(f.pane, own.height, 1), true, `a frame had the pane ${f.pane} px tall: neither SudokuPad's ${own.height} nor the fit's ${now.height}`)
