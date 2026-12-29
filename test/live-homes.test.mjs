@@ -39,7 +39,9 @@ test('each helper shared by several suites has one home', () => {
   assert.ok(declares(read('live/pen-tool-extras/pen-tool-extras-fixtures.mjs'), 'shown'))
   assert.deepEqual(declarersOf('shown').filter((file) => file.includes('/pen-tool-extras-cycle-')), [])
   only('live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs', ['savedKeys', 'fontSize', 'openMenu', 'withPlant'], 'live/adjustable-grid-labels/')
-  only('live/text-anywhere/text-anywhere-fixtures.mjs', ['penColor', 'sizeShown', 'selectedTexts', 'noteAt', 'clickNote', 'handleMiddle'])
+  only('live/text-anywhere/text-anywhere-fixtures.mjs', ['penColor', 'sizeShown', 'selectedTexts', 'noteAt', 'clickNote'])
+  // `handleMiddle` is a common local name, so the body that finds a resize handle is looked for instead.
+  assert.deepEqual(liveFiles.filter((file) => read(file).includes('locator(HANDLES).nth(which).boundingBox()')), ['live/text-anywhere/text-anywhere-fixtures.mjs'])
 })
 
 test('a screenshot is read back as pixels in live/pixels.mjs alone, and one probe finds the text at the top of the rules pane', () => {
