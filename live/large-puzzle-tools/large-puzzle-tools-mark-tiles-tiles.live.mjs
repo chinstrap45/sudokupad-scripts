@@ -5,7 +5,8 @@ import { loadInPlace, puzzleIdFor } from '../puzzles.mjs'
 import { GM_PREFIX } from '../session.mjs'
 import { LARGE_PUZZLE_TOOLS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
-import { screenshotOf } from '../board.mjs'
+import { flushSave } from '../all-scripts.mjs'
+import { screenshotOf, undoDepth } from '../board.mjs'
 import { canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
 import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, zoomLevel, pictures, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
@@ -177,11 +178,13 @@ describe('the tiles', { concurrency: false }, () => {
   })
 
   it('follow a puzzle of another size loaded in the page, and go for a 9x9', async () => {
-    const load = (name) => async (p) => { await loadInPlace(p, `mark-tiles-${name}`, { source: await puzzleIdFor(p, PUZZLES[name]()) }) }
+    // The first puzzle is loaded again under its id, so SudokuPad brings its saved progress back. SudokuPad saves a second after the last move, which only a slow page reaches before
+    // the next load: saved at once here, so both pages get the same marks back (#2298).
+    const load = (name) => async (p) => { await flushSave(p); await loadInPlace(p, `mark-tiles-${name}`, { source: await puzzleIdFor(p, PUZZLES[name]()) }) }
     const results = await pictures('plain', [
       ['marks', (p) => play(p, { seed: 7, steps: 300 })],
       ['another size', async (p) => { await load('other')(p); await play(p, { seed: 5, steps: 300 }) }],
-      ['the first size', async (p) => { await load('plain')(p); await play(p, { seed: 3, steps: 300 }) }]
+      ['the first size', async (p) => { await load('plain')(p); assert.ok(await undoDepth(p) > 0, 'the first puzzle has its saved progress back'); await play(p, { seed: 3, steps: 300 }) }]
     ])
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
     const { context, p } = await open(PUZZLES.plain())
