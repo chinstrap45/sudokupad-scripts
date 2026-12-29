@@ -1002,16 +1002,32 @@ describe('with the controls at the left', { concurrency: false }, () => {
     assert.equal((await draws(p)).calls, 0, 'no new picture')
   })
 
-  it('an idle page writes nothing to the box', async () => {
-    const writes = await p.locator(BOX).evaluate(async (box, wait) => {
+  it('a column that moves and keeps its size moves the box', async () => {
+    const { right } = await rectOf(p, '#controls')
+    const move = (translate) => p.locator('#controls').evaluate((/** @type {HTMLElement} */ column, to) => { column.style.translate = to }, translate)
+    await move('60px')
+    assert.equal(Math.round((await rectOf(p, '#controls')).right - right), 60)
+    await assertBoxMatches(p, 'moved', undefined, 'left')
+    await move('')
+    await assertBoxMatches(p, 'moved back', undefined, 'left')
+  })
+
+  it('the box is worked out once for a change to the column, and never on an idle page', async () => {
+    // Each time the box is worked out, the column's place is read.
+    const reads = await p.locator('#controls').evaluate(async (/** @type {HTMLElement} */ column, wait) => {
+      const pause = () => new Promise((resolve) => setTimeout(resolve, wait)) // nothing is to happen
       let count = 0
-      const seen = new window.MutationObserver((records) => { count += records.length })
-      seen.observe(box, { attributes: true })
-      await new Promise((resolve) => setTimeout(resolve, wait)) // nothing is to happen
-      seen.disconnect()
-      return count
+      column.getBoundingClientRect = function () { count++; return window.Element.prototype.getBoundingClientRect.call(this) }
+      await pause()
+      const idle = count
+      column.style.translate = '1px'
+      await pause()
+      const moved = count - idle
+      delete column.getBoundingClientRect
+      column.style.translate = ''
+      return { idle, moved }
     }, PAST_THE_WAIT_MS)
-    assert.equal(writes, 0)
+    assert.deepEqual(reads, { idle: 0, moved: 1 })
   })
 
   it('the box is hidden while no part of the board is clear of the controls, and comes back with it', async () => {
