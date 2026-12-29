@@ -26,6 +26,16 @@ const FEATURES = {
       'app.puzzle.on': 'function'
     }
   },
+  // A failure leaves a strip in a trimmed screenshot, and the labels go on.
+  trim: {
+    label: 'screenshot trim',
+    late: true,
+    needs: {
+      'Framework.app.svgRenderer.getElem': 'function',
+      'Framework.app.svgRenderer.getContentBounds': 'function',
+      'Framework.features.screenshot.setOption': 'function'
+    }
+  },
   settings: settingsFeature({ saves: true }),
   // The menu's numbering rows and their resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
   pick: {

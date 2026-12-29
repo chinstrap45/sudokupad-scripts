@@ -155,6 +155,7 @@ export function runPage (guard, script) {
       if (!rules || !controls) return
       const game = document.querySelector('.game')
       if (!game || !isLandscape(game.getBoundingClientRect())) {
+        belowWatch?.disconnect() // portrait stays as SudokuPad lays it out, until a fit watches again
         takeOffFit(rules, controls)
         showControls(false)
         return
@@ -271,7 +272,9 @@ export function runPage (guard, script) {
     window.addEventListener('resize', refitSoon)
     rulesRefit.run(() => {
       textWatch = new window.MutationObserver(refitSoon)
-      belowWatch = new window.ResizeObserver(rulesRefit.bind(() => { if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) refitSoon() }))
+      // Only SudokuPad's own layout sets the controls' scale, which another line under the pane changes; the wrap above then fits the pane.
+      const layoutSoon = makeTrailing(() => app.resize(), RESIZE_MS)
+      belowWatch = new window.ResizeObserver(rulesRefit.bind(() => { if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) layoutSoon() }))
     })
     fitPage()
   }

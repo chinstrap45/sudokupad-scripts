@@ -1983,11 +1983,46 @@ ${stack}`;
     const layer = svg.querySelector(`#${GRID_LAYER_ID}`);
     return layer ? widestHalf(strokedIn(layer)) : 0;
   }
-  var SCREENSHOT_CSS = `${[GROUP_ID, NUMBERS_ID, FRAME_ID].map((id) => `svg:not(${BOARD_SELECTOR}) #${id}`).join(", ")} { display: none; }`;
+  var OWN_IDS = [GROUP_ID, NUMBERS_ID, FRAME_ID];
+  var SCREENSHOT_CSS = `${OWN_IDS.map((id) => `svg:not(${BOARD_SELECTOR}) #${id}`).join(", ")} { display: none; }`;
   function screenshotRule() {
     const style = document.createElementNS(SVG_NS, "style");
     style.textContent = SCREENSHOT_CSS;
     return style;
+  }
+  var isHidden = (element) => window.getComputedStyle(element).display === "none";
+  function measuredWithoutHiddenLabels(svg, measure) {
+    const hidden = (ids) => ids.flatMap((id) => [...svg.querySelectorAll(`#${id}`)]).filter(isHidden);
+    const own = hidden(OWN_IDS);
+    if (own.length === 0) return measure();
+    const unmeasured = [...own, ...hidden([SUDOKUPAD_LABELS_ID])].flatMap((element) => [element, ...allIn(element)]);
+    unmeasured.forEach((element) => Object.assign(element, { getBBox: void 0 }));
+    try {
+      return measure();
+    } finally {
+      unmeasured.forEach((element) => Reflect.deleteProperty(element, "getBBox"));
+    }
+  }
+  function withLabelsHidden(measure) {
+    const sheet = new window.CSSStyleSheet();
+    sheet.replaceSync(`${OWN_IDS.map((id) => `#${id}`).join(", ")} { display: none !important; }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    try {
+      return measure();
+    } finally {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet);
+    }
+  }
+  function trimWithoutLabels(feature, renderer, screenshot) {
+    feature.wrap(renderer, "getContentBounds", (stock, ...args) => measuredWithoutHiddenLabels(renderer.getElem(), () => stock(...args)));
+    feature.wrap(screenshot, "setOption", (stock, ...args) => {
+      const [key, value] = args;
+      const setAll = () => {
+        stock(...args);
+        if (key === "trim") stock("width", screenshot.options.width);
+      };
+      return (key === "trim" ? value : screenshot.options.trim) ? withLabelsHidden(setAll) : setAll();
+    });
   }
 
   // lib/slider-row.js
@@ -2716,7 +2751,7 @@ ${stack}`;
 
   // src/adjustable-grid-labels/page.js
   function runPage(guard, { version: scriptVersion }) {
-    const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
+    const { saved, labels, trim, settings: settingsEntry, pick, button, highlight } = guard.features;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
     let frameBreak;
@@ -3028,6 +3063,7 @@ ${stack}`;
         app.puzzle.on("progressloaded", labels.bind(draw));
         app.puzzle.on("start", labels.bind(() => queueMicrotask(labels.bind(draw))));
       });
+      trim.whenPresent(() => trimWithoutLabels(trim, app.svgRenderer, Framework.features.screenshot));
       pick.run(() => app.puzzle.on("progressloaded", pick.bind(() => {
         const picked = loadPick(pickStore, currentPuzzleKey());
         if (picked) savePick(pickStore, currentPuzzleKey(), picked);
@@ -3080,6 +3116,16 @@ ${stack}`;
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.getMinMaxRC": "function",
         "app.puzzle.on": "function"
+      }
+    },
+    // A failure leaves a strip in a trimmed screenshot, and the labels go on.
+    trim: {
+      label: "screenshot trim",
+      late: true,
+      needs: {
+        "Framework.app.svgRenderer.getElem": "function",
+        "Framework.app.svgRenderer.getContentBounds": "function",
+        "Framework.features.screenshot.setOption": "function"
       }
     },
     settings: settingsFeature({ saves: true }),

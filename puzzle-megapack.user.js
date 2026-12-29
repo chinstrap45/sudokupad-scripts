@@ -1996,11 +1996,46 @@ ${stack}`;
     const layer2 = svg.querySelector(`#${GRID_LAYER_ID}`);
     return layer2 ? widestHalf(strokedIn(layer2)) : 0;
   }
-  var SCREENSHOT_CSS = `${[GROUP_ID, NUMBERS_ID, FRAME_ID].map((id) => `svg:not(${BOARD_SELECTOR2}) #${id}`).join(", ")} { display: none; }`;
+  var OWN_IDS = [GROUP_ID, NUMBERS_ID, FRAME_ID];
+  var SCREENSHOT_CSS = `${OWN_IDS.map((id) => `svg:not(${BOARD_SELECTOR2}) #${id}`).join(", ")} { display: none; }`;
   function screenshotRule() {
     const style = document.createElementNS(SVG_NS, "style");
     style.textContent = SCREENSHOT_CSS;
     return style;
+  }
+  var isHidden = (element2) => window.getComputedStyle(element2).display === "none";
+  function measuredWithoutHiddenLabels(svg, measure) {
+    const hidden = (ids) => ids.flatMap((id) => [...svg.querySelectorAll(`#${id}`)]).filter(isHidden);
+    const own = hidden(OWN_IDS);
+    if (own.length === 0) return measure();
+    const unmeasured = [...own, ...hidden([SUDOKUPAD_LABELS_ID])].flatMap((element2) => [element2, ...allIn(element2)]);
+    unmeasured.forEach((element2) => Object.assign(element2, { getBBox: void 0 }));
+    try {
+      return measure();
+    } finally {
+      unmeasured.forEach((element2) => Reflect.deleteProperty(element2, "getBBox"));
+    }
+  }
+  function withLabelsHidden(measure) {
+    const sheet = new window.CSSStyleSheet();
+    sheet.replaceSync(`${OWN_IDS.map((id) => `#${id}`).join(", ")} { display: none !important; }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    try {
+      return measure();
+    } finally {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet);
+    }
+  }
+  function trimWithoutLabels(feature, renderer, screenshot) {
+    feature.wrap(renderer, "getContentBounds", (stock, ...args) => measuredWithoutHiddenLabels(renderer.getElem(), () => stock(...args)));
+    feature.wrap(screenshot, "setOption", (stock, ...args) => {
+      const [key, value] = args;
+      const setAll = () => {
+        stock(...args);
+        if (key === "trim") stock("width", screenshot.options.width);
+      };
+      return (key === "trim" ? value : screenshot.options.trim) ? withLabelsHidden(setAll) : setAll();
+    });
   }
 
   // lib/slider-row.js
@@ -2730,7 +2765,7 @@ ${stack}`;
 
   // src/adjustable-grid-labels/page.js
   function runPage(guard, { version: scriptVersion }) {
-    const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
+    const { saved, labels, trim, settings: settingsEntry, pick, button, highlight } = guard.features;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
     let frameBreak;
@@ -3042,6 +3077,7 @@ ${stack}`;
         app.puzzle.on("progressloaded", labels.bind(draw));
         app.puzzle.on("start", labels.bind(() => queueMicrotask(labels.bind(draw))));
       });
+      trim.whenPresent(() => trimWithoutLabels(trim, app.svgRenderer, Framework.features.screenshot));
       pick.run(() => app.puzzle.on("progressloaded", pick.bind(() => {
         const picked = loadPick(pickStore, currentPuzzleKey());
         if (picked) savePick(pickStore, currentPuzzleKey(), picked);
@@ -3094,6 +3130,16 @@ ${stack}`;
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.getMinMaxRC": "function",
         "app.puzzle.on": "function"
+      }
+    },
+    // A failure leaves a strip in a trimmed screenshot, and the labels go on.
+    trim: {
+      label: "screenshot trim",
+      late: true,
+      needs: {
+        "Framework.app.svgRenderer.getElem": "function",
+        "Framework.app.svgRenderer.getContentBounds": "function",
+        "Framework.features.screenshot.setOption": "function"
       }
     },
     settings: settingsFeature({ saves: true }),
@@ -5626,7 +5672,7 @@ ${stack}`;
     const caret = document.caretPositionFromPoint?.(r.left + (parseFloat(style.paddingLeft) || 0) + 2, contentTop(rules) + 2);
     const at = caret && rules.contains(caret.offsetNode) ? { node: caret.offsetNode, offset: caret.offset } : null;
     const line = at ? lineTop(at) : null;
-    return line === null ? null : { ...at, above: contentTop(rules) - line };
+    return line === null ? { scrollTop: rules.scrollTop } : { ...at, above: contentTop(rules) - line };
   }
   function contentTop(rules) {
     return rules.getBoundingClientRect().top + rules.clientTop + (parseFloat(computedStyle(rules).paddingTop) || 0);
@@ -5649,6 +5695,10 @@ ${stack}`;
   }
   function keepReadingPlace(rules, kept2) {
     if (!kept2) return;
+    if ("scrollTop" in kept2) {
+      rules.scrollTop = kept2.scrollTop;
+      return;
+    }
     const line = lineTop(kept2);
     if (line === null) return;
     rules.scrollTop += (line - (contentTop(rules) - kept2.above)) / paneScale(rules);
@@ -5742,6 +5792,7 @@ ${stack}`;
         if (!rules || !controls) return;
         const game = document.querySelector(".game");
         if (!game || !isLandscape(game.getBoundingClientRect())) {
+          belowWatch?.disconnect();
           takeOffFit(rules, controls);
           showControls(false);
           return;
@@ -5844,8 +5895,9 @@ ${stack}`;
       window.addEventListener("resize", refitSoon);
       rulesRefit.run(() => {
         textWatch = new window.MutationObserver(refitSoon);
+        const layoutSoon = makeTrailing(() => app.resize(), RESIZE_MS);
         belowWatch = new window.ResizeObserver(rulesRefit.bind(() => {
-          if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) refitSoon();
+          if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) layoutSoon();
         }));
       });
       fitPage();
@@ -6316,7 +6368,8 @@ ${stack}`;
     const within = (value, limit) => Math.min(limit, Math.max(0, value));
     const [x0, x1] = [within(left, width), within(right, width)];
     const [y0, y1] = [within(top, height), within(bottom, height)];
-    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+    const empty = x1 <= x0 || y1 <= y0;
+    return { left: x0, top: y0, width: empty ? 0 : x1 - x0, height: empty ? 0 : y1 - y0 };
   }
   function roomOf(area, controls) {
     if (!controls) return area;
@@ -6789,7 +6842,8 @@ ${stack}`;
       }
       const geometry = { ...boardView(), frame: mapFrame.current(), size };
       held = { geometry, pan: [...largePuzzle().panPos] };
-      const place2 = boxOf(geometry, windowArea());
+      const place2 = boxOf(geometry, viewRoom());
+      box.hidden = !place2.width;
       Object.assign(box.style, { left: `${place2.left}px`, top: `${place2.top}px`, width: `${place2.width}px`, height: `${place2.height}px` });
     }
     const isSelectionMark = (node) => GRID_LABELS_SELECTION_CLASSES.some((name) => node.classList?.contains(name));
@@ -6871,7 +6925,7 @@ ${stack}`;
       return boxAround([gridFrame(gridOfPuzzle()), mapFrame.current(), ...parts.map((part) => part?.getBBox()).filter((bounds) => bounds?.width)]);
     }
     function viewRoom() {
-      const controls = document.querySelector("#controls");
+      const controls = document.querySelector(CONTROLS_SELECTOR);
       return roomOf(windowArea(), controls ? rectOf(controls) : null);
     }
     function panBy(dx, dy) {
@@ -6905,12 +6959,22 @@ ${stack}`;
         end: feature.bind((_released, at) => at?.stopPropagation())
       });
     }
+    function watchColumn() {
+      const column = document.querySelector(CONTROLS_SELECTOR);
+      if (!column) return;
+      const follow = feature.bind(() => {
+        if (shown) moveBox();
+      });
+      new window.MutationObserver(follow).observe(column, { attributes: true, attributeFilter: ["style"] });
+      new window.ResizeObserver(follow).observe(column);
+    }
     let started = false;
     function start() {
       if (started) return;
       started = true;
       new window.MutationObserver(feature.bind(refresh)).observe(document.querySelector(BOARD_SELECTOR), { attributes: true, attributeFilter: ["style"] });
       headWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
+      watchColumn();
       window.addEventListener("resize", feature.bind(refresh));
       window.addEventListener("scroll", feature.bind(refresh));
       refresh();
