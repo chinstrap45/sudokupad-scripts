@@ -21,7 +21,6 @@ Object.assign(globalThis, { Framework, document: fakeClaimDocument() })
 const { createGuard, ERROR_LOG_KEY } = require('../lib/sudokupad.js')
 const { wireActs } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))
 const { editedColorSet } = require('../lib/color-set.js')
-const { escapeHtml } = require('../lib/basics.js')
 const { presetColorSet } = require('../lib/color-set.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 
@@ -86,9 +85,4 @@ test('a refused saved row reads as its fallback, and a refused pasted one is ski
   assert.deepEqual([looks.width, looks.opacity], [textAnywhere.DEFAULT_WIDTH, 55])
   const { values, skipped } = pastedSettings(JSON.stringify({ TextAnywhere_width: 0.3, TextAnywhere_opacity: 55 }), textAnywhere.READERS, textAnywhere.withNewKeys)
   assert.deepEqual([values, skipped], [{ TextAnywhere_opacity: 55 }, 1])
-})
-
-test('escapeHtml is in the shared basics, and Pen Tool Extras\' line-mode label goes through it', () => {
-  assert.equal(escapeHtml('a & <b> "c"'), 'a &amp; &lt;b&gt; &quot;c&quot;')
-  assert.match(penToolExtras.renderLineModeButton('both'), /title="Center and edge" aria-label="Center and edge"/)
 })

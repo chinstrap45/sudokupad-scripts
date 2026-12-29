@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, lightArea, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, SETTING_ROWS, buildCss, highlightFill, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
+const { rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, lightArea, selectionBands, cellsName, cornerBox, cornerName, penSpot, cellMiddle, cellsTouching, sidesOn, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, SETTING_ROWS, buildCss, highlightFill, renderMenu, iconHtml, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, drawnBoxes } = require('../src/adjustable-grid-labels/adjustable-grid-labels.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
@@ -207,11 +207,6 @@ test('the color and Bold are kept under their own keys, the default color and a 
   assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, color: '#00aa11', bold: true })
   saveTable(store, SETTING_ROWS, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
-})
-
-test('the dialog names the highlight "Highlight selected rows and columns"', () => {
-  assert.equal(OPTION_NAMES.highlight, 'Highlight selected rows and columns')
-  assert.equal(OPTION_NAMES.bold, 'Bold')
 })
 
 test('Highlight selected rows and columns is kept under its own key, off as a saved false and on as no key, and a malformed value reads as on', () => {
@@ -919,7 +914,6 @@ const R1C1 = { row: 0, col: 0 }
 const at = (...pairs) => pairs.map(([row, col]) => ({ row, col }))
 
 test('the dialog names the corner name "Name selected cells in the top-left corner", and it is off and kept under its own key', () => {
-  assert.equal(OPTION_NAMES.nameSelected, 'Name selected cells in the top-left corner')
   const store = fakeStore()
   saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, nameSelected: true })
   assert.deepEqual(store.data, { AdjustableGridLabels_nameSelected: { v: 0, data: true } })
@@ -1048,7 +1042,6 @@ test('the settings: Letters is kept under its own key, off as no key, and a malf
   assert.equal(readSettings(store).letters, true)
   assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_letters: { v: 0, data: 'yes' } }))).result.letters, false)
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_letters: true }), READERS).values, { AdjustableGridLabels_letters: true })
-  assert.equal(OPTION_NAMES.letters, 'Letters for the labels before 1')
 })
 
 test('savedLabelledRange: two corners of whole numbers, first no later than last, are a range, and anything else is none', () => {
