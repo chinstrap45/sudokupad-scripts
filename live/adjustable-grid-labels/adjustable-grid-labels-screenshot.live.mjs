@@ -68,6 +68,13 @@ const watchMeasurements = (/** @type {import('playwright').Page} */ p) => p.eval
   }
 }, GROUP_ID)
 
+/** @param {import('playwright').Page} p @param {string[]} hiddenLabels what a measurement with the labels hidden passes over; one with them shown passes over nothing */
+async function assertPassedOver (p, hiddenLabels) {
+  const measured = await p.evaluate(() => /** @type {{ hidden: boolean, passedOver: string[] }[]} */ (/** @type {any} */ (window).measured))
+  assert.ok(measured.some(({ hidden }) => hidden) && measured.some(({ hidden }) => !hidden), 'the board was measured with the labels and without')
+  for (const { hidden, passedOver } of measured) assert.deepEqual(passedOver.sort(), hidden ? hiddenLabels.sort() : [], hidden ? 'with the labels hidden' : 'with the labels shown')
+}
+
 const notSquare = (/** @type {number} */ rows, /** @type {number} */ cols) => puzzleData({ id: `trim-${rows}x${cols}`, rows, cols, boxRows: 2, boxCols: 3 })
 
 // Every text node right under the board, so a line break left behind counts wherever it is.
@@ -143,10 +150,7 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
         for (const [side, strip] of Object.entries(found)) assert.ok(strip <= 3, `a strip of ${strip}px at the ${side}: ${JSON.stringify(found)}`)
 
         assert.deepEqual(await contentBounds(p), onPage, 'the page\'s bounds after the copy')
-        const measured = await p.evaluate(() => /** @type {any} */ (window).measured)
-        const own = files === DARK ? [FRAME_ID, GROUP_ID, NUMBERS_ID] : [GROUP_ID, NUMBERS_ID]
-        assert.ok(measured.some(({ hidden }) => hidden) && measured.some(({ hidden }) => !hidden), 'the board was measured with the labels and without')
-        for (const { hidden, passedOver } of measured) assert.deepEqual(passedOver.sort(), hidden ? own.sort() : [], hidden ? 'with the labels hidden' : 'with the labels shown')
+        await assertPassedOver(p, files === DARK ? [FRAME_ID, GROUP_ID, NUMBERS_ID] : [GROUP_ID, NUMBERS_ID])
         assert.equal(await p.locator(LABELS).count(), labels)
         assert.deepEqual(errors, [])
       } finally {
@@ -160,8 +164,10 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
     try {
       await p.evaluate(() => { Framework.setSetting('labelrowscols', true); Framework.setData('screenshot', { type: 'PNG', trim: true }) })
       await p.locator(`${SUDOKUPAD_LABELS} text`).first().waitFor({ state: 'attached' })
+      await watchMeasurements(p)
       const found = strips(await imagePixels(p, await screenshotOf(p)))
       for (const [side, strip] of Object.entries(found)) assert.ok(strip <= 3, `a strip of ${strip}px at the ${side}: ${JSON.stringify(found)}`)
+      await assertPassedOver(p, [GROUP_ID, NUMBERS_ID, SUDOKUPAD_LABELS.slice(1)])
       assert.deepEqual(errors, [])
     } finally {
       await context.close()
