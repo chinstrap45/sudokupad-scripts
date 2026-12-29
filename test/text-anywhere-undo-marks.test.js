@@ -190,7 +190,7 @@ test('a mark with no saved change leaves the notes as they are', () => {
   assert.equal(texts(timeline.shown()), 'a5')
 })
 
-test('unmarkedEdit makes the notes shown the new current ones and moves the starting set to match', () => {
+test('unmarkedEdit of a note added makes the notes shown the new current ones and moves the starting set to match', () => {
   const [a, b] = [note('a'), note('b', 1)]
   const stack = [...MARK_GROUP]
   const timeline = timelineOf(stack, { start: [a], changes: [changeTo([a], [{ ...a, at: [7, 0] }])] })
@@ -201,6 +201,67 @@ test('unmarkedEdit makes the notes shown the new current ones and moves the star
   timeline.step(stack)
   assert.equal(texts(timeline.shown()), 'a0,b1')
 })
+
+for (const [what, edited] of /** @type {[string, any[]][]} */ ([
+  ['changed', [note('a or b'), note('z', 9)]],
+  ['removed', [note('z', 9)]],
+  ['changed, though the last mark wrote it', [note('a'), note('z or y', 9)]]
+])) {
+  test(`unmarkedEdit of one note ${what} goes with the last applied change: Undo takes back both, and Redo to the end shows the edit alone (#2311)`, () => {
+    const [a, z] = [note('a'), note('z', 9)]
+    const changes = [changeTo([], [a]), changeTo([a], [a, z])]
+    const stack = [...MARK_GROUP, ...MARK_GROUP]
+    const timeline = timelineOf(stack, { start: [], changes })
+    timeline.unmarkedEdit(edited)
+    assert.deepEqual(timeline.shown(), edited)
+    assert.deepEqual(timeline.snapshot().start, [])
+    assert.equal(timeline.describes(edited), true, 'the record saved now holds the edit')
+    assert.deepEqual(changes, [changeTo([], [a]), changeTo([a], [a, z])], 'the record it was made from is as it was, to be read again when the stack loads late')
+    stack.length = MARK_GROUP.length
+    timeline.step(stack)
+    assert.equal(texts(timeline.shown()), 'a0')
+    stack.length = 0
+    timeline.step(stack)
+    assert.deepEqual(timeline.shown(), [])
+    stack.push(...MARK_GROUP, ...MARK_GROUP)
+    timeline.step(stack)
+    assert.deepEqual(timeline.shown(), edited)
+  })
+}
+
+test('unmarkedEdit with every mark undone changes the starting set, and Redo leaves the edit alone', () => {
+  const [a, b] = [note('a'), note('b', 1)]
+  const stack = []
+  const timeline = timelineOf(stack, { start: [a], changes: [changeTo([a], [a, b])] })
+  timeline.unmarkedEdit([note('a or c')])
+  assert.equal(texts(timeline.snapshot().start), 'a or c0')
+  stack.push(...MARK_GROUP)
+  timeline.step(stack)
+  assert.equal(texts(timeline.shown()), 'a or c0,b1')
+})
+
+// The deletion of the old note, undone before it was opened, waits in Redo. `carried`: a mark wrote the note, else it is in the starting set.
+for (const carried of [true, false]) {
+  for (const [what, edited] of /** @type {[string, any[]][]} */ ([['changed', [note('a or b')]], ['removed', []]])) {
+    test(`unmarkedEdit of ${carried ? 'a marked' : 'an unmarked'} note ${what} while its deletion waits in Redo: Redo then Undo bring no old wording back (#2311)`, () => {
+      const [a] = [note('a')]
+      const added = carried ? [changeTo([], [a])] : []
+      const undone = added.flatMap(() => MARK_GROUP)
+      const stack = [...undone]
+      const timeline = timelineOf(stack, { start: carried ? [] : [a], changes: [...added, changeTo([a], [])] })
+      timeline.unmarkedEdit(edited)
+      stack.push(...MARK_GROUP)
+      timeline.step(stack)
+      assert.deepEqual(timeline.shown(), edited)
+      stack.length = undone.length
+      timeline.step(stack)
+      assert.deepEqual(timeline.shown(), edited)
+      stack.length = 0
+      timeline.step(stack)
+      assert.deepEqual(timeline.shown(), carried ? [] : edited)
+    })
+  }
+}
 
 test('load replaces the starting set and the changes, and with none empties the timeline', () => {
   const [a, b] = [note('a'), note('b', 1)]
