@@ -690,27 +690,27 @@ test('the label group\'s id and its r1c1 attributes, which the stream rig reads,
 })
 
 test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [] } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
 })
 
 test('a SudokuPad with no removeData turns the settings and the pick off, and leaves the labels on', () => {
-  const Framework = { getData () {}, setData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  const Framework = { getData () {}, setData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick', 'button']]])
 })
 
 test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
 })
 
 test('a SudokuPad with no addControlButton turns the button off, and only it', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.addControlButton', ['button']]])
 })
 
 test('a SudokuPad whose puzzle has no off, or no selectedCells, turns the selection highlight off, and only it', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, selectedCells: [], getMinMaxRC () {} } } })], [['app.puzzle.off', ['highlight']]])
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, getMinMaxRC () {} } } })], [['app.puzzle.selectedCells', ['highlight']]])
 })

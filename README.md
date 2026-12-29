@@ -124,7 +124,7 @@ Hide the Select button, Wrap buttons, Digit size and the two mark sizes are styl
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.
 - While its numbers show, SudokuPad's own labels are hidden by a style rule; SudokuPad's setting is never changed.
-- SudokuPad's Screenshot leaves the numbers (and Dark Page's frame) out: the screenshot is a copy of the board's SVG, and a style rule the script draws with them hides them in the copy only.
+- SudokuPad's Screenshot leaves the numbers (and Dark Page's frame) out: the screenshot is a copy of the board's SVG, and a style rule the script draws with them hides them in the copy only. Trim Whitespace leaves no room for them either.
 - SudokuPad makes room for the numbers round the grid, as it does above for its own labels, so the board is smaller than
   with no labels.
 - A **button** in SudokuPad's bottom row, under the number pad, turns the numbers on and off with a click, and a switch on it shows which.

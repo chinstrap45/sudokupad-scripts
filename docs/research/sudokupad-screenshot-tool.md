@@ -37,11 +37,22 @@ inside the script's own group, scoped with `svg:not(#svgrenderer)`, hides the gr
 | The same, with `<style>svg:not(#svgrenderer) #adjustable-grid-labels { display: none; }</style>` prepended inside the group | 8952 |
 | The same, with the group itself set to `display: none` | 8952 |
 | The group's computed `display` on the page with that style in place | `inline` (still shown) |
-| `svgRenderer.getContentBounds()`, which Trim Whitespace uses | the same with the group shown and hidden |
+| `svgRenderer.getContentBounds()`, which Trim Whitespace uses | the same with the group shown and hidden, so a hidden group still leaves its room in a trimmed picture (§ Trim Whitespace) |
 
 So the scoped style removes exactly what hiding the group removes, and the page keeps its labels. A `<style>` element inside an
 inline SVG applies to the whole document, so the selector must name the group; `svg:not(#svgrenderer)` keeps it off the live board,
 whose root keeps its id.
+
+## Trim Whitespace
+
+Read and run 2026-12-29 on SudokuPad 0.621.1, 9x9, labels on 2 sides (#2314).
+
+- With `trim`, `puzzleToSvg` sets the copy's `viewBox` from `svgRenderer.getContentBounds()`, called after it took the root's `id` off, plus 1.5 units on each side. Without it the copy keeps the page's `viewBox`.
+- `getContentBounds` joins the `getBBox` of the root and of every element in it. Chromium gives an element under `display: none` its size, so hiding is not enough: the trimmed 512 px
+  picture had a blank strip of 26 px at the top and the left, and of 39 px on every side with labels on 4 sides. Firefox left none.
+- It passes over an element with no `getBBox` method, so Adjustable Grid Labels wraps it and hides that method on its own elements while a copy is measured. No strip is left in either browser, with Dark Page too.
+- The dialog takes the picture's shape (width to height) from the same bounds, but on the page, where the labels count. On a grid that is not square the trimmed drawing is then a little wider in shape than its picture,
+  and is centered in it: with labels on 2 sides, 4 px above and below on a 6x9 at 512x350, 6 px on a 4x12 at 512x184. With the labels off it is 0. Not fixed: the bounds on the page are left as SudokuPad gives them.
 
 ## Not checked
 

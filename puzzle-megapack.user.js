@@ -1996,11 +1996,22 @@ ${stack}`;
     const layer2 = svg.querySelector(`#${GRID_LAYER_ID}`);
     return layer2 ? widestHalf(strokedIn(layer2)) : 0;
   }
-  var SCREENSHOT_CSS = `${[GROUP_ID, NUMBERS_ID, FRAME_ID].map((id) => `svg:not(${BOARD_SELECTOR2}) #${id}`).join(", ")} { display: none; }`;
+  var OWN_IDS = [GROUP_ID, NUMBERS_ID, FRAME_ID];
+  var SCREENSHOT_CSS = `${OWN_IDS.map((id) => `svg:not(${BOARD_SELECTOR2}) #${id}`).join(", ")} { display: none; }`;
   function screenshotRule() {
     const style = document.createElementNS(SVG_NS, "style");
     style.textContent = SCREENSHOT_CSS;
     return style;
+  }
+  function measuredWithoutOwn(svg, measure) {
+    if (svg.matches(BOARD_SELECTOR2)) return measure();
+    const own = OWN_IDS.flatMap((id) => [...svg.querySelectorAll(`#${id}, #${id} *`)]);
+    own.forEach((element2) => Object.assign(element2, { getBBox: void 0 }));
+    try {
+      return measure();
+    } finally {
+      own.forEach((element2) => Reflect.deleteProperty(element2, "getBBox"));
+    }
   }
 
   // lib/slider-row.js
@@ -2730,7 +2741,7 @@ ${stack}`;
 
   // src/adjustable-grid-labels/page.js
   function runPage(guard, { version: scriptVersion }) {
-    const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
+    const { saved, labels, trim, settings: settingsEntry, pick, button, highlight } = guard.features;
     let darkNow = null;
     const isDark = () => darkNow ??= darkPage();
     let frameBreak;
@@ -3042,6 +3053,9 @@ ${stack}`;
         app.puzzle.on("progressloaded", labels.bind(draw));
         app.puzzle.on("start", labels.bind(() => queueMicrotask(labels.bind(draw))));
       });
+      trim.run(() => trim.wrap(app.svgRenderer, "getContentBounds", function(stock, ...args) {
+        return measuredWithoutOwn(this.getElem(), () => stock(...args));
+      }));
       pick.run(() => app.puzzle.on("progressloaded", pick.bind(() => {
         const picked = loadPick(pickStore, currentPuzzleKey());
         if (picked) savePick(pickStore, currentPuzzleKey(), picked);
@@ -3094,6 +3108,14 @@ ${stack}`;
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.getMinMaxRC": "function",
         "app.puzzle.on": "function"
+      }
+    },
+    // A failure leaves a strip in a trimmed screenshot, and the labels go on.
+    trim: {
+      label: "screenshot trim",
+      needs: {
+        "Framework.app.svgRenderer.getElem": "function",
+        "Framework.app.svgRenderer.getContentBounds": "function"
       }
     },
     settings: settingsFeature({ saves: true }),

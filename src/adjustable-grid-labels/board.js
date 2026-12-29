@@ -143,12 +143,35 @@ export function halfOuterBorder (svg) {
   return layer ? widestHalf(strokedIn(layer)) : 0
 }
 
+// What the script draws in the board SVG.
+const OWN_IDS = [GROUP_ID, NUMBERS_ID, FRAME_ID]
+
 // SudokuPad's Screenshot copies the whole board SVG (docs/research/sudokupad-screenshot-tool.md), so what the script draws there would be in every screenshot.
 // The copy's root has no id, so a rule scoped to `svg:not(#svgrenderer)` hides the labels and the Dark Page frame there only; the style travels inside the
 // group, which the copy keeps whole.
-const SCREENSHOT_CSS = `${[GROUP_ID, NUMBERS_ID, FRAME_ID].map((id) => `svg:not(${BOARD_SELECTOR}) #${id}`).join(', ')} { display: none; }`
+const SCREENSHOT_CSS = `${OWN_IDS.map((id) => `svg:not(${BOARD_SELECTOR}) #${id}`).join(', ')} { display: none; }`
 export function screenshotRule () {
   const style = document.createElementNS(SVG_NS, 'style')
   style.textContent = SCREENSHOT_CSS
   return style
+}
+
+// The Screenshot's Trim Whitespace measures the box of every element of the copy, and Chromium gives a hidden one its size too (#2314). An element with no `getBBox` is passed over. They are not taken out of the board for
+// it, since that would wake what watches the board for changes.
+/**
+ * @template T
+ * @param {SVGSVGElement} svg
+ * @param {() => T} measure
+ * @returns {T}
+ */
+export function measuredWithoutOwn (svg, measure) {
+  // The page's own board is fitted around the labels; only a copy's root has no id.
+  if (svg.matches(BOARD_SELECTOR)) return measure()
+  const own = OWN_IDS.flatMap((id) => [...svg.querySelectorAll(`#${id}, #${id} *`)])
+  own.forEach((element) => Object.assign(element, { getBBox: undefined }))
+  try {
+    return measure()
+  } finally {
+    own.forEach((element) => Reflect.deleteProperty(element, 'getBBox'))
+  }
 }
