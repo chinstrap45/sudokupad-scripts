@@ -9,7 +9,7 @@
 //   penDrawn      the same for every stroke on the board
 //   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored entries; null when none is saved
 //   notesDrawn    the text of every finished note on the board
-//   notesSeen     the same plus the text typed so far in the note open for typing, which is not yet in notesSaved
+//   notesSeen     the same plus the text typed so far in the note open for typing, which notesSaved holds too once Text Anywhere has saved it as it is typed
 //   autoColorCells  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, colours, painted }] } with `digit` a given's too, `colours` the keys the cell holds, which are the player's,
 //                 and `painted` the key the script shows on it, '' for none;
 //                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
@@ -67,7 +67,7 @@ function without (a, b) {
 export const UNDOING_KINDS = ['undo', 'undo all', 'redo', 'pen drag, undo', 'note drag, undo']
 
 // What a rule that compares two snapshots reads. `rulesPane` is left out: a layout measure with its own rule. Strokes and notes are compared as sets: their order on the page is not something a player sees.
-// With `openNote`, `notesDrawn` and `notesSaved` are left out too: an Undo or Redo closes a note open for typing, which moves it from `notesSeen` alone into both, and an open note is no undo step until it closes (AGENTS.md).
+// With `openNote`, `notesDrawn` and `notesSaved` are left out too: an Undo or Redo closes a note open for typing, which adds it to `notesDrawn`, and to `notesSaved` when it was not saved yet, and an open note is no undo step until it closes (AGENTS.md).
 const sorted = (list) => [...list].sort()
 const comparable = (page, openNote) => {
   // The pen and note settings are `reload-changes-nothing`'s: the panel's reading is null while a note is open and an object once an undo or redo has finished it.
@@ -75,7 +75,8 @@ const comparable = (page, openNote) => {
   const notes = openNote ? {} : { notesDrawn: sorted(notesDrawn), notesSaved: notesSaved && notesSaved.map((note) => JSON.stringify(note)).sort() }
   return { ...rest, ...notes, notesSeen: sorted(page.notesSeen), penState: sorted(page.penState), penDrawn: sorted(page.penDrawn) }
 }
-const hasOpenNote = (page) => without(page.notesSeen, page.notesDrawn).length > 0
+// The text of the note open for typing, as a list: empty with none open.
+const openNotes = (page) => without(page.notesSeen, page.notesDrawn)
 
 const viewDifferences = (was, now) => Object.keys(was).filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]))
   .map((field) => `${field} was ${JSON.stringify(was[field])} and is now ${JSON.stringify(now[field])}`)
@@ -129,11 +130,11 @@ export const RULES = [
   },
   {
     name: 'notes-saved-match-drawn',
-    // Text Anywhere: no open note at a snapshot (every action finishes the note it opened; `undo-redo-restores` is the one place a note is open, and reads around it), so the saved notes are exactly the ones on the board.
+    // Text Anywhere: the saved notes are the finished ones on the board. A note can be open at a snapshot (a click on a cell opens one while Text Anywhere is current, and a digit types into it); it is saved while it is typed, so it may be among the saved ones or not (#2305).
     // A plain note is drawn as it was typed. A note with markup is drawn with the markup left out, so a saved one that finds no drawn twin as typed is matched to one with the same letters and digits (`wordsOf`).
     check: ({ now }) => {
       const saved = (now.page.notesSaved ?? []).filter((entry) => entry.kind === 'text').map((note) => note.text)
-      const unmatchedSaved = without(saved, now.page.notesDrawn)
+      const unmatchedSaved = without(without(saved, now.page.notesDrawn), openNotes(now.page))
       const unmatchedDrawn = without(now.page.notesDrawn, saved)
       const stillSaved = unmatchedSaved.filter((text) => {
         const twin = hasMarkup(text) ? unmatchedDrawn.findIndex((drawn) => wordsOf(drawn) === wordsOf(withoutLanguageTags(text))) : -1
@@ -175,7 +176,7 @@ export const RULES = [
       if (action !== 'redo' || earlier?.action !== 'undo') return []
       const took = earlier.before.page.undoDepth - before.page.undoDepth
       if (!(took > 0 && now.page.undoDepth - before.page.undoDepth === took)) return []
-      const open = hasOpenNote(earlier.before.page)
+      const open = openNotes(earlier.before.page).length > 0
       return viewDifferences(comparable(earlier.before.page, open), comparable(now.page, open))
     }
   },
