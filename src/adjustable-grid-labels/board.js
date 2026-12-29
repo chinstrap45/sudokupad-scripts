@@ -156,22 +156,63 @@ export function screenshotRule () {
   return style
 }
 
-// The Screenshot's Trim Whitespace measures the box of every element of the copy, and Chromium gives a hidden one its size too (#2314). An element with no `getBBox` is passed over. They are not taken out of the board for
-// it, since that would wake what watches the board for changes.
+const isHidden = (/** @type {Element} */ element) => window.getComputedStyle(element).display === 'none'
+
+// The Screenshot's Trim Whitespace measures the box of every element of the copy, and Chromium gives what is inside a hidden group its size (#2314). An element with no `getBBox` is passed over. They are not taken out of
+// the board for it, since that would wake what watches the board for changes. While the labels show, on the page, they count: the board is fitted around them.
 /**
  * @template T
  * @param {SVGSVGElement} svg
  * @param {() => T} measure
  * @returns {T}
  */
-export function measuredWithoutOwn (svg, measure) {
-  // The page's own board is fitted around the labels; only a copy's root has no id.
-  if (svg.matches(BOARD_SELECTOR)) return measure()
-  const own = OWN_IDS.flatMap((id) => [...svg.querySelectorAll(`#${id}, #${id} *`)])
-  own.forEach((element) => Object.assign(element, { getBBox: undefined }))
+export function measuredWithoutHiddenLabels (svg, measure) {
+  const hidden = (/** @type {string[]} */ ids) => ids.flatMap((id) => [...svg.querySelectorAll(`#${id}`)]).filter(isHidden)
+  const own = hidden(OWN_IDS)
+  if (own.length === 0) return measure()
+  // The script hides SudokuPad's own labels while its own are on.
+  const unmeasured = [...own, ...hidden([SUDOKUPAD_LABELS_ID])].flatMap((element) => [element, ...allIn(element)])
+  unmeasured.forEach((element) => Object.assign(element, { getBBox: undefined }))
   try {
     return measure()
   } finally {
-    own.forEach((element) => Reflect.deleteProperty(element, 'getBBox'))
+    unmeasured.forEach((element) => Reflect.deleteProperty(element, 'getBBox'))
   }
+}
+
+// Through an adopted style sheet, which changes no element, so nothing that watches the page or the board wakes; nothing is painted before it is taken off again.
+/**
+ * @template T
+ * @param {() => T} measure
+ * @returns {T}
+ */
+function withLabelsHidden (measure) {
+  const sheet = new window.CSSStyleSheet()
+  sheet.replaceSync(`${OWN_IDS.map((id) => `#${id}`).join(', ')} { display: none !important; }`)
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  try {
+    return measure()
+  } finally {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet)
+  }
+}
+
+// SudokuPad's Trim Whitespace, with no room for the labels: neither in the copy's bounds, nor in the picture's shape, which the dialog takes from the board on the page and which would center the drawing between two strips on
+// a grid that is not square.
+/**
+ * @param {Feature} feature
+ * @param {any} renderer
+ * @param {any} screenshot SudokuPad's screenshot feature
+ */
+export function trimWithoutLabels (feature, renderer, screenshot) {
+  feature.wrap(renderer, 'getContentBounds', (stock, ...args) => measuredWithoutHiddenLabels(renderer.getElem(), () => stock(...args)))
+  feature.wrap(screenshot, 'setOption', (stock, ...args) => {
+    const [key, value] = args
+    const setAll = () => {
+      stock(...args)
+      // SudokuPad sets the shape only with a width or a height.
+      if (key === 'trim') stock('width', screenshot.options.width)
+    }
+    return (key === 'trim' ? value : screenshot.options.trim) ? withLabelsHidden(setAll) : setAll()
+  })
 }

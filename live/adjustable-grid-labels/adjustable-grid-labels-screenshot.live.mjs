@@ -4,10 +4,10 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
 import { screenshotOf } from '../board.mjs'
-import { loadInPlace } from '../puzzles.mjs'
+import { loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { imagePixels } from '../pixels.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, FILE, FRAME_ID, GROUP_ID, LABELS, NUMBERS_ID, SUDOKUPAD_LABELS, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 
@@ -55,11 +55,20 @@ function strips ({ width, height, data }) {
   return { left, top, right, bottom }
 }
 
-// The board's bounds as the page's renderer answers them, and as SudokuPad's own method, which the script replaces on the renderer alone, does.
-const contentBounds = (/** @type {import('playwright').Page} */ p) => p.evaluate(() => {
-  const { svgRenderer } = Framework.app
-  return { answered: svgRenderer.getContentBounds(), sudokuPads: svgRenderer.constructor.prototype.getContentBounds.call(svgRenderer) }
-})
+const contentBounds = (/** @type {import('playwright').Page} */ p) => p.evaluate(() => Framework.app.svgRenderer.getContentBounds())
+
+// Notes, at each measurement SudokuPad makes, whether the labels are hidden for it and which of the board's children it passes over.
+const watchMeasurements = (/** @type {import('playwright').Page} */ p) => p.evaluate((groupId) => {
+  const { constructor: renderer } = Framework.app.svgRenderer
+  const measure = renderer.getContentBounds
+  const notes = /** @type {any} */ (window).measured = []
+  renderer.getContentBounds = (root) => {
+    notes.push({ hidden: window.getComputedStyle(document.getElementById(groupId)).display === 'none', passedOver: [...root.children].filter((child) => child.getBBox === undefined && child instanceof window.SVGGraphicsElement).map((child) => child.id) })
+    return measure(root)
+  }
+}, GROUP_ID)
+
+const notSquare = (/** @type {number} */ rows, /** @type {number} */ cols) => puzzleData({ id: `trim-${rows}x${cols}`, rows, cols, boxRows: 2, boxCols: 3 })
 
 // Every text node right under the board, so a line break left behind counts wherever it is.
 /** @param {import('playwright').Page} p */
@@ -107,25 +116,37 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
     })
   }
 
-  for (const [name, files, saved] of /** @type {[name: string, files: string[], saved: Record<string, unknown>][]} */ ([
+  for (const [name, files, saved, puzzle] of /** @type {[name: string, files: string[], saved: Record<string, unknown>, puzzle?: ReturnType<typeof puzzleData>][]} */ ([
     ['a normal page', [FILE], {}],
     ['a normal page with labels on 4 sides', [FILE], { sides: 4 }],
     ['Dark Page', DARK, {}],
-    ['Dark Page with a Light frame', DARK, { frame: 'light' }]
+    ['Dark Page with a Light frame', DARK, { frame: 'light' }],
+    ['a wide grid with labels on 4 sides', [FILE], { sides: 4 }, notSquare(4, 12)],
+    ['a tall grid with labels on 2 sides', [FILE], {}, notSquare(9, 6)]
   ])) {
     it(`on ${name} Trim Whitespace leaves no strip where the labels stand, and the page keeps them (#2314)`, async () => {
       const { context, p, errors } = await openWith(browser(), files, { seed: (page) => plantSaved(page, saved) })
       try {
+        if (puzzle) await loadInPlace(p, puzzle.id, { source: await puzzleIdFor(p, puzzle) })
         await p.locator(LABELS).first().waitFor({ state: 'attached' })
         const onPage = await contentBounds(p)
         // A label is about half a cell deep, 32 of the board's units.
-        assert.ok(onPage.answered.left < -16 && onPage.answered.top < -16, `outside a copy the labels count: ${JSON.stringify(onPage)}`)
-        assert.deepEqual(onPage.answered, onPage.sudokuPads, 'outside a copy the bounds are SudokuPad\'s own')
+        assert.ok(onPage.left < -16 && onPage.top < -16, `outside a copy the labels count: ${JSON.stringify(onPage)}`)
         const labels = await p.locator(LABELS).count()
-        await p.evaluate(() => Framework.setData('screenshot', { type: 'PNG', trim: true }))
-        const found = strips(await imagePixels(p, await screenshotOf(p)))
+        await watchMeasurements(p)
+        // Trim switched on in the open dialog, as a user does it.
+        const untrimmed = await screenshotOf(p)
+        await p.locator('#ssoption_trim').evaluate((box) => /** @type {HTMLInputElement} */ (box).click())
+        await p.waitForFunction((before) => /** @type {HTMLImageElement} */ (document.querySelector('#screenshot_preview')).src !== before, untrimmed)
+        const trimmed = await p.evaluate(() => /** @type {HTMLImageElement} */ (document.querySelector('#screenshot_preview')).src)
+        const found = strips(await imagePixels(p, trimmed))
         for (const [side, strip] of Object.entries(found)) assert.ok(strip <= 3, `a strip of ${strip}px at the ${side}: ${JSON.stringify(found)}`)
+
         assert.deepEqual(await contentBounds(p), onPage, 'the page\'s bounds after the copy')
+        const measured = await p.evaluate(() => /** @type {any} */ (window).measured)
+        const own = files === DARK ? [FRAME_ID, GROUP_ID, NUMBERS_ID] : [GROUP_ID, NUMBERS_ID]
+        assert.ok(measured.some(({ hidden }) => hidden) && measured.some(({ hidden }) => !hidden), 'the board was measured with the labels and without')
+        for (const { hidden, passedOver } of measured) assert.deepEqual(passedOver.sort(), hidden ? own.sort() : [], hidden ? 'with the labels hidden' : 'with the labels shown')
         assert.equal(await p.locator(LABELS).count(), labels)
         assert.deepEqual(errors, [])
       } finally {
@@ -133,6 +154,19 @@ describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: fal
       }
     })
   }
+
+  it('with SudokuPad\'s own labels on too, Trim Whitespace leaves them no strip while the script hides them (#2314)', async () => {
+    const { context, p, errors } = await openWith(browser(), [FILE])
+    try {
+      await p.evaluate(() => { Framework.setSetting('labelrowscols', true); Framework.setData('screenshot', { type: 'PNG', trim: true }) })
+      await p.locator(`${SUDOKUPAD_LABELS} text`).first().waitFor({ state: 'attached' })
+      const found = strips(await imagePixels(p, await screenshotOf(p)))
+      for (const [side, strip] of Object.entries(found)) assert.ok(strip <= 3, `a strip of ${strip}px at the ${side}: ${JSON.stringify(found)}`)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
 
   // SudokuPad gives the picture the page's setting classes by editing the first line of the copied board, where the frame's own attributes must not be.
   for (const setting of ['nogrid', 'dashedgrid', 'hidecolours']) {

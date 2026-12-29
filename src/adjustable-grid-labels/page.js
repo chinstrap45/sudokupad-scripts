@@ -13,7 +13,7 @@ import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { darkPage, labelGroup, numberGroup, drawnBoxes, halfOuterBorder, measuredWithoutOwn, screenshotRule } from './board.js'
+import { darkPage, labelGroup, numberGroup, drawnBoxes, halfOuterBorder, screenshotRule, trimWithoutLabels } from './board.js'
 import { sideLabels, labelPlacements, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, lightArea, pairedReach, r1c1For, labelledRangeIn, numberingOf, cellAtPoint } from './labels.js'
 import { FRAMED_CLASS, RUN_CLASS, darkFrame, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, MENU_SLIDER_ROW, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml } from './look.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, NUMBERS_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
@@ -422,9 +422,7 @@ export function runPage (guard, { version: scriptVersion }) {
       // fault, worked around here; #2041). Its handler runs first, so a draw in a microtask lays the labels over what it put back.
       app.puzzle.on('start', labels.bind(() => queueMicrotask(labels.bind(draw))))
     })
-    trim.run(() => trim.wrap(app.svgRenderer, 'getContentBounds', function (stock, ...args) {
-      return measuredWithoutOwn(this.getElem(), () => stock(...args))
-    }))
+    trim.whenPresent(() => trimWithoutLabels(trim, app.svgRenderer, Framework.features.screenshot))
     // A puzzle opened keeps its pick and its range among the newest 50.
     pick.run(() => app.puzzle.on('progressloaded', pick.bind(() => {
       const picked = loadPick(pickStore, currentPuzzleKey())

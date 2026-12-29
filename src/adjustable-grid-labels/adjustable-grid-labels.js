@@ -29,9 +29,11 @@ const FEATURES = {
   // A failure leaves a strip in a trimmed screenshot, and the labels go on.
   trim: {
     label: 'screenshot trim',
+    late: true,
     needs: {
       'Framework.app.svgRenderer.getElem': 'function',
-      'Framework.app.svgRenderer.getContentBounds': 'function'
+      'Framework.app.svgRenderer.getContentBounds': 'function',
+      'Framework.features.screenshot.setOption': 'function'
     }
   },
   settings: settingsFeature({ saves: true }),

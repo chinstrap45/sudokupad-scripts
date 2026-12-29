@@ -6,6 +6,7 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { saveTable } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
+const { withoutPath } = require('./unit-start.js')
 
 const EARLIER = { ...DEFAULT_SETTINGS, ...EARLIER_LOOK }
 
@@ -689,31 +690,30 @@ test('the label group\'s id and its r1c1 attributes, which the stream rig reads,
   assert.equal(R1C1_COL_ATTR, 'data-r1c1-col')
 })
 
-test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [] } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
+const completeRoots = () => {
+  const svgRenderer = { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } }
+  const app = { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } }
+  return { Framework: { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer }, features: { screenshot: { setOption () {} } } }, app }
+}
+
+test('a complete SudokuPad lacks none of the internals Adjustable Grid Labels declares', () => {
+  assert.deepEqual(lackingInternals(FEATURES, completeRoots()), new Map())
 })
 
-test('a SudokuPad with no removeData turns the settings and the pick off, and leaves the labels on', () => {
-  const Framework = { getData () {}, setData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick', 'button']]])
-})
-
-test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
-})
-
-test('a SudokuPad with no addControlButton turns the button off, and only it', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.addControlButton', ['button']]])
-})
-
-test('a SudokuPad whose puzzle has no off, or no selectedCells, turns the selection highlight off, and only it', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, getContentBounds () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, selectedCells: [], getMinMaxRC () {} } } })], [['app.puzzle.off', ['highlight']]])
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, getMinMaxRC () {} } } })], [['app.puzzle.selectedCells', ['highlight']]])
-})
+for (const [internal, features] of /** @type {[string, string[]][]} */ ([
+  ['app.puzzle.getMinMaxRC', ['labels']],
+  ['Framework.removeData', ['settings', 'pick', 'button']],
+  ['Framework.showDialog', ['settings']],
+  ['Framework.addControlButton', ['button']],
+  ['app.puzzle.off', ['highlight']],
+  ['app.puzzle.selectedCells', ['highlight']],
+  ['Framework.app.svgRenderer.getContentBounds', ['trim']],
+  ['Framework.features.screenshot.setOption', ['trim']]
+])) {
+  test(`a SudokuPad with no ${internal} turns off only: ${features.join(', ')}`, () => {
+    assert.deepEqual(lackingInternals(FEATURES, withoutPath(completeRoots(), internal)), new Map([[internal, features]]))
+  })
+}
 
 const RANGE = [[1, 1], [9, 9]]
 const RING_GRID = { rows: 11, cols: 11 }
