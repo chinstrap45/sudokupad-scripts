@@ -1,6 +1,7 @@
 // The recorded puzzle has no rules, so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { BOTTOM_ROW } from '../../lib/bottom-row.js'
 import { STATUS_ERROR_COLOR } from '../../lib/settings-dialog.js'
 import { addPage, addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
@@ -321,12 +322,12 @@ describe('a ur corner drag that shrinks a pane, then the small A, with Auto Colo
   })
 })
 
-// The fuzz's seed 141625782 (#1609): the button row grows by a line after the fit, and the lowest buttons went off the window's bottom until something else refitted the pane.
-describe('the button row under the pane changes, with UI Tweaks\' Hide Select on at the start', { concurrency: false }, () => {
+// The fuzz's seed 141625782 (#1609): the bottom row grows by a line after the fit, and the lowest buttons went off the window's bottom until something else refitted the pane.
+describe('the bottom row changes, with UI Tweaks\' Hide Select on at the start', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   const SCRIPTS = [SCRIPT_FILE, 'ui-tweaks.user.js', 'auto-color-cells.user.js', 'adjustable-grid-labels.user.js']
   const lowestButton = (p) => p.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('#controls button')].map((b) => b.getBoundingClientRect().bottom))))
-  const rowHeight = (p) => p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).offsetHeight)
+  const rowHeight = (p) => p.evaluate((row) => /** @type {HTMLElement} */ (document.querySelector(row)).offsetHeight, BOTTOM_ROW)
   const hideSelect = async (p, hidden) => {
     await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
     await paste(p, JSON.stringify({ UiTweaks_hideSelect: hidden }))
@@ -369,7 +370,7 @@ describe('the button row under the pane changes, with UI Tweaks\' Hide Select on
     assert.deepEqual(errors, [])
   })
 
-  // Every fit clears and writes the pane's inline styles, and nothing else does.
+  // Every fit clears and writes the pane's inline styles, and nothing else does. The two counts of 0 are "nothing happened" checks: `stable` holds a count for STABLE_MS (300 ms), and a refit would come after the script's 100 ms.
   it('a change that keeps the row\'s height refits nothing, and a line more refits the pane once', async () => {
     await p.evaluate(() => {
       const seen = /** @type {any} */ (globalThis)
@@ -381,11 +382,11 @@ describe('the button row under the pane changes, with UI Tweaks\' Hide Select on
     await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('#control-undo')).style.display = 'none' })
     assert.equal(await stable(fits), 0, 'fits after a button went from a row that stays one line')
     assert.equal(await rowHeight(p), row, 'the row kept its height')
-    await p.evaluate(() => {
-      const [undo, aux] = /** @type {HTMLElement[]} */ (['#control-undo', '.controls-aux'].map((selector) => document.querySelector(selector)))
+    await p.evaluate((selectors) => {
+      const [undo, row] = /** @type {HTMLElement[]} */ (selectors.map((selector) => document.querySelector(selector)))
       undo.style.display = ''
-      aux.style.paddingBottom = '1px'
-    })
+      row.style.paddingBottom = '1px'
+    }, ['#control-undo', BOTTOM_ROW])
     assert.equal(await stable(fits), 0, 'fits after the row grew 1 px, as rounding can make it')
     await showSelect()
     assert.equal(await stable(fits), 1, 'fits after the row grew a line')
