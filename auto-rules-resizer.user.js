@@ -2175,6 +2175,7 @@ ${stack}`;
 
   // src/auto-rules-resizer/session.js
   var RESIZE_MS = 100;
+  var ROUNDING_PX = 1;
   function makeTrailing(fn, ms, schedule = setTimeout, cancel = clearTimeout) {
     let timer = null;
     return () => {
@@ -2193,6 +2194,9 @@ ${stack}`;
     const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
     let watchedPane = null;
+    let belowWatch = null;
+    let below = [];
+    let fittedBelow = 0;
     let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() };
     let adopted = false;
     let barKept = false;
@@ -2229,6 +2233,15 @@ ${stack}`;
       textWatch.disconnect();
       textWatch.observe(rules, { childList: true, subtree: true, characterData: true });
       watchedPane = rules;
+    }
+    const belowHeight = () => below.reduce((sum, el) => sum + /** @type {HTMLElement} */
+    el.offsetHeight, 0);
+    function watchBelow(rules, controls) {
+      if (!belowWatch) return;
+      below = [...controls.children].filter((el) => !el.contains(rules));
+      fittedBelow = belowHeight();
+      belowWatch.disconnect();
+      for (const el of below) belowWatch.observe(el);
     }
     function fitPage(given) {
       let fitted = null;
@@ -2267,7 +2280,10 @@ ${stack}`;
           grayFontButtons(applied.fontEnds);
         }
         keepReadingPlace(rules, kept);
-        rulesRefit.run(() => watchText(rules));
+        rulesRefit.run(() => {
+          watchText(rules);
+          watchBelow(rules, controls);
+        });
         showControls(Boolean(applied));
         if (applied) placeControls(rules, barKept);
       });
@@ -2337,6 +2353,9 @@ ${stack}`;
       window.addEventListener("resize", refitSoon);
       rulesRefit.run(() => {
         textWatch = new window.MutationObserver(refitSoon);
+        belowWatch = new window.ResizeObserver(rulesRefit.bind(() => {
+          if (Math.abs(belowHeight() - fittedBelow) > ROUNDING_PX) refitSoon();
+        }));
       });
       fitPage();
     };
