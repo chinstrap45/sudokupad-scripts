@@ -193,13 +193,13 @@ export function createTextBox ({ textTool, state, parts }) {
     const typed = typedText(element)
     return typed === (index === -1 ? '' : state.puzzleNotes[index].text) ? typed : closedText(closedSymbols(typed))
   }
-  // An empty note is saved as no note, which is what closing it does; one never saved leaves the saved notes as they are.
+  // An empty note is saved as no note, which is what closing it does; a new one never saved leaves the saved notes as they are.
   function saveOpenNote () {
     clearTimeout(openNoteSaveTimer)
     if (!state.textBox) return
+    const { index, note, saved } = state.textBox
     const text = closingText(state.textBox)
-    if (text === '' && !state.textBox.saved) return
-    const { index, note } = state.textBox
+    if (text === '' && index === -1 && !saved) return
     state.textBox.saved = true
     parts.saving.writeNotes(notesAfterClose(state.puzzleNotes, index, note, text).notes)
   }
