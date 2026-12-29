@@ -54,6 +54,10 @@ export async function closeClean ({ context, errors }) {
   }
 }
 
+// The console line each feature leaves when its own code throws.
+export const PICK_SKIP = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
+export const HIGHLIGHT_SKIP = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
+
 /** @param {import('playwright').Browser} browser @param {string} code @param {RegExp} skip @param {{ seed?: (p: Page) => Promise<unknown> }} [options] */
 export async function withPlant (browser, code, skip, { seed } = {}) {
   const warned = []

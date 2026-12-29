@@ -1588,11 +1588,6 @@ ${stack}`;
       read: (store2) => readTable(rows, store2),
       /**
        * @param {Store} store
-       * @param {Record<string, unknown>} values
-       */
-      save: (store2, values) => saveTable(store2, rows, values),
-      /**
-       * @param {Store} store
        * @param {Record<string, unknown>} draft
        * @param {Record<string, unknown>} current
        * @param {Set<string>} [forced]

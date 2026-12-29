@@ -1,7 +1,7 @@
-/* global Node */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
+import { refuseStyleWrite } from '../page.mjs'
 import { useBrowser } from '../session.mjs'
 import { dialogButton, savedValue, STATUS } from '../settings.mjs'
 import { closeExtrasEditorWith, EXTRAS_EDITOR as EDITOR, openExtrasEditor } from '../scripts.mjs'
@@ -27,20 +27,7 @@ describe('Pen Tool Extras\' Save is all-or-nothing', { concurrency: false }, () 
     const panelBefore = await panelThickness()
     const styleBefore = await p.locator(extras.STYLE).evaluate((el) => el.textContent)
     // The style is written once for the colors and once after the settings; the second write throws.
-    await p.evaluate((selector) => {
-      const style = document.querySelector(selector)
-      const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')
-      let writes = 0
-      Object.defineProperty(style, 'textContent', {
-        configurable: true,
-        get () { return own.get.call(this) },
-        set (value) {
-          writes++
-          if (writes === 2) throw new Error('style refused')
-          own.set.call(this, value)
-        }
-      })
-    }, extras.STYLE)
+    await refuseStyleWrite(p, extras.STYLE, 2)
     await openExtrasEditor(p)
     await p.locator(`${EDITOR} select[data-role="color-choice"]`).selectOption('sudokupad')
     await p.locator(`${EDITOR} input[data-setting="thickness"]`).evaluate((input) => {
