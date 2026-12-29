@@ -10,6 +10,7 @@ import { GM_PREFIX, installAtIdle, MEGAPACK, SCRIPT_FILES, useBrowser } from '..
 import { canvasPixels } from '../pixels.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { reopen } from '../text-anywhere/text-anywhere-fixtures.mjs'
+import { NOTE_COLORS_KEY } from '../../src/puzzle-history/copies.js'
 import { clearSite, EMPTY_PAGE, leaveAndClear, offersNothing, RESTORE_DIALOG as DIALOG, serveEmptyPage } from './puzzle-history-fixtures.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
@@ -21,7 +22,6 @@ const SCRIPTS = ['puzzle-history.user.js', 'text-anywhere.user.js']
 const NOTE_AT = [6.5, 2.5]
 const OTHER_AT = [4.3, 3.2]
 const NOTES_KEY = 'svencodes_TextAnywhere_notes_restore-one'
-const COLORS_KEY = 'svencodes_TextAnywhere_colors'
 const COLS = [0, 1, 2]
 
 const browser = useBrowser()
@@ -539,8 +539,11 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
     assert.deepEqual([sum(empty), sum(backup) > 20, inks], [0, true, [[170, 34, 204]]])
   }))
 
-  for (const [what, key] of /** @type {[string, string?][]} */ ([['the default color'], ['a picked color', '4']])) {
+  // The second set is none the script would start with, so the open tab's own colors are what must come back.
+  const PURPLE = { hex: '#aa22cc', ink: [170, 34, 204] }
+  for (const [what, key, want] of /** @type {[string, string | null, number[]][]} */ ([['the default color', null, [82, 82, 82]], ['a picked color the solver has changed', '4', PURPLE.ink]])) {
     it(`a note in ${what} keeps it, and the backup its note colors, when the site's data is cleared with the tab open (#2315)`, () => withPage(async ({ p, url }) => {
+      if (key) await p.evaluate(([name, hex]) => window.localStorage.setItem(name, JSON.stringify(Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, hex])))), [NOTE_COLORS_KEY, PURPLE.hex])
       await goto(p, url)
       await startPuzzle(p)
       await pickTool(p, 'textanywhere')
@@ -554,16 +557,16 @@ describe('Puzzle History: the restore dialog', { concurrency: 3 }, () => {
         await offersNothing(p)
       }
       await reload()
-      const ink = await noteInk(p, 'kept')
-      const backup = await backupOf(p, COLORS_KEY)
+      assert.deepEqual(await noteInk(p, 'kept'), want)
+      const backup = await backupOf(p, NOTE_COLORS_KEY)
       assert.notEqual(backup, null)
       await clearSite(p)
       await reload()
-      assert.deepEqual(await noteInk(p, 'kept'), ink)
+      assert.deepEqual(await noteInk(p, 'kept'), want)
       // The Text tool's first use saves the note colors where none are saved.
       await pickTool(p, 'textanywhere')
       await reload()
-      assert.deepEqual([await noteInk(p, 'kept'), await backupOf(p, COLORS_KEY)], [ink, backup])
+      assert.deepEqual([await noteInk(p, 'kept'), await backupOf(p, NOTE_COLORS_KEY)], [want, backup])
     }))
   }
 

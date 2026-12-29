@@ -170,7 +170,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   too. A saved value with no `#rrggbb` color under keys 1 to 9 counts as none saved, so the first use's save replaces it; beside
   a usable color, each entry it cannot read shows SudokuPad's own pen color.
   When the browser loses the site's data with a tab open, that tab saves its colors again with its notes, at SudokuPad's next save, unless
-  another tab has saved some.
+  another tab has saved some. Its other settings and Pen Tool Extras' pen colors are not saved again: Puzzle History keeps no copy of
+  those, so they start over, as after any loss of the site's data.
 - A hold of a second on a color button puts a color picker over each button (edit mode), and a picked color recolors every note
   already made in that number, since a note saves the number. The digit keys 1 to 9 pick one, except in the middle of a move, a resize
   or an erase, when they are ignored. A color button shows "Aa" in its color.
