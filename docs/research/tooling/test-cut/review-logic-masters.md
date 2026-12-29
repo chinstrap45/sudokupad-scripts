@@ -14,7 +14,7 @@ Part of the review in #2014, done on 2026-12-29 at `cf9c2489`. A second reader c
 
 ## A bug in the script
 
-**Puzzle Preview shows no picture in a Firefox that blocks all cookies.** Every row says "Failed – retry", and a press says it again. `indexedDB.open` throws there at once, where Chromium fires the error event that the script answers. No test here covers it: the fix and its test are #2317's.
+**Puzzle Preview shows no picture in a Firefox that blocks all cookies.** Every row says "Failed – retry", and a press says it again. `indexedDB.open` throws there at once, where Chromium fires the error event that the script answers. No test covered it at `cf9c2489`; the fix and its test came with #2317.
 
 ## How it was done
 
