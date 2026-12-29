@@ -8,7 +8,7 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { AUTO_COLOR_CELLS_BUTTON, labelOn } from '../scripts.mjs'
-import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, MENU, openMenu, PICK_LINE, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, MENU, openMenu, PICK_LINE, PICK_SKIP, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
@@ -334,20 +334,41 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
   })
 
   it('a pick that throws turns the pick off with a skip line, and the labels stay drawn from SudokuPad\'s rule', async () => {
-    const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
-    const highlightSkip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
     const patch = (file, code) => file === GRID ? code.replace('function cellUnder(event) {', 'function cellUnder(event) {\n    throw new Error(\'planted\')') : code
     const warned = []
-    await open(RING, { patch, expectedSkips: [skip, highlightSkip], warned })
+    await open(RING, { patch, expectedSkips: [PICK_SKIP, HIGHLIGHT_SKIP], warned })
     await startPick(p)
     await pressCell(p, 3, 2)
     await pickModeEnded(p)
-    assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+    assert.equal(await settle(() => warned.filter((line) => PICK_SKIP.test(line)).length, 1), 1, warned.join('\n'))
     assert.equal(await claimed(p), false, 'the shared marker is released')
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
     assert.deepEqual(await storedKeys(p), [])
     await openMenu(p)
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true, 'Choose r1c1… is off in the menu')
+  })
+
+  it('a pick that fails at a redraw of the labels, not at a press, ends pick mode at once', async () => {
+    const warned = []
+    await open(RING, { expectedSkips: [PICK_SKIP], warned })
+    await startPick(p)
+    // Read in the page's same turn: pick mode's own next frame would end it as well.
+    const left = await p.evaluate(([line, picking, claim]) => {
+      const { getData } = Framework
+      Framework.getData = function (key, ...rest) {
+        if (key.startsWith('AdjustableGridLabels_pick')) throw new Error('planted')
+        return getData.call(this, key, ...rest)
+      }
+      try {
+        Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
+      } finally {
+        Framework.getData = getData
+      }
+      return { line: document.querySelector(line) !== null, picking: document.querySelector(picking) !== null, claimed: document.documentElement.hasAttribute(claim) }
+    }, [PICK_LINE, PICKING, PRESS_CLAIMED])
+    assert.deepEqual(left, { line: false, picking: false, claimed: false })
+    assert.equal(await settle(() => warned.filter((line) => PICK_SKIP.test(line)).length, 1), 1, warned.join('\n'))
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
   })
 
   it('the r1c1 row and its reset are off in the menu while the saved Show labels is off', async () => {
@@ -388,14 +409,13 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
   })
 
   it('with the saved picks and ranges unreadable, opening the menu costs the pick alone, and the labels go on', async () => {
-    const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
     const warned = []
     const patch = (file, code) => file === GRID ? code.replace(/var (loadPick|loadLabelledRange) = \(store, puzzle\) => [^\n]+/g, 'var $1 = () => { throw new Error(\'planted\') }') : code
-    await open(RING, { patch, expectedSkips: [skip], warned })
+    await open(RING, { patch, expectedSkips: [PICK_SKIP], warned })
     await openMenu(p)
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
-    assert.deepEqual(warned.filter((line) => /skipped/.test(line) && !skip.test(line)), [], 'no other feature is skipped')
+    assert.deepEqual(warned.filter((line) => /skipped/.test(line) && !PICK_SKIP.test(line)), [], 'no other feature is skipped')
   })
 
   it('with no puzzle loaded the menu opens with no values, and nothing is skipped', async () => {

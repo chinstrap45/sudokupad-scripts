@@ -53,6 +53,8 @@ export const CHANGES_PREFIX = 'TextAnywhere_changes_'
 export const COLOR_KEY = 'TextAnywhere_color'
 export const WIDTH_KEY = 'TextAnywhere_width'
 export const COLORS_KEY = 'TextAnywhere_colors'
+// The stylesheet that shows the nine text colors.
+export const COLORS_STYLE = '#text-anywhere-colors'
 export const BACKGROUND_KEY = 'TextAnywhere_background'
 export const OUTLINE_KEY = 'TextAnywhere_outline'
 export const OPACITY_KEY = 'TextAnywhere_opacity'
