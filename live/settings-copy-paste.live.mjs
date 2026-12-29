@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, dialogButton, failNextWriteOf, openScriptDialog, ownedSettings, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
+import { actButton, closeDialogWith, dialogButton, editFirstControl, failNextWriteOf, hideUntilWarn, openScriptDialog, ownedSettings, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { NOTHING_TO_PASTE } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { SETTINGS_SCRIPTS, settingsScript, labelOn } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
@@ -221,3 +221,59 @@ describe('auto-rules-resizer.user.js: a Save whose height write throws', { concu
     assert.deepEqual(errors, [])
   })
 })
+
+// The feature each script saves its settings with, by its label. Auto Color Cells logs under its old id, and its settings entry needs `getData` too, so another member it saves with is hidden.
+const SAVING = {
+  'dark-page.user.js': { label: 'saved color' },
+  'ui-tweaks.user.js': { label: 'saved options' },
+  'auto-rules-resizer.user.js': { label: 'saved max size' },
+  'pen-tool-extras.user.js': { label: 'saved settings' },
+  'large-puzzle-tools.user.js': { label: 'saved options' },
+  'text-anywhere.user.js': { label: 'saved notes and settings' },
+  'adjustable-grid-labels.user.js': { label: 'saved settings' },
+  'auto-color-cells.user.js': { label: 'saved settings', id: 'color-by-digit', member: 'removeData' }
+}
+
+for (const script of SETTINGS_SCRIPTS) {
+  describe(`${script.file}: Save and Paste with the script's saving off`, { concurrency: false }, () => {
+    const { label, id = script.file.replace('.user.js', ''), member = 'getData' } = SAVING[script.file]
+    const skipLine = new RegExp(`^${id}: .*\\b${label}\\b.* skipped because SudokuPad has no Framework\\.${member}$`)
+    const why = `${script.entry} turned off its ${label}`
+    let context, p, errors, savedBefore
+    before(async () => {
+      ({ context, p, errors } = await openWith(browser(), [script.file], {
+        afterStart: hideUntilWarn(member, skipLine),
+        expectedSkips: [skipLine],
+        contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] }
+      }))
+      // Read once the dialog has opened, when the script is done starting.
+      await script.open(p)
+      savedBefore = await ownedSettings(p, script)
+      await closeDialogWith(p, 'Cancel', script.editor)
+    })
+    after(async () => { await context?.close() })
+    closeDialogsAFailedCaseOpens(() => p)
+
+    it('Save keeps the dialog open, names what is off and saves nothing', async () => {
+      await script.open(p)
+      await editFirstControl(p, script.editor)
+      await dialogButton(p, 'Save').click()
+      const status = p.locator(STATUS).filter({ hasText: /\S/ })
+      await status.waitFor()
+      assert.equal(await status.textContent(), `Not saved: ${why}`)
+      assert.equal(await p.locator(script.editor).count(), 1, 'the dialog is still open')
+      assert.deepEqual(await ownedSettings(p, script), savedBefore)
+      await closeDialogWith(p, 'Cancel', script.editor)
+    })
+
+    it('Paste keeps the dialog open, names what is off and saves nothing', async () => {
+      await script.open(p)
+      assert.equal(await paste(p, JSON.stringify({ [script.key]: script.saved })), `Could not paste: ${why}`)
+      assert.equal(await p.locator(script.editor).count(), 1, 'the dialog is still open')
+      assert.deepEqual(await ownedSettings(p, script), savedBefore)
+      await closeDialogWith(p, 'Cancel', script.editor)
+    })
+
+    it('the page raised no error beyond the declared skip', () => assert.deepEqual(errors, []))
+  })
+}

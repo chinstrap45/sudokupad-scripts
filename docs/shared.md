@@ -36,6 +36,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzl
   "not a copy of these settings", and a copy of another script's settings is answered with that script's name.
 - **A failed Save, Copy or Paste**: any throw in a dialog's Save, Copy or Paste, whether a write or the script's own step, leaves
   its feature on. The dialog stays open and its status line names the failure, after a Save or Paste has put every key back.
+  With the feature that saves the settings off, a Save of a change, a Copy and a Paste of settings are refused the same way, naming that feature.
   A typed value that Save refuses is no failure of that kind: it is explained under its own box, which has a red border until it
   is edited.
 - **The off line**: every dialog names its script's features that are off in one line under its title, "Off because SudokuPad
