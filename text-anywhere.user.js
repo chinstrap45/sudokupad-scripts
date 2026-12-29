@@ -559,7 +559,7 @@ ${stack}`;
           return (...args) => feature.run(() => handler(...args), fallback);
         },
         // An action the user asked for in a dialog: its throw goes on to the caller and leaves the feature on, so the caller can write the
-        // earlier values back and say why; one with the feature off throws saying so. A store write that fails in it throws on too.
+        // earlier values back and say why; one with the feature off throws saying so. A store read or write that fails in it throws on too.
         runInDialog(fn) {
           if (feature.off) throw turnedOff(label);
           dialogActions++;

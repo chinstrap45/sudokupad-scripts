@@ -239,25 +239,30 @@ for (const script of SETTINGS_SCRIPTS) {
     const { label, id = script.file.replace('.user.js', ''), member = 'getData' } = SAVING[script.file]
     const skipLine = new RegExp(`^${id}: .*\\b${label}\\b.* skipped because SudokuPad has no Framework\\.${member}$`)
     const why = `${script.entry} turned off its ${label}`
-    let context, p, errors, before
-    after(async () => { await context?.close() })
-    closeDialogsAFailedCaseOpens(() => p)
-
-    it('Save keeps the dialog open, names what is off and saves nothing', async () => {
+    let context, p, errors, savedBefore
+    before(async () => {
       ({ context, p, errors } = await openWith(browser(), [script.file], {
         afterStart: hideUntilWarn(member, skipLine),
         expectedSkips: [skipLine],
         contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] }
       }))
+      // Read once the dialog has opened, when the script is done starting.
       await script.open(p)
-      before = await ownedSettings(p, script)
+      savedBefore = await ownedSettings(p, script)
+      await closeDialogWith(p, 'Cancel', script.editor)
+    })
+    after(async () => { await context?.close() })
+    closeDialogsAFailedCaseOpens(() => p)
+
+    it('Save keeps the dialog open, names what is off and saves nothing', async () => {
+      await script.open(p)
       await editFirstControl(p, script.editor)
       await dialogButton(p, 'Save').click()
       const status = p.locator(STATUS).filter({ hasText: /\S/ })
       await status.waitFor()
       assert.equal(await status.textContent(), `Not saved: ${why}`)
       assert.equal(await p.locator(script.editor).count(), 1, 'the dialog is still open')
-      assert.deepEqual(await ownedSettings(p, script), before)
+      assert.deepEqual(await ownedSettings(p, script), savedBefore)
       await closeDialogWith(p, 'Cancel', script.editor)
     })
 
@@ -265,7 +270,7 @@ for (const script of SETTINGS_SCRIPTS) {
       await script.open(p)
       assert.equal(await paste(p, JSON.stringify({ [script.key]: script.saved })), `Could not paste: ${why}`)
       assert.equal(await p.locator(script.editor).count(), 1, 'the dialog is still open')
-      assert.deepEqual(await ownedSettings(p, script), before)
+      assert.deepEqual(await ownedSettings(p, script), savedBefore)
       await closeDialogWith(p, 'Cancel', script.editor)
     })
 
