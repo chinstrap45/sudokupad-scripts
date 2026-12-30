@@ -1,4 +1,5 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
+import assert from 'node:assert/strict'
 import { AUTO_RULES_RESIZER_STYLE } from '../scripts.mjs'
 
 export const STYLE = AUTO_RULES_RESIZER_STYLE
@@ -16,6 +17,11 @@ export const MAX_HEIGHT_INPUT = '#auto-rules-resizer-max-height'
 export const REFUSAL = '.dialog [data-role="refusal"]'
 /** @type {(box: string) => string} */
 export const refusalUnder = (box) => `${box}-refusal`
+
+// The widest the automatic fit makes the pane, as a share of the window: typed out, so the script's own number is checked.
+export const MAX_WIDTH_SHARE = 0.4
+/** @param {{ width: number }} viewport @param {{ width: number }} pane @param {string} [why] */
+export const assertWidest = (viewport, { width }, why = '') => assert.equal(Math.abs(width - viewport.width * MAX_WIDTH_SHARE) <= 2, true, `${why} ${width} px of a ${viewport.width} px window`)
 
 /** @typedef {import('../session.mjs').Page} Page */
 // Read in the page, since a pane SudokuPad hides, as in portrait, has no `boundingBox`.

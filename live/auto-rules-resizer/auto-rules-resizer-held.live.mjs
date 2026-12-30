@@ -8,14 +8,12 @@ import { startPuzzle, saveSettings } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
-import { clickFont, CORNER, dragCorner, FONT_BAR, hoverPane, MAX_HEIGHT_INPUT } from './auto-rules-resizer-fixtures.mjs'
+import { assertWidest, clickFont, CORNER, dragCorner, FONT_BAR, hoverPane, MAX_HEIGHT_INPUT, MAX_WIDTH_SHARE } from './auto-rules-resizer-fixtures.mjs'
 
 const SCRIPT_FILE = 'auto-rules-resizer.user.js'
 const WINDOW = { width: 1920, height: 1080 }
 const SMALL_WINDOW = { width: 1366, height: 768 }
 const LAPTOP = { width: 1200, height: 900 }
-// The widest the automatic fit makes the pane, as a share of the window: typed out, so the script's own number is checked.
-const MAX_WIDTH_SHARE = 0.4
 const LARGE_WINDOW = { width: 2560, height: 1440 }
 // 70% of SudokuPad's 17.6 px, to a tenth as `text` reads it.
 const MIN_FONT_PX = 12.3
@@ -260,8 +258,6 @@ const OVERLONG_SECTIONS = { short: paragraph(1), middle: paragraph(17), long: pa
 const ONE_LINE = 'Every area is its own puzzle.'
 describe('the pane opens no wider than 40% of the window', { concurrency: false }, () => {
   afterEach(() => closeClean())
-  /** @param {{ width: number }} viewport @param {{ width: number }} pane */
-  const assertWidest = (viewport, { width }, why = '') => assert.equal(Math.abs(width - viewport.width * MAX_WIDTH_SHARE) <= 2, true, `${why} ${width} px of a ${viewport.width} px window`)
 
   it('at 1366x768 it is 40% of the window wide for every set, and only the set that fits at no text size scrolls', async () => {
     await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
@@ -272,12 +268,23 @@ describe('the pane opens no wider than 40% of the window', { concurrency: false 
     }
   })
 
-  for (const { name, sections } of [{ name: 'rules that fit at SudokuPad\'s text size', sections: SHORTER_SECTIONS }, { name: 'rules that fit at a smaller size', sections: OVERLONG_SECTIONS }, { name: 'rules that fit at no size', sections: { ...OVERLONG_SECTIONS, long: paragraph(120) } }]) {
-    it(`at 2560x1440 it is 40% of the window wide at the most, with ${name}`, async () => {
-      await open(LARGE_WINDOW, SIDE, sections, ONE_LINE)
-      const { pane } = await select(p, 'long')
-      assert.equal(pane.width <= LARGE_WINDOW.width * MAX_WIDTH_SHARE + 1, true, `${pane.width} px`)
-      if (sections.long.length > 10000) assertWidest(LARGE_WINDOW, pane)
+  it('at 2560x1440 it is only as wide as rules that fit at SudokuPad\'s text size need', async () => {
+    await open(LARGE_WINDOW, SIDE, { ...OVERLONG_SECTIONS, middle: paragraph(1), long: paragraph(1) }, ONE_LINE)
+    const own = (await select(p, 'long')).pane.width
+    await context.close()
+    await open(LARGE_WINDOW, SIDE, { ...OVERLONG_SECTIONS, middle: paragraph(1), long: paragraph(14) }, ONE_LINE)
+    const { width } = (await select(p, 'long')).pane
+    assert.equal(width > own && width < LARGE_WINDOW.width * MAX_WIDTH_SHARE - 2, true, `${width} px, SudokuPad's own ${own} px`)
+    const { font, scrolls } = await text(p)
+    assert.deepEqual([font >= 17.6, scrolls], [true, false], `${font} px`)
+  })
+
+  for (const { name, long, scrolls } of [{ name: 'rules that fit at a smaller size', long: OVERLONG_SECTIONS.long, scrolls: false }, { name: 'rules that fit at no size', long: paragraph(120), scrolls: true }]) {
+    it(`at 2560x1440 it is 40% of the window wide, with ${name}`, async () => {
+      await open(LARGE_WINDOW, SIDE, { ...OVERLONG_SECTIONS, long }, ONE_LINE)
+      assertWidest(LARGE_WINDOW, (await select(p, 'long')).pane)
+      const shown = await text(p)
+      assert.deepEqual([shown.font < 17, shown.scrolls], [true, scrolls], `${shown.font} px`)
     })
   }
 

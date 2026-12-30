@@ -3385,11 +3385,11 @@ ${stack}`;
       const key = groupColor(cell, keyOfDigit);
       return key !== void 0 && cell.colours.includes(key) ? [{ index, others: cell.colours.filter((other) => other !== key) }] : [];
     });
-    const putBack = /* @__PURE__ */ new Map();
-    cleared.forEach(({ index, others }) => others.forEach((key) => putBack.set(key, [...putBack.get(key) || [], index])));
+    const putBack2 = /* @__PURE__ */ new Map();
+    cleared.forEach(({ index, others }) => others.forEach((key) => putBack2.set(key, [...putBack2.get(key) || [], index])));
     return [
       { type: "clear", arg: "colour", indices: cleared.map(({ index }) => index) },
-      ...[...putBack].map(([key, indices]) => ({ type: "colour", arg: key, indices }))
+      ...[...putBack2].map(([key, indices]) => ({ type: "colour", arg: key, indices }))
     ];
   }
 
@@ -5107,7 +5107,7 @@ ${stack}`;
     null
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
   var table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
-  var noLimits = () => (
+  var emptyLimits = () => (
     /** @type {SizeLimits} */
     { ...table.defaults }
   );
@@ -5152,7 +5152,7 @@ ${stack}`;
   function holdOwnSize(rules, own) {
     Object.assign(rules.style, { boxSizing: "border-box", width: `${own.width}px`, maxWidth: "none", height: `${own.height}px`, maxHeight: "none" });
   }
-  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }, severalSets) {
+  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }, hasSets) {
     const visualRoom = rulesRoom({
       rulesTop: home.top,
       containerBottom: container.getBoundingClientRect().bottom,
@@ -5178,7 +5178,7 @@ ${stack}`;
       fits: fitsAt
     });
     fitsAt(width, fontPx);
-    if (severalSets && fontPx < ownPx) rules.style.height = `${Math.max(autoRoom, cssSizeOf(rules, getStyle).height)}px`;
+    if (hasSets && fontPx < ownPx) rules.style.height = `${Math.max(autoRoom, cssSizeOf(rules, getStyle).height)}px`;
     const lift = Math.max(0, Math.ceil(controls.getBoundingClientRect().bottom - viewport.height));
     return {
       left: home.left,
@@ -5208,7 +5208,7 @@ ${stack}`;
     const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
     rules.style.paddingTop = `${padding.Top}px`;
     rules.style.paddingBottom = `${padding.Bottom}px`;
-    const held = base && sameColumn(base.column, column) ? base : withAllSets((severalSets) => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }, severalSets));
+    const held = base && sameColumn(base.column, column) ? base : withAllSets((hasSets) => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }, hasSets));
     if (!held) {
       FIT_STYLES.forEach((k, n) => {
         rules.style[k] = before[n];
@@ -5761,7 +5761,20 @@ ${stack}`;
 
   // src/auto-rules-resizer/reading-place.js
   var computedStyle = (el) => window.getComputedStyle(el);
+  var putBack = /* @__PURE__ */ new WeakMap();
+  function placeStillHeld(rules) {
+    const last = putBack.get(rules);
+    if (!last || Math.abs(rules.scrollTop - last.scrollTop) >= 1) return null;
+    const { node, offset } = last.place;
+    const length = node.nodeType === window.Node.TEXT_NODE ? (
+      /** @type {Text} */
+      node.length
+    ) : node.childNodes.length;
+    return rules.contains(node) && offset <= length ? last.place : null;
+  }
   function readingPlace(rules) {
+    const held = placeStillHeld(rules);
+    if (held) return held;
     if (rules.scrollTop === 0) return null;
     const r = rules.getBoundingClientRect();
     const style = computedStyle(rules);
@@ -5790,6 +5803,7 @@ ${stack}`;
     return box.height > 0 ? box.top : null;
   }
   function keepReadingPlace(rules, kept2) {
+    putBack.delete(rules);
     if (!kept2) return;
     if ("scrollTop" in kept2) {
       rules.scrollTop = kept2.scrollTop;
@@ -5798,6 +5812,7 @@ ${stack}`;
     const line = lineTop(kept2);
     if (line === null) return;
     rules.scrollTop += (line - (contentTop(rules) - kept2.above)) / paneScale(rules);
+    putBack.set(rules, { place: kept2, scrollTop: rules.scrollTop });
   }
   var paneScale = (rules) => rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1;
 
@@ -5825,7 +5840,7 @@ ${stack}`;
   function runPage2(guard, script) {
     const { features } = guard;
     const { fit: rulesFit, refit: rulesRefit, sets: rulesSets, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
-    const state = { limits: noLimits() };
+    const state = { limits: emptyLimits() };
     const sizingStore = guard.storeFor(savedSizing);
     const { dialogs, openDialog: openDialog3 } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitAgain: () => fitAgain(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
@@ -5990,7 +6005,7 @@ ${stack}`;
       });
     }
     const start = (app) => {
-      state.limits = savedMaxSize.run(() => readLimits(Framework), noLimits);
+      state.limits = savedMaxSize.run(() => readLimits(Framework), emptyLimits);
       addSettingsEntry(dialogs, settingsEntry, { name: "rulesresizer", content: script.name, open: openDialog3 });
       offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog3 });
       writeStyle(`${ID}-style`, STYLE);

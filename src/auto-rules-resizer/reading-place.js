@@ -1,13 +1,30 @@
-/** @typedef {{ node: Node, offset: number, above: number } | { scrollTop: number }} Place The line at the top of the pane, and how far under the content's top it sits; the scroll itself where no line is found. */
+/** @typedef {{ node: Node, offset: number, above: number }} LinePlace */
+/** @typedef {LinePlace | { scrollTop: number }} Place The line at the top of the pane, and how far under the content's top it sits; the scroll itself where no line is found. */
 
 /** @param {Element} el */
 const computedStyle = (el) => window.getComputedStyle(el)
+
+// The line place each pane was last put back at, and the scroll that gave. While the player has not scrolled since, it is still the place: a fit can wrap the lines elsewhere, and one that starts from
+// its own top line and not from the character first held would move the text back a little more each time.
+/** @type {WeakMap<HTMLElement, { place: LinePlace, scrollTop: number }>} */
+const putBack = new WeakMap()
+
+/** @param {HTMLElement} rules */
+function placeStillHeld (rules) {
+  const last = putBack.get(rules)
+  if (!last || Math.abs(rules.scrollTop - last.scrollTop) >= 1) return null
+  const { node, offset } = last.place
+  const length = node.nodeType === window.Node.TEXT_NODE ? /** @type {Text} */ (node).length : node.childNodes.length
+  return rules.contains(node) && offset <= length ? last.place : null
+}
 
 /**
  * @param {HTMLElement} rules
  * @returns {Place | null}
  */
 function readingPlace (rules) {
+  const held = placeStillHeld(rules)
+  if (held) return held
   if (rules.scrollTop === 0) return null
   const r = rules.getBoundingClientRect()
   const style = computedStyle(rules)
@@ -47,6 +64,7 @@ function lineTop ({ node, offset }) {
  * @param {Place | null} kept
  */
 function keepReadingPlace (rules, kept) {
+  putBack.delete(rules)
   if (!kept) return
   if ('scrollTop' in kept) {
     rules.scrollTop = kept.scrollTop
@@ -55,6 +73,7 @@ function keepReadingPlace (rules, kept) {
   const line = lineTop(kept)
   if (line === null) return
   rules.scrollTop += (line - (contentTop(rules) - kept.above)) / paneScale(rules)
+  putBack.set(rules, { place: kept, scrollTop: rules.scrollTop })
 }
 
 // Visual px per css px of the pane: SudokuPad scales the whole controls column.

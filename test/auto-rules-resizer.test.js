@@ -7,7 +7,7 @@ const path = require('node:path')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
 const {
-  LIMITS, limitFromBox, readLimits, noLimits, autoPaneFit,
+  LIMITS, limitFromBox, readLimits, emptyLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit, madeFor, ruleSets,
   copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, saveBase, savePart, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, watchFontHold, watchHover, FONT_BAR_ID, HOVER_CLASS, CLASS_PREFIX, resetSizeIn, FEATURES
 } = require('../src/auto-rules-resizer/auto-rules-resizer.js')
@@ -138,7 +138,7 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
   }
   const own = { width: 480, height: ownHeight }
   const fit = (opts = {}) => fitRulesPane(/** @type {Parameters<typeof fitRulesPane>[0]} */ (/** @type {unknown} */ ({
-    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), own, limits: noLimits(), withAllSets: (fit) => fit(false), ...opts
+    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), own, limits: emptyLimits(), withAllSets: (fit) => fit(false), ...opts
   })))
   return /** @type {{ rules: HTMLElement, container: typeof container, controls: HTMLElement, fit: typeof fit, height: typeof height, text: typeof text }} */ (/** @type {unknown} */ ({ rules, container, controls, fit, height, text }))
 }
@@ -207,6 +207,16 @@ test('fitRulesPane: a set that fits at SudokuPad\'s size keeps it whatever the l
     fit({ base })
     assert.deepEqual([rules.style.fontSize, rules.scrollHeight > rules.clientHeight], ['17.6px', false], `beside ${longest} characters`)
   }
+})
+
+test('fitRulesPane: sets that need smaller text, in a room lower than SudokuPad\'s own pane, never make the pane lower than one set does', () => {
+  const heightOf = (hasSets) => {
+    const { rules, fit } = fakePane(9000, 1, -60)
+    fit({ withAllSets: (measure) => measure(hasSets) })
+    return rules.style.height
+  }
+  assert.equal(heightOf(false), '224px')
+  assert.equal(heightOf(true), '224px')
 })
 
 test('fitRulesPane: a drag goes past 40% of the window, and the fit without it is back at the 40%', () => {
@@ -325,8 +335,8 @@ test('fitRulesPane: a base made for another layout of the column is not used, an
 
 test('madeFor: a base holds for the window and the limits it was made for only', () => {
   const { box: { base } } = fakePane(140).fit()
-  assert.equal(madeFor(base, VIEWPORT, noLimits()), true)
-  assert.equal(madeFor(base, { ...VIEWPORT, height: VIEWPORT.height + 1 }, noLimits()), false)
+  assert.equal(madeFor(base, VIEWPORT, emptyLimits()), true)
+  assert.equal(madeFor(base, { ...VIEWPORT, height: VIEWPORT.height + 1 }, emptyLimits()), false)
   assert.equal(madeFor(base, VIEWPORT, { maxWidth: null, maxHeight: 900 }), false)
 })
 
@@ -363,14 +373,14 @@ test('autoPaneFit: rules that fit at no text size get the full width too, and sc
 })
 
 test('readLimits: what is saved, in its envelope or from before it, and null for what is not', () => {
-  assert.deepEqual(readLimits(fakeStore()), noLimits())
+  assert.deepEqual(readLimits(fakeStore()), emptyLimits())
   assert.deepEqual(readLimits(fakeStore({ [MAX_WIDTH_KEY]: { v: 0, data: 700 }, [MAX_HEIGHT_KEY]: 500 })), { maxWidth: 700, maxHeight: 500 })
 })
 
 test('readLimits: a saved limit that cannot be read reads as null, and is kept under _unreadable through a later save', () => {
   const store = fakeStore({ [MAX_WIDTH_KEY]: 'wide' })
   const { result, warnings } = quietly(() => readLimits(store))
-  assert.deepEqual(result, noLimits())
+  assert.deepEqual(result, emptyLimits())
   assert.equal(warnings.length, 1)
   saveTable(store, LIMITS, { maxWidth: 640, maxHeight: null })
   assert.equal(store.data[`${MAX_WIDTH_KEY}_unreadable`], 'wide')
@@ -388,7 +398,7 @@ test('saving a limit: saves a limit in its envelope and removes the key of an em
   const store = fakeStore({ [MAX_HEIGHT_KEY]: 500 })
   saveTable(store, LIMITS, { maxWidth: 700, maxHeight: null })
   assert.deepEqual(store.data, { [MAX_WIDTH_KEY]: { v: 0, data: 700 } })
-  saveTable(store, LIMITS, noLimits())
+  saveTable(store, LIMITS, emptyLimits())
   assert.deepEqual(store.data, {})
 })
 
@@ -421,7 +431,7 @@ test('LIMITS: one row per size limit, with its stored key, the drag floor, its l
     { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: 240, label: 'Max auto width', inputId: 'auto-rules-resizer-max-width', fallback: null },
     { name: 'maxHeight', key: 'AutoRulesResizer_maxHeight', floor: 112, label: 'Max auto height', inputId: 'auto-rules-resizer-max-height', fallback: null }
   ])
-  assert.deepEqual(noLimits(), { maxWidth: null, maxHeight: null })
+  assert.deepEqual(emptyLimits(), { maxWidth: null, maxHeight: null })
 })
 
 test('readLimits reads a saved limit below its floor as the floor, silently and with no copy kept aside', () => {

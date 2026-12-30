@@ -90,10 +90,10 @@ function holdOwnSize (rules, own) {
 /**
  * @param {Page} page
  * @param {{ home: DOMRect, column: DOMRect, scale: number, ownPx: number, ownMaxHeight: number }} laid the pane and the column as SudokuPad laid them out
- * @param {boolean} severalSets whether every set of the puzzle's rules is in the pane
+ * @param {boolean} hasSets whether every set of the puzzle's rules is in the pane
  * @returns {Base | null}
  */
-function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }, severalSets) {
+function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }, hasSets) {
   const visualRoom = rulesRoom({
     rulesTop: home.top,
     containerBottom: container.getBoundingClientRect().bottom,
@@ -127,7 +127,7 @@ function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, use
   })
   fitsAt(width, fontPx) // the search left the pane at its last try, and the height and the lift are measured on the chosen size
   // The longest set in smaller text can end above the room's bottom, and a shorter one needs all of the room to keep SudokuPad's size.
-  if (severalSets && fontPx < ownPx) rules.style.height = `${Math.max(autoRoom, cssSizeOf(rules, getStyle).height)}px`
+  if (hasSets && fontPx < ownPx) rules.style.height = `${Math.max(autoRoom, cssSizeOf(rules, getStyle).height)}px`
   // A pane taller than SudokuPad's runs the column off the window's bottom: it is lifted by that much, and a drag adds to the lift.
   const lift = Math.max(0, Math.ceil(controls.getBoundingClientRect().bottom - viewport.height))
   return {
@@ -146,7 +146,7 @@ function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, use
 // Gives the pane its place and size, then fits the text in it. The place and size are `base`'s, or a new automatic fit's when there is none or it was made for another layout, plus the drag: they never follow the text.
 // Returns the font offset and drag it applied, the drag with the base it was applied to, and the ends the shown font is at; null when the pane is not shown (the fit taken off) or has no room yet (the last fit put back).
 // `own` is the pane's size as SudokuPad lays it out. `withAllSets` runs the automatic fit with every set of the puzzle's rules in the pane, and tells it whether there are any; the text is then fitted to the one shown. `limits` cap the automatic fit, never a drag. The first line starts at least `topClear` visual px below the pane's top; the last ends at least `bottomClear` above its bottom.
-/** @param {Page & { base: Base | undefined, topClear: number, bottomClear: number, fontOffsetPx: number, box: Drag, withAllSets: (fit: (severalSets: boolean) => Base | null) => Base | null }} pane */
+/** @param {Page & { base: Base | undefined, topClear: number, bottomClear: number, fontOffsetPx: number, box: Drag, withAllSets: (fit: (hasSets: boolean) => Base | null) => Base | null }} pane */
 function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, withAllSets, ...page }) {
   const { rules, controls, getStyle, viewport, own } = page
   const before = FIT_STYLES.map((k) => rules.style[k])
@@ -166,7 +166,7 @@ function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, withAll
   // Before the fits, which measure the text with them.
   rules.style.paddingTop = `${padding.Top}px`
   rules.style.paddingBottom = `${padding.Bottom}px`
-  const held = base && sameColumn(base.column, column) ? base : withAllSets((severalSets) => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }, severalSets))
+  const held = base && sameColumn(base.column, column) ? base : withAllSets((hasSets) => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }, hasSets))
   if (!held) { // before layout, or a collapsed container: keep the last fit until the next one
     FIT_STYLES.forEach((k, n) => { rules.style[k] = before[n] })
     controls.style.translate = movedBefore

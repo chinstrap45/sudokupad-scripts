@@ -10,7 +10,7 @@ import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, SETTLE_MS, stable } from '../settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, paste, openSettings, openSettingsDialog, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
-import { clickFont, CORNER, dragCorner, FONT_BAR, FONT_BUTTON, hoverPane, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
+import { assertWidest, clickFont, CORNER, dragCorner, FONT_BAR, FONT_BUTTON, hoverPane, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, MAX_WIDTH_SHARE, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
@@ -111,9 +111,6 @@ const pane = (p) => p.evaluate(() => {
     scrolls: rules.scrollHeight > rules.clientHeight
   }
 }).then((at) => ({ ...at, font: asExpected(at.font) }))
-// The widest the automatic fit makes the pane, as a share of the window: typed out, so the script's own number is checked.
-const MAX_WIDTH_SHARE = 0.4
-const assertWidest = ({ width }) => assert.equal(Math.abs(width - LANDSCAPE.width * MAX_WIDTH_SHARE) <= 2, true, `${width} px of a ${LANDSCAPE.width} px window`)
 const scrolledTo = (p) => p.evaluate(() => Math.round(document.querySelector('.puzzle-rules').scrollTop))
 const fontPx = async (p) => (await pane(p)).font
 const controlsMoved = (p) => p.evaluate(() => document.getElementById('controls').style.translate)
@@ -879,7 +876,7 @@ describe('rules that need the smaller text', { concurrency: false }, () => {
     assert.equal(now.scrolls, false, 'no scroll bar')
     assert.equal(now.font >= MIN_FONT_PX, true, `font ${now.font}, not under 70%`)
     assert.equal(now.width > own.width, true, `width ${own.width} -> ${now.width}`)
-    assertWidest(now)
+    assertWidest(LANDSCAPE, now)
     assert.equal(now.cssHeight >= 0.85 * own.cssHeight, true, `pane ${now.cssHeight} css px tall, SudokuPad's own ${own.cssHeight}: the room is used, not given up for width`)
   })
 
@@ -897,7 +894,7 @@ describe('the max auto width and height', { concurrency: false }, () => {
   describe('saved before the script starts, as after a reload', { concurrency: false }, () => {
     let context, p, errors
 
-    // Saved as the script saves it, so a start that skipped the envelope would read no limit.
+    // Saved as the script saves it, so a start that skipped the envelope would read an empty box.
     before(async () => {
       ;({ context, p, errors } = await rulesPage(LANDSCAPE, saved({ v: 0, data: 500 }, null), WIDE_RULES))
       await inject(p)
@@ -1223,7 +1220,7 @@ describe('very long rules (about 8,400 characters)', { concurrency: false }, () 
     assert.equal(now.scrolls, true)
     assert.equal(now.font, MIN_FONT_PX, '70% of SudokuPad\'s size and it still scrolls')
     assert.equal(now.cssHeight >= own.cssHeight, true, `pane ${now.cssHeight} css px tall, SudokuPad's own ${own.cssHeight}: all the room`)
-    assertWidest(now)
+    assertWidest(LANDSCAPE, now)
   })
 
   it('the small A goes no lower, and the large A makes the text bigger in the same width', async () => {
@@ -1237,8 +1234,8 @@ describe('very long rules (about 8,400 characters)', { concurrency: false }, () 
     assert.equal(await settle(() => fontPx(p), MIN_FONT_PX), MIN_FONT_PX, 'back down')
   })
 
-  it('keep the line at the top at the top after a resize', async () => {
-    // The text offset of the line at the pane's top. The pane's width in its own css px changes with the window, so the lines break elsewhere and the place holds to a line a resize.
+  it('keep the text at the top in the top line through resizes that wrap it elsewhere, and are back at the same line in the first window', async () => {
+    // The text offset of the line at the pane's top. The pane's width in its own css px changes with the window's shape, so the lines break elsewhere.
     // A line and a half down, so the probe lands mid-line, not on the border of two.
     const { lineHeight } = await lineStats(p)
     await p.evaluate((lh) => {
@@ -1256,10 +1253,12 @@ describe('very long rules (about 8,400 characters)', { concurrency: false }, () 
       await p.setViewportSize(viewport)
       return stable(offsetNow)
     }
-    const smaller = await refitTo(SMALLER)
-    assert.equal(Math.abs(smaller - heldAt) <= LINE_CHARS, true, `smaller window: text offset ${smaller}, the top line was at ${heldAt}`)
-    const back = await refitTo(LANDSCAPE)
-    assert.equal(Math.abs(back - heldAt) <= 2 * LINE_CHARS, true, `back in the first window: text offset ${back}, the top line was at ${heldAt}`)
+    // Several, since a fit that starts from its own top line and not the first one's moves the text back a little each time.
+    for (const width of [1880, 1840, 1800, 1760, 1720, 1680, 1640]) {
+      const top = await refitTo({ ...LANDSCAPE, width })
+      assert.equal(top <= heldAt && heldAt < top + LINE_CHARS, true, `${width} px: the top line starts at text offset ${top}, and the one held at ${heldAt}`)
+    }
+    assert.equal(await refitTo(LANDSCAPE), heldAt, 'back in the first window')
   })
 
   it('keep the line at the top within a line a press while the large A makes the text bigger', async () => {

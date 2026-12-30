@@ -3,7 +3,7 @@ import { settingsFeature } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { welcomeBarFeature } from '../../lib/welcome-bar.js'
 import { CLASS_PREFIX, FONT_BAR_ID } from './ids.js'
-import { LIMITS, limitFromBox, noLimits, readLimits, READERS, copiedSettings } from './limits.js'
+import { LIMITS, limitFromBox, emptyLimits, readLimits, READERS, copiedSettings } from './limits.js'
 import { largestSize, rulesRoom, rulesWidth, autoFontPx, offsetFontPx, autoPaneFit, noRulesDrag, madeFor, dragRulesBox, clampDrag, draggedPane, isLandscape } from './fit-math.js'
 import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
 import { ruleSets } from './rule-sets.js'
@@ -51,7 +51,7 @@ export {
   LIMITS,
   limitFromBox,
   readLimits,
-  noLimits,
+  emptyLimits,
   autoPaneFit,
   largestSize,
   rulesRoom,
