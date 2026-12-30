@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict'
 import { settle, stable } from './settle.mjs'
 
-// How many drawing layers Chromium makes of the page: one count of the see-through halo's guard (live/see-through-halo.live.mjs, #2110), of the large board's (live/large-board-work.live.mjs, #2118) and of Dark Page's with the grid labels
-// (live/adjustable-grid-labels/adjustable-grid-labels-layers.live.mjs, #2362).
+// Room for a browser that splits the page a little differently, in a comparison of two counts: well under what a board that falls apart adds.
+export const LAYER_ROOM = 4
+
+// How many drawing layers Chromium makes of the page.
 /** @param {import('playwright').BrowserContext} context @param {import('playwright').Page} p */
 export async function layersOf (context, p) {
   const cdp = await context.newCDPSession(p)
@@ -18,7 +20,7 @@ export async function layersOf (context, p) {
   return layers
 }
 
-// Every other row of a 9-digit board gets digits, and the other cells three corner marks and a center one.
+// Digits and marks in every cell, whatever the board's size: the corner marks have a transform each, which is what gives Chromium many pieces to join.
 /** @param {import('playwright').Page} p */
 export const nearlyFinish = (p) => p.evaluate(() => {
   const { app } = Framework

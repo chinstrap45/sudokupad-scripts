@@ -3,7 +3,7 @@
 // action slow (#2110, docs/research/large-puzzle-speed.md § The see-through halo). A count, never a time.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { layersOf, nearlyFinish } from './layers.mjs'
+import { LAYER_ROOM, layersOf, nearlyFinish } from './layers.mjs'
 import { readyForPicture } from './page.mjs'
 import { loadInPlace, puzzleData, puzzleIdFor } from './puzzles.mjs'
 import { seedAutoColorCellsOn } from './scripts.mjs'
@@ -56,8 +56,6 @@ const CASES = [
   { name: 'with every script but Large Puzzle Tools, so that the board holds the marks\' halo', scripts: SCRIPT_FILES.filter((file) => file !== 'large-puzzle-tools.user.js'), tiles: 0 },
   { name: 'with every script on and turned texts far apart', scripts: SCRIPT_FILES, tiles: TILES, overlays: TURNED }
 ]
-// The halo adds no layer on this board, and adds a hundred or more with the fault: room for a browser that splits the page a little differently.
-const ROOM = 4
 
 describe('a large, nearly finished board with a see-through halo', { concurrency: false }, () => {
   for (const { name, scripts, tiles, overlays } of CASES) {
@@ -68,7 +66,8 @@ describe('a large, nearly finished board with a see-through halo', { concurrency
         assert.deepEqual(halos, Array(1 + tiles).fill('0.7'), 'the halo is see-through, in the board and in each tile')
       })
       t.diagnostic(`${on} layers with the halo, ${off} without`)
-      assert.ok(on <= off + ROOM, `${on} layers with the halo, ${off} without`)
+      // The halo adds no layer on this board, and adds a hundred or more with the fault.
+      assert.ok(on <= off + LAYER_ROOM, `${on} layers with the halo, ${off} without`)
     })
   }
 

@@ -2,14 +2,14 @@
 // every click on a huge one slow (#2362, docs/research/large-puzzle-speed.md § Dark Page with the grid labels). A count, never a time, and only a drawn page has layers.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { layersOf, nearlyFinish } from '../layers.mjs'
+import { LAYER_ROOM, layersOf, nearlyFinish } from '../layers.mjs'
 import { readyForPicture } from '../page.mjs'
 import { loadInPlace, puzzleData, puzzleIdFor } from '../puzzles.mjs'
-import { GRID_LABELS } from '../scripts.mjs'
+import { GRID_LABELS, seedAutoColorCellsOn } from '../scripts.mjs'
 import { chromiumOnly, openWith, SCRIPT_FILES, useBrowser } from '../session.mjs'
 import { FILE, FRAME_ID } from './adjustable-grid-labels-fixtures.mjs'
 
-// What an ordinary-resolution screen that smooths text makes Chromium prefer; a headless browser does not by itself.
+// What an ordinary-resolution screen that smooths text makes Chromium prefer. Headless Chromium may do so by itself; the option makes it sure where text smoothing is off, where the fault never shows.
 const browser = useBrowser({ args: ['--disable-prefer-compositing-to-lcd-text'] })
 const DARK_PAGE = 'dark-page.user.js'
 const SIDE = 18
@@ -20,12 +20,11 @@ const PUZZLE = puzzleData({
   cols: SIDE,
   cages: Array.from({ length: 12 }, (_, i) => ({ cells: [[i, i * 7 % 17], [i, i * 7 % 17 + 1]], value: String(3 + i) }))
 })
-// Room for a browser that splits the page a little differently; the fault adds 18 on this board.
-const ROOM = 4
 
 /** @param {string[]} scripts */
 async function countWith (scripts) {
   const { context, p, errors } = await openWith(browser(), scripts, {
+    seed: seedAutoColorCellsOn,
     afterStart: async (page) => {
       await loadInPlace(page, undefined, { source: await puzzleIdFor(page, PUZZLE) })
       await nearlyFinish(page)
@@ -55,7 +54,8 @@ describe('a nearly finished board under Dark Page with the grid labels on', { co
       const light = await countWith(scripts.filter((file) => file !== DARK_PAGE))
       const dark = await countWith(scripts)
       t.diagnostic(`${dark} layers with Dark Page, ${light} without`)
-      assert.ok(dark <= light + ROOM, `${dark} layers with Dark Page, ${light} without`)
+      // The fault adds 18 on this board.
+      assert.ok(dark <= light + LAYER_ROOM, `${dark} layers with Dark Page, ${light} without`)
     })
   }
 })

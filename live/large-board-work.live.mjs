@@ -3,7 +3,7 @@
 // Each limit names the fixes it guards; a number is the count on a 24x24 board with a margin, so a limit moves only with a reason.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { layersOf } from './layers.mjs'
+import { LAYER_ROOM, layersOf } from './layers.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from './puzzles.mjs'
 import { chromiumOnly, installAtIdle, openWith, SCRIPT_FILES, useBrowser } from './session.mjs'
 import { readyForPicture, startPuzzle } from './page.mjs'
@@ -14,8 +14,6 @@ const browser = useBrowser()
 const SIDE = 24
 // The rules pane answers the pointer on a timer of its own, so each move waits for it: a pause, not a check that nothing happened.
 const POINTER_PAUSE_MS = 60
-// Room for a browser that splits the page a little differently; the fault of #2110 adds a hundred or more.
-const LAYER_ROOM = 4
 const spread = (n, make) => Array.from({ length: n }, (_, i) => make(i))
 const CELLS = SIDE * SIDE
 const PUZZLE = puzzleData({
