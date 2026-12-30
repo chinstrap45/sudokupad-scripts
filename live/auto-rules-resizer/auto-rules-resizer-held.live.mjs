@@ -253,7 +253,7 @@ const paragraph = (/** @type {number} */ count) => ruleLines(count).replaceAll('
 const OVERLONG_SECTIONS = { short: paragraph(1), middle: paragraph(17), long: paragraph(27) }
 const ONE_LINE = 'Every area is its own puzzle.'
 describe('the pane opens no wider than 40% of the window', { concurrency: false }, () => {
-  afterEach(() => closeClean())
+  afterEach(() => closeClean({ context, errors }))
 
   it('at 1366x768 it is 40% of the window wide for every set, and only the set that fits at no text size scrolls', async () => {
     await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
