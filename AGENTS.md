@@ -129,6 +129,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   nothing that report names by its command, with a pass count and no failure, at the PR's head, while the base is in that head. A
   moved base or a run the report does not name is run at the merge. The controller names each run it skipped in a PR comment.
   GitHub's `test` check (`npm test`, lint, every live file in Chromium and the repeat run) must be green on every PR.
+  The live suite has a time limit (#2013): `live/README.md` § The live gate.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not, and the nightly watch covers a new Tampermonkey.
 - **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run.

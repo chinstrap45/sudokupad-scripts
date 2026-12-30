@@ -32,6 +32,9 @@ seam. These come from `twitch-rules-scroller` and
    `assert.ok(a === b)`.** `assert.ok` prints only `false`, so a red test does not
    say what it got.
 
+16. **A check goes in the lowest layer that can see its failure.** A pure function's check is a unit test; a live test is for what only a real
+    SudokuPad page shows (rendering, the `Framework` calls, undo). A ticket or PR that adds a live file says why a unit test cannot see the failure (#2013).
+
 ## Comments and docs
 
 6. **A comment states only what the code cannot show: a fact about SudokuPad's
