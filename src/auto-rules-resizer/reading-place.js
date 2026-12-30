@@ -2,7 +2,6 @@
 
 /** @param {Element} el */
 const computedStyle = (el) => window.getComputedStyle(el)
-const READABLE_CHARS = 90
 
 /**
  * @param {HTMLElement} rules
@@ -62,21 +61,4 @@ function keepReadingPlace (rules, kept) {
 /** @param {HTMLElement} rules */
 const paneScale = (rules) => (rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1)
 
-// The pane's width in css px that sets the rules' average character READABLE_CHARS wide at `fontPx`. The average is the
-// rules' own, measured as a canvas sets them, so it holds for any font and any text.
-/**
- * @param {HTMLElement} rules
- * @param {number} fontPx
- * @param {string} text
- */
-function readableWidth (rules, fontPx, text) {
-  const style = computedStyle(rules)
-  const context = document.createElement('canvas').getContext('2d')
-  context.font = `${style.fontStyle} ${style.fontWeight} ${fontPx}px ${style.fontFamily}`
-  const average = text.length > 0 ? context.measureText(text).width / text.length : 0
-  /** @type {('paddingLeft' | 'paddingRight' | 'borderLeftWidth' | 'borderRightWidth')[]} */
-  const sides = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
-  return Math.ceil(READABLE_CHARS * average + sides.reduce((sum, k) => sum + (parseFloat(style[k]) || 0), 0))
-}
-
-export { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth }
+export { computedStyle, readingPlace, keepReadingPlace, paneScale }

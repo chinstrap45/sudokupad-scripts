@@ -14,6 +14,7 @@ const SCRIPT_FILE = 'auto-rules-resizer.user.js'
 const WINDOW = { width: 1920, height: 1080 }
 const SMALL_WINDOW = { width: 1366, height: 768 }
 const LAPTOP = { width: 1200, height: 900 }
+const LARGE_WINDOW = { width: 2560, height: 1440 }
 // 70% of SudokuPad's 17.6 px, to a tenth as `text` reads it.
 const MIN_FONT_PX = 12.3
 const browser = useBrowser()
@@ -248,6 +249,46 @@ describe('the pane opens at the size of the longest set of rules', { concurrency
     await stable(() => layout(p))
     assert.equal(await p.evaluate(() => Math.max.apply(null, /** @type {any} */ (window).seenSets)), BANDS.length + 1, 'the sets were measured in the pane')
     assert.deepEqual(await state(), before)
+  })
+})
+
+// About 130, 2,140 and 3,430 characters: at 1366x768 the long one fits the pane at no text size, and the middle one only at a smaller one.
+const paragraph = (/** @type {number} */ count) => ruleLines(count).replaceAll('\n', ' ')
+const OVERLONG_SECTIONS = { short: paragraph(1), middle: paragraph(17), long: paragraph(27) }
+const ONE_LINE = 'Every area is its own puzzle.'
+describe('the pane opens no wider than a third of the window', { concurrency: false }, () => {
+  afterEach(() => closeClean())
+  /** @param {{ width: number }} viewport @param {{ width: number }} pane */
+  const assertThird = (viewport, { width }, why = '') => assert.equal(Math.abs(width - viewport.width / 3) <= 2, true, `${why} ${width} px of a ${viewport.width} px window`)
+
+  it('at 1366x768 it is a third wide for every set, and only the set that fits at no text size scrolls', async () => {
+    await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
+    assertThird(SMALL_WINDOW, (await stable(() => layout(p))).pane, 'before a cell is selected')
+    for (const section of BANDS) {
+      assertThird(SMALL_WINDOW, (await select(p, section)).pane, section)
+      assert.equal((await text(p)).scrolls, section === 'long', `the ${section} rules scroll`)
+    }
+  })
+
+  for (const { name, sections } of [{ name: 'rules that fit at SudokuPad\'s text size', sections: SHORTER_SECTIONS }, { name: 'rules that fit at a smaller size', sections: OVERLONG_SECTIONS }, { name: 'rules that fit at no size', sections: { ...OVERLONG_SECTIONS, long: paragraph(120) } }]) {
+    it(`at 2560x1440 it is a third wide at the most, with ${name}`, async () => {
+      await open(LARGE_WINDOW, SIDE, sections, ONE_LINE)
+      const { pane } = await select(p, 'long')
+      assert.equal(pane.width <= LARGE_WINDOW.width / 3 + 1, true, `${pane.width} px`)
+      if (sections.long.length > 10000) assertThird(LARGE_WINDOW, pane)
+    })
+  }
+
+  it('a corner drag goes past the third and comes back after a reload, and a double-click on a corner and Reset puzzle size go back to the third', async () => {
+    await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
+    const opened = await select(p, 'middle')
+    for (const reset of [doubleClickCorner, resetPuzzleSize]) {
+      const dragged = await draggedBy(p, 'ur', 80, 0)
+      assert.equal(dragged.pane.width - opened.pane.width, 80)
+      assert.deepEqual(await reload(p), dragged, 'after a reload')
+      await reset()
+      assert.deepEqual(await stable(() => layout(p)), opened, reset.name)
+    }
   })
 })
 

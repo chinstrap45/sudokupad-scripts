@@ -11,7 +11,7 @@ import { ID } from './ids.js'
  */
 const isLimit = ({ floor }, px) => Number.isInteger(px) && px >= floor
 
-// A blank box is no limit; anything else that is not a whole number of px at or above the floor throws, so Save says so and stays open.
+// A blank box is null, the script's own maximum; anything else that is not a whole number of px at or above the floor throws, so Save says so and stays open.
 /**
  * @param {string} text
  * @param {{ label: string, floor: number }} limit
@@ -23,7 +23,7 @@ function limitFromBox (text, limit) {
   return px
 }
 
-// A whole number of pixels, or null for none. One below its floor, saved before the floor was raised, reads as the floor.
+// A whole number of pixels, or null for a blank box. One below its floor, saved before the floor was raised, reads as the floor.
 /**
  * @param {number} floor
  * @returns {Reader}
@@ -37,15 +37,15 @@ const savedLimit = (floor) => (data) => (data === null ? null : Number.isInteger
  */
 const pastedLimit = (limit) => (data) => (data === null || isLimit(limit, data) ? data : undefined)
 
-// `floor` is the pane's drag floor: a lower limit would leave a pane the rules cannot be read in. No limit is no key, so a fresh install saves nothing.
+// `floor` is the pane's drag floor: a lower limit would leave a pane the rules cannot be read in. An empty box is no key, so a fresh install saves nothing.
 const LIMITS = [
-  { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: RULES_MIN.width, label: 'Max auto width', hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more.`, inputId: `${ID}-max-width` },
-  { name: 'maxHeight', key: 'AutoRulesResizer_maxHeight', floor: RULES_MIN.height, label: 'Max auto height', hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more.`, inputId: `${ID}-max-height` }
+  { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: RULES_MIN.width, label: 'Max auto width', hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more. Empty: one third of the window.`, whenEmpty: 'auto', inputId: `${ID}-max-width` },
+  { name: 'maxHeight', key: 'AutoRulesResizer_maxHeight', floor: RULES_MIN.height, label: 'Max auto height', hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more. Empty: no limit.`, whenEmpty: 'no limit', inputId: `${ID}-max-height` }
 ].map((limit) => ({ ...limit, fallback: /** @type {number | null} */ (null), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }))
 
 /** @typedef {(typeof LIMITS)[number]} Limit */
 
-// The reader of a pasted limit is strict (`pastedLimit`), as the dialog is. null is no limit, so a paste can clear one.
+// The reader of a pasted limit is strict (`pastedLimit`), as the dialog is. null is a blank box, so a paste can clear a limit.
 const table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
 const noLimits = () => /** @type {SizeLimits} */ ({ ...table.defaults })
 /** @param {Parameters<typeof table.read>} args */

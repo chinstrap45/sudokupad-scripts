@@ -1,4 +1,6 @@
 export const EDGE_PX = 8
+// The widest the automatic fit makes the pane, as a share of the window's width (Chris, 2026-12-29). The dialog, the README and the site say it in words.
+const MAX_WIDTH_SHARE = 1 / 3
 const MIN_FONT_RATIO = 0.7
 const MAX_FONT_RATIO = 1.5
 const REM_PX = 16
@@ -39,12 +41,12 @@ function rulesRoom ({ rulesTop, containerBottom, viewportBottom, paddingBottom }
   return Math.max(0, Math.min(containerBottom, viewportBottom) - paddingBottom - rulesTop)
 }
 
-// `scale` is visual px per css px: SudokuPad scales the whole controls column. Nothing sits right of the pane, so the space up to the window's edge is its to take.
+// `scale` is visual px per css px: SudokuPad scales the whole controls column. Nothing sits right of the pane, so a max width may take the space up to the window's edge.
 /** @param {{ natural: number, rulesLeft: number, scale: number, viewportWidth: number, maxWidth?: number | null }} pane */
 function rulesWidth ({ natural, rulesLeft, scale, viewportWidth, maxWidth = null }) {
   if (!(scale > 0)) return natural
   const edge = Math.floor((viewportWidth - rulesLeft - EDGE_PX) / scale)
-  return Math.max(natural, maxWidth === null ? edge : Math.min(edge, maxWidth))
+  return Math.max(natural, Math.min(edge, maxWidth ?? Math.floor(viewportWidth * MAX_WIDTH_SHARE / scale)))
 }
 
 /**
@@ -80,13 +82,10 @@ const FONT_END_SLACK_PX = 0.01
 const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < FONT_END_SLACK_PX, larger: ownPx * MAX_FONT_RATIO - fontPx < FONT_END_SLACK_PX })
 
 // The pane has all the height already; `fits(width, font)` is true from some width up. Width comes first, at SudokuPad's font, then a smaller font at the widest width, then the scroll.
-// Rules that fit at SudokuPad's font may grow it. Rules that scroll even at 70% get only the `readable(font)` width: a wider pane would shorten the scroll and lengthen every line.
-/** @param {{ natural: number, widthLimit: number, ownPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
-function autoPaneFit ({ natural, widthLimit: limit, ownPx, fits, readable = () => Infinity }) {
-  if (!fits(limit, ownPx)) {
-    const fontPx = autoFontPx((n) => fits(limit, n), ownPx)
-    return { width: fits(limit, fontPx) ? limit : Math.max(natural, Math.min(limit, readable(fontPx))), fontPx }
-  }
+// Rules that fit at SudokuPad's font may grow it.
+/** @param {{ natural: number, widthLimit: number, ownPx: number, fits: (width: number, fontPx: number) => boolean }} pane */
+function autoPaneFit ({ natural, widthLimit: limit, ownPx, fits }) {
+  if (!fits(limit, ownPx)) return { width: limit, fontPx: autoFontPx((n) => fits(limit, n), ownPx) }
   const width = fits(natural, ownPx) ? natural : limit - largestSize((slack) => fits(limit - slack, ownPx), 0, limit - natural)
   return { width, fontPx: autoFontPx((n) => fits(width, n), ownPx) }
 }

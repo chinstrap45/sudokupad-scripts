@@ -15,7 +15,7 @@ function ruleSets (puzzle) {
   return Array.isArray(grids) ? grids.filter(isPlainObject) : []
 }
 
-// SudokuPad's own markup of a set, so its styles give the set the height it has when it is shown. The spaces count too: rules that scroll get their width from their average character.
+// SudokuPad's own markup of a set, so its styles give the set the height it has when it is shown.
 /**
  * @param {any} puzzle
  * @param {RuleSet} set
@@ -32,7 +32,7 @@ function setElement (puzzle, set) {
 
 /**
  * Puts every set in the pane in place of the one shown, all in one grid cell, so the pane is as tall as with its tallest set at any width and font, and one layout measures them all.
- * The section of the set shown is hidden and not taken out, which keeps text the player selected in it.
+ * Returns what takes them out again. The section of the set shown is hidden and not taken out, which keeps text the player selected in it.
  * @param {HTMLElement} rules
  * @param {any} puzzle
  */
@@ -40,7 +40,6 @@ function showAllSets (rules, puzzle) {
   const sets = ruleSets(puzzle).map((set) => setElement(puzzle, set))
   if (sets.length === 0) return null
   const section = /** @type {HTMLElement | null} */ (rules.querySelector(SECTION))
-  const common = [...rules.childNodes].filter((node) => node !== section).map((node) => node.textContent).join('')
   const all = document.createElement('div')
   all.append(...sets)
   const styled = section?.getAttribute('style')
@@ -52,13 +51,10 @@ function showAllSets (rules, puzzle) {
   const { marginTop, marginBottom } = window.getComputedStyle(sets[0])
   Object.assign(all.style, { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignItems: 'start', marginTop, marginBottom })
   for (const el of sets) Object.assign(el.style, { gridArea: '1 / 1', margin: '0' })
-  return {
-    text: () => common + sets.reduce((tallest, el) => (el.offsetHeight > tallest.offsetHeight ? el : tallest)).textContent,
-    remove () {
-      all.remove()
-      if (styled) section.setAttribute('style', styled)
-      else section?.removeAttribute('style')
-    }
+  return () => {
+    all.remove()
+    if (styled) section.setAttribute('style', styled)
+    else section?.removeAttribute('style')
   }
 }
 

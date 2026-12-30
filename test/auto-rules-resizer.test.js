@@ -55,15 +55,26 @@ test('rulesContainer: the nearest ancestor that clips or scrolls, else the paren
   assert.equal(rulesContainer(loose, style), loose.parentElement, 'no clipping ancestor: the direct parent')
 })
 
-test('rulesWidth: to the window\'s right edge less 8 px, in the pane\'s own css px', () => {
-  assert.equal(rulesWidth({ natural: 480, rulesLeft: 1050, scale: 1.25, viewportWidth: 2048 }), 792)
+// The pane starts 1050 px in and SudokuPad draws it at 1.25: the window's edge is 792 css px away.
+const PANE_AT = { natural: 480, rulesLeft: 1050, scale: 1.25, viewportWidth: 2048 }
+test('rulesWidth: one third of the window at the most, in the pane\'s own css px', () => {
+  assert.equal(rulesWidth(PANE_AT), 546)
+  assert.equal(rulesWidth({ ...PANE_AT, maxWidth: null }), 546)
 })
 
-test('rulesWidth: a max auto width stops it short of the edge, and never under the natural width', () => {
-  assert.equal(rulesWidth({ natural: 480, rulesLeft: 1050, scale: 1.25, viewportWidth: 2048, maxWidth: 700 }), 700)
-  assert.equal(rulesWidth({ natural: 480, rulesLeft: 1050, scale: 1.25, viewportWidth: 2048, maxWidth: 9999 }), 792)
-  assert.equal(rulesWidth({ natural: 480, rulesLeft: 1050, scale: 1.25, viewportWidth: 2048, maxWidth: 300 }), 480)
-  assert.equal(rulesWidth({ natural: 480, rulesLeft: 1050, scale: 1.25, viewportWidth: 2048, maxWidth: null }), 792)
+test('rulesWidth: the window\'s right edge less 8 px where that is nearer than the third', () => {
+  assert.equal(rulesWidth({ ...PANE_AT, rulesLeft: 1400 }), 512)
+})
+
+test('rulesWidth: SudokuPad\'s own width where that is over the third', () => {
+  assert.equal(rulesWidth({ ...PANE_AT, natural: 600 }), 600)
+})
+
+test('rulesWidth: a max auto width takes the place of the third, under or over it, up to the edge and never under SudokuPad\'s own width', () => {
+  assert.equal(rulesWidth({ ...PANE_AT, maxWidth: 500 }), 500)
+  assert.equal(rulesWidth({ ...PANE_AT, maxWidth: 700 }), 700)
+  assert.equal(rulesWidth({ ...PANE_AT, maxWidth: 9999 }), 792)
+  assert.equal(rulesWidth({ ...PANE_AT, maxWidth: 300 }), 480)
 })
 
 test('rulesWidth: never narrower than the natural width, and no widening without a usable scale', () => {
@@ -92,6 +103,7 @@ test('offsetFontPx: one px per press from the automatic size, inside 70% to 150%
 // Measured live: the pane's height is capped at 224 css px, and SudokuPad's own font is 17.6 px.
 const dragOf = ({ w, h, x, y }) => ({ w, h, x, y })
 const VIEWPORT = { width: 2048, height: 1064 }
+const THIRD = 682 // css px of VIEWPORT, at scale 1
 const CLEARED = { fontSize: '', width: '', maxWidth: '', boxSizing: '', height: '', maxHeight: '', overflowWrap: '', overflowY: '', hyphens: '', paddingTop: '', paddingBottom: '', borderTop: '', borderBottom: '' }
 function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0) {
   const text = { chars }
@@ -126,7 +138,7 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
   }
   const own = { width: 480, height: ownHeight }
   const fit = (opts = {}) => fitRulesPane(/** @type {Parameters<typeof fitRulesPane>[0]} */ (/** @type {unknown} */ ({
-    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), own, limits: noLimits(), readable: () => Infinity, withAllSets: (fit) => fit(() => ''), ...opts
+    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), own, limits: noLimits(), withAllSets: (fit) => fit(), ...opts
   })))
   return /** @type {{ rules: HTMLElement, container: typeof container, controls: HTMLElement, fit: typeof fit, height: typeof height, text: typeof text }} */ (/** @type {unknown} */ ({ rules, container, controls, fit, height, text }))
 }
@@ -145,14 +157,52 @@ test('fitRulesPane: rules that fit at SudokuPad\'s width keep that width and tak
 })
 
 test('fitRulesPane: rules too long for SudokuPad\'s size widen just enough to stop scrolling at that size', () => {
-  const { rules, fit } = fakePane(800)
+  const { rules, fit } = fakePane(600)
   fit()
   const width = parseFloat(rules.style.width)
   assert.equal(rules.style.fontSize, '17.6px')
-  assert.ok(width > 480 && width < 1040, `widened to ${width}, short of the right edge`)
+  assert.ok(width > 480 && width < THIRD, `widened to ${width}, short of a third of the window`)
   assert.equal(rules.scrollHeight <= rules.clientHeight, true, 'no scrolling')
   rules.style.width = `${width - 1}px`
   assert.equal(rules.scrollHeight > rules.clientHeight, true, 'one px narrower scrolls')
+})
+
+test('fitRulesPane: the pane opens no wider than a third of the window, whichever set of rules needs more, and each set is fitted in it', () => {
+  // How wide the pane opens for sets of these lengths, and the text of each set in it.
+  const opened = (...sets) => {
+    const { rules, fit, text } = fakePane(Math.max(...sets))
+    text.chars = sets[0]
+    const withAllSets = (measure) => {
+      text.chars = Math.max(...sets)
+      try {
+        return measure()
+      } finally {
+        text.chars = sets[0]
+      }
+    }
+    const { box: { base } } = fit({ withAllSets })
+    return sets.map((chars) => {
+      text.chars = chars
+      fit({ base })
+      return { width: parseFloat(rules.style.width), font: parseFloat(rules.style.fontSize), scrolls: rules.scrollHeight > rules.clientHeight }
+    })
+  }
+  const allFit = opened(100, 600)
+  assert.deepEqual(allFit.map(({ width }) => width < THIRD), [true, true], 'every set fits at SudokuPad\'s size')
+  assert.equal(allFit[1].font, 17.6)
+  const oneLong = opened(100, 500, 1100)
+  assert.deepEqual(oneLong.map(({ width, scrolls }) => [width, scrolls]), Array(3).fill([THIRD, false]), 'one needs smaller text')
+  assert.equal(oneLong[1].font >= 17.6 && oneLong[2].font < 17.6, true, JSON.stringify(oneLong))
+  const noneFits = opened(6000, 9000)
+  assert.deepEqual(noneFits, Array(2).fill({ width: THIRD, font: FLOOR_17_6, scrolls: true }), 'none fits at any size')
+})
+
+test('fitRulesPane: a drag goes past the third of the window, and the fit without it is back at the third', () => {
+  const { rules, fit } = fakePane(6000)
+  fit({ box: { w: 200, h: 0, x: 0, y: 0 } })
+  assert.equal(rules.style.width, `${THIRD + 200}px`)
+  fit()
+  assert.equal(rules.style.width, `${THIRD}px`)
 })
 
 test('fitRulesPane: the max auto width stops the widening, and a max under SudokuPad\'s width changes nothing', () => {
@@ -174,12 +224,12 @@ test('fitRulesPane: the max auto height caps the room the font is fitted to', ()
 })
 
 test('fitRulesPane: a max auto height holds the pane to it, widening only as far as the rules need to fit', () => {
-  const { rules, fit } = fakePane(300)
+  const { rules, fit } = fakePane(200)
   fit({ limits: { maxWidth: null, maxHeight: 100 } })
   assert.equal(rules.clientHeight <= 100, true, `pane ${rules.clientHeight} px`)
   assert.equal(rules.scrollHeight <= 100, true, `scroll height ${rules.scrollHeight}`)
   const width = parseFloat(rules.style.width)
-  assert.ok(width > 480 && width < 1040, `widened to ${width}, short of the right edge`)
+  assert.ok(width > 480 && width < THIRD, `widened to ${width}, short of a third of the window`)
   rules.style.width = `${width - 1}px`
   assert.equal(rules.scrollHeight > 100, true, 'one px narrower overflows the cap')
 })
@@ -286,27 +336,26 @@ test('fitRulesPane: the board\'s edge is the one the base was fitted with', () =
 test('autoPaneFit: rules that need width get the narrowest fitting width at SudokuPad\'s font', () => {
   const fits = (width, font) => width >= 700 && font <= 17.6
   assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 900, ownPx: 17.6, fits }), { width: 700, fontPx: 17.6 })
-  const readable = (px) => Math.round(600 + (px - 17.6) * 50)
-  assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 900, ownPx: 17.6, fits, readable }), { width: 700, fontPx: 17.6 }, 'a width fits: widened past the readable width')
 })
 
 test('autoPaneFit: the text shrinks only at the full width, and never under 70%', () => {
   const fits = (width, font) => width >= 650 && font <= 14
   assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 650, ownPx: 20, fits }), { width: 650, fontPx: 14 }, 'at the limit and 70%')
   const half = (width, font) => width >= 500 && font <= 16 // fits narrower than the limit too, so the full width is the rule's doing
-  assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 650, ownPx: 20, fits: half, readable: () => 500 }), { width: 650, fontPx: 16 }, 'smaller text at the widest pane, not the readable width')
-  const never = (width, font) => font <= 10
-  const readable = (px) => Math.round(px * 40)
-  assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 650, ownPx: 20, fits: never, readable }), { width: 560, fontPx: 14 }, 'too long at 70%: the readable width, and it scrolls')
-  assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 650, ownPx: 20, fits: never, readable: () => 300 }), { width: 480, fontPx: 14 }, 'never under SudokuPad\'s width')
+  assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 650, ownPx: 20, fits: half }), { width: 650, fontPx: 16 }, 'smaller text at the widest pane')
 })
 
-test('readLimits: what is saved, in its envelope or from before it, and no limit for what is not', () => {
+test('autoPaneFit: rules that fit at no text size get the full width too, and scroll in it at 70%', () => {
+  const never = (width, font) => font <= 10
+  assert.deepEqual(autoPaneFit({ natural: 480, widthLimit: 650, ownPx: 20, fits: never }), { width: 650, fontPx: 14 })
+})
+
+test('readLimits: what is saved, in its envelope or from before it, and null for what is not', () => {
   assert.deepEqual(readLimits(fakeStore()), noLimits())
   assert.deepEqual(readLimits(fakeStore({ [MAX_WIDTH_KEY]: { v: 0, data: 700 }, [MAX_HEIGHT_KEY]: 500 })), { maxWidth: 700, maxHeight: 500 })
 })
 
-test('readLimits: a saved limit that cannot be read is no limit, and is kept under _unreadable through a later save', () => {
+test('readLimits: a saved limit that cannot be read reads as null, and is kept under _unreadable through a later save', () => {
   const store = fakeStore({ [MAX_WIDTH_KEY]: 'wide' })
   const { result, warnings } = quietly(() => readLimits(store))
   assert.deepEqual(result, noLimits())
@@ -331,7 +380,7 @@ test('saving a limit: saves a limit in its envelope and removes the key of an em
   assert.deepEqual(store.data, {})
 })
 
-test('limitFromBox: blank is no limit, a whole number at or above the floor is the limit, anything else throws a message naming the box', () => {
+test('limitFromBox: blank is null, a whole number at or above the floor is the limit, anything else throws a message naming the box', () => {
   assert.equal(limitFromBox('', MAX_HEIGHT), null)
   assert.equal(limitFromBox('  ', MAX_HEIGHT), null)
   assert.equal(limitFromBox('700', MAX_HEIGHT), 700)
@@ -348,6 +397,11 @@ test('limitFromBox: blank is no limit, a whole number at or above the floor is t
     ['100', MAX_WIDTH, /Max auto width must be a whole number of pixels, 240 or more/]
   ]
   for (const [text, limit, message] of refused) assert.throws(() => limitFromBox(text, limit), message, `${limit.name} ${text}`)
+})
+
+test('LIMITS: each box says what leaving it empty means', () => {
+  assert.match(MAX_WIDTH.hint, /Empty: one third of the window\.$/)
+  assert.match(MAX_HEIGHT.hint, /Empty: no limit\.$/)
 })
 
 test('LIMITS: one row per size limit, with its stored key, the drag floor, its label and its box', () => {
@@ -630,7 +684,7 @@ test('fitRulesPane: a height gain under 1 px is handed back, so a slow drag\'s s
 })
 
 test('fitRulesPane: a height drag adds to the grown pane, so it never shrinks it, and to the column\'s lift', () => {
-  const { rules, controls, fit } = fakePane(5000, 1, 0, 50)
+  const { rules, controls, fit } = fakePane(2500, 1, 0, 50)
   fit({ pageTop: 0 })
   const grown = rules.offsetHeight
   const lift = parseFloat(controls.style.translate.split(' ')[1])
@@ -990,7 +1044,7 @@ test('watchCornerDrag: vertical drift under 4 px from the press is ignored, and 
   assert.deepEqual(moves.slice(2), [[10, 4], [0, 6]], 'at 4 px the whole 4 px counts, then each move')
 })
 
-test('copiedSettings: both limits in force, null for no limit', () => {
+test('copiedSettings: both limits in force, null for an empty box', () => {
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore())), { [MAX_WIDTH_KEY]: null, [MAX_HEIGHT_KEY]: null })
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ [MAX_WIDTH_KEY]: 700, [MAX_HEIGHT_KEY]: 500, Other_key: 1 }))), { [MAX_WIDTH_KEY]: 700, [MAX_HEIGHT_KEY]: 500 })
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ [MAX_HEIGHT_KEY]: 500 }))), { [MAX_WIDTH_KEY]: null, [MAX_HEIGHT_KEY]: 500 })

@@ -88,11 +88,11 @@ function holdOwnSize (rules, own) {
 // The automatic fit: the pane's place and size for the rules in it, with no drag and no font offset. It takes the room below the pane plus the page's spare height, at SudokuPad's width, widening only as the rules need. Null when there is no room yet.
 // The spare height is what the controls column, as SudokuPad laid it out, has above it down to `pageTop` and below it to the window's bottom: a taller pane lifts the column by what would run off the window. Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room.
 /**
- * @param {Page & { readable: (fontPx: number) => number }} page
+ * @param {Page} page
  * @param {{ home: DOMRect, column: DOMRect, scale: number, ownPx: number, ownMaxHeight: number }} laid the pane and the column as SudokuPad laid them out
  * @returns {Base | null}
  */
-function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits, readable }, { home, column, scale, ownPx, ownMaxHeight }) {
+function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }) {
   const visualRoom = rulesRoom({
     rulesTop: home.top,
     containerBottom: container.getBoundingClientRect().bottom,
@@ -122,8 +122,7 @@ function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, use
     natural: own.width,
     widthLimit: rulesWidth({ natural: own.width, rulesLeft: home.left, scale, viewportWidth: viewport.width, maxWidth: limits.maxWidth }),
     ownPx,
-    fits: fitsAt,
-    readable
+    fits: fitsAt
   })
   fitsAt(width, fontPx) // the search left the pane at its last try, and the height and the lift are measured on the chosen size
   // A pane taller than SudokuPad's runs the column off the window's bottom: it is lifted by that much, and a drag adds to the lift.
@@ -143,9 +142,9 @@ function fitBase ({ rules, container, controls, getStyle, viewport, pageTop, use
 
 // Gives the pane its place and size, then fits the text in it. The place and size are `base`'s, or a new automatic fit's when there is none or it was made for another layout, plus the drag: they never follow the text.
 // Returns the font offset and drag it applied, the drag with the base it was applied to, and the ends the shown font is at; null when the pane is not shown (the fit taken off) or has no room yet (the last fit put back).
-// `own` is the pane's size as SudokuPad lays it out. `withAllSets` runs the automatic fit with every set of the puzzle's rules in the pane and hands it the longest set's text, which `readable` measures; the text is then fitted to the one shown. `limits` cap the automatic fit, never a drag. The first line starts at least `topClear` visual px below the pane's top; the last ends at least `bottomClear` above its bottom.
-/** @param {Page & { base: Base | undefined, topClear: number, bottomClear: number, fontOffsetPx: number, box: Drag, readable: (fontPx: number, text: string) => number, withAllSets: (fit: (text: () => string) => Base | null) => Base | null }} pane */
-function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, readable, withAllSets, ...page }) {
+// `own` is the pane's size as SudokuPad lays it out. `withAllSets` runs the automatic fit with every set of the puzzle's rules in the pane; the text is then fitted to the one shown. `limits` cap the automatic fit, never a drag. The first line starts at least `topClear` visual px below the pane's top; the last ends at least `bottomClear` above its bottom.
+/** @param {Page & { base: Base | undefined, topClear: number, bottomClear: number, fontOffsetPx: number, box: Drag, withAllSets: (fit: () => Base | null) => Base | null }} pane */
+function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, withAllSets, ...page }) {
   const { rules, controls, getStyle, viewport, own } = page
   const before = FIT_STYLES.map((k) => rules.style[k])
   const movedBefore = controls.style.translate
@@ -164,7 +163,7 @@ function fitRulesPane ({ base, topClear, bottomClear, fontOffsetPx, box, readabl
   // Before the fits, which measure the text with them.
   rules.style.paddingTop = `${padding.Top}px`
   rules.style.paddingBottom = `${padding.Bottom}px`
-  const held = base && sameColumn(base.column, column) ? base : withAllSets((text) => fitBase({ ...page, readable: (px) => readable(px, text()) }, { home, column, scale, ownPx, ownMaxHeight }))
+  const held = base && sameColumn(base.column, column) ? base : withAllSets(() => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }))
   if (!held) { // before layout, or a collapsed container: keep the last fit until the next one
     FIT_STYLES.forEach((k, n) => { rules.style[k] = before[n] })
     controls.style.translate = movedBefore
