@@ -677,8 +677,9 @@ Question: why is every click slow with Dark Page and Adjustable Grid Labels both
 | all, halo off | 198, 30 ms | 14.4, 2.4 ms | 67, 66 | 30 ms, 66 layers | 27 ms, 63 layers |
 | all, halo 8 at 70% | 25, 36 ms | 1.8, 2.5 ms | 67, 66 | 38 ms, 66 layers | 39 ms, 63 layers |
 
-- **With UI Tweaks' halo on** the headless board is split in two all the same (67 layers), but cheaply: the second layer holds the halo's clear rect, which is as large as the board, so the later pieces probably join it at the first try. Six window sizes were the same. Why the visible Chrome is slow
-  there too was not found. The split it starts from is gone, but the visible Chrome was **not timed again**: that is owed.
+- **With UI Tweaks' halo on** the headless board is split in two all the same (67 layers), but cheaply, because of the halo's clear rect (`lib/one-layer.js`): with that rect hidden, `Layerize` took 3,505 ms over the drag before the change (longest 316) and 38 after it
+  (longest 2.9). So the rect hid the fault in headless runs, at nine window sizes and browser settings. That it does not shelter the visible Chrome is the likely reason that one is slow with the halo too; why it does not was not found. The change does not need the rect.
+- **Owed:** the visible Chrome on Windows was not timed again after the change.
 - **A small board shows it in layers**: 18x18 without Large Puzzle Tools, with cage totals, went from 46 layers to 28. A board with no text of the puzzle's own does not show it. `live/adjustable-grid-labels/adjustable-grid-labels-layers.live.mjs` guards it.
 - **The picture:** with the color smoothing of text off, old and new are the same to the pixel, zoomed in and out, with the dark and the light frame, two and four sides, the halo on and off, at device scale 1 and 2. With it on, the digits and the
   labels under Dark Page now get it, which the split had taken from them, so they are sharper; without Dark Page nothing changed.
