@@ -12,7 +12,7 @@ import { WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } from './wheel.
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette, withCopiedPages, leftOutNote } from './color-pages.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.209'
+const VERSION = '0.1.210'
 
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {

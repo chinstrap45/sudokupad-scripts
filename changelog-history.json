@@ -23,7 +23,14 @@
       {
         "script": "UI Tweaks",
         "changes": [
-          "New setting: tuck killer totals into the corner, clear of corner marks."
+          "New setting: tuck killer totals into the corner, clear of corner marks.",
+          "Thicker marks (Mark weight) no longer show pale specks inside round digits."
+        ]
+      },
+      {
+        "script": "Adjustable Grid Labels",
+        "changes": [
+          "Clicking and dragging on a huge board is quick again with Dark Page on."
         ]
       },
       {
