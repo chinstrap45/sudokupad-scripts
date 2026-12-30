@@ -41,6 +41,8 @@ describe('findMarker', () => {
     const rows = filled(20, 14, 0xffffff)
     for (let y = 0; y < 8; y++) for (let x = 0; x < 7; x++) rows[y][x] = MARK
     assert.equal(findMarker(readXwd(xwd(rows)), MARK), null, 'seven wide')
+    for (let y = 0; y < 3; y++) for (let x = 10; x < 20; x++) rows[y][x] = MARK
+    assert.equal(findMarker(readXwd(xwd(rows)), MARK), null, 'three high')
     for (let y = 5; y < 13; y++) for (let x = 11; x < 19; x++) rows[y][x] = MARK
     assert.deepEqual(findMarker(readXwd(xwd(rows)), MARK), { x: 11, y: 5 })
     assert.equal(findMarker(readXwd(xwd(rows)), 0x00ffff), null)

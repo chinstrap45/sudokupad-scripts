@@ -143,9 +143,11 @@ describe('The real window after a removal', { concurrency: false, skip }, () => 
       } finally {
         await closeClean(opened)
       }
-      done.push(`${name}: ${REMOVALS} removals, ${left.length} left something on the screen`)
-      t.diagnostic(done.at(-1))
-      assert.deepEqual(left, [], 'what the browser left on the screen, gone once the page was painted anew')
+      const found = `${name}: ${REMOVALS} removals, ${left.length} left something on the screen`
+      done.push(found)
+      t.diagnostic(found)
+      // One line, since the watch's issue holds only the start of an error.
+      assert.equal(left.length, 0, `${found} until the page was painted anew: ${left.join(', ')}`)
     })
   }
 })
