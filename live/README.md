@@ -3,8 +3,9 @@
 `npm run test:live` runs every `live/**/*.live.mjs` in headless Chromium (Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (§ The recording),
 with the script under test injected. `AGENTS.md` § End-to-end seam says when to run it; this file is what you need to write or
 debug one. It needs a Playwright Chromium: `npx playwright install chromium` once per Playwright version (§ Running in Firefox for Firefox).
-`npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`):
-a test that hangs on a promise that never settles fails there, and the watch reports it as a failed check. The limit is per test, so a hang that holds the
+`npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`, 500 s):
+Node applies it to each test and each hook, never to a `describe` or a file, so a suite of many tests may run longer. It is three times the longest test measured on GitHub
+(155 s, in Firefox, in the nightly runs of 2026-12-28 and 2026-12-29; Chromium's longest was 96 s), so a slow runner does not fail a good test, and the nightly watch in both browsers and the repeat run use it too (`live/run-live.mjs` reads the limit off that script). A test that hangs on a promise that never settles fails there, and the watch reports it as a failed check. The limit is per test, so a hang that holds the
 process open (a timer, a hook that never returns) still needs a kill. Run live files through these scripts, never `node --test` directly.
 The full suite never runs in `npm test`: GitHub runs it on every pull request (§ The live gate) and every night (§ The daily watch).
 
@@ -25,9 +26,11 @@ CI runs every live file in Chromium on every pull request, a slice of a spec inc
 for the check named `test`: it is red unless the unit tests, every part of `live` and the repeat run (§ The repeat run) passed.
 
 - **Four parts**: `node live/run-live.mjs --part <k>/<n>` runs one part a runner. The files are split evenly by
-  `live/file-seconds.json`, longest first; a file with no entry counts as the longest, so a new `*.live.mjs` needs no edit
-  anywhere. Each part's log has a `file seconds: {...}` line: when one part runs much longer than the others, merge the four lines
-  of a green run into that file.
+  `live/file-seconds.json`, longest first. Each part's log has a `file seconds: {...}` line: merge the four lines of a green run on GitHub
+  into that file when one part runs much longer than the others, and for a new `*.live.mjs`, whose entry `test/live-budget.test.mjs` requires.
+- **The limit** (#2013): that test fails when the live files' seconds sum to more than `BUDGET_SECONDS` (6300: the sum of run 52654072960 on GitHub, 5399 s, plus 15%, to the next 100),
+  when one file takes more than `MAX_FILE_SECONDS` (300: that run's longest, 212 s, plus 15%, to the next 100; a part cannot end before its longest file), and when a live file has no entry.
+  Its message says how to get back under: move a check to a unit test (`CODING_STANDARDS.md` rule 16), or raise the constant, which takes a ruling by Chris.
 - **A second run**: a file that fails is run once more on the same runner. If it then passes the part is green, and its log says
   `needed a second run: <file>: <checks>`. The daily watch gives the same second run, and files what needed it (§ The daily watch).
 - **The recording** is made by each runner and kept nowhere, so a sudokupad.app that is down turns a pull request red.
