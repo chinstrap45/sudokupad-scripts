@@ -7,6 +7,7 @@ import { flushSave } from '../all-scripts.mjs'
 import { colorCell, enter } from '../board.mjs'
 import { AUTO_COLOR_LAYER } from '../scripts.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
+import { closeClean } from '../page.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
 const browser = useBrowser()
@@ -86,10 +87,7 @@ describe('Colors given by hand in a group\'s color while coloring is on (#2282)'
     await colorCell(p, [0, 5], '2')
     await becomes(SHADED, 'as shaded')
   })
-  afterEach(async () => {
-    assert.deepEqual(errors, [])
-    await context.close()
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   it('stay when the button turns coloring off, and when it turns it on again', async () => {
     await pressTo(p, 'Off')

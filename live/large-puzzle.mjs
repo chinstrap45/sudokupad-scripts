@@ -14,7 +14,8 @@ export const boardMiddle = async (p) => {
   return /** @type {[number, number]} */ ([box.x + box.width / 2, box.y + box.height / 2])
 }
 /** @param {Page} p @param {number} deltaY @param {number} [notches] @param {number} [heldMs] */
-export const wheel = async (p, deltaY, notches = 8, heldMs = 1000) => {
+export const NOTCHES = 8
+export const wheel = async (p, deltaY, notches = NOTCHES, heldMs = 1000) => {
   await p.mouse.move(...await boardMiddle(p))
   for (let i = 0; i < notches; i++) await p.mouse.wheel(0, deltaY)
   await zoomHeld(p, heldMs)

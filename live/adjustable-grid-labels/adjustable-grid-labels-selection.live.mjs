@@ -6,7 +6,8 @@ import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, NUMBERS_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean } from '../page.mjs'
+import { BUTTON, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, NUMBERS_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
 
 const BAND_CLASS = 'adjustable-grid-labels-band'
 const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`

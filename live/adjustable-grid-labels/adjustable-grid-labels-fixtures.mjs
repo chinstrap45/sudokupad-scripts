@@ -45,8 +45,6 @@ export async function open (browser, options = {}) {
   return opened
 }
 
-export { closeClean } from '../page.mjs'
-
 // The console line each feature leaves when its own code throws.
 export const PICK_SKIP = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
 export const HIGHLIGHT_SKIP = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/

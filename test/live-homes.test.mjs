@@ -27,14 +27,16 @@ test('each helper shared by several suites has one home', () => {
   only('live/pixels.mjs', ['decode', 'pixelsDiffering'])
   only('live/board.mjs', ['enter', 'markMode', 'columnLineX'])
   // `selected` is a common local name, so its body is looked for instead.
-  assert.deepEqual(liveFiles.filter((file) => read(file).includes('selectedCells.map((c) => [c.row, c.col])')), ['live/board.mjs'])
+  assert.deepEqual(liveFiles.filter((file) => /selectedCells\.map\(\((\w+)\) => \[\1\.row, \1\.col\]\)/.test(read(file))), ['live/board.mjs'])
   only('live/page.mjs', ['closeClean'])
+  // The shape the copies of closeClean had in an afterEach, whatever their message; a case that closes its own page in its body is its own.
+  assert.deepEqual(liveFiles.filter((file) => /afterEach\(async \(\) => \{\s*(?:try \{\s*)?assert\.deepEqual\(errors, \[\][^\n]*\)\s*(?:\} finally \{\s*)?await context\??\.close\(\)/.test(read(file))), [])
   // `copy` is a common local name, so the wait for Copy settings' answer is looked for instead.
-  assert.deepEqual(liveFiles.filter((file) => read(file).includes("hasText: 'Settings copied.' }).waitFor()")), ['live/settings.mjs'])
+  assert.deepEqual(liveFiles.filter((file) => /hasText: [^}]*Settings copied[^}]*\}\)\.waitFor\(\)/.test(read(file))), ['live/settings.mjs'])
   only('live/large-puzzle.mjs', ['wheel', 'boardMiddle'], 'live/')
   only('live/input.mjs', ['menuPrevented'])
   only('live/session.mjs', ['missingBefore'])
-  only('live/pen-tool-extras/pen-tool-extras-fixtures.mjs', ['edgeRight', 'innerCorner', 'back', 'unback'], 'live/pen-tool-extras/')
+  only('live/pen-tool-extras/pen-tool-extras-fixtures.mjs', ['edgeRight', 'innerCorner', 'back', 'unback', 'rgbOf'], 'live/pen-tool-extras/')
   // `shown` is a common local name, so it is checked in the two cycle suites that shared it.
   assert.ok(declares(read('live/pen-tool-extras/pen-tool-extras-fixtures.mjs'), 'shown'))
   assert.deepEqual(declarersOf('shown').filter((file) => file.includes('/pen-tool-extras-cycle-')), [])

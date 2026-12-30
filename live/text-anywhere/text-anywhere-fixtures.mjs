@@ -5,7 +5,7 @@ import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 import { startPuzzle } from '../page.mjs'
 import { addScripts, openWith, reloadWith, scriptSource } from '../session.mjs'
 import { TEXT_ANYWHERE_BUTTON as TOOL_BUTTON, TEXT_ANYWHERE_EDITOR as SETTINGS_EDITOR } from '../scripts.mjs'
-import { currentTool, gridPoint, selected, muteProgressSaved, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
+import { currentTool, gridPoint, muteProgressSaved, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
 import { holdUntil } from '../input.mjs'
 import { buttonLook } from '../off-button.mjs'
 
@@ -215,9 +215,6 @@ export const topmostAtNotes = (p) => p.evaluate((selector) => [...document.query
   }
 }), TEXTS)
 
-// The cells SudokuPad's own cell cursor is on.
-/** @type {(p: Page) => Promise<[number, number][]>} */
-export const cellCursor = selected
 // Whether two page pixels are the same after a drag by a resize handle or of a note: the mouse lands on whole pixels and a release moves a note by up to half a device pixel.
 export const HANDLE_NEAR_PX = 1.5
 /** @type {(a: number, b: number) => boolean} */

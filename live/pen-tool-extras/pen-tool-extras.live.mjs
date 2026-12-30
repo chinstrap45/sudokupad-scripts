@@ -29,7 +29,6 @@ const OWN_PEN_HEX = ['#1f8020', '#e87cf1', '#e49632', '#f53a37', '#d2be32', '#3d
 const toObject = (list) => Object.fromEntries(list.map((hex, i) => [String(i + 1), hex]))
 const INSTALLED = { ...toObject(PAGE_PENS[0]), preset: 'page-1' }
 const PRESET_OPTIONS = [['page-1', 'Darker page 1'], ['page-2', 'Darker page 2'], ['page-3', 'Darker page 3'], ['sudokupad', 'SudokuPad colors']]
-const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
 // SudokuPad's default cell colors for keys 0-9 (tool-color.js), as the page computes them.
 const CELL_VARS = ['transparent', 'rgb(214, 214, 214)', 'rgb(124, 124, 124)', 'rgb(-36, -36, -36)', 'rgb(179, 229, 106)', 'rgb(232, 124, 241)', 'rgb(228, 150, 50)', 'rgb(245, 58, 55)', 'rgb(252, 235, 63)', 'rgb(61, 153, 245)']
 const FOUR = { hex: '#ff00ff', rgb: 'rgb(255, 0, 255)' }
@@ -69,7 +68,7 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     return read(() => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => window.getComputedStyle(document.querySelector(`.tool-pen button[data-key="${n}"]`), ':after').backgroundColor))
   }
   const swatchesAre = async (hexes) => {
-    const want = hexes.map(rgbOf)
+    const want = hexes.map(extras.rgbOf)
     assert.deepEqual(await settle(swatches, want), want)
   }
   const cellVars = () => read(() => [...Array(10)].map((_, i) => window.getComputedStyle(document.documentElement).getPropertyValue(`--cell-color-${i}`).trim()))
@@ -114,7 +113,7 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     assert.deepEqual(await settle(saved, INSTALLED), INSTALLED)
     await swatchesAre(PAGE_PENS[0])
     await drawInFirstColumn(4, 1)
-    assert.deepEqual(await settle(allStrokes(4), [rgbOf(PAGE_PENS[0][3])]), [rgbOf(PAGE_PENS[0][3])])
+    assert.deepEqual(await settle(allStrokes(4), [extras.rgbOf(PAGE_PENS[0][3])]), [extras.rgbOf(PAGE_PENS[0][3])])
   })
 
   it('the dialog has a Pen Tool Extras entry in settings with a picker for each of the nine pen colors, set to the installed colors, and the pulldown shows their preset', async () => {
@@ -186,7 +185,7 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     assert.equal(await presetMenu().locator('option[value="custom"]').evaluate((o) => o.disabled), true)
     await closeExtrasEditorWith(p, 'Cancel')
     assert.deepEqual(await saved(), INSTALLED)
-    assert.deepEqual(await allStrokes(4)(), [rgbOf(PAGE_PENS[0][3])])
+    assert.deepEqual(await allStrokes(4)(), [extras.rgbOf(PAGE_PENS[0][3])])
     await swatchesAre(PAGE_PENS[0])
   })
 
@@ -210,9 +209,9 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
   })
 
   it('a pen color left unedited keeps its color', async () => {
-    assert.equal(await swatch(1), rgbOf(PAGE_PENS[0][0]))
+    assert.equal(await swatch(1), extras.rgbOf(PAGE_PENS[0][0]))
     await drawInFirstColumn(1, 4)
-    assert.deepEqual(await settle(allStrokes(1), [rgbOf(PAGE_PENS[0][0])]), [rgbOf(PAGE_PENS[0][0])])
+    assert.deepEqual(await settle(allStrokes(1), [extras.rgbOf(PAGE_PENS[0][0])]), [extras.rgbOf(PAGE_PENS[0][0])])
   })
 
   it('undo removes strokes and redo brings them back, each in its pen color\'s current color', async () => {
@@ -221,7 +220,7 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     assert.equal(await settle(() => penDrawnCount(p), before - 1), before - 1)
     await p.click('#control-redo')
     assert.equal(await settle(() => penDrawnCount(p), before), before)
-    assert.deepEqual(await settle(allStrokes(1), [rgbOf(PAGE_PENS[0][0])]), [rgbOf(PAGE_PENS[0][0])])
+    assert.deepEqual(await settle(allStrokes(1), [extras.rgbOf(PAGE_PENS[0][0])]), [extras.rgbOf(PAGE_PENS[0][0])])
     await p.click('#control-undo')
     await p.click('#control-undo')
     await p.click('#control-undo')
@@ -414,7 +413,7 @@ describe('Pen Tool Extras: injected after Start Puzzle', { concurrency: false },
     for (const bad of ['{not json', '"red"', '[1,2]', '{"4":"url(x)"}']) {
       await plantUnchecked(p, DATA_KEY, bad)
       await reload()
-      assert.equal(await settle(() => swatch(4), rgbOf(PAGE_PENS[0][3])), rgbOf(PAGE_PENS[0][3]), bad)
+      assert.equal(await settle(() => swatch(4), extras.rgbOf(PAGE_PENS[0][3])), extras.rgbOf(PAGE_PENS[0][3]), bad)
       assert.deepEqual(await settle(saved, INSTALLED), INSTALLED, bad)
     }
     assert.deepEqual(errors.slice(errorsBefore), [])

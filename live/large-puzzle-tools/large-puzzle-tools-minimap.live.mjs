@@ -8,7 +8,7 @@ import { FRAME_PASSED_MS, withClockStopped } from '../clock.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { BOX, MAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, rectOf, roomArea, windowArea } from './large-puzzle-tools-fixtures.mjs'
-import { boardMiddle, turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
+import { boardMiddle, NOTCHES, turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { readUntil, settle, stable, SETTLE_MS } from '../settle.mjs'
@@ -23,7 +23,6 @@ const HALO_LAYER = '#ui-tweaks-halo-layer'
 const HALO_SLIDER = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in a window this small, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
-// Zoom is capped at 2 less the board's own scale and floored at 1: this many notches reach either end.
 
 const browser = useBrowser()
 
@@ -38,7 +37,7 @@ async function open ({ viewport = SCALED_DOWN, saved = DEFAULTS, largePuzzle = t
 }
 
 // This suite zooms often, and its checks wait for the map themselves, so the zoom is held for less than the default.
-const zoom = (p, deltaY) => wheel(p, deltaY, 8, 300)
+const zoom = (p, deltaY) => wheel(p, deltaY, NOTCHES, 300)
 const zoomLevel = (p) => p.evaluate(() => Framework.features.largepuzzle.zoomLevel)
 const zoomIn = async (p) => {
   await zoom(p, -100)

@@ -1639,7 +1639,6 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       throw error
     }
   }
-  // Opens the page, runs the case on it, then asserts the page raised no error and closes it, whether the case threw or not.
   const withFont = async (seed, rules, body) => {
     const opened = await startedFont(seed, rules)
     try {
@@ -1899,9 +1898,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   })
 
   it('a puzzle resized, then another opened in the same tab: the other starts at the default, and the first gets its sizing back', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       const source = new URL(p.url()).pathname.slice(1)
       const fitted = await openInPlace(p, source, 'resizer-sizing-a')
       await clickFont(p, 1)
@@ -1912,10 +1910,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.deepEqual(geometry(await openInPlace(p, source, 'resizer-sizing-b')), geometry(fitted), 'B at the default')
       assert.equal(await savedSizing(p), null, 'nothing is saved under B')
       assert.deepEqual(geometry(await openInPlace(p, source, 'resizer-sizing-a')), geometry(resized), 'A as it was resized')
-      assert.deepEqual(opened.errors, [])
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('an unreadable saved sizing is kept aside and the puzzle starts at the default', async () => {
@@ -1933,9 +1928,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   })
 
   it('Reset puzzle size in the dialog clears the puzzle\'s sizing at once, and Restore defaults does not', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       await clickFont(p, 1)
       await settle(async () => (await savedSizing(p)) !== null, true)
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
@@ -1946,17 +1940,14 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await p.getByRole('button', { name: 'Reset puzzle size' }).click()
       assert.equal(await settle(async () => (await savedSizing(p)) === null, true), true, 'the key is gone')
       assert.equal(await settle(() => fontPx(p), opened.font), opened.font, 'back at the automatic size')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   const width = async (p) => { const r = await stable(() => pane(p)); return Math.round(r.right - r.left) }
 
   it('a corner drag follows the pointer but saves once, on release (#1229)', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       const start = await width(p)
       let midWidth
       let midSaved
@@ -1967,15 +1958,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(midWidth > start + 50, true, `the pane followed the pointer, ${start} -> ${midWidth} px`)
       assert.equal(midSaved, null, 'nothing saved mid-drag')
       assert.equal(await settle(async () => (await savedSizing(p)) !== null, true), true, 'saved on release')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('Escape mid-drag puts the pane back as it was at the press, an earlier drag kept, and saves nothing, even after the release (#1229)', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       const start = await width(p)
       await dragCorner(p, 'ur', 100, 0, async () => {
         assert.equal((await width(p)) > start + 50, true, 'the drag widened the pane')
@@ -1993,15 +1981,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       })
       assert.equal(await settle(() => width(p), dragged), dragged, 'back at the box of the first drag, not at the automatic fit')
       assert.deepEqual(await savedSizing(p), saved, 'the first drag is still saved')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('a double-click on a corner returns to the automatic fit, keeps the font offset and saves it (#1229)', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       await clickFont(p, 1)
       const fitted = await width(p)
       await dragCorner(p, 'ur', 100, 0)
@@ -2014,9 +1999,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(await settle(() => width(p), fitted), fitted, 'the pane is back at the automatic fit')
       const saved = (await savedSizing(p)).data
       assert.equal(saved.nudgePx > 0, true, 'font offset kept')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 })
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { finishNote, gridPoint, undoDepth } from '../board.mjs'
+import { finishNote, gridPoint, undoDepth, selected } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { HANDLES, nearHandle: near } = textAnywhere
@@ -20,7 +20,7 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
   let context, p, errors, noteBox
 
   const saved = () => textAnywhere.saved(p)
-  const cursor = () => textAnywhere.cellCursor(p)
+  const cursor = () => selected(p)
   const wait = () => p.evaluate((ms) => new Promise((resolve) => window.setTimeout(resolve, ms)), QUIET_MS)
   const selectNote = async () => p.mouse.click(...middleOf(await noteBox('N')))
   const handle = async () => middleOf(await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox())

@@ -913,7 +913,7 @@ test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of f
 const R1C1 = { row: 0, col: 0 }
 const at = (...pairs) => pairs.map(([row, col]) => ({ row, col }))
 
-test('the dialog names the corner name "Name selected cells in the top-left corner", and it is off and kept under its own key', () => {
+test('the corner name is off and kept under its own key', () => {
   const store = fakeStore()
   saveTable(store, SETTING_ROWS, { ...DEFAULT_SETTINGS, nameSelected: true })
   assert.deepEqual(store.data, { AdjustableGridLabels_nameSelected: { v: 0, data: true } })

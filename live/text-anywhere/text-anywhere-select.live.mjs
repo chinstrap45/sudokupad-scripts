@@ -282,7 +282,6 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
       await p.keyboard.press('Delete')
       await p.mouse.up()
       assert.equal(await textAnywhere.tool(p), 'textanywhere', 'the tool is still current')
-      // A tool whose handler threw is switched off for the page: its button is grayed.
       assert.equal(await textAnywhere.toolButtonGrayed(p), false, 'the tool is still on')
       assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release selected nothing')
     } finally {

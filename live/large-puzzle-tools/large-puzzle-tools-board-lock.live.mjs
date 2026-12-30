@@ -10,7 +10,6 @@ const UI_TWEAKS_FILE = 'ui-tweaks.user.js'
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in this window, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
 const DRAG = [60, 30]
-// Zoom is capped at 2 less the board's own scale and floored at 1, so this many notches in reach the cap and this many out come back to 1.
 // A pause after a drag that should do nothing: the feature pans on the next frame, so a board still at rest after this was not moved by it.
 const NOTHING_HAPPENS_MS = 100
 

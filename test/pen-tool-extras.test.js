@@ -1035,8 +1035,9 @@ test('the settings dialog has no line mode pulldown: the panel button is the one
   assert.equal(html.includes('Pen line mode'), false)
   assert.equal(html.includes('data-line-mode'), false)
   // Positive control: the dialog does draw a pulldown (the color preset), so a missing line mode one is not a dialog with none.
-  assert.equal([...html.matchAll(/<select[^>]*>/g)].map((m) => /data-role="color-choice"/.test(m[0])).includes(true), true, 'the preset pulldown is drawn')
-  assert.deepEqual([...html.matchAll(/<select[^>]*>/g)].filter((m) => !/data-role="color-choice"/.test(m[0])), [], 'no other pulldown')
+  const selects = [...html.matchAll(/<select[^>]*>/g)].map((m) => m[0])
+  assert.equal(selects.some((tag) => tag.includes('data-role="color-choice"')), true, `the preset pulldown is drawn: ${selects.join(' ')}`)
+  assert.deepEqual(selects.filter((tag) => !tag.includes('data-role="color-choice"')), [], 'no other pulldown')
 })
 
 test('the line mode button steps Center and edge, Center only, Edge only and back round', () => {

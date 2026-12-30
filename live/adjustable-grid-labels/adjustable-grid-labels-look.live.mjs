@@ -5,7 +5,8 @@ import { gridPoint } from '../board.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, closeClean, DIALOG, FILE, fontSize, LABELS, MENU, open, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean } from '../page.mjs'
+import { BUTTON, DIALOG, FILE, fontSize, LABELS, MENU, open, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
