@@ -5,11 +5,11 @@ import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'
 import { RULES_MIN, RULES_CORNERS, isLandscape, dragRulesBox, noRulesDrag, madeFor, sameColumn } from './fit-math.js'
 import { rulesContainer, cssSizeOf, holdOwnSize, fitRulesPane } from './fit-pane.js'
-import { noLimits, readLimits } from './limits.js'
+import { emptyLimits, readLimits } from './limits.js'
 import { createLimitsDialog } from './limits-dialog.js'
 import { ruleSets, showAllSets } from './rule-sets.js'
 import { isDragged, noSizing, openSizing, adoptSizings, saveSizing, savePart, saveBase, stepSizing } from './sizing.js'
-import { computedStyle, readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
+import { computedStyle, readingPlace, keepReadingPlace, paneScale } from './reading-place.js'
 import { FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, watchHover, placeControls, showControls, takeOffFit } from './controls.js'
 
 /** @typedef {import('./fit-math.js').Base} Base */
@@ -60,7 +60,7 @@ export function runPage (guard, script) {
   const { features } = guard
   const { fit: rulesFit, refit: rulesRefit, sets: rulesSets, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features
   /** @type {{ limits: SizeLimits }} */
-  const state = { limits: noLimits() }
+  const state = { limits: emptyLimits() }
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
   const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitAgain: () => fitAgain(), restoreSizing: () => restoreSizing() })
@@ -158,16 +158,16 @@ export function runPage (guard, script) {
   /**
    * @template T
    * @param {HTMLElement} rules
-   * @param {(text: () => string) => T} measure
+   * @param {(hasSets: boolean) => T} measure `hasSets` is whether the pane holds the sets of a puzzle that has them
    * @returns {T}
    */
   function withAllSets (rules, measure) {
-    const allSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null)
-    if (!allSets) return measure(() => rules.textContent)
+    const removeSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null)
+    if (!removeSets) return measure(false)
     try {
-      return measure(allSets.text)
+      return measure(true)
     } finally {
-      allSets.remove()
+      removeSets()
       textWatch?.takeRecords()
     }
   }
@@ -248,7 +248,6 @@ export function runPage (guard, script) {
         fontOffsetPx: now.wanted.fontOffsetPx,
         box: now.wanted.box,
         limits: state.limits,
-        readable: (fontPx, text) => readableWidth(rules, fontPx, text),
         withAllSets: (fit) => withAllSets(rules, fit)
       })
       if (applied) {
@@ -306,7 +305,7 @@ export function runPage (guard, script) {
 
   /** @param {SudokuPadApp} app */
   const start = (app) => {
-    state.limits = savedMaxSize.run(() => readLimits(Framework), noLimits)
+    state.limits = savedMaxSize.run(() => readLimits(Framework), emptyLimits)
     addSettingsEntry(dialogs, settingsEntry, { name: 'rulesresizer', content: script.name, open: openDialog })
     offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog })
     writeStyle(`${ID}-style`, STYLE)

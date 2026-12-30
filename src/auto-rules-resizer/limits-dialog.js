@@ -39,8 +39,8 @@ function createLimitsDialog ({ guard, state, rulesFit, savedSizing, savedMaxSize
 
   function openDialog () {
     /** @param {Limit} limit */
-    const row = ({ name, label, hint, floor, inputId }) => `<label for="${inputId}">${label}</label>` +
-      `<input type="number" id="${inputId}" min="${floor}" step="1" placeholder="no limit" value="${state.limits[name] ?? ''}" style="width:7em">` +
+    const row = ({ name, label, hint, floor, inputId, whenEmpty }) => `<label for="${inputId}">${label}</label>` +
+      `<input type="number" id="${inputId}" min="${floor}" step="1" placeholder="${whenEmpty}" value="${state.limits[name] ?? ''}" style="width:7em">` +
       `<span>px</span>${refusalSlot(inputId, 'grid-column:2/-1;margin-top:-2px')}<small style="grid-column:1/-1;margin:-4px 0 6px">${hint}</small>`
     // A number box holding text that is no number reads '', which would pass for blank.
     /** @param {Limit} limit */
@@ -115,7 +115,7 @@ function createLimitsDialog ({ guard, state, rulesFit, savedSizing, savedMaxSize
     const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, savedSizing, guard, restoreSizing })
     body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto 1fr;gap:6px 8px;align-items:center">' +
       LIMITS.map(row).join('') +
-      '</div><small>Empty means no limit. A corner drag can go past both.</small>'
+      '</div><small>A corner drag can go past both.</small>'
   }
   return { dialogs, openDialog }
 }

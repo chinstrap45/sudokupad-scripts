@@ -66,7 +66,7 @@ const textOrCopy = (texts) => fc.oneof({ weight: COPY_WEIGHT, arbitrary: fc.cons
 export const UI_TWEAKS_TEXTS = [null, '{"UiTweaks_hideSelect":true}', '{"UiTweaks_wrapButtons":true,"UiTweaks_hideSelect":false}', '{"UiTweaks_tab":true,"UiTweaks_hideSelect":true,"UiTweaks_wrapButtons":true}', '{"UiTweaks_hideSelect":"yes"}', '{"Other_key":1}', '[]', 'not json', '']
 export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPage_color":"#002010"}', '{"DarkPage_color":"#000000","Other_key":1}', '{"DarkPage_color":"blue"}', '{"Other_key":1}', '[]', 'not json', '']
 // The texts of Auto Color Cells', Text Anywhere's, Pen Tool Extras' and Auto Rules Resizer's dialogs: null (a Copy press), settings each reader takes (the shapes its Copy writes) and texts it takes none from; `actions.test.mjs` checks each with `pastedSettings` and the script's readers.
-// Auto Color Cells' `ColorByDigit_mode`, `ColorByDigit_auto` and `ColorByDigit_ticks` are a mode in shapes old copies carried, which a paste ignores; `active` equal to the profile count is one past the last a paste may pick; a preload mark pasted at its default removes the key (the store's `removeData`); a limit of null is no limit (`savedLimit`).
+// Auto Color Cells' `ColorByDigit_mode`, `ColorByDigit_auto` and `ColorByDigit_ticks` are a mode in shapes old copies carried, which a paste ignores; `active` equal to the profile count is one past the last a paste may pick; a preload mark pasted at its default removes the key (the store's `removeData`); a limit of null is an empty box (`savedLimit`).
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
 const PROFILE_PAST_END_TEXT = PROFILES_TEXT.replace('"active":0', '"active":1')
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
@@ -83,7 +83,7 @@ const settingsTextLabel = (name, text, save) => `${name} dialog: ${text === null
 export const RULES_CORNERS = ['ur', 'dl']
 export const RULES_DRAG_REACH_PX = 500
 const CORNER_NAMES = { ur: 'top-right', dl: 'bottom-left' }
-// What is typed into a Max auto width or height box: blank (no limit), sizes from under the rules box's floor to wider than the window, and numbers the box refuses (0 and a negative), which leave the dialog open with "Not saved" under the box.
+// What is typed into a Max auto width or height box: blank (the script's own maximum), sizes from under the rules box's floor to wider than the window, and numbers the box refuses (0 and a negative), which leave the dialog open with "Not saved" under the box.
 export const RULES_LIMIT_TEXTS = ['', '200', '400', '700', '2000', '0', '-5']
 const limitWords = (text) => (text === '' ? 'none' : text)
 

@@ -3385,11 +3385,11 @@ ${stack}`;
       const key = groupColor(cell, keyOfDigit);
       return key !== void 0 && cell.colours.includes(key) ? [{ index, others: cell.colours.filter((other) => other !== key) }] : [];
     });
-    const putBack = /* @__PURE__ */ new Map();
-    cleared.forEach(({ index, others }) => others.forEach((key) => putBack.set(key, [...putBack.get(key) || [], index])));
+    const putBack2 = /* @__PURE__ */ new Map();
+    cleared.forEach(({ index, others }) => others.forEach((key) => putBack2.set(key, [...putBack2.get(key) || [], index])));
     return [
       { type: "clear", arg: "colour", indices: cleared.map(({ index }) => index) },
-      ...[...putBack].map(([key, indices]) => ({ type: "colour", arg: key, indices }))
+      ...[...putBack2].map(([key, indices]) => ({ type: "colour", arg: key, indices }))
     ];
   }
 
@@ -5007,6 +5007,7 @@ ${stack}`;
 
   // src/auto-rules-resizer/fit-math.js
   var EDGE_PX = 8;
+  var MAX_WIDTH_SHARE = 0.4;
   var MIN_FONT_RATIO = 0.7;
   var MAX_FONT_RATIO = 1.5;
   var REM_PX = 16;
@@ -5028,7 +5029,7 @@ ${stack}`;
   function rulesWidth({ natural, rulesLeft, scale, viewportWidth, maxWidth = null }) {
     if (!(scale > 0)) return natural;
     const edge = Math.floor((viewportWidth - rulesLeft - EDGE_PX) / scale);
-    return Math.max(natural, maxWidth === null ? edge : Math.min(edge, maxWidth));
+    return Math.max(natural, Math.min(edge, maxWidth ?? Math.floor(viewportWidth * MAX_WIDTH_SHARE / scale)));
   }
   function autoFontPx(fits, ownPx) {
     const floor = ownPx * MIN_FONT_RATIO;
@@ -5044,11 +5045,8 @@ ${stack}`;
   }
   var FONT_END_SLACK_PX = 0.01;
   var fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < FONT_END_SLACK_PX, larger: ownPx * MAX_FONT_RATIO - fontPx < FONT_END_SLACK_PX });
-  function autoPaneFit({ natural, widthLimit: limit, ownPx, fits, readable = () => Infinity }) {
-    if (!fits(limit, ownPx)) {
-      const fontPx = autoFontPx((n) => fits(limit, n), ownPx);
-      return { width: fits(limit, fontPx) ? limit : Math.max(natural, Math.min(limit, readable(fontPx))), fontPx };
-    }
+  function autoPaneFit({ natural, widthLimit: limit, ownPx, fits }) {
+    if (!fits(limit, ownPx)) return { width: limit, fontPx: autoFontPx((n) => fits(limit, n), ownPx) };
     const width = fits(natural, ownPx) ? natural : limit - largestSize((slack) => fits(limit - slack, ownPx), 0, limit - natural);
     return { width, fontPx: autoFontPx((n) => fits(width, n), ownPx) };
   }
@@ -5102,14 +5100,14 @@ ${stack}`;
   var savedLimit = (floor) => (data) => data === null ? null : Number.isInteger(data) ? Math.max(data, floor) : void 0;
   var pastedLimit = (limit) => (data) => data === null || isLimit(limit, data) ? data : void 0;
   var LIMITS = [
-    { name: "maxWidth", key: "AutoRulesResizer_maxWidth", floor: RULES_MIN.width, label: "Max auto width", hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more.`, inputId: `${ID}-max-width` },
-    { name: "maxHeight", key: "AutoRulesResizer_maxHeight", floor: RULES_MIN.height, label: "Max auto height", hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more.`, inputId: `${ID}-max-height` }
+    { name: "maxWidth", key: "AutoRulesResizer_maxWidth", floor: RULES_MIN.width, label: "Max auto width", hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more. Empty: ${Math.round(MAX_WIDTH_SHARE * 100)}% of the window.`, whenEmpty: "auto", inputId: `${ID}-max-width` },
+    { name: "maxHeight", key: "AutoRulesResizer_maxHeight", floor: RULES_MIN.height, label: "Max auto height", hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more. Empty: no limit.`, whenEmpty: "no limit", inputId: `${ID}-max-height` }
   ].map((limit) => ({ ...limit, fallback: (
     /** @type {number | null} */
     null
   ), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }));
   var table = settingsOf(LIMITS, LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })));
-  var noLimits = () => (
+  var emptyLimits = () => (
     /** @type {SizeLimits} */
     { ...table.defaults }
   );
@@ -5154,7 +5152,7 @@ ${stack}`;
   function holdOwnSize(rules, own) {
     Object.assign(rules.style, { boxSizing: "border-box", width: `${own.width}px`, maxWidth: "none", height: `${own.height}px`, maxHeight: "none" });
   }
-  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits, readable }, { home, column, scale, ownPx, ownMaxHeight }) {
+  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }, hasSets) {
     const visualRoom = rulesRoom({
       rulesTop: home.top,
       containerBottom: container.getBoundingClientRect().bottom,
@@ -5177,10 +5175,10 @@ ${stack}`;
       natural: own.width,
       widthLimit: rulesWidth({ natural: own.width, rulesLeft: home.left, scale, viewportWidth: viewport.width, maxWidth: limits.maxWidth }),
       ownPx,
-      fits: fitsAt,
-      readable
+      fits: fitsAt
     });
     fitsAt(width, fontPx);
+    if (hasSets && fontPx < ownPx) rules.style.height = `${Math.max(autoRoom, cssSizeOf(rules, getStyle).height)}px`;
     const lift = Math.max(0, Math.ceil(controls.getBoundingClientRect().bottom - viewport.height));
     return {
       left: home.left,
@@ -5194,7 +5192,7 @@ ${stack}`;
       limits: { maxWidth: limits.maxWidth, maxHeight: limits.maxHeight }
     };
   }
-  function fitRulesPane({ base, topClear, bottomClear, fontOffsetPx, box, readable, withAllSets, ...page }) {
+  function fitRulesPane({ base, topClear, bottomClear, fontOffsetPx, box, withAllSets, ...page }) {
     const { rules, controls, getStyle, viewport, own } = page;
     const before = FIT_STYLES.map((k) => rules.style[k]);
     const movedBefore = controls.style.translate;
@@ -5210,7 +5208,7 @@ ${stack}`;
     const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
     rules.style.paddingTop = `${padding.Top}px`;
     rules.style.paddingBottom = `${padding.Bottom}px`;
-    const held = base && sameColumn(base.column, column) ? base : withAllSets((text) => fitBase({ ...page, readable: (px) => readable(px, text()) }, { home, column, scale, ownPx, ownMaxHeight }));
+    const held = base && sameColumn(base.column, column) ? base : withAllSets((hasSets) => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }, hasSets));
     if (!held) {
       FIT_STYLES.forEach((k, n) => {
         rules.style[k] = before[n];
@@ -5280,7 +5278,6 @@ ${stack}`;
       /** @type {HTMLElement | null} */
       rules.querySelector(SECTION)
     );
-    const common = [...rules.childNodes].filter((node) => node !== section).map((node) => node.textContent).join("");
     const all = document.createElement("div");
     all.append(...sets);
     const styled = section?.getAttribute("style");
@@ -5291,13 +5288,10 @@ ${stack}`;
     const { marginTop, marginBottom } = window.getComputedStyle(sets[0]);
     Object.assign(all.style, { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", alignItems: "start", marginTop, marginBottom });
     for (const el of sets) Object.assign(el.style, { gridArea: "1 / 1", margin: "0" });
-    return {
-      text: () => common + sets.reduce((tallest, el) => el.offsetHeight > tallest.offsetHeight ? el : tallest).textContent,
-      remove() {
-        all.remove();
-        if (styled) section.setAttribute("style", styled);
-        else section?.removeAttribute("style");
-      }
+    return () => {
+      all.remove();
+      if (styled) section.setAttribute("style", styled);
+      else section?.removeAttribute("style");
     };
   }
 
@@ -5692,7 +5686,7 @@ ${stack}`;
       };
     });
     function openDialog3() {
-      const row = ({ name, label, hint: hint2, floor, inputId }) => `<label for="${inputId}">${label}</label><input type="number" id="${inputId}" min="${floor}" step="1" placeholder="no limit" value="${state.limits[name] ?? ""}" style="width:7em"><span>px</span>${refusalSlot(inputId, "grid-column:2/-1;margin-top:-2px")}<small style="grid-column:1/-1;margin:-4px 0 6px">${hint2}</small>`;
+      const row = ({ name, label, hint: hint2, floor, inputId, whenEmpty }) => `<label for="${inputId}">${label}</label><input type="number" id="${inputId}" min="${floor}" step="1" placeholder="${whenEmpty}" value="${state.limits[name] ?? ""}" style="width:7em"><span>px</span>${refusalSlot(inputId, "grid-column:2/-1;margin-top:-2px")}<small style="grid-column:1/-1;margin:-4px 0 6px">${hint2}</small>`;
       const boxText = ({ inputId }) => {
         const box = (
           /** @type {HTMLInputElement} */
@@ -5760,15 +5754,27 @@ ${stack}`;
       if (!body) return;
       const dialog = body.closest(".dialog");
       const resetPuzzleSize = () => resetSizeIn(dialog, { rulesFit, savedSizing, guard, restoreSizing });
-      body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto 1fr;gap:6px 8px;align-items:center">' + LIMITS.map(row).join("") + "</div><small>Empty means no limit. A corner drag can go past both.</small>";
+      body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto 1fr;gap:6px 8px;align-items:center">' + LIMITS.map(row).join("") + "</div><small>A corner drag can go past both.</small>";
     }
     return { dialogs, openDialog: openDialog3 };
   }
 
   // src/auto-rules-resizer/reading-place.js
   var computedStyle = (el) => window.getComputedStyle(el);
-  var READABLE_CHARS = 90;
+  var putBack = /* @__PURE__ */ new WeakMap();
+  function placeStillHeld(rules) {
+    const last = putBack.get(rules);
+    if (!last || Math.abs(rules.scrollTop - last.scrollTop) >= 1) return null;
+    const { node, offset } = last.place;
+    const length = node.nodeType === window.Node.TEXT_NODE ? (
+      /** @type {Text} */
+      node.length
+    ) : node.childNodes.length;
+    return rules.contains(node) && offset <= length ? last.place : null;
+  }
   function readingPlace(rules) {
+    const held = placeStillHeld(rules);
+    if (held) return held;
     if (rules.scrollTop === 0) return null;
     const r = rules.getBoundingClientRect();
     const style = computedStyle(rules);
@@ -5797,6 +5803,7 @@ ${stack}`;
     return box.height > 0 ? box.top : null;
   }
   function keepReadingPlace(rules, kept2) {
+    putBack.delete(rules);
     if (!kept2) return;
     if ("scrollTop" in kept2) {
       rules.scrollTop = kept2.scrollTop;
@@ -5805,16 +5812,9 @@ ${stack}`;
     const line = lineTop(kept2);
     if (line === null) return;
     rules.scrollTop += (line - (contentTop(rules) - kept2.above)) / paneScale(rules);
+    putBack.set(rules, { place: kept2, scrollTop: rules.scrollTop });
   }
   var paneScale = (rules) => rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1;
-  function readableWidth(rules, fontPx, text) {
-    const style = computedStyle(rules);
-    const context = document.createElement("canvas").getContext("2d");
-    context.font = `${style.fontStyle} ${style.fontWeight} ${fontPx}px ${style.fontFamily}`;
-    const average = text.length > 0 ? context.measureText(text).width / text.length : 0;
-    const sides = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"];
-    return Math.ceil(READABLE_CHARS * average + sides.reduce((sum, k) => sum + (parseFloat(style[k]) || 0), 0));
-  }
 
   // src/auto-rules-resizer/session.js
   var RESIZE_MS = 100;
@@ -5840,7 +5840,7 @@ ${stack}`;
   function runPage2(guard, script) {
     const { features } = guard;
     const { fit: rulesFit, refit: rulesRefit, sets: rulesSets, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
-    const state = { limits: noLimits() };
+    const state = { limits: emptyLimits() };
     const sizingStore = guard.storeFor(savedSizing);
     const { dialogs, openDialog: openDialog3 } = createLimitsDialog({ guard, state, rulesFit, savedSizing, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitAgain: () => fitAgain(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
@@ -5893,12 +5893,12 @@ ${stack}`;
       watchedPane = rules;
     }
     function withAllSets(rules, measure) {
-      const allSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null);
-      if (!allSets) return measure(() => rules.textContent);
+      const removeSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null);
+      if (!removeSets) return measure(false);
       try {
-        return measure(allSets.text);
+        return measure(true);
       } finally {
-        allSets.remove();
+        removeSets();
         textWatch?.takeRecords();
       }
     }
@@ -5959,7 +5959,6 @@ ${stack}`;
           fontOffsetPx: now.wanted.fontOffsetPx,
           box: now.wanted.box,
           limits: state.limits,
-          readable: (fontPx, text) => readableWidth(rules, fontPx, text),
           withAllSets: (fit) => withAllSets(rules, fit)
         });
         if (applied) {
@@ -6006,7 +6005,7 @@ ${stack}`;
       });
     }
     const start = (app) => {
-      state.limits = savedMaxSize.run(() => readLimits(Framework), noLimits);
+      state.limits = savedMaxSize.run(() => readLimits(Framework), emptyLimits);
       addSettingsEntry(dialogs, settingsEntry, { name: "rulesresizer", content: script.name, open: openDialog3 });
       offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog3 });
       writeStyle(`${ID}-style`, STYLE);

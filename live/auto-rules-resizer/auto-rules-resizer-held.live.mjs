@@ -8,12 +8,13 @@ import { closeClean, startPuzzle, saveSettings } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
-import { clickFont, CORNER, dragCorner, FONT_BAR, hoverPane, MAX_HEIGHT_INPUT } from './auto-rules-resizer-fixtures.mjs'
+import { assertWidest, clickFont, CORNER, dragCorner, FONT_BAR, hoverPane, MAX_HEIGHT_INPUT, MAX_WIDTH_SHARE } from './auto-rules-resizer-fixtures.mjs'
 
 const SCRIPT_FILE = 'auto-rules-resizer.user.js'
 const WINDOW = { width: 1920, height: 1080 }
 const SMALL_WINDOW = { width: 1366, height: 768 }
 const LAPTOP = { width: 1200, height: 900 }
+const LARGE_WINDOW = { width: 2560, height: 1440 }
 // 70% of SudokuPad's 17.6 px, to a tenth as `text` reads it.
 const MIN_FONT_PX = 12.3
 const browser = useBrowser()
@@ -244,6 +245,65 @@ describe('the pane opens at the size of the longest set of rules', { concurrency
     await stable(() => layout(p))
     assert.equal(await p.evaluate(() => Math.max.apply(null, /** @type {any} */ (window).seenSets)), BANDS.length + 1, 'the sets were measured in the pane')
     assert.deepEqual(await state(), before)
+  })
+})
+
+// About 130, 2,140 and 3,430 characters: at 1366x768 the long one fits the pane at no text size, and the middle one only at a smaller one.
+const paragraph = (/** @type {number} */ count) => ruleLines(count).replaceAll('\n', ' ')
+const OVERLONG_SECTIONS = { short: paragraph(1), middle: paragraph(17), long: paragraph(27) }
+const ONE_LINE = 'Every area is its own puzzle.'
+describe('the pane opens no wider than 40% of the window', { concurrency: false }, () => {
+  afterEach(() => closeClean({ context, errors }))
+
+  it('at 1366x768 it is 40% of the window wide for every set, and only the set that fits at no text size scrolls', async () => {
+    await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
+    assertWidest(SMALL_WINDOW, (await stable(() => layout(p))).pane, 'before a cell is selected')
+    for (const section of BANDS) {
+      assertWidest(SMALL_WINDOW, (await select(p, section)).pane, section)
+      assert.equal((await text(p)).scrolls, section === 'long', `the ${section} rules scroll`)
+    }
+  })
+
+  it('at 2560x1440 it is only as wide as rules that fit at SudokuPad\'s text size need', async () => {
+    await open(LARGE_WINDOW, SIDE, { ...OVERLONG_SECTIONS, middle: paragraph(1), long: paragraph(1) }, ONE_LINE)
+    const own = (await select(p, 'long')).pane.width
+    await context.close()
+    await open(LARGE_WINDOW, SIDE, { ...OVERLONG_SECTIONS, middle: paragraph(1), long: paragraph(14) }, ONE_LINE)
+    const { width } = (await select(p, 'long')).pane
+    assert.equal(width > own && width < LARGE_WINDOW.width * MAX_WIDTH_SHARE - 2, true, `${width} px, SudokuPad's own ${own} px`)
+    const { font, scrolls } = await text(p)
+    assert.deepEqual([font >= 17.6, scrolls], [true, false], `${font} px`)
+  })
+
+  for (const { name, long, scrolls } of [{ name: 'rules that fit at a smaller size', long: OVERLONG_SECTIONS.long, scrolls: false }, { name: 'rules that fit at no size', long: paragraph(120), scrolls: true }]) {
+    it(`at 2560x1440 it is 40% of the window wide, with ${name}`, async () => {
+      await open(LARGE_WINDOW, SIDE, { ...OVERLONG_SECTIONS, long }, ONE_LINE)
+      assertWidest(LARGE_WINDOW, (await select(p, 'long')).pane)
+      const shown = await text(p)
+      assert.deepEqual([shown.font < 17, shown.scrolls], [true, scrolls], `${shown.font} px`)
+    })
+  }
+
+  it('a set that fits at SudokuPad\'s text size keeps it beside one that needs smaller text', async () => {
+    // At 1366x768 the middle set just fits at 17.6 px, in nearly all of the pane's height.
+    const middle = paragraph(10)
+    await open(SMALL_WINDOW, SIDE, { ...OVERLONG_SECTIONS, middle, long: paragraph(12) }, ONE_LINE)
+    await select(p, 'long')
+    assert.equal((await text(p)).font < 17, true, `the long set at ${(await text(p)).font} px`)
+    await select(p, 'middle')
+    assert.deepEqual(await text(p), { font: 17.6, scrolls: false })
+  })
+
+  it('a corner drag goes past the 40% and comes back after a reload, and a double-click on a corner and Reset puzzle size go back to the 40%', async () => {
+    await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
+    const opened = await select(p, 'middle')
+    for (const reset of [doubleClickCorner, resetPuzzleSize]) {
+      const dragged = await draggedBy(p, 'ur', 60, 0)
+      assert.equal(dragged.pane.width - opened.pane.width, 60)
+      assert.deepEqual(await reload(p), dragged, 'after a reload')
+      await reset()
+      assert.deepEqual(await stable(() => layout(p)), opened, reset.name)
+    }
   })
 })
 

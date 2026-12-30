@@ -20,7 +20,9 @@ the font offset on it, and scrolls when the smallest does not fit.
 
 A puzzle can hold several sets of rules, one for each area of the board, and SudokuPad shows the set of the selected cell under the rules
 that hold everywhere. The pane then gets the size at which each set fits, one at a time with those rules: the size the longest set needs,
-whichever is shown. A short set leaves empty space in it. SudokuPad shows two sets when the selected cells lie in two areas, and those can scroll.
+whichever is shown, or the widest the fit goes (40% of the window, or your max auto width) when a set needs more. It then takes all the
+height there is too, so a set that fits at SudokuPad's size is never shown smaller because of a longer one. A short set leaves empty space
+in it. SudokuPad shows two sets when the selected cells lie in two areas, and those can scroll.
 
 These fit the pane again, in the same way:
 
