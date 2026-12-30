@@ -23,7 +23,7 @@ describe('the large board with UI Tweaks\' larger marks and Dark Page', { concur
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
   })
 
-  // Mark weight is text-shadow copies, which a tile's own layer smooths differently from the page's (#2338): the copy is checked by its style, not by pixels.
+  // Mark weight is text-shadow copies (#2338). This checks the copy's style; `large-puzzle-tools-mark-tiles-halo.live.mjs` compares the pixels.
   it('copies a mark\'s weight, its text-shadow, into the tiles', async () => {
     const { context, p, errors } = await open(PUZZLES.plain(), { on: true, scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markWeight: '75' } })
     try {

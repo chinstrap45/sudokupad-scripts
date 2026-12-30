@@ -16,7 +16,7 @@ const STYLE_ID = `${TILES_ID}-style`
 const MARK_CLASS = `${CLASS_PREFIX}mark`
 const HALO_CLASS = `${CLASS_PREFIX}mark-halo`
 // What the halo's paint is read from, on a copy in UI Tweaks' layer: the rest of a halo copy's style is its mark's own.
-const HALO_PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linejoin', 'stroke-linecap', 'paint-order']
+const HALO_PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linejoin', 'stroke-linecap', 'paint-order', 'text-shadow']
 // What a copy needs of the page's styles: a copy sits outside `#svgrenderer`, so the rules that style a mark do not reach it and its own style holds each value.
 const COPIED_STYLES = [
   'display', 'visibility', 'opacity', 'transform', 'transform-origin', 'transform-box',
