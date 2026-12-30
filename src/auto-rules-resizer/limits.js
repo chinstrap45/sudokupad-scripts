@@ -39,7 +39,7 @@ const pastedLimit = (limit) => (data) => (data === null || isLimit(limit, data) 
 
 // `floor` is the pane's drag floor: a lower limit would leave a pane the rules cannot be read in. An empty box is no key, so a fresh install saves nothing.
 const LIMITS = [
-  { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: RULES_MIN.width, label: 'Max auto width', hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more. Empty: ${MAX_WIDTH_SHARE * 100}% of the window.`, whenEmpty: 'auto', inputId: `${ID}-max-width` },
+  { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: RULES_MIN.width, label: 'Max auto width', hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more. Empty: ${Math.round(MAX_WIDTH_SHARE * 100)}% of the window.`, whenEmpty: 'auto', inputId: `${ID}-max-width` },
   { name: 'maxHeight', key: 'AutoRulesResizer_maxHeight', floor: RULES_MIN.height, label: 'Max auto height', hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more. Empty: no limit.`, whenEmpty: 'no limit', inputId: `${ID}-max-height` }
 ].map((limit) => ({ ...limit, fallback: /** @type {number | null} */ (null), read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }))
 
