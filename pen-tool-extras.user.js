@@ -2753,7 +2753,7 @@ ${stack}`;
       onPageChange();
     });
     steps.pages.wrap(tool, "actSend", function(stock, ...args) {
-      tool.stateColor = null;
+      if (tool._actList.length > 0) tool.stateColor = null;
       return stock(...args);
     });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
@@ -2871,6 +2871,7 @@ ${stack}`;
     window.addEventListener("pointerdown", steps.lineEnd.bind(() => {
       settleRelease();
       dropLine();
+      app.isDragging = false;
       runtime.lineCancelled = false;
     }), true);
     ensureKeydown(tool);
@@ -3783,7 +3784,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     // With pen pages off the pad cannot turn back from page 2 or 3, so it and the pen go back to page 1.
     pages: {
       label: "pen pages",
-      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
+      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool._actList": "array", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
       onSkip() {
         setPadPage(0);
         putStockPenBack();

@@ -65,6 +65,11 @@ test('two uncolored strokes that never changed get one color action, before the 
   assert.deepEqual(after(puzzle, '3'), { undo: [...COLORED_IN_3, ...strokes('r2c2')], redo: [], replay: [...strokes('r1c1', '3'), 'ud', ...COLORED_IN_3, ...strokes('r2c2')] })
 })
 
+test('an Undo that left an earlier color action on the stack gave the next stroke that color, which is recorded', () => {
+  const replay = [...strokes('r2c2', '3'), ...strokes('r5c5', '9'), 'ud', 'ud', ...strokes('r1c1')]
+  assert.deepEqual(after(solve({ undo: strokes('r1c1'), replay, cells: [cell('r1c1', '13')] }), '3').undo, COLORED_IN_3)
+})
+
 // SudokuPad saves the tool's color with a state, and an Undo that starts from the state puts it back.
 test('an Undo that went back to a saved state gave the next stroke the state\'s color, which is recorded', () => {
   const undo = [...digits(100), ...strokes('r1c1')]

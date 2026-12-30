@@ -128,6 +128,8 @@ export function installLineEnd (runtime, app, tool) {
   window.addEventListener('pointerdown', steps.lineEnd.bind(() => {
     settleRelease()
     dropLine()
+    // SudokuPad never hears the right press of an erase, so after a release it did not hear either its next move would start a line (#2359).
+    app.isDragging = false
     runtime.lineCancelled = false
   }), true)
   ensureKeydown(tool)

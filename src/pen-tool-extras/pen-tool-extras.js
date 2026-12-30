@@ -48,7 +48,7 @@ const FEATURES = {
   // With pen pages off the pad cannot turn back from page 2 or 3, so it and the pen go back to page 1.
   pages: {
     label: 'pen pages',
-    needs: { ...APP, 'ToolPen.tool.setSelectedColor': 'function', 'ToolPen.tool.actSend': 'function', 'ToolPen.tool.handleToolEnter': 'function', 'ToolPen.tool.handleToolExit': 'function' },
+    needs: { ...APP, 'ToolPen.tool.setSelectedColor': 'function', 'ToolPen.tool.actSend': 'function', 'ToolPen.tool._actList': 'array', 'ToolPen.tool.handleToolEnter': 'function', 'ToolPen.tool.handleToolExit': 'function' },
     onSkip () {
       setPadPage(0)
       putStockPenBack()

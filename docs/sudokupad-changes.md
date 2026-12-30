@@ -48,7 +48,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `large-puzzle-tools.user.js` | `app.puzzle` | `execUndo` | replaces | Turns the cell rendering off again after an undo inside a replay that plays with it off, so the conflict check stays skipped to the replay's end. |
 | `large-puzzle-tools.user.js` | `PuzzleTools` | `injectSvgStyles` | replaces | Puts UI Tweaks' halo of the marks, which the mark tiles draw outside the board's SVG, in the SVG while `puzzleToSvg` serializes it, and takes it out before anything is painted. |
 | `pen-tool-extras.user.js` | pen tool | `_actList` | writes | Empties the actions a probe click queued, so the probe sends nothing. |
-| `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Takes off the other-type segments a drag draws over, rewrites the queued actions of a dragged line to its arrow-line character, sends a drag from a line in its pen, for one click holds them back to see what a mark click queued, and clears `stateColor` before each send. |
+| `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Takes off the other-type segments a drag draws over, rewrites the queued actions of a dragged line to its arrow-line character, sends a drag from a line in its pen, for one click holds them back to see what a mark click queued, and clears `stateColor` before each send that holds an action. |
 | `pen-tool-extras.user.js` | pen tool | `cellHasPen` | replaces | Asks for the drag's line type as well as the value, for the length of one `getEraseMode` or `handleDragEnd`. |
 | `pen-tool-extras.user.js` | pen tool | `getEraseMode` | replaces | Erases only when the drag's first segment holds a line of the drag's own line type. |
 | `pen-tool-extras.user.js` | pen tool | `handleDragEnd` | replaces | Skips only the segments already holding a line of the drag's own line type. |
@@ -60,7 +60,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `pen-tool-extras.user.js` | pen tool | `handleKeydown` | writes | Gives a pen tool that has none a handler that answers false, so the wrap has a method to replace. |
 | `pen-tool-extras.user.js` | pen tool | `handleToolEnter` | replaces | Reads the saved pen before SudokuPad's own enter replaces it, then shows that pen's page. |
 | `pen-tool-extras.user.js` | pen tool | `handleToolExit` | replaces | Cancels a pen erase in progress, and returns the pen pad to its first page when the tool is left. |
-| `pen-tool-extras.user.js` | `Framework.app` | `isDragging` | writes | Ends the drag whose line Undo's key cancelled, so a move with the button still down starts no line. |
+| `pen-tool-extras.user.js` | `Framework.app` | `isDragging` | writes | Ends the drag whose line Undo's key cancelled, so a move with the button still down starts no line, and at each press the drag whose release the page never heard. |
 | `pen-tool-extras.user.js` | pen tool | `dragStartPos` | writes | Ends a drag whose release SudokuPad gave to another tool, so the next press starts a line of its own. |
 | `pen-tool-extras.user.js` | pen tool | `linePart` | writes | Lets go of the preview of such a drag, which is taken off the board. |
 | `pen-tool-extras.user.js` | pen tool | `inputIsDown` | writes | Ends the press of such a drag, so a later release in the pen tool is not read as its click. |

@@ -198,6 +198,17 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     await tapStepsTheMark()
   })
 
+  it('a release the page never saw, then a right click: no preview follows the mouse, and the next drag draws its own line alone (#2359)', async () => {
+    const old = await older()
+    await startLine()
+    await unseen()
+    await clickAt(p, [4.5, 4.5], { button: 'right' })
+    await p.mouse.move(...await gridPoint(p, [2.5, 6.5]), { steps: 8 })
+    assert.equal(await hints(), 0, 'a move with no button down starts no line')
+    await holds(old)
+    await nextLineIsAlone()
+  })
+
   it('a tool key pressed while the drag erases a line: the line stays', async () => {
     await drawLine(LINE)
     await startLine()
