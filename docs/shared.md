@@ -43,7 +43,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzl
   changed: …", and shows nothing when all is well.
 - **A setting with no effect**: a row another setting of the dialog leaves with nothing to do is hidden and keeps its room (Pen Tool Extras'
   rows under a box, UI Tweaks' Halo strength while Halo size is Off). A switch that another running script leaves with nothing to do is
-  disabled, says why and keeps its saved value (UI Tweaks' Wrap buttons and Right-drag pans only when zoomed in).
+  disabled, says why and keeps its saved value (UI Tweaks' Wrap buttons and Right-drag pans only when zoomed in). UI Tweaks' Screenshot button switch is disabled the same way when SudokuPad has no Screenshot feature.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
   SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
   belongs together: Pen Tool Extras' marks table. A SudokuPad without the switch leaves the

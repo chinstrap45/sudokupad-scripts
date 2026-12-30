@@ -12,8 +12,8 @@ const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other switches are off', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, markWeight: 0, tuckTotals: false })
-  assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, screenshotButton: false, rightDrag: true, wheelMode: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, markWeight: 0, tuckTotals: false })
+  assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'screenshotButton', 'rightDrag', 'wheelMode'])
 })
 
 test('the README names SudokuPad\'s setting by its own label, "Test Large Puzzle UI", and it and the hints spell "center"', () => {
@@ -31,6 +31,7 @@ test('readOptions: each saved boolean wins over its default, the others keep the
   assert.deepEqual(readOptions(fakeStore({ UiTweaks_tab: false })), { ...DEFAULT_OPTIONS, tab: false })
   assert.deepEqual(readOptions(fakeStore({ UiTweaks_hideSelect: true })), { ...DEFAULT_OPTIONS, hideSelect: true })
   assert.deepEqual(readOptions(fakeStore({ UiTweaks_wrapButtons: true })), { ...DEFAULT_OPTIONS, wrapButtons: true })
+  assert.deepEqual(readOptions(fakeStore({ UiTweaks_screenshotButton: true })), { ...DEFAULT_OPTIONS, screenshotButton: true })
   assert.deepEqual(readOptions(fakeStore({ UiTweaks_rightDrag: false })), { ...DEFAULT_OPTIONS, rightDrag: false })
   assert.deepEqual(readOptions(fakeStore({ UiTweaks_wheelMode: true })), { ...DEFAULT_OPTIONS, wheelMode: true })
 })
@@ -42,9 +43,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saving keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, markWeight: 75, tuckTotals: true }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, screenshotButton: true, rightDrag: false, wheelMode: true, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120, markWeight: 75, tuckTotals: true }
   saveTable(store, OPTION_ROWS, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_markWeight: 75, UiTweaks_tuckTotals: true })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_screenshotButton: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120, UiTweaks_markWeight: 75, UiTweaks_tuckTotals: true })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -61,7 +62,7 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100, UiTweaks_markWeight: 0, UiTweaks_tuckTotals: false })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_screenshotButton: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100, UiTweaks_markWeight: 0, UiTweaks_tuckTotals: false })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
@@ -85,7 +86,7 @@ test('pastedOptions changes only the pasted options, whatever else is ticked in 
   const saved = { ...DEFAULT_OPTIONS, wheelMode: true, rightDrag: false }
   const given = { ...saved }
   assert.deepEqual(pastedOptions(saved, { UiTweaks_tab: false }), { ...saved, tab: false })
-  assert.deepEqual(pastedOptions(saved, { UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true }), { ...saved, hideSelect: true, wrapButtons: true })
+  assert.deepEqual(pastedOptions(saved, { UiTweaks_hideSelect: true, UiTweaks_screenshotButton: true }), { ...saved, hideSelect: true, screenshotButton: true })
   assert.deepEqual(pastedOptions(saved, {}), saved)
   assert.deepEqual(saved, given, 'the options given are left as they were')
 })
@@ -207,7 +208,7 @@ test('isHeldTabToStop stops only a repeated Tab, while the letter tool is on and
 })
 
 const completeSudokuPad = () => ({
-  Framework: { getApp () {}, app: { tools: { colour: { setPalette () {}, savePalette () {} } } }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} } }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
+  Framework: { getApp () {}, app: { tools: { colour: { setPalette () {}, savePalette () {} } }, refreshControls () {} }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} }, screenshot: { handleOpenDialog () {} } }, addControlButton () {}, removeControlButton () {}, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
   ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } }
 })
 
@@ -223,7 +224,10 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
     ...['setPalette', 'savePalette'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.app.tools.colour.${name}`, (r) => { delete r.Framework.app.tools.colour[name] }, ['colorPages']]),
     ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'colorPages', 'wheel']],
     ...['handleMousemove', 'handleZoomInOut'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']]),
-    ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['rightDrag']]
+    ['Framework.features.largepuzzle.updateTransform', (r) => { delete r.Framework.features.largepuzzle.updateTransform }, ['rightDrag']],
+    ['Framework.features.screenshot.handleOpenDialog', (r) => { delete r.Framework.features.screenshot }, ['screenshotButton']],
+    ...['addControlButton', 'removeControlButton'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['screenshotButton']]),
+    ['Framework.app.refreshControls', (r) => { delete r.Framework.app.refreshControls }, ['screenshotButton']]
   ]
   for (const [internal, remove, features] of removals) {
     const roots = completeSudokuPad()
@@ -237,6 +241,10 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
 
 test('the right drag limit waits for SudokuPad\'s Large Puzzle feature, which loads as a separate file after getApp resolves', () => {
   assert.equal(FEATURES.rightDrag.late, true)
+})
+
+test('the Screenshot button waits for SudokuPad\'s Screenshot feature, which loads as a separate file too', () => {
+  assert.equal(FEATURES.screenshotButton.late, true)
 })
 
 test('the header names the script and asks for no grant, so the settings entry is its one way in', () => {
@@ -328,7 +336,7 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 15, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(scriptFromSrc('ui-tweaks.user.js'), FEATURES, { count: 16, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {

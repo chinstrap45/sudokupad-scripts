@@ -14,6 +14,7 @@ import { boardIsLocked, limitRightDrag } from '../../lib/right-drag.js'
 import { COLOR_PAGES_KEY, PALETTE_KEY, colorPageCss, paintablePalette, savedPalette, addColorPage, removeColorPage, lastAddedPage, withoutAddedPages, samePalette, withCopiedPages, leftOutNote } from './color-pages.js'
 import { buildBoardCss } from './board-css.js'
 import { showHalo } from './halo.js'
+import { createScreenshotButton } from './screenshot-button.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
 import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, ROW_HIDDEN, dialogBody } from './dialog-rows.js'
 
@@ -27,7 +28,7 @@ import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, ROW_HIDDEN, dialogBody } from '
  * @param {{ version: string }} entry
  */
 export function runPage (guard, { version: scriptVersion }) {
-  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
+  const { saved, letterKeys, rightDrag, screenshotButton, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   let options = DEFAULT_OPTIONS
   /** @type {{ tool: typeof ToolLetter.tool, original: KeyEntry[] } | null} */
@@ -145,6 +146,9 @@ export function runPage (guard, { version: scriptVersion }) {
     showBoard(shown)
   }
 
+  /** @type {(on: boolean) => void} */
+  let showScreenshotButton = () => {}
+
   /** @param {Options} next */
   function applyOptions (next) {
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
@@ -152,6 +156,7 @@ export function runPage (guard, { version: scriptVersion }) {
     if (rightDragTurnedOn) recentreBoard()
     showBoard()
     applyLetterKeys(next)
+    showScreenshotButton(next.screenshotButton)
   }
 
   digitHalo.onSkip(() => showBoard())
@@ -258,6 +263,7 @@ export function runPage (guard, { version: scriptVersion }) {
     }
     // Another script's row cap (Auto Color Cells, Adjustable Grid Labels) is the same rule, so Wrap buttons would change nothing.
     if (rowIsCapped(document, STYLE_ID)) disable('wrapButtons', 'Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.')
+    if (screenshotButton.off) disable('screenshotButton', 'Off because SudokuPad changed.')
     if (boardIsLocked()) disable('rightDrag', 'Large Puzzle Tools always does this, so this has no effect.')
     /** @param {string} act */
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
@@ -367,6 +373,7 @@ export function runPage (guard, { version: scriptVersion }) {
     listenForWheel()
     showColorPages()
     wrapSetLetterMode()
+    showScreenshotButton = createScreenshotButton(guard)
     applyOptions(saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS))
     openOnDigits(savedOptionsStore)
     rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(rightDrag, Framework.features.largepuzzle, () => options.rightDrag) })

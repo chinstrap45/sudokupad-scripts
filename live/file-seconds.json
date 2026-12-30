@@ -94,6 +94,7 @@
   "live/text-anywhere/text-anywhere-panel.live.mjs": 16,
   "live/text-anywhere/text-anywhere-undo-timing.live.mjs": 16,
   "live/ui-tweaks/ui-tweaks-letters.live.mjs": 16,
+  "live/ui-tweaks/ui-tweaks-screenshot-button.live.mjs": 16,
   "live/ui-tweaks/ui-tweaks-right-drag.live.mjs": 16,
   "live/pen-tool-extras/pen-tool-extras-arrow-lines.live.mjs": 15,
   "live/snow-off.live.mjs": 15,

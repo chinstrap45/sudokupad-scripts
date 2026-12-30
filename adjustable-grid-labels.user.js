@@ -1448,9 +1448,9 @@ ${stack}`;
   // lib/bottom-row.js
   var BOTTOM_ROW = ".controls-aux";
   var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
-  function installBottomRowButton(framework, app, { name, title, content }) {
-    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick() {
-    } });
+  function installBottomRowButton(framework, app, { name, title, content, onClick = () => {
+  } }) {
+    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick });
     app.refreshControls();
   }
 

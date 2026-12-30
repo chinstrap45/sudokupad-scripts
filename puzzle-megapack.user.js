@@ -1455,9 +1455,13 @@ ${stack}`;
   var BOTTOM_ROW = ".controls-aux";
   var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
   var rowIsCapped = (doc, ownStyleId) => [...doc.querySelectorAll("style")].some((style) => style.id !== ownStyleId && /\.controls-aux\s*\{\s*max-width:/.test(style.textContent));
-  function installBottomRowButton(framework, app, { name, title, content }) {
-    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick() {
-    } });
+  function installBottomRowButton(framework, app, { name, title, content, onClick = () => {
+  } }) {
+    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick });
+    app.refreshControls();
+  }
+  function removeBottomRowButton(framework, app, name) {
+    framework.removeControlButton(name);
     app.refreshControls();
   }
 
@@ -16162,6 +16166,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     { id: "buttonOnly", key: "UiTweaks_buttonOnly", label: "Only the letter button switches to letters", hint: "Puzzles open on digits. / still turns letters off.", default: false },
     { id: "hideSelect", key: "UiTweaks_hideSelect", label: "Hide the Select button", hint: "", default: false },
     { id: "wrapButtons", key: "UiTweaks_wrapButtons", label: "Wrap buttons", hint: "Puts the buttons after the fifth on a second line.", default: false },
+    { id: "screenshotButton", key: "UiTweaks_screenshotButton", label: "Screenshot button", hint: "Opens SudokuPad's Screenshot dialog.", default: false },
     { id: "rightDrag", key: "UiTweaks_rightDrag", label: "Right-drag pans only when zoomed in", hint: "Zooming back out centers the board.", default: true },
     { id: "wheelMode", key: "UiTweaks_wheelMode", label: "Mouse wheel changes mode", hint: "Scroll over the board or the tool buttons. Shift+wheel zooms a large puzzle.", default: false }
   ];
@@ -16815,6 +16820,42 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     for (const watch2 of haloWatches) watch2.takeRecords();
   }
 
+  // src/ui-tweaks/screenshot-button.js
+  var BUTTON_NAME2 = "uitweaksscreenshot";
+  var LABEL2 = "Screenshot";
+  var ICON2 = '<div class="icon"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M9 4.5h6l1.5 2.3H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.8a2 2 0 0 1 2-2h3.5ZM12 8.7a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9ZM12 10.7a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5Z"/></svg></div>';
+  function createScreenshotButton(guard) {
+    const { screenshotButton: feature } = guard.features;
+    let wanted = false;
+    let present = false;
+    const drawn = () => (
+      /** @type {HTMLElement | null} */
+      document.querySelector(`#control-${BUTTON_NAME2}`)
+    );
+    function nameButton() {
+      const button = drawn();
+      if (button) nameToolButton(button, LABEL2, guard.offNote([feature]));
+    }
+    const open = feature.bind(() => {
+      Framework.features.screenshot.handleOpenDialog();
+    });
+    const draw = () => feature.run(() => {
+      if (!present || wanted === (drawn() !== null)) return;
+      if (!wanted) return removeBottomRowButton(Framework, Framework.app, BUTTON_NAME2);
+      installBottomRowButton(Framework, Framework.app, { name: BUTTON_NAME2, title: LABEL2, content: ICON2, onClick: open });
+      nameButton();
+    });
+    feature.onSkip(nameButton);
+    feature.whenPresent(() => {
+      present = true;
+      draw();
+    });
+    return (on) => {
+      wanted = on;
+      draw();
+    };
+  }
+
   // src/ui-tweaks/sample.js
   var SAMPLE_ID = `${CLASS_PREFIX8}sample`;
   var SAMPLE_CELL = 64;
@@ -16910,7 +16951,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
 
   // src/ui-tweaks/page.js
   function runPage7(guard, { version: scriptVersion }) {
-    const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
+    const { saved, letterKeys, rightDrag, screenshotButton, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
     let options = DEFAULT_OPTIONS2;
     let swapped = null;
     function applyLetterKeys(chosen) {
@@ -16996,12 +17037,15 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       for (const name of BOARD_TEXT_NAMES) shown[name] = draft[name];
       showBoard(shown);
     }
+    let showScreenshotButton = () => {
+    };
     function applyOptions(next) {
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
       options = next;
       if (rightDragTurnedOn) recentreBoard();
       showBoard();
       applyLetterKeys(next);
+      showScreenshotButton(next.screenshotButton);
     }
     digitHalo.onSkip(() => showBoard());
     const dialogs = guard.dialogsFor(settingsEntry);
@@ -17093,6 +17137,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         field(name).parentElement.querySelector("small").textContent = why;
       };
       if (rowIsCapped(document, UI_TWEAKS_STYLE_ID)) disable("wrapButtons", "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.");
+      if (screenshotButton.off) disable("screenshotButton", "Off because SudokuPad changed.");
       if (boardIsLocked()) disable("rightDrag", "Large Puzzle Tools always does this, so this has no effect.");
       const colorPageButton = (act) => (
         /** @type {HTMLButtonElement} */
@@ -17187,6 +17232,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
       listenForWheel();
       showColorPages();
       wrapSetLetterMode();
+      showScreenshotButton = createScreenshotButton(guard);
       applyOptions(saved.run(() => readOptions2(Framework), () => DEFAULT_OPTIONS2));
       openOnDigits(savedOptionsStore);
       rightDrag.whenPresent(() => {
@@ -17218,6 +17264,16 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS2}`, halo, options[HALO_STRENGTH])}${halo
         "Framework.features.largepuzzle.handleMousemove": "function",
         "Framework.features.largepuzzle.handleZoomInOut": "function",
         "Framework.features.largepuzzle.updateTransform": "function"
+      }
+    },
+    screenshotButton: {
+      label: "screenshot button",
+      late: true,
+      needs: {
+        "Framework.features.screenshot.handleOpenDialog": "function",
+        "Framework.addControlButton": "function",
+        "Framework.removeControlButton": "function",
+        "Framework.app.refreshControls": "function"
       }
     },
     colorPages: { label: "extra color pages", needs: { "Framework.app.tools": "object", "Framework.app.tools.colour.setPalette": "function", "Framework.app.tools.colour.savePalette": "function" } },

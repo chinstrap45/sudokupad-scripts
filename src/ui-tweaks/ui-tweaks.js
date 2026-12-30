@@ -27,6 +27,16 @@ const FEATURES = {
       'Framework.features.largepuzzle.updateTransform': 'function'
     }
   },
+  screenshotButton: {
+    label: 'screenshot button',
+    late: true,
+    needs: {
+      'Framework.features.screenshot.handleOpenDialog': 'function',
+      'Framework.addControlButton': 'function',
+      'Framework.removeControlButton': 'function',
+      'Framework.app.refreshControls': 'function'
+    }
+  },
   colorPages: { label: 'extra color pages', needs: { 'Framework.app.tools': 'object', 'Framework.app.tools.colour.setPalette': 'function', 'Framework.app.tools.colour.savePalette': 'function' } },
   wheel: { label: 'mouse wheel', needs: { 'Framework.app.tools': 'object' } },
   welcomeBar: welcomeBarFeature(SCRIPT_ID),
