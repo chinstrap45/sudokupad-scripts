@@ -680,7 +680,17 @@ Question: why is every click slow with Dark Page and Adjustable Grid Labels both
 - **With UI Tweaks' halo on** the headless board was split in two before the change as well (67 layers, 66 after), but cheaply, because of the halo's clear rect (`lib/one-layer.js`): with that rect hidden, `Layerize` took 3,505 ms over the drag before the change (longest 316) and 38 after it
   (longest 2.9). So the rect hid the fault in headless runs, at nine window sizes and browser settings. That it does not shelter the visible Chrome is the likely reason that one is slow with the halo too; why it does not was not found. The change does not need the rect.
   In the table's halo row the change gains nothing: 25 and 36 ms are one run each, and the 36 is what the same scripts take without either of the pair (38 and 39).
-- **Owed:** the visible Chrome on Windows was not timed again after the change.
+- **Confirmed in the visible Chrome** (Windows, Chrome at device scale 1, 2026-12-30, the same board, nearly finished, three rounds, each round's median, ms). "Old shadow" is the code after the change with the shadow put back by a style:
+
+| Scripts | Select a cell | Drag, a move | Zoom in, a notch | Zoom out, a notch | Pan, a move | Opening until playable, s |
+| --- | --- | --- | --- | --- | --- | --- |
+| all, old shadow | 287, 164, 294 | 132, 136, 135 | 22, 26, 25 | 29, 26, 25 | 5, 5, 6 | 3.4, 3.6, 3.3 |
+| all | 52, 56, 55 | 15, 16, 15 | 6, 7, 7 | 5, 6, 5 | 3, 4, 4 | 2.8, 2.8, 2.7 |
+| all, halo off | 40, 39, 41 | 11, 11, 11 | 8, 6, 6 | 5, 6, 5 | 3, 4, 4 | 2.2, 2.2, 2.3 |
+| Large Puzzle Tools and UI Tweaks, halo on | 40, 53, 52 | 15, 15, 14 | 8, 8, 8 | 8, 7, 7 | 3, 3, 3 | 2.3, 2.2, 2.2 |
+| Large Puzzle Tools and UI Tweaks, halo off | 40, 38, 38 | 15, 10, 11 | 8, 8, 8 | 8, 7, 8 | 3, 3, 3 | 1.8, 1.8, 1.8 |
+
+- **What the halo costs by itself** in that run (size 8, strength 70): about 14 ms a selection, 4 ms a move of a drag and half a second of the opening; nothing on a pan or a usual zoom notch, and the slowest notch in is 12 to 17 ms against 9. Typing digits and marks was not timed.
 - **A small board shows it in layers**: 18x18 without Large Puzzle Tools, with cage totals, went from 46 layers to 28. A board with no text of the puzzle's own does not show it. `live/adjustable-grid-labels/adjustable-grid-labels-layers.live.mjs` guards it.
 - **The picture** changes only where the board was split, and there for the better: the split drew the digits and the labels in a layer of their own a fraction of a pixel off and without color smoothing, so they were softer. Now they are sharp, on a screen with color smoothing
   and on one without. In the crops looked at, only the edges of digits, labels and the halo differ, by up to 217 of 255; the lines, the frame and the selection band are the same. Where Chromium never split the board (`--disable-lcd-text`), and without Dark Page, old and new are the same to the pixel.
