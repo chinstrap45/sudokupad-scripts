@@ -1,5 +1,40 @@
 [
   {
+    "heading": "2026-12-30",
+    "scripts": [
+      {
+        "script": "Pen Tool Extras",
+        "changes": [
+          "In Firefox, lines and marks you remove no longer stay on the screen."
+        ]
+      },
+      {
+        "script": "Auto Color Cells",
+        "changes": [
+          "Cells whose only color is white now get their group's color."
+        ]
+      },
+      {
+        "script": "Auto Rules Resizer",
+        "changes": [
+          "The instruction window stays where you put it when a puzzle changes its rules, and no longer stretches across wide screens."
+        ]
+      },
+      {
+        "script": "UI Tweaks",
+        "changes": [
+          "New setting: tuck killer totals into the corner, clear of corner marks."
+        ]
+      },
+      {
+        "script": "Large Puzzle Tools",
+        "changes": [
+          "The minimap's box leaves out the part of the board hidden behind the instructions and buttons."
+        ]
+      }
+    ]
+  },
+  {
     "heading": "2026-12-29",
     "scripts": [
       {
