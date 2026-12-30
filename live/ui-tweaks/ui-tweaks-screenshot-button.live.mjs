@@ -72,6 +72,7 @@ describe('the Screenshot button', { concurrency: false }, () => {
     assert.deepEqual(await rowLines(p), [withButton])
     assert.equal(await p.getByRole('button', { name: 'Screenshot', exact: true }).count(), 1)
     assert.equal(await p.locator(BUTTON).getAttribute('title'), 'Screenshot')
+    assert.equal(await p.locator(BUTTON).getAttribute('aria-label'), 'Screenshot')
   })
 
   it('a press opens SudokuPad\'s Screenshot dialog with the choices last used, and leaves the tool, the selection and those choices alone', async () => {
