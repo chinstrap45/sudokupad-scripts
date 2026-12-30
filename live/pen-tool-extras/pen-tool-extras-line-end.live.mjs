@@ -161,8 +161,7 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
       await noPreview()
       await p.mouse.move(...await gridPoint(p, [4.5, 4.5]), { steps: 8 })
       await p.mouse.up()
-      // The release's own work is done in a timer.
-      await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      await extras.releaseSettled(p)
       assert.equal(await hints(), 0, 'a move with the button still down starts no line')
       assert.deepEqual(await board(), was)
       await tapStepsTheMark()
@@ -286,8 +285,7 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     await startLine([[5.1, 6], [5.9, 6]])
     await p.keyboard.press('Control+z')
     await p.mouse.up()
-    // The release's own work is done in a timer.
-    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await extras.releaseSettled(p)
     assert.deepEqual(await penEntries(p), [])
   })
 

@@ -78,6 +78,12 @@ test('an Undo that went back to a saved state gave the next stroke the state\'s 
   assert.deepEqual(after(puzzle, '3').undo, [...digits(100), ...COLORED_IN_3])
 })
 
+test('an Undo back past a saved state drops it, so a later Undo leaves the color as it was', () => {
+  const replay = [...strokes('r1c1', '3'), 'ud', ...digits(100), 'ud', ...strokes('r5c5', '9'), 'ud', ...strokes('r1c1')]
+  const puzzle = solve({ undo: [...digits(99), ...strokes('r1c1')], replay, cells: [cell('r1c1', '19')] })
+  assert.equal(after(puzzle, '9').undo[101], 'pc:9')
+})
+
 test('the first stroke gets the color it has on the board, on the undo stack and in the replay, where the stroke was drawn twice', () => {
   const first = acts('gs pc:5 sl:r1c1 pe:1 ds ge ud')
   const puzzle = solve({ undo: OLD_LINE, replay: [...first, ...OLD_LINE] })
@@ -119,7 +125,7 @@ test('a stroke that waits in Redo gets the tool\'s color there, a selection made
 })
 
 test('a solve whose strokes record their color, or whose replay does not come to its stacks, is left alone', () => {
-  for (const puzzle of [solve({ undo: COLORED_LINE, states: [6] }), solve({ undo: OLD_LINE, replay: COLORED_LINE })]) {
+  for (const puzzle of [solve({ undo: COLORED_LINE, states: [6] }), solve({ undo: OLD_LINE, replay: COLORED_LINE, cells: [cell('r1c1', '13')] })]) {
     const was = structuredClone({ ...puzzle, cells: null })
     recordOldColor(puzzle, '3')
     assert.deepEqual({ ...puzzle, cells: null }, was)
@@ -127,8 +133,9 @@ test('a solve whose strokes record their color, or whose replay does not come to
 })
 
 test('with the pen tool off SudokuPad draws every stroke in color 1, which is not recorded', () => {
-  const puzzle = solve({ undo: OLD_LINE, replay: [...UNDONE_IN_5, ...OLD_LINE], cells: [cell('r1c1', '11')] })
+  const replay = [...strokes('r9c9', '1'), 'ud', ...OLD_LINE]
+  const puzzle = solve({ undo: OLD_LINE, replay, cells: [cell('r1c1', '11')] })
   recordOldColor(puzzle, undefined)
   assert.deepEqual(puzzle.undoStack, OLD_LINE)
-  assert.deepEqual(puzzle.replayStack, timed([...UNDONE_IN_5, ...OLD_LINE]))
+  assert.deepEqual(puzzle.replayStack, timed(replay))
 })

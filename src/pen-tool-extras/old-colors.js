@@ -1,5 +1,5 @@
 // SudokuPad draws an Undo by playing the undo stack again, from its last saved state or the start, and a stroke with no color action (`pc`) before it takes the color of the stroke just undone. The pen pages' `actSend`
-// makes every new stroke record its color (#2028); here the first stroke of a solve started without that gets the color it has now, and those after it follow (#2345), unless an Undo had already changed it (#2356).
+// makes every new stroke record its color (#2028); here the first stroke of a solve started without that gets the color it has now, and those after it follow (#2345), unless an Undo left it another color than the replay shows at that stroke (#2356).
 /** @typedef {{ cells: SudokuCell[], undoStack: string[], redoStack: string[], replayStack: string[], stateStack: { actions: number }[], undoSelection?: number }} Solve SudokuPad's puzzle, as far as its stacks go. */
 import { undoStackOf } from '../../lib/replay-entries.js'
 
@@ -57,25 +57,20 @@ const ACTIONS_PER_STATE = 100
  * @param {number} end
  */
 function replayColorAt (replay, end) {
-  const entries = replay.slice(0, end).map(withoutTime)
   /** @type {{ actions: number, color: string | undefined }[]} */
   const states = []
   /** @type {string | undefined} */
   let color
-  let actions = 0
   let inGroup = false
-  entries.forEach((entry, i) => {
-    if (/^(ud|rd)/.test(entry)) {
-      const stack = undoStackOf(entries.slice(0, i + 1))
-      actions = stack.length
+  undoStackOf(replay.slice(0, end).map(withoutTime), (stack, entry) => {
+    const actions = stack.length
+    if (isColor(entry)) color = entry.slice(3)
+    else if (/^g[se]/.test(entry)) inGroup = entry.startsWith('gs')
+    else if (/^(ud|rd)/.test(entry)) {
       while (states.length > 0 && states[states.length - 1].actions > actions) states.pop()
       const last = stack.findLast(isColor)
       if (last) color = last.slice(3)
       else if (states.length > 0) color = states[states.length - 1].color
-    } else {
-      actions++
-      if (isColor(entry)) color = entry.slice(3)
-      if (/^g[se]/.test(entry)) inGroup = entry.startsWith('gs')
     }
     const nextState = (Math.floor((states[states.length - 1]?.actions ?? 0) / ACTIONS_PER_STATE) + 1) * ACTIONS_PER_STATE
     if (!inGroup && !entry.startsWith('ud') && actions >= nextState) states.push({ actions, color })
@@ -105,7 +100,7 @@ export function recordOldColor (puzzle, stateColor) {
   const places = undoStackOf([...replayStack.map((entry, i) => `${withoutTime(entry)}/${i}`), ...redoStack.map(() => 'rd')])
   if (places.map(withoutTime).join() !== played.map(withoutTime).join()) return
   const replayAt = Number(places[at].split('/')[1])
-  // An Undo has already changed the stroke's color: the color on the board now would change the replay's earlier steps (Chris, 2026-12-29).
+  // An Undo left the stroke another color, which would change the replay's earlier steps (Chris, 2026-12-29).
   if (replayColorAt(replayStack, replayAt) !== String(color)) return
   const action = `pc:${color}`
   replayStack.splice(replayAt, 0, `${action}/0`)

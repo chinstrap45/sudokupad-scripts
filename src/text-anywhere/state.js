@@ -59,7 +59,7 @@ export function createState () {
     // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
     /** @type {import('./types.js').OpenText | null} */ textBox: null,
     // True from `pagehide` until `pageshow`, which fires when the browser brings the same page back from its back/forward cache.
-    pageHidden: false,
+    pageLeft: false,
     // True from a press that only finished a text box until its release, so the press does nothing else on the page.
     pressFinishedText: false,
     /** @type {TextNote[]} */ puzzleNotes: [],

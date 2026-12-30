@@ -166,10 +166,9 @@ describe('Pen Tool Extras: an Undo in a solve started without it', { concurrency
     assert.deepEqual(opened.board, board)
   })
 
-  // The right press ends in a timer.
   const rightClick = async (at) => {
     await clickAt(p, at, { button: 'right' })
-    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await extras.releaseSettled(p)
   }
 
   it('a line erased before the solve was closed, whose color is not known, comes back plain and in its pen after a right click that hits nothing (#2359)', async () => {

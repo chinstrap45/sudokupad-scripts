@@ -3298,7 +3298,7 @@ ${stack}`;
   // lib/replay-entries.js
   var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
   var kindOf = (entry) => entry.slice(0, 2);
-  function undoStackOf(actions) {
+  function undoStackOf(actions, onPlayed) {
     const stack = [];
     let redo = [];
     let selectionsSinceUndo = 0;
@@ -3346,6 +3346,7 @@ ${stack}`;
         }
         stack.push(action);
       }
+      onPlayed?.(stack, action);
     }
     return stack;
   }
@@ -3378,23 +3379,18 @@ ${stack}`;
   var withoutTime = (entry) => entry.replace(/\/.*$/, "");
   var ACTIONS_PER_STATE = 100;
   function replayColorAt(replay, end) {
-    const entries = replay.slice(0, end).map(withoutTime);
     const states = [];
     let color;
-    let actions = 0;
     let inGroup = false;
-    entries.forEach((entry, i) => {
-      if (/^(ud|rd)/.test(entry)) {
-        const stack = undoStackOf(entries.slice(0, i + 1));
-        actions = stack.length;
+    undoStackOf(replay.slice(0, end).map(withoutTime), (stack, entry) => {
+      const actions = stack.length;
+      if (isColor(entry)) color = entry.slice(3);
+      else if (/^g[se]/.test(entry)) inGroup = entry.startsWith("gs");
+      else if (/^(ud|rd)/.test(entry)) {
         while (states.length > 0 && states[states.length - 1].actions > actions) states.pop();
         const last = stack.findLast(isColor);
         if (last) color = last.slice(3);
         else if (states.length > 0) color = states[states.length - 1].color;
-      } else {
-        actions++;
-        if (isColor(entry)) color = entry.slice(3);
-        if (/^g[se]/.test(entry)) inGroup = entry.startsWith("gs");
       }
       const nextState = (Math.floor((states[states.length - 1]?.actions ?? 0) / ACTIONS_PER_STATE) + 1) * ACTIONS_PER_STATE;
       if (!inGroup && !entry.startsWith("ud") && actions >= nextState) states.push({ actions, color });

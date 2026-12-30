@@ -3400,7 +3400,7 @@ ${stack}`;
       /** @type {import('./types.js').OpenText | null} */
       textBox: null,
       // True from `pagehide` until `pageshow`, which fires when the browser brings the same page back from its back/forward cache.
-      pageHidden: false,
+      pageLeft: false,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
       /** @type {TextNote[]} */
@@ -4428,7 +4428,7 @@ ${stack}`;
       element.spellcheck = false;
       for (const type of ["mousedown", "touchstart"]) element.addEventListener(type, (event) => event.stopPropagation());
       element.addEventListener("blur", textTool.bind((event) => {
-        if (state.pageHidden || !state.textBox || state.textBox.element !== element) return;
+        if (state.pageLeft || !state.textBox || state.textBox.element !== element) return;
         if (isPanelControl(event.relatedTarget)) state.textBox.caret = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null;
         else finishText();
       }));
@@ -5292,11 +5292,11 @@ ${stack}`;
         window.addEventListener("keydown", textTool.bind(switchOnT), { capture: true });
         window.addEventListener("keyup", textTool.bind(parts.keyHolds.releaseKey), { capture: true });
         window.addEventListener("pagehide", textTool.bind(() => {
-          state.pageHidden = true;
+          state.pageLeft = true;
           parts.textBox.saveOpenNote();
         }));
         window.addEventListener("pageshow", textTool.bind(() => {
-          state.pageHidden = false;
+          state.pageLeft = false;
         }));
         document.addEventListener("visibilitychange", textTool.bind(() => {
           if (document.visibilityState !== "hidden") return;

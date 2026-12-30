@@ -37,6 +37,10 @@ async function ready (p, { penTool = true, settings = { toolpen: true } } = {}) 
   }
 }
 
+// The script does a release's own work in a timer; this waits for it.
+/** @type {(p: Page) => Promise<void>} */
+export const releaseSettled = (p) => p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
 // Opens SudokuPad with Pen Tool Extras injected after Start Puzzle (`scripts` names others, or `{ code }` text of the test's own),
 // the pen tool on and open (`penTool: false` leaves it closed) and `settings` set (the pen tool's own by default), and returns
 // `{ context, p, errors }`. The other options are `openWith`'s (live/session.mjs).
