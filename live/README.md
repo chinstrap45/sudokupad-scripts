@@ -1,7 +1,7 @@
 # Live tests
 
 `npm run test:live` runs every `live/**/*.live.mjs` in headless Chromium (Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (§ The recording),
-with the script under test injected. `AGENTS.md` § End-to-end seam says when to run it; this file is what you need to write or
+with the script under test injected; the window pictures alone open a real window (§ The window pictures). `AGENTS.md` § End-to-end seam says when to run it; this file is what you need to write or
 debug one. It needs a Playwright Chromium: `npx playwright install chromium` once per Playwright version (§ Running in Firefox for Firefox).
 `npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`):
 a test that hangs on a promise that never settles fails there, and the watch reports it as a failed check. The limit is per test, so a hang that holds the
@@ -167,6 +167,29 @@ A check that takes a picture calls `pictureOf(p, { path, selector })` on a page 
 npm run look -- --scripts pen-tool-extras,text-anywhere --tool pen --screenshot out/pen.png
 npm run look -- --scripts dark-page --eval probe.js
 ```
+
+## The window pictures
+
+`live/window-removals.live.mjs` (#2348) looks at what the browser has really painted. A Playwright screenshot paints the page first, so no other check sees a line that is off the page and still on the screen, which is how
+Firefox left Pen Tool Extras' removed lines (#2347). For each script that draws on the board it draws or adds something, takes it away again (an Undo, or Adjustable Grid Labels' button), photographs the
+window, makes the page paint everything anew and photographs it again. The two pictures must match. It holds no expected picture and knows nothing of what a script draws.
+
+- **The window** (`live/window.mjs`) is a headed browser on a virtual screen, Xvfb, which the check starts itself: nothing opens on the desktop. The photographs need no other program: Xvfb keeps its screen in a file (`-fbdir`)
+  that Node reads. GitHub's Ubuntu runners have Xvfb, and `npx playwright install-deps` installs it.
+- **When it runs**: in the nightly watch, in both browsers, and so in the full run before a promotion. The watch sets `LIVE_WINDOW=1`, under which a machine with no Xvfb is red. CI sets `LIVE_WINDOW=0`, so it gates no pull request. With neither,
+  as in `npm run test:live`, it runs where Xvfb is installed and is skipped by name where it is not. It takes about a minute a browser and writes what it photographed into the run's summary. By hand:
+  `LIVE_BROWSER=firefox npm run test:live:files -- live/window-removals.live.mjs`.
+- **32 removals a script**, from a fixed seed: the fault of #2347 showed in 2 to 6 of 16. At 1 in 8 all 32 miss it once in 72 runs.
+- **No picture waits on a clock alone.** A small square in the page's corner changes color after each change, and a picture is taken once the new color is on the screen: by then the browser has painted the change, or will not of itself.
+  A board that does not look as it did before the drawing gets about another second.
+- **A new script** goes into the file's `DRAWINGS`, or into `DRAW_NOTHING` with the reason; its first check, which CI does run, fails until it does.
+
+What it cannot see:
+
+- A virtual screen has no graphics card, so both browsers paint in software. A fault of a graphics card, its driver or the browser's use of them does not show, nor one of Windows or macOS.
+- Only the board's side of the page is compared, at a device scale of 1, not the controls. Large Puzzle Tools' minimap, which shows only while zoomed in, is not up.
+- Something that stays for less than about a second, or that any later change on the page clears, passes.
+- Each script runs alone with its default settings (Auto Color Cells switched on, UI Tweaks' halo at 8), and one thing is removed at a time.
 
 ## Peeking Sven
 

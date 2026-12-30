@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle, readyForPicture } from '../page.mjs'
-import { MAP, MINIMAP, plant, seededNumbers } from './large-puzzle-tools-fixtures.mjs'
+import { MAP, MINIMAP, plant, seededNumbers, TILE_MARK, TILES } from './large-puzzle-tools-fixtures.mjs'
 import { canvasPixels, decode, pixelsDiffering } from '../pixels.mjs'
 import { wheel } from '../large-puzzle.mjs'
 import { SETTLE_MS, settle, stable } from '../settle.mjs'
@@ -14,9 +14,7 @@ import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const SPEED_FIXES_KEY = 'LargePuzzleTools_speedFixes'
-export { MINIMAP }
-export const TILES = '#large-puzzle-tools-tiles'
-export const TILE_MARK = `${TILES} .large-puzzle-tools-mark`
+export { MINIMAP, TILE_MARK, TILES }
 const browser = useBrowser()
 
 // Made-up puzzles only: a 24x24 grid (two tiles each way) in 4x6 boxes, plain and with fog.

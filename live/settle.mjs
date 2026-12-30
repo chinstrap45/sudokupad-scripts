@@ -97,16 +97,18 @@ export async function stable (read, timeoutMs = SETTLE_MS, equal = (a, b) => JSO
  * @param {() => T | Promise<T>} read
  * @param {(reading: T) => unknown} holds
  * @param {number} [timeoutMs]
+ * @param {number} [pollMs]
  * @returns {Promise<T>}
  */
-export async function readUntil (read, holds, timeoutMs = SETTLE_MS) {
+export async function readUntil (read, holds, timeoutMs = SETTLE_MS, pollMs = POLL_MS) {
   checkWait('timeoutMs', timeoutMs)
+  checkWait('pollMs', pollMs)
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const reading = await read()
     if (holds(reading)) return reading
     if (Date.now() > deadline) throw new Error(`no reading held in ${timeoutMs} ms; last ${JSON.stringify(reading).slice(0, 200)}`)
-    await sleep(POLL_MS)
+    await sleep(pollMs)
   }
 }
 

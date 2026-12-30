@@ -22,9 +22,9 @@ export const suiteEnv = (env, home, platform = process.platform) => platform ===
   ? { ...env, PLAYWRIGHT_BROWSERS_PATH: join(cacheHome({}, home), 'ms-playwright') }
   : env
 
-// LIVE_TIMING=1 makes attack 78's time budget count (live/attacks-display.live.mjs).
+// LIVE_TIMING=1 makes attack 78's time budget count (live/attacks-display.live.mjs), and LIVE_WINDOW=1 fails the window pictures on a machine with no virtual screen (live/window.mjs).
 /** @param {NodeJS.ProcessEnv} env @param {string} home @param {NodeJS.Platform} [platform] */
-export const suiteRunEnv = (env, home, platform) => ({ ...suiteEnv(env, home, platform), LIVE_REFRESH: '1', LIVE_TIMING: '1' })
+export const suiteRunEnv = (env, home, platform) => ({ ...suiteEnv(env, home, platform), LIVE_REFRESH: '1', LIVE_TIMING: '1', LIVE_WINDOW: '1' })
 
 const RESULTS = fileURLToPath(new URL('../live-results', import.meta.url))
 

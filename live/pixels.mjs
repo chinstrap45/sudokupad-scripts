@@ -4,8 +4,10 @@ import { inflateSync } from 'node:zlib'
 
 const SIGNATURE = '89504e470d0a1a0a'
 
-// `png` as { width, height, data: RGBA bytes }, an RGB picture given an opaque alpha.
-/** @param {Buffer} png @returns {{ width: number, height: number, data: Buffer }} */
+/** @typedef {{ width: number, height: number, data: Buffer }} Picture `data`: RGBA bytes */
+
+// `png` as pixels, an RGB picture given an opaque alpha.
+/** @param {Buffer} png @returns {Picture} */
 export function decode (png) {
   if (png.subarray(0, 8).toString('hex') !== SIGNATURE) throw new Error('not a PNG')
   let width = 0
@@ -58,7 +60,7 @@ export function decode (png) {
 // How many pixels of two decoded pictures differ by more than `step` (of 255) in any channel, or, with `byLight`, in brightness: Dark Page gives the board an opaque background,
 // which lets the browser smooth the text beside the tiles with colored fringes (LCD text) and the tiles' text, over nothing opaque of their own, in grey. Only that smoothing differs.
 // A picture of another size differs everywhere: Infinity.
-/** @param {{ width: number, height: number, data: Buffer }} a @param {{ width: number, height: number, data: Buffer }} b @param {number} [step] @param {boolean} [byLight] */
+/** @param {Picture} a @param {Picture} b @param {number} [step] @param {boolean} [byLight] */
 export function pixelsDiffering (a, b, step = 0, byLight = false) {
   if (a.width !== b.width || a.height !== b.height) return Infinity
   const light = (/** @type {Buffer} */ d, /** @type {number} */ i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
