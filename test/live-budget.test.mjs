@@ -15,11 +15,11 @@ const MAX_FILE_SECONDS = 300
 
 const HOW_TO_GET_UNDER = 'move a check to a unit test (CODING_STANDARDS.md rule 16), or raise the constant on Chris\'s ruling'
 
-// What is wrong with `seconds` for the live files `all`; null when nothing is.
 /** @param {string[]} all @param {Record<string, number>} seconds @param {number} [budget] @param {number} [longest] @returns {string | null} */
 function overBudget (all, seconds, budget = BUDGET_SECONDS, longest = MAX_FILE_SECONDS) {
-  const missing = all.filter((file) => !Object.hasOwn(seconds, file))
-  if (missing.length) return `no entry in live/file-seconds.json for ${missing.join(', ')}: add each file's seconds from a run on GitHub`
+  // An entry that is not a finite number counts as missing: `null` would add 0 and a string would turn the sum into text.
+  const missing = all.filter((file) => !Number.isFinite(seconds[file]))
+  if (missing.length) return `no entry in live/file-seconds.json for ${missing.join(', ')}: add each file's seconds: the 'file seconds:' line of a CI run on GitHub, or, for a new file before its first push, its time from 'npm run test:live:files -- <file>'`
   const sum = all.reduce((total, file) => total + seconds[file], 0)
   if (sum > budget) return `the live files sum to ${sum} s, over the ${budget} s budget: ${HOW_TO_GET_UNDER}`
   const slow = all.filter((file) => seconds[file] > longest)
@@ -46,6 +46,11 @@ describe('the live time limit', () => {
 
   it('fails one second over the longest file, naming it', () => {
     assert.match(String(overBudget(['a', 'b'], { a: 51, b: 1 }, 1000, 50)), /^a takes over 50 s/)
+  })
+
+  it('fails on an entry that is not a number', () => {
+    assert.match(String(overBudget(['a', 'b'], { a: 1, b: null })), /for b:/)
+    assert.match(String(overBudget(['a', 'b'], { a: 1, b: '0x' })), /for b:/)
   })
 
   it('fails on a live file with no entry', () => {
