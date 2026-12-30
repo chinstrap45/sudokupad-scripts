@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { FRAME_PASSED_MS, withClockStopped } from '../clock.mjs'
 import { useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
 import { cellCentre, columnLineX, finishNote, gridPoint } from '../board.mjs'
 
 const { SELECTION, TEXT_BOX } = textAnywhere
@@ -116,9 +117,11 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await p.mouse.move(px - 150, py, { steps: 4 })
     await p.mouse.move(px + gap, py, { steps: 4 })
     await p.locator(GUIDE_X).waitFor()
+    // The guide shows a frame before the pull moves the outline, so the read waits for the outline to arrive.
+    const onLine = await settle(async () => Math.abs(await outlineLeft() - line) < NEAR_PX, true)
     const left = await outlineLeft()
     await p.mouse.up()
-    assert.equal(Math.abs(left - line) < NEAR_PX, true, `the outline's line ${left} is on the line ${line}`)
+    assert.equal(onLine, true, `the outline's line ${left} is on the line ${line}`)
     assert.equal(Math.abs(await outlineLeft() - line) < NEAR_PX, true, 'and stays there after the release')
   })
 
