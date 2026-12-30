@@ -1,5 +1,5 @@
 // SudokuPad draws an Undo by playing the undo stack again, from its last saved state or the start, and a stroke with no color action (`pc`) before it takes the color of the stroke just undone. The pen pages' `actSend`
-// makes every new stroke record its color (#2028); here the first stroke of a solve started without that gets the color it has now, and those after it follow (#2345).
+// makes every new stroke record its color (#2028); here the first stroke of a solve started without that gets the color it has now, and those after it follow (#2345), unless an Undo left it another color than the replay shows at that stroke (#2356).
 /** @typedef {{ cells: SudokuCell[], undoStack: string[], redoStack: string[], replayStack: string[], stateStack: { actions: number }[], undoSelection?: number }} Solve SudokuPad's puzzle, as far as its stacks go. */
 import { undoStackOf } from '../../lib/replay-entries.js'
 
@@ -48,6 +48,37 @@ function uncoloredOnBoard (stack, cells) {
 /** @param {string} entry */
 const withoutTime = (entry) => entry.replace(/\/.*$/, '')
 
+// SudokuPad saves its state at the first action outside a group past each 100 on the undo stack.
+const ACTIONS_PER_STATE = 100
+
+/**
+ * The color SudokuPad's replay draws a stroke with no color action in at entry `end`. An Undo leaves the tool the last color action still on the undo stack, else the color saved with the state it starts from, else the color it had.
+ * @param {string[]} replay
+ * @param {number} end
+ */
+function replayColorAt (replay, end) {
+  /** @type {{ actions: number, color: string | undefined }[]} */
+  const states = []
+  /** @type {string | undefined} */
+  let color
+  let inGroup = false
+  undoStackOf(replay.slice(0, end).map(withoutTime), (stack, entry) => {
+    const actions = stack.length
+    if (isColor(entry)) color = entry.slice(3)
+    else if (/^g[se]/.test(entry)) inGroup = entry.startsWith('gs')
+    else if (/^(ud|rd)/.test(entry)) {
+      while (states.length > 0 && states[states.length - 1].actions > actions) states.pop()
+      const last = stack.findLast(isColor)
+      if (last) color = last.slice(3)
+      else if (states.length > 0) color = states[states.length - 1].color
+    }
+    const nextState = (Math.floor((states[states.length - 1]?.actions ?? 0) / ACTIONS_PER_STATE) + 1) * ACTIONS_PER_STATE
+    if (!inGroup && !entry.startsWith('ud') && actions >= nextState) states.push({ actions, color })
+  })
+  // A tool that has heard no color draws in color 1.
+  return color ?? '1'
+}
+
 /**
  * Puts the color action a solve's first stroke lacks before it, on SudokuPad's stacks and in the replay it saves: a saved state on the stack alone would be gone at the next reload, which plays the replay from its start.
  * @param {Solve} puzzle
@@ -68,8 +99,11 @@ export function recordOldColor (puzzle, stateColor) {
   // Each replay entry carries its place, so the stroke is found among the ones drawn again after an Undo. A replay that does not come to these stacks is left alone.
   const places = undoStackOf([...replayStack.map((entry, i) => `${withoutTime(entry)}/${i}`), ...redoStack.map(() => 'rd')])
   if (places.map(withoutTime).join() !== played.map(withoutTime).join()) return
+  const replayAt = Number(places[at].split('/')[1])
+  // An Undo left the stroke another color, which would change the replay's earlier steps (Chris, 2026-12-29).
+  if (replayColorAt(replayStack, replayAt) !== String(color)) return
   const action = `pc:${color}`
-  replayStack.splice(Number(places[at].split('/')[1]), 0, `${action}/0`)
+  replayStack.splice(replayAt, 0, `${action}/0`)
   if (at >= done.length) {
     redoStack.splice(played.length - at, 0, action)
     return

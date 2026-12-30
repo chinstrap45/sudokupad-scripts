@@ -1816,7 +1816,7 @@ ${stack}`;
   var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
   var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
   var kindOf = (entry) => entry.slice(0, 2);
-  function undoStackOf(actions) {
+  function undoStackOf(actions, onPlayed) {
     const stack = [];
     let redo = [];
     let selectionsSinceUndo = 0;
@@ -1864,6 +1864,7 @@ ${stack}`;
         }
         stack.push(action);
       }
+      onPlayed?.(stack, action);
     }
     return stack;
   }

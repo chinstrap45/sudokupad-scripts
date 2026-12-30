@@ -161,8 +161,7 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
       await noPreview()
       await p.mouse.move(...await gridPoint(p, [4.5, 4.5]), { steps: 8 })
       await p.mouse.up()
-      // The release's own work is done in a timer.
-      await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      await extras.releaseSettled(p)
       assert.equal(await hints(), 0, 'a move with the button still down starts no line')
       assert.deepEqual(await board(), was)
       await tapStepsTheMark()
@@ -196,6 +195,17 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     await startLine()
     await unseen()
     await tapStepsTheMark()
+  })
+
+  it('a release the page never saw, then a right click: no preview follows the mouse, and the next drag draws its own line alone (#2359)', async () => {
+    const old = await older()
+    await startLine()
+    await unseen()
+    await clickAt(p, [4.5, 4.5], { button: 'right' })
+    await p.mouse.move(...await gridPoint(p, [2.5, 6.5]), { steps: 8 })
+    assert.equal(await hints(), 0, 'a move with no button down starts no line')
+    await holds(old)
+    await nextLineIsAlone()
   })
 
   it('a tool key pressed while the drag erases a line: the line stays', async () => {
@@ -275,8 +285,7 @@ describe('Pen Tool Extras: a line whose drag a key cuts short', { concurrency: f
     await startLine([[5.1, 6], [5.9, 6]])
     await p.keyboard.press('Control+z')
     await p.mouse.up()
-    // The release's own work is done in a timer.
-    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await extras.releaseSettled(p)
     assert.deepEqual(await penEntries(p), [])
   })
 
