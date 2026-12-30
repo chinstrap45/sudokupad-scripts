@@ -76,6 +76,8 @@ describe('Text Anywhere\'s Hide all notes button', { concurrency: false }, () =>
   it('a hover over where a note was shows no outline, and a drag across it selects nothing', async () => {
     const [x, y] = await noteStart(p, 'one')
     await p.mouse.move(x + 5, y)
+    // The script marks a hovered note a frame after the move, so the count is read after it.
+    await textAnywhere.frames(p)
     assert.equal(await p.locator('#text-anywhere-layer .text-anywhere-hovered').count(), 0)
     await p.mouse.move(...await gridPoint(p, [0.2, 0.2]))
     await p.mouse.down()

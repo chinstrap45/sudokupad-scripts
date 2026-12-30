@@ -1,14 +1,14 @@
 /* global Framework */
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage } from '../page.mjs'
+import { closeClean, openPage } from '../page.mjs'
 import { clickCell, gridPoint } from '../board.mjs'
 import { KEPT_PUZZLES } from '../../lib/puzzle-index.js'
 import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { closeClean, DIALOG, FILE, NUMBERS_ID, MENU, NUMBERS, openMenu, PICK_INDEX_KEY, PICK_LINE, PICK_PREFIX, RANGE_INDEX_KEY, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { DIALOG, FILE, NUMBERS_ID, MENU, NUMBERS, openMenu, PICK_INDEX_KEY, PICK_LINE, PICK_PREFIX, RANGE_INDEX_KEY, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${NUMBERS_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()

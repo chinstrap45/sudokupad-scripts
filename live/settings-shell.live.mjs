@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, editFirstControl, hideUntilWarn, openScriptDialog, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
+import { copy, closeDialogWith, editFirstControl, hideUntilWarn, openScriptDialog, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { SETTINGS_SCRIPTS, settingsScript } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -62,8 +62,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
     it('an error in the status line looks unlike a success, and the next edit in the editor clears it', async () => {
       await open(p)
       const look = () => p.locator(STATUS).evaluate((el) => { const s = window.getComputedStyle(el); return { color: s.color, weight: s.fontWeight } })
-      await actButton(p, 'copy-settings').click()
-      await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
+      await copy(p)
       const success = await look()
       assert.equal(await paste(p, 'not json'), 'Could not paste: that is not a copy of these settings. Copy them again in the other browser.')
       const error = await look()

@@ -3,14 +3,13 @@ import assert from 'node:assert/strict'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { plant } from './large-puzzle-tools-fixtures.mjs'
+import { boardMiddle, wheel } from '../large-puzzle.mjs'
 
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
 const UI_TWEAKS_FILE = 'ui-tweaks.user.js'
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in this window, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
 const DRAG = [60, 30]
-// Zoom is capped at 2 less the board's own scale and floored at 1, so this many notches in reach the cap and this many out come back to 1.
-const NOTCHES = 8
 // A pause after a drag that should do nothing: the feature pans on the next frame, so a board still at rest after this was not moved by it.
 const NOTHING_HAPPENS_MS = 100
 
@@ -27,20 +26,12 @@ const state = (p) => p.evaluate(() => {
   const { zoomLevel, panPos } = Framework.features.largepuzzle
   return { zoomLevel, panPos: [...panPos] }
 })
-const boardMiddle = async (p) => {
-  const box = await p.locator('#board').boundingBox()
-  return [box.x + box.width / 2, box.y + box.height / 2]
-}
 async function rightDrag (p) {
   const [x, y] = await boardMiddle(p)
   await p.mouse.move(x, y)
   await p.mouse.down({ button: 'right' })
   await p.mouse.move(x + DRAG[0], y + DRAG[1], { steps: 8 })
   await p.mouse.up({ button: 'right' })
-}
-async function wheel (p, deltaY) {
-  await p.mouse.move(...await boardMiddle(p))
-  for (let i = 0; i < NOTCHES; i++) await p.mouse.wheel(0, deltaY)
 }
 
 // At zoom 1 a drag changes nothing; zoomed in it pans; zooming back out centers the board.

@@ -132,6 +132,13 @@ export const actButton = (p, act) => p.locator(`.dialog button[data-act="${act}"
 export const ownedSettings = (p, script) => p.evaluate((pattern) => Object.fromEntries(Object.keys(window.localStorage)
   .filter((k) => new RegExp(pattern).test(k.replace(/^svencodes_/, ''))).sort().map((k) => [k, window.localStorage.getItem(k)])), script.owns.source)
 
+/** Presses Copy settings, waits for its answer, and gives the text it put on the clipboard. @param {Page} p */
+export async function copy (p) {
+  await actButton(p, 'copy-settings').click()
+  await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
+  return p.evaluate(() => navigator.clipboard.readText())
+}
+
 /** @param {Page} p @param {string} text */
 export async function paste (p, text) {
   await p.evaluate(([selector, t]) => { document.querySelector(selector).textContent = ''; return navigator.clipboard.writeText(t) }, [STATUS, text])

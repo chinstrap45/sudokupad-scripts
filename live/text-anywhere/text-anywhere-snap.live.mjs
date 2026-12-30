@@ -4,7 +4,8 @@ import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { FRAME_PASSED_MS, withClockStopped } from '../clock.mjs'
 import { useBrowser } from '../session.mjs'
-import { cellCentre, finishNote, gridPoint } from '../board.mjs'
+import { settle } from '../settle.mjs'
+import { cellCentre, columnLineX, finishNote, gridPoint } from '../board.mjs'
 
 const { SELECTION, TEXT_BOX } = textAnywhere
 const { SNAP_PX, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
@@ -30,10 +31,7 @@ const browser = useBrowser()
 describe('Text Anywhere\'s snap', { concurrency: false }, () => {
   let context, p, errors, noteBox
 
-  const lineX = async (k) => {
-    const [x0, , size] = await cellCentre(p, 0, 0)
-    return x0 - size / 2 + k * size
-  }
+  const lineX = (k) => columnLineX(p, k)
   const outlineLeft = async () => (await p.locator(SELECTION).boundingBox()).x - OUTLINE_MIDDLE_PX
   // The moves arrive at once, a fast drag, so the read waits: with `snaps` for the guide, with `rests` for NOTHING_HAPPENS_MS, so a pull that is not
   // to come has had its time.
@@ -119,9 +117,11 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await p.mouse.move(px - 150, py, { steps: 4 })
     await p.mouse.move(px + gap, py, { steps: 4 })
     await p.locator(GUIDE_X).waitFor()
+    // The guide shows a frame before the pull moves the outline, so the read waits for the outline to arrive.
+    const onLine = await settle(async () => Math.abs(await outlineLeft() - line) < NEAR_PX, true)
     const left = await outlineLeft()
     await p.mouse.up()
-    assert.equal(Math.abs(left - line) < NEAR_PX, true, `the outline's line ${left} is on the line ${line}`)
+    assert.equal(onLine, true, `the outline's line ${left} is on the line ${line}`)
     assert.equal(Math.abs(await outlineLeft() - line) < NEAR_PX, true, 'and stays there after the release')
   })
 
@@ -139,7 +139,7 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     })
   })
 
-  it('with Shift held the locked axis is not pulled: only the free axis snaps', async () => {
+  it('with Shift held the locked x axis is not pulled onto a line 2 px away', async () => {
     const line = await lineX(COLUMN_LINE)
     // A drag to 2 px off the line would be pulled onto it, so the note is dropped clear of the line and nudged in.
     await dragToGap(-60)

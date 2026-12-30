@@ -7,6 +7,7 @@ import { flushSave } from '../all-scripts.mjs'
 import { colorCell, enter } from '../board.mjs'
 import { AUTO_COLOR_LAYER } from '../scripts.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
+import { closeClean } from '../page.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
 const browser = useBrowser()
@@ -61,6 +62,7 @@ describe('Auto Color Cells when a throw turns cell coloring off', { concurrency:
     assert.equal(await settle(() => p.locator(BUTTON).getAttribute('aria-pressed'), null), null)
     assert.equal(await p.locator(AUTO_COLOR_LAYER).count(), 0)
     assert.equal(await settle(() => p.evaluate((menu) => /** @type {HTMLElement | null} */ (document.querySelector(`${menu} [data-act=pick]`))?.dataset.drawn ?? null, MENU), null), null, 'the menu was drawn again')
+    assert.ok(await p.locator(`${MENU} [data-act=pick]`).count() > 0, 'and it still has its pick row, so a menu that is gone is not a menu drawn again')
   })
 })
 
@@ -85,10 +87,7 @@ describe('Colors given by hand in a group\'s color while coloring is on (#2282)'
     await colorCell(p, [0, 5], '2')
     await becomes(SHADED, 'as shaded')
   })
-  afterEach(async () => {
-    assert.deepEqual(errors, [])
-    await context.close()
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   it('stay when the button turns coloring off, and when it turns it on again', async () => {
     await pressTo(p, 'Off')

@@ -5,6 +5,7 @@ import { openWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog, paste, savedValue } from '../settings.mjs'
 import { typeText } from '../board.mjs'
 import { settle } from '../settle.mjs'
+import { closeClean } from '../page.mjs'
 
 const { COLORS_KEY, DARK_GRAY, NINE, OUTLINE_KEY, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, TEXTS, WIDTH_KEY, pickTextAnywhere, rgb } = textAnywhere
 const EMPTY_CELL = [0, 2]
@@ -30,10 +31,7 @@ describe('Text Anywhere\'s starting colors', { concurrency: false }, () => {
     ;({ context, p, errors } = await openWith(browser(), scripts, { contextOptions: { viewport: { width: 1200, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] } }))
     await p.locator(textAnywhere.TOOL_BUTTON).waitFor({ state: 'visible' })
   }
-  afterEach(async () => {
-    assert.deepEqual(errors, [])
-    await context.close()
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   let alone
 

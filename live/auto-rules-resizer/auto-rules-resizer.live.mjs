@@ -286,8 +286,10 @@ describe('a ur corner drag that shrinks a pane, then the small A, with Auto Colo
     try {
       await inject(p, [SCRIPT_FILE, 'auto-color-cells.user.js'])
       await settle(async () => (await fontPx(p)) > 0, true)
+      const whole = await stable(() => pane(p))
       await dragCorner(p, 'ur', 0, 180)
       const start = await stable(() => pane(p))
+      assert.equal(start.cssHeight < whole.cssHeight, true, `the drag shrank the pane: ${whole.cssHeight} -> ${start.cssHeight} css px tall`)
       for (let i = 0; i < 6; i++) await pressFont(p, -1)
       const pressed = await stable(() => pane(p))
       assert.deepEqual([pressed.cssHeight, pressed.font < start.font], [start.cssHeight, true], 'the presses made the text smaller in the same pane')
@@ -1342,7 +1344,7 @@ describe('the first paint of the fit (#542, row 10)', { concurrency: false }, ()
       await settle(async () => (await p.evaluate(() => window.__frames.length)) >= 10, true, SETTLE_MS, Infinity)
       const frames = await p.evaluate(() => window.__frames)
       assert.equal(frames.length >= 10, true, `${frames.length} frames with the pane shown`)
-      assert.deepEqual(frames.filter((font) => font === SUDOKUPAD_FONT_PX), [], 'frames at SudokuPad\'s own size')
+      assert.deepEqual(frames.map(asExpected).filter((font) => font === SUDOKUPAD_FONT_PX), [], 'frames at SudokuPad\'s own size')
       assert.deepEqual(errors, [])
     } finally {
       await context.close()
@@ -1637,6 +1639,15 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       throw error
     }
   }
+  const withFont = async (seed, rules, body) => {
+    const opened = await startedFont(seed, rules)
+    try {
+      await body(opened)
+      assert.deepEqual(opened.errors, [])
+    } finally {
+      await opened.context.close()
+    }
+  }
   const openInPlace = async (p, source, id) => {
     await loadInPlace(p, id, { source })
     await p.evaluate((rules) => {
@@ -1649,8 +1660,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   const geometry = ({ left, right, top, bottom, font }) => ({ left, right, top, bottom, font })
 
   it('the large A saves the font offset under the puzzle\'s key, and a page that starts with it saved fits one px larger', async () => {
-    const plain = await startedFont(null)
-    try {
+    await withFont(null, FILLING_RULES, async (plain) => {
       assert.equal(await savedSizing(plain.p), null, 'a puzzle never resized saves nothing')
       await clickFont(plain.p, 1)
       assert.equal(await settle(() => fontPx(plain.p), plain.font + 1), plain.font + 1, 'large A')
@@ -1663,9 +1673,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       } finally {
         await again.context.close()
       }
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   const holdFont = async (p, step, release) => {
@@ -1689,8 +1697,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   const paneTop = async (p) => Math.round((await pane(p)).top)
 
   it('six clicks on the small A with the mouse still give six steps, and the bar stays under the mouse (#2044)', async () => {
-    const plain = await startedFont(null, RULES)
-    try {
+    await withFont(null, RULES, async (plain) => {
       await hoverPane(plain.p)
       await plain.p.locator(FONT_BAR).waitFor({ state: 'visible' })
       const box = await plain.p.locator(FONT_BUTTON(-1)).boundingBox()
@@ -1700,15 +1707,11 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
         assert.equal(await settle(() => fontPx(plain.p), plain.font - i), plain.font - i, `click ${i} took a step`)
       }
       assert.deepEqual(await plain.p.locator(FONT_BUTTON(-1)).boundingBox(), box, 'the button stayed where the mouse is')
-      assert.deepEqual(plain.errors, [])
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   it('three clicks on the large A with the mouse still keep the bar under it (#2044)', async () => {
-    const plain = await startedFont(null, MID_RULES)
-    try {
+    await withFont(null, MID_RULES, async (plain) => {
       await hoverPane(plain.p)
       await plain.p.locator(FONT_BAR).waitFor({ state: 'visible' })
       const box = await plain.p.locator(FONT_BUTTON(1)).boundingBox()
@@ -1717,26 +1720,20 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
         assert.equal(await settle(() => fontPx(plain.p), plain.font + i), plain.font + i, `click ${i} took a step`)
       }
       assert.deepEqual(await plain.p.locator(FONT_BUTTON(1)).boundingBox(), box, 'the button stayed where the mouse is')
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   it('a window resize places the bar at the box even while the mouse is over it (#2044)', async () => {
-    const plain = await startedFont(null, RULES)
-    try {
+    await withFont(null, RULES, async (plain) => {
       await hoverPane(plain.p)
       await plain.p.locator(FONT_BAR).waitFor({ state: 'visible' })
       await plain.p.setViewportSize(SMALLER)
       assert.equal(await settle(async () => (await barTop(plain.p)) === (await paneTop(plain.p)), true), true, 'the bar is at the box after a resize')
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   it('holding the large A grows the font a px at a time, and it stops growing on release, with one save for the whole hold (#1235)', async () => {
-    const plain = await startedFont(null, MID_RULES)
-    try {
+    await withFont(null, MID_RULES, async (plain) => {
       await plain.p.evaluate(() => {
         window.__saves = 0
         const set = Framework.setData
@@ -1765,15 +1762,11 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       } finally {
         await again.context.close()
       }
-      assert.deepEqual(plain.errors, [])
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   it('holding a button to the end of its range grays it and stops the repeat, and the other button then steps back 1 px on one press (#1235)', async () => {
-    const plain = await startedFont(null)
-    try {
+    await withFont(null, FILLING_RULES, async (plain) => {
       await holdFont(plain.p, 1, async (p) => {
         await settle(() => grayed(p), [false, true])
       })
@@ -1786,15 +1779,11 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(await fontPx(plain.p), end, 'the release adds nothing')
       await clickFont(plain.p, -1)
       assert.equal(await settle(() => fontPx(plain.p), end - 1), end - 1, 'one px back on one press')
-      assert.deepEqual(plain.errors, [])
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   it('a short press moves the font 1 px, and so does Enter on a focused button (#1235)', async () => {
-    const plain = await startedFont(null)
-    try {
+    await withFont(null, FILLING_RULES, async (plain) => {
       await clickFont(plain.p, 1)
       assert.equal(await settle(() => fontPx(plain.p), plain.font + 1), plain.font + 1, 'one press, one px')
       await plain.p.waitForTimeout(600)
@@ -1806,10 +1795,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await plain.p.locator(FONT_BUTTON(1)).focus()
       await plain.p.keyboard.press('Enter')
       assert.equal(await settle(() => fontPx(plain.p), plain.font + 2), plain.font + 2, 'Enter, one px')
-      assert.deepEqual(plain.errors, [])
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   it('a hold ends when the pointer moves off the button, and when the window loses focus, with room left to grow (#1235)', async () => {
@@ -1841,8 +1827,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   })
 
   it('a dragged pane is saved, and a page that starts with it saved shows the pane and the controls where the drag left them', async () => {
-    const plain = await startedFont(null)
-    try {
+    await withFont(null, FILLING_RULES, async (plain) => {
       await stable(() => pane(plain.p))
       await dragCorner(plain.p, 'ur', 0, -60)
       await dragCorner(plain.p, 'dl', -120, 0)
@@ -1859,17 +1844,14 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       } finally {
         await again.context.close()
       }
-    } finally {
-      await plain.context.close()
-    }
+    })
   })
 
   // Saved as in the test below, so the fit applies less than was saved; a hidden pane has no width, so the next fit bails and the button's own click handler still runs.
   // The step once saved the last fit's smaller sizing over the saved one.
   it('a small-A press while the fit bails saves nothing over the saved sizing', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
-    const opened = await startedFont(plantSizing(saved), RULES)
-    try {
+    await withFont(plantSizing(saved), RULES, async (opened) => {
       await stable(() => pane(opened.p))
       await hoverPane(opened.p)
       await opened.p.locator(FONT_BAR).waitFor({ state: 'visible' })
@@ -1878,16 +1860,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
         ;/** @type {HTMLElement} */ (document.querySelector(button)).click()
       }, FONT_BUTTON(-1))
       assert.deepEqual(await savedSizing(opened.p), saved)
-      assert.deepEqual(opened.errors, [])
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('a pointer press on the small A while the fit bails saves nothing over the saved sizing either (#1235)', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
-    const opened = await startedFont(plantSizing(saved), RULES)
-    try {
+    await withFont(plantSizing(saved), RULES, async (opened) => {
       await stable(() => pane(opened.p))
       await hoverPane(opened.p)
       await opened.p.locator(FONT_BAR).waitFor({ state: 'visible' })
@@ -1898,17 +1876,13 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
         window.dispatchEvent(new window.PointerEvent('pointerup', { button: 0, bubbles: true, clientX: 1, clientY: 1 }))
       }, FONT_BUTTON(-1))
       assert.deepEqual(await savedSizing(opened.p), saved)
-      assert.deepEqual(opened.errors, [])
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   // Saved in a larger window: here the drag runs past the board and the font is at the 150% cap, so neither applies in full.
   it('a fit that applies less of a saved sizing than was saved leaves the saved sizing as it was', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
-    const opened = await startedFont(plantSizing(saved), RULES)
-    try {
+    await withFont(plantSizing(saved), RULES, async (opened) => {
       const now = await stable(() => pane(opened.p))
       assert.equal(now.left >= Math.floor(await boardRight(opened.p)), true, `the drag stopped at the board: pane left ${now.left}`)
       assert.equal(Math.abs(now.font - MAX_FONT_PX) < 0.01, true, `the font stopped at the cap: ${now.font}`)
@@ -1920,16 +1894,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await opened.p.keyboard.press('Enter')
       await opened.p.waitForTimeout(300)
       assert.deepEqual(await savedSizing(opened.p), saved, 'after Enter on the grayed large A')
-      assert.deepEqual(opened.errors, [])
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('a puzzle resized, then another opened in the same tab: the other starts at the default, and the first gets its sizing back', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       const source = new URL(p.url()).pathname.slice(1)
       const fitted = await openInPlace(p, source, 'resizer-sizing-a')
       await clickFont(p, 1)
@@ -1940,10 +1910,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.deepEqual(geometry(await openInPlace(p, source, 'resizer-sizing-b')), geometry(fitted), 'B at the default')
       assert.equal(await savedSizing(p), null, 'nothing is saved under B')
       assert.deepEqual(geometry(await openInPlace(p, source, 'resizer-sizing-a')), geometry(resized), 'A as it was resized')
-      assert.deepEqual(opened.errors, [])
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('an unreadable saved sizing is kept aside and the puzzle starts at the default', async () => {
@@ -1961,9 +1928,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   })
 
   it('Reset puzzle size in the dialog clears the puzzle\'s sizing at once, and Restore defaults does not', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       await clickFont(p, 1)
       await settle(async () => (await savedSizing(p)) !== null, true)
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
@@ -1974,17 +1940,14 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await p.getByRole('button', { name: 'Reset puzzle size' }).click()
       assert.equal(await settle(async () => (await savedSizing(p)) === null, true), true, 'the key is gone')
       assert.equal(await settle(() => fontPx(p), opened.font), opened.font, 'back at the automatic size')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   const width = async (p) => { const r = await stable(() => pane(p)); return Math.round(r.right - r.left) }
 
   it('a corner drag follows the pointer but saves once, on release (#1229)', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       const start = await width(p)
       let midWidth
       let midSaved
@@ -1995,15 +1958,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(midWidth > start + 50, true, `the pane followed the pointer, ${start} -> ${midWidth} px`)
       assert.equal(midSaved, null, 'nothing saved mid-drag')
       assert.equal(await settle(async () => (await savedSizing(p)) !== null, true), true, 'saved on release')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('Escape mid-drag puts the pane back as it was at the press, an earlier drag kept, and saves nothing, even after the release (#1229)', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       const start = await width(p)
       await dragCorner(p, 'ur', 100, 0, async () => {
         assert.equal((await width(p)) > start + 50, true, 'the drag widened the pane')
@@ -2021,15 +1981,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       })
       assert.equal(await settle(() => width(p), dragged), dragged, 'back at the box of the first drag, not at the automatic fit')
       assert.deepEqual(await savedSizing(p), saved, 'the first drag is still saved')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 
   it('a double-click on a corner returns to the automatic fit, keeps the font offset and saves it (#1229)', async () => {
-    const opened = await startedFont(null)
-    const { p } = opened
-    try {
+    await withFont(null, FILLING_RULES, async (opened) => {
+      const { p } = opened
       await clickFont(p, 1)
       const fitted = await width(p)
       await dragCorner(p, 'ur', 100, 0)
@@ -2042,9 +1999,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(await settle(() => width(p), fitted), fitted, 'the pane is back at the automatic fit')
       const saved = (await savedSizing(p)).data
       assert.equal(saved.nudgePx > 0, true, 'font offset kept')
-    } finally {
-      await opened.context.close()
-    }
+    })
   })
 })
 

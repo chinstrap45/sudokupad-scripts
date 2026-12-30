@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, actButton, failNextWriteOf, openScriptDialog, paste, savedValue, STATUS } from '../settings.mjs'
+import { closeDialogWith, closeDialogsAFailedCaseOpens, dialogButton, copy, failNextWriteOf, openScriptDialog, paste, savedValue, STATUS } from '../settings.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { DATA_KEY, DIALOG_PICKER, marked, pageColorOf, SWATCH } from './dark-page-fixtures.mjs'
 
@@ -25,9 +25,7 @@ describe('Copy, Paste and a failed Save in the page color dialog', { concurrency
 
   it('Copy settings with nothing saved copies the default, so a paste can put a page back to it', async () => {
     await open()
-    await actButton(p, 'copy-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    assert.deepEqual(JSON.parse(await p.evaluate(() => navigator.clipboard.readText())), { [DATA_KEY]: '#000000' })
+    assert.deepEqual(JSON.parse(await copy(p)), { [DATA_KEY]: '#000000' })
     await closeDialogWith(p, 'Cancel', DIALOG_PICKER)
   })
 

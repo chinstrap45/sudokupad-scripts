@@ -282,8 +282,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
       await p.keyboard.press('Delete')
       await p.mouse.up()
       assert.equal(await textAnywhere.tool(p), 'textanywhere', 'the tool is still current')
-      // A tool whose handler threw is switched off for the page: its button goes.
-      assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).count(), 1, 'the tool is still on')
+      assert.equal(await textAnywhere.toolButtonGrayed(p), false, 'the tool is still on')
       assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release selected nothing')
     } finally {
       await p.keyboard.up('Shift')
@@ -317,7 +316,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
       await p.keyboard.down('Delete')
       await p.mouse.up()
       await textAnywhere.frames(p)
-      assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).count(), 1, 'the tool is still on')
+      assert.equal(await textAnywhere.toolButtonGrayed(p), false, 'the tool is still on')
       assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 0, 'the rectangle is gone')
       assert.equal(await p.locator(TEXT_BOX).count(), 0, 'the release opened no note')
       assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release selected nothing')

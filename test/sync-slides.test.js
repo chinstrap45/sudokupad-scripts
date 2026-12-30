@@ -94,7 +94,7 @@ test('a slideshow with no name is a problem naming it, and its block is left as 
   assert.equal(result.text, page('  old'))
 })
 
-test('node sync-slides.js leaves a site in sync as it is', () => {
+test('node sync-slides.js rewrites a stale slideshow block of the site and leaves the rest as it is', () => {
   const root = path.join(__dirname, '..')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-slides-cli-'))
   const copy = file => fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })
@@ -104,6 +104,14 @@ test('node sync-slides.js leaves a site in sync as it is', () => {
     const pages = fs.readdirSync(path.join(dir, 'site')).filter(f => f.endsWith('.html'))
     const before = pages.map(read)
     execFileSync(process.execPath, ['sync-slides.js'], { cwd: dir })
-    assert.deepEqual(pages.map(read), before)
+    assert.deepEqual(pages.map(read), before, 'a site in sync is left as it is')
+    // A positive control: the same command does rewrite a block that is stale.
+    const staled = pages.find((name, i) => /<!-- slideshow:[\w-]+ -->/.test(before[i]))
+    assert.ok(staled, 'a page of the site holds a slideshow')
+    const stale = read(staled).replace(/(<!-- slideshow:[\w-]+ -->\n)[\s\S]*?(\n\s*<!-- \/slideshow:)/, '$1  <div class="slideshow">stale</div>$2')
+    assert.notEqual(stale, before[pages.indexOf(staled)])
+    fs.writeFileSync(path.join(dir, 'site', staled), stale)
+    execFileSync(process.execPath, ['sync-slides.js'], { cwd: dir })
+    assert.equal(read(staled), before[pages.indexOf(staled)], 'the stale block is rewritten from its source')
   } finally { fs.rmSync(dir, { recursive: true }) }
 })

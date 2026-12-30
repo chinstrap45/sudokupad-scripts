@@ -8,6 +8,7 @@ import { decode } from '../pixels.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { readUntil, settle } from '../settle.mjs'
 import { FILE, MENU, NUMBERS_ID, openMenu, PICK_LINE, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean } from '../page.mjs'
 
 const browser = useBrowser()
 
@@ -22,7 +23,7 @@ const colored = async (p, from, to) => {
 
 describe('Adjustable Grid Labels and the solver\'s marks', { concurrency: false }, () => {
   let context, p, errors
-  afterEach(async () => { try { assert.deepEqual(errors, []) } finally { await context?.close() } })
+  afterEach(() => closeClean({ context, errors }))
 
   for (const [name, seed] of /** @type {[string, ((p: any) => Promise<unknown>) | undefined][]} */ ([['the default look', undefined], ['four sides with colored bands', plantEarlierInstall]])) {
     it(`a pen mark on the grid's top and left border is whole, with ${name}`, async () => {

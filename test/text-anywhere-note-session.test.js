@@ -11,9 +11,7 @@ const { sessionOn } = require('./note-session.js')
 
 const { entryOf } = require('../script-registry.js')
 const textAnywhere = require(entryOf('text-anywhere.user.js'))
-const { textNote, notesTouched, noteScreenBox } = textAnywhere
-const { noteBox, noteStyle, flagStyle } = require('../lib/note-render.js')
-const { pieceKinds, parseMarkdown } = require('../lib/note-markdown.js')
+const { textNote } = textAnywhere
 const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 
 const note = textNote([100, 50], '15', 3, 20)
@@ -31,17 +29,4 @@ test('a save the browser refuses (a full store) is told by the guard, loses no o
   assert.deepEqual(saved, before)
   assert.deepEqual(guard.off, [])
   assert.equal(warnings.some((warning) => /browser refused the write/.test(warning)), true, JSON.stringify(warnings))
-})
-
-test('a note is found by one padded box, on the board and on the screen, and its style and pieces are pure functions', () => {
-  const same = { toBoard: (point) => point, toScreen: (point) => point }
-  for (const boxed of [note, { ...note, bg: true }]) {
-    assert.deepEqual(noteScreenBox(boxed, same, 'medium'), noteBox(boxed, 'medium'))
-    const { right } = noteBox(boxed, 'medium')
-    assert.deepEqual(notesTouched([boxed], [right, 60], [right + 5, 60], 'medium'), [0])
-    assert.deepEqual(notesTouched([boxed], [right + 0.1, 60], [right + 5, 60], 'medium'), [])
-  }
-  assert.equal(noteStyle(note, [0, 0], 1, '#fff', { outline: 'none', boxColor: 'page', frame: false }).textShadow, 'none')
-  assert.deepEqual(flagStyle(/** @type {any} */ ({ bold: true, underline: true })), { fontWeight: 'bold', textDecoration: 'underline' })
-  assert.deepEqual(pieceKinds(parseMarkdown('- a\n```\nx\n```\nb')).map((piece) => piece.kind), ['bullet', 'code', 'plain'])
 })

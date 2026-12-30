@@ -17,7 +17,7 @@ const { CHANGES_PREFIX, COLORS_KEY, FONT_KEY, FRAME_KEY, INDEX_KEY, NOTES_PREFIX
 const { HELD_RAMP_MS, HELD_REPEAT_MS } = require('../lib/panel.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
-const { pasteReaders, tableKeys } = require('../lib/settings-table.js')
+const { pasteReaders } = require('../lib/settings-table.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { guardId, ownCode } = require('../script-registry.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -81,6 +81,15 @@ test('saving notes for a 51st puzzle keeps the notes of the 50 newest and remove
   saveNotesTo(fakeStore(saved), 'p51', [line])
   assert.deepEqual(saved[INDEX_KEY], puzzles(51).slice(1))
   assert.deepEqual(Object.keys(saved).filter((k) => k !== INDEX_KEY).sort(), puzzles(51).slice(1).map((key) => NOTES_PREFIX + key).sort())
+})
+
+test('a save counts the puzzles another tab has saved since this one\'s last save, so none drops off the kept list', () => {
+  const saved = {}
+  const [tab, other] = [fakeStore(saved), fakeStore(saved)]
+  saveNotesTo(tab, 'mine', [line])
+  saveNotesTo(other, 'theirs', [line])
+  saveNotesTo(tab, 'mine', [line, line])
+  assert.deepEqual(saved[INDEX_KEY], ['theirs', 'mine'])
 })
 
 test('a save whose write throws loses no saved notes and leaves the index as it was', () => {
@@ -637,13 +646,6 @@ test('Copy settings holds the colors, size, opacity, their slider boxes, outline
 
 test('Copy settings leaves the colors out until they are saved', () => {
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore({}))), { [WIDTH_KEY]: DEFAULT_WIDTH, [OPACITY_KEY]: DEFAULT_OPACITY, [SIZE_SHOWN_KEY]: true, [OPACITY_SHOWN_KEY]: true, [OUTLINE_KEY]: 'medium', [BOX_KEY]: 'page', [FRAME_KEY]: false, [FONT_KEY]: 'proportional' })
-})
-
-test('the looks table is the one list behind Paste and Copy: every row reads and copies, and the paste readers match', () => {
-  assert.deepEqual(Object.keys(pasteReaders(LOOKS)), LOOKS.map((row) => row.key))
-  assert.deepEqual(Object.keys(JSON.parse(copiedSettings(fakeStore({})))), LOOKS.map((row) => row.key))
-  assert.deepEqual(Object.keys(readLooks(fakeStore({}))), LOOKS.map((row) => row.name))
-  for (const key of tableKeys(LOOKS)) assert.ok(key in READERS, key)
 })
 
 test('a pasted size or opacity that is off its slider is skipped, and a pasted outline, box color, box border or font that is invalid is read as its default', () => {

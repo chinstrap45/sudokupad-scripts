@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { boardState, currentTool, emptyCell, selectCell, undoDepth } from './board.mjs'
+import { boardState, currentTool, emptyCell, selectCell, selected, undoDepth } from './board.mjs'
 import { OFF_DIALOG } from './dialog-point.mjs'
 import { closeDialogWith, editFirstControl, openSettingsDialog, ownedSettings, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
@@ -17,7 +17,6 @@ const browser = useBrowser()
 
 const footer = (p, role) => p.locator(`.dialog-options button[data-role="${role}"]`)
 const focusIsInside = (p) => p.evaluate(() => document.querySelector('.dialog').contains(document.activeElement))
-const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
 const puzzle = async (p) => ({ board: await boardState(p), tool: await currentTool(p), selected: await selected(p), undoDepth: await undoDepth(p) })
 const firstValue = (p, editor) => p.locator(`${editor} input:not([type=hidden]), ${editor} select`).first().evaluate((el) => el.type === 'checkbox' ? el.checked : el.value)
 

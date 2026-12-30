@@ -1,7 +1,7 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
+import { closeClean, captureConsoleErrors, restartPuzzle } from '../page.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRowToEnd, EDITOR, group, labelOn, MAX_PROFILES, MENU, ODD_EVEN, openSession, paintedKeys, pickProfileOn, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, PLANTED_PROFILES, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './auto-color-cells-fixtures.mjs'
@@ -45,13 +45,7 @@ describe('attacks on Auto Color Cells', { concurrency: false }, () => {
     await pressTo(p, 'On')
     await settle(() => wrongCount(ODD_EVEN), 0)
   })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error, console error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }, 'no page error, console error or skip line'))
 
   it('attack 42: press the button on and off, ten clicks with no pause', async () => {
     await enter(p, ROW, 0, '3')

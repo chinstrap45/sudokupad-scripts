@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { closeDialogWith, dialogButton, openScriptDialog, paste, SAVE_SETTINGS_FRAME } from '../settings.mjs'
-import { collectWarnings, toTenth } from '../page.mjs'
+import { closeClean, collectWarnings, toTenth } from '../page.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, plantEarlierInstall, savedKeys, sidesOf, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, plantEarlierInstall, savedKeys, sidesOf, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })

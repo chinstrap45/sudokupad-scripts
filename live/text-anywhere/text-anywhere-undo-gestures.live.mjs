@@ -6,7 +6,7 @@ import { useBrowser } from '../session.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { clickAt, finishNote, gridPoint, restart, typeText, undoAll, undoDepth } from '../board.mjs'
 
-const { BACKGROUND_BUTTON, CHECK_BOXES, HANDLES, OPACITY_SLIDER, SIZE_SLIDER, TEXT_BOX } = textAnywhere
+const { BACKGROUND_BUTTON, CHECK_BOXES, OPACITY_SLIDER, SIZE_SLIDER, TEXT_BOX } = textAnywhere
 const TEXT_AT = [7.5, 5.5]
 const OTHER_AT = [2.5, 2.5]
 const BOTTOM_RIGHT = 3
@@ -43,10 +43,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     await p.mouse.move(box.x + box.width * to, y, { steps: 12 })
     await p.mouse.up()
   }
-  const handleMiddle = async (which = BOTTOM_RIGHT) => {
-    const { x, y, width, height } = await p.locator(HANDLES).nth(which).boundingBox()
-    return [x + width / 2, y + height / 2]
-  }
+  const handleMiddle = (which = BOTTOM_RIGHT) => textAnywhere.handleMiddle(p, which)
 
   const oneMark = async (gesture, { setup = selectNote, text = '15' } = {}) => {
     await plant(text)

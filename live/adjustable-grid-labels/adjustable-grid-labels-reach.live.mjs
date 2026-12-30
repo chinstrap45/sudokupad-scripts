@@ -2,12 +2,12 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { gridPoint, restart } from '../board.mjs'
-import { openPage } from '../page.mjs'
+import { closeClean, openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, closeClean, DIALOG, LABELS, MENU, openMenu, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, DIALOG, LABELS, MENU, openMenu, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()

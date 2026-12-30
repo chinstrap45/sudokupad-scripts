@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { readyForPicture } from '../page.mjs'
+import { closeClean, readyForPicture } from '../page.mjs'
 import { cellState, emptyCell, enter, gridPoint } from '../board.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
-import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
 const TWO_SIDES = { ...ALL_SIDES, bottom: [], right: [] }
@@ -266,5 +266,6 @@ describe('Adjustable Grid Labels\' Dark Page watch', { concurrency: false }, () 
     })
     await p.evaluate(() => { document.getElementById('planted-dark-page').textContent = 'body { --dark-page-color: #000000 }' })
     assert.equal(await settle(ink, 'rgb(42, 42, 42)'), 'rgb(42, 42, 42)')
+    assert.ok(await p.evaluate(() => /** @type {any} */ (window).pageColorReads) > 0, 'the counter does see the watch read the page color once a style is added')
   })
 })

@@ -2,7 +2,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { clickCell, redoDepth, undoDepth } from '../board.mjs'
+import { clickCell, redoDepth, undoDepth, selected } from '../board.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { dragTrack } from '../slider.mjs'
@@ -30,7 +30,7 @@ for (const [name, { viewport, scripts, zoomed }] of Object.entries(traySetups(te
     })
     after(async () => { await context.close() })
 
-    const board = async () => ({ selected: await textAnywhere.cellCursor(p), boxes: await p.locator(textAnywhere.TEXT_BOX).count(), notes: await p.locator(textAnywhere.TEXTS).count(), undo: await undoDepth(p), redo: await redoDepth(p) })
+    const board = async () => ({ selected: await selected(p), boxes: await p.locator(textAnywhere.TEXT_BOX).count(), notes: await p.locator(textAnywhere.TEXTS).count(), undo: await undoDepth(p), redo: await redoDepth(p) })
 
     it('a press on it selects nothing, places no note and keeps Redo', async () => {
       await assertPressesDoNothing(p, (await trayPoints(p, TRAY)).rest, board)

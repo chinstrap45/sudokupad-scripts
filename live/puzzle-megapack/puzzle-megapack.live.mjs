@@ -12,7 +12,7 @@ import { HOMEPAGE_URL } from '../../lib/settings-dialog.js'
 import { IDLE_ATTRIBUTE, NOTE_KEY, PARTS_ATTRIBUTE, RUNNING_ATTRIBUTE } from '../../lib/separate-copy.js'
 import { LOCAL_DATA_KEY as DARK_PAGE_COLOR_KEY } from '../../src/dark-page/page-color.js'
 import { OLD_COPIES_KEY } from '../../src/puzzle-megapack/copies.js'
-import { closeDialogWith, openScriptDialog, openSettings, dialogButton, paste, actButton, STATUS } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, openSettings, dialogButton, paste, copy, STATUS } from '../settings.mjs'
 import { PARTS } from '../../src/puzzle-megapack/sites.js'
 import { NUMBERS_ID as LABELS_NUMBERS_ID } from '../../src/adjustable-grid-labels/names.js'
 import { headerVersion } from '../../userscript-header.js'
@@ -330,30 +330,24 @@ describe('the Puzzle Megapack on SudokuPad', () => {
   })
 
   describe('Copy and Paste (#2131)', () => {
-    const readCopy = async (p) => {
-      await actButton(p, 'copy-settings').click()
-      await p.locator(STATUS).filter({ hasText: /Settings copied/ }).waitFor()
-      return p.evaluate(() => navigator.clipboard.readText())
-    }
-
     it('Copy puts one line with the switches and the settings of every script, a script that is off included, and names what it leaves out', () => withPage(['dark-page'], async (p) => {
       await p.evaluate(() => { Framework.setData('UiTweaks_digitSize', 120); Framework.setData('DarkPage_color', '#336699') })
       await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
-      const text = await readCopy(p)
+      const text = await copy(p)
       assert.ok(!text.includes('\n'))
-      const copy = JSON.parse(text)
-      assert.deepEqual(Object.keys(copy.megapack_switches).sort(), PARTS.map(({ id }) => id).sort())
-      assert.equal(copy.megapack_switches['dark-page'], true)
-      assert.equal(copy.megapack_switches['ui-tweaks'], false)
-      assert.equal(copy.DarkPage_color, '#336699')
-      assert.equal(copy.UiTweaks_digitSize, 120, 'UI Tweaks is off and is copied')
+      const copied = JSON.parse(text)
+      assert.deepEqual(Object.keys(copied.megapack_switches).sort(), PARTS.map(({ id }) => id).sort())
+      assert.equal(copied.megapack_switches['dark-page'], true)
+      assert.equal(copied.megapack_switches['ui-tweaks'], false)
+      assert.equal(copied.DarkPage_color, '#336699')
+      assert.equal(copied.UiTweaks_digitSize, 120, 'UI Tweaks is off and is copied')
       assert.match(await p.locator(STATUS).innerText(), /Logic Masters List Tools' saved lists/)
     }))
 
     it('Paste saves the switches and the settings at once, shows the switches, says what it did, and a text that is not Megapack settings changes nothing', () => withPage(['dark-page'], async (p) => {
       await p.evaluate(() => { Framework.setData('UiTweaks_digitSize', 120); Framework.setData('DarkPage_color', '#336699') })
       await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
-      const text = await readCopy(p)
+      const text = await copy(p)
       await p.evaluate(() => { Framework.setData('UiTweaks_digitSize', 140); Framework.setData('DarkPage_color', '#112233') })
       await p.locator(`${DIALOG} input[data-part="dark-page"]`).uncheck()
       await p.locator(`${DIALOG} input[data-part="ui-tweaks"]`).check()
@@ -378,7 +372,7 @@ describe('the Puzzle Megapack on SudokuPad', () => {
       const before = await p.evaluate(() => Framework.getData('ToolColor_palette'))
       assert.equal(before.pages.length, 4)
       await openScriptDialog(p, MEGAPACK_NAME, DIALOG)
-      const text = await readCopy(p)
+      const text = await copy(p)
       await p.evaluate(() => Framework.removeData('ToolColor_palette'))
       await reloadWith(p, [MEGAPACK])
       assert.equal((await pages()).length, 3)

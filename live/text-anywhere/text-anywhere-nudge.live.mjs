@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { finishNote, gridPoint, restart } from '../board.mjs'
+import { finishNote, gridPoint, restart, selected } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { TEXTS } = textAnywhere
@@ -22,7 +22,7 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
 
   const saved = () => textAnywhere.saved(p)
   const savedAt = async (text) => (await saved()).find((note) => note.text === text).at
-  const cursor = () => textAnywhere.cellCursor(p)
+  const cursor = () => selected(p)
   const putCursorAt = async (at) => {
     await p.click(textAnywhere.DIGIT_BUTTON)
     await p.mouse.click(...await gridPoint(p, at))
