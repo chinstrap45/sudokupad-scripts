@@ -2648,6 +2648,9 @@ ${stack}`;
     return `<svg id="${OUTLINE_HOLDER_ID}" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="${OUTLINE_FILTER_ID}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB" x="${min}" y="${min}" width="${size}" height="${size}"><feMorphology in="SourceAlpha" operator="dilate" radius="${square}" result="squared"/><feGaussianBlur in="squared" stdDeviation="${Math.round((width - square) / OUTLINE_CUT_SIGMAS * 1e3) / 1e3}" result="blurred"/><feComponentTransfer in="blurred" result="grown"><feFuncA type="linear" slope="${OUTLINE_SOFTNESS}" intercept="${Math.round((0.5 - OUTLINE_SOFTNESS * OUTLINE_CUT) * 1e3) / 1e3}"/></feComponentTransfer><feFlood flood-color="#ffffff" result="white"/><feComposite in="white" in2="grown" operator="in" result="halo"/><feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>`;
   }
 
+  // lib/browser.js
+  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
+
   // lib/off-button.js
   var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
   var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
@@ -2799,6 +2802,15 @@ ${stack}`;
     const holder = document.getElementById(OUTLINE_HOLDER_ID);
     holder?.remove();
     if (inForce.outline) document.body.insertAdjacentHTML("beforeend", renderOutlineFilter(inForce.outlineWidth));
+  }
+  function repaintRemovedStrokes() {
+    const layer = document.querySelector(PEN_LAYER);
+    if (!layer || !isFirefox()) return;
+    new window.MutationObserver((records) => {
+      const filter = document.getElementById(OUTLINE_FILTER_ID);
+      if (!filter || !records.some(({ removedNodes }) => [...removedNodes].some((node) => !node.isConnected))) return;
+      filter.setAttribute("width", String(Number(filter.getAttribute("width")) ^ 1));
+    }).observe(layer, { childList: true, subtree: true });
   }
   function hintLayer() {
     return layerIn(PEN_HINT_LAYER_ID, true);
@@ -3840,6 +3852,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       watchControls(pageRuntime);
       effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime));
       applyStyle(pageRuntime);
+      repaintRemovedStrokes();
       addSettingsEntry(dialogs, steps.settings, { name: "pentoolextras", content: SCRIPT_NAME, open: () => openDialog(pageRuntime) });
       turnPenToolOn(pageRuntime);
       const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool);
