@@ -35,7 +35,7 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
     await placeNote(b, [3.5, 1.5], 'B1')
     await placeNote(b, [5.5, 1.5], 'B2')
     await b.click('#control-normal')
-    await enter(b, 0, 0, '5')
+    await enter(b, 0, 2, '4')
     await a.bringToFront()
     await placeNote(a, [7.5, 1.5], 'A2')
     assert.deepEqual(await texts(a), ['start', 'A2'])
@@ -73,7 +73,7 @@ describe('Text Anywhere with two tabs of one puzzle (#2024)', { concurrency: fal
       }
     })
     try {
-      await enter(b, 0, 1, '6')
+      await enter(b, 0, 3, '6')
       await flushSave(b)
       await textAnywhere.frames(b)
       assert.equal(await b.evaluate(() => /** @type {any} */ (window).writesOfNotes), 0, 'a digit and a save of the progress wrote no note data')

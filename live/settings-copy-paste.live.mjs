@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, dialogButton, editFirstControl, failNextWriteOf, hideUntilWarn, openScriptDialog, ownedSettings, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
+import { actButton, copy, closeDialogWith, dialogButton, editFirstControl, failNextWriteOf, hideUntilWarn, openScriptDialog, ownedSettings, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { NOTHING_TO_PASTE } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { SETTINGS_SCRIPTS, settingsScript, labelOn } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
@@ -25,9 +25,7 @@ for (const script of SETTINGS_SCRIPTS) {
 
     it('copies the saved key to the clipboard', async () => {
       await p.evaluate(([key, value]) => Framework.setData(key, value), [script.key, script.saved])
-      await actButton(p, 'copy-settings').click()
-      await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-      const copied = JSON.parse(await p.evaluate(() => navigator.clipboard.readText()))
+      const copied = JSON.parse(await copy(p))
       assert.deepEqual(copied[script.key], script.saved)
       assert.deepEqual(Object.keys(copied).filter((key) => !script.owns.test(key)), [])
     })

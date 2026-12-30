@@ -106,6 +106,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
       IDBObjectStore.prototype.put = function (value, key) {
         const request = put.call(this, value, key)
         if (String(key).includes(${JSON.stringify(holdWrite)})) {
+          window.heldWrites = (window.heldWrites || 0) + 1
           const end = Date.now() + ${HOLD_WRITE_MS} // a transaction commits when it has no request left, so a chain of reads keeps this one open
           const keepOpen = () => { if (Date.now() < end) this.get(key).onsuccess = keepOpen }
           keepOpen()
@@ -337,6 +338,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 480000 }, () => {
       const profile = join(dir, `close-${what.replace(' ', '-')}-profile`)
       const first = await session(profile, { links: 3, holdWrite })
       await waitForShown(first.page, 3, 30000)
+      assert.equal(await first.page.evaluate(() => /** @type {any} */ (window).heldWrites) > 0, true, `a write of the ${what} was held, so the profile is read back with none lost`)
       await first.context.close()
 
       const second = await session(profile, { links: 3 })

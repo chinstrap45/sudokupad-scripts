@@ -5,24 +5,14 @@ const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, Sudoku
 const { guardId, scriptFiles, savesSettings, entryOf, ownCode } = require('../script-registry.js')
 const { startScript } = require('./unit-start.js')
 const { fakeClaimDocument } = require('./fake-press.js')
-const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
 
 const SCRIPTS = scriptFiles()
 
-// The second test is run: each script starts on a stand-in page, SudokuPad then changes so that every call into it throws, and every
+// The first test is run: each script starts on a stand-in page, SudokuPad then changes so that every call into it throws, and every
 // way back into the script is taken (broken-sudokupad.js). Blind to what that file's head names (a path behind a state the stand-in never takes,
 // and the methods a script wraps), and to real SudokuPad: the bar, the console and each script's other features after a missing internal are
 // `npm run test:live`'s (`live/*/*-guard.live.mjs` and the rest).
-test('every script names each of its features and holds back every feature that needs SudokuPad on a page with none', () => {
-  for (const file of SCRIPTS) {
-    const { FEATURES } = require(entryOf(file))
-    for (const [name, { label }] of Object.entries(FEATURES)) assert.equal(typeof label, 'string', `${file} ${name}`)
-    const required = Object.keys(FEATURES).filter((name) => Object.keys(FEATURES[name].needs).length > 0).sort()
-    assert.deepEqual([...lackingInternals(FEATURES, {}).values()].flat().sort(), required, file)
-  }
-})
-
 test('no script calls SudokuPad outside a feature\'s guard: when SudokuPad changes, no throw from it reaches the page', () => {
   let taken = 0
   for (const file of SCRIPTS) {

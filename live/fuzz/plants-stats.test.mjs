@@ -24,6 +24,8 @@ describe('medianSeconds', () => {
 
   it('a failure that is not the plant\'s counts as a miss', () => {
     assert.equal(medianSeconds([run('a', false, 5, { other: true }), run('a', false, 60), run('a', true, 9)]), null)
+    // Dropped instead of counted, the two catches would give 11: the other failure is the third run, so the middle one is the slower catch.
+    assert.equal(medianSeconds([run('a', true, 9), run('a', true, 13), run('a', false, 5, { other: true })]), 13)
   })
 
   it('no runs have no median', () => {

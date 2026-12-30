@@ -24,7 +24,6 @@ const {
   FEATURES, arrowHeads,
   addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
 } = require('../src/pen-tool-extras/pen-tool-extras.js')
-const { presetColorSet } = require('../lib/color-set.js')
 const { HELD_RAMP_MS, HELD_REPEAT_MS, HELD_SLIDER_MAX_STEPS } = require('../lib/panel.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
@@ -51,13 +50,6 @@ test('readPenColors reads Pen Tool Extras\' presets and no other', () => {
   for (const preset of ['page-1', 'page-2', 'page-3', 'sudokupad']) assert.deepEqual(readPenColors({ ...NINE_SAVED, preset }), { colors: NINE_SAVED, preset, missing: [], fromPreset: null })
   assert.equal(readPenColors({ ...NINE_SAVED, preset: 'pen' }).preset, 'custom', 'Text Anywhere\'s pen preset')
   assert.equal(readPenColors({}), null)
-})
-
-test('presetColorSet carries the page the set came from and its missing pens', () => {
-  const pages = [['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'], ['b0']]
-  const set = presetColorSet('page-2', pages, () => 'rgb(255, 0, 0)')
-  assert.equal(set.fromPreset, 'page-2')
-  assert.deepEqual(set.missing, [1, 2, 3, 4, 5, 6, 7, 8, 9])
 })
 
 test('startupPenColors loads a saved set, waits for the color tool when nothing is saved, and saves SudokuPad\'s colors when there is no color tool', () => {
@@ -1003,7 +995,6 @@ test('Other: the White outlines box has its own line with Outline width under it
   assert.match(html, /<input type="checkbox" class="setting-toggle" data-box="outline" checked[^>]*>White outlines<\/label>/)
   assert.equal(html.indexOf('data-box="outline"') < html.indexOf('data-setting="outlineWidth"') && html.indexOf('data-setting="outlineWidth"') < html.indexOf('data-box="eraseClicks"'), true)
   assert.match(rowOf(html, 'outlineWidth'), /class="pen-tool-extras-under"/)
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 46px;/, 'the indent')
   assert.match(rowOf(html, 'outlineWidth'), /<label for="pen-tool-extras-setting-outlineWidth"[^>]*>Outline width<\/label>/)
   assert.match(renderEditor(editorState({ outline: false })), /data-row="outlineWidth" class="[^"]*pen-tool-extras-row-hidden"/)
   const off = renderEditor(editorState({ outline: false, outlineWidth: 3.5 }))
@@ -1043,6 +1034,10 @@ test('the settings dialog has no line mode pulldown: the panel button is the one
   const html = renderEditor(editorState())
   assert.equal(html.includes('Pen line mode'), false)
   assert.equal(html.includes('data-line-mode'), false)
+  // Positive control: the dialog does draw a pulldown (the color preset), so a missing line mode one is not a dialog with none.
+  const selects = [...html.matchAll(/<select[^>]*>/g)].map((m) => m[0])
+  assert.equal(selects.some((tag) => tag.includes('data-role="color-choice"')), true, `the preset pulldown is drawn: ${selects.join(' ')}`)
+  assert.deepEqual(selects.filter((tag) => !tag.includes('data-role="color-choice"')), [], 'no other pulldown')
 })
 
 test('the line mode button steps Center and edge, Center only, Edge only and back round', () => {

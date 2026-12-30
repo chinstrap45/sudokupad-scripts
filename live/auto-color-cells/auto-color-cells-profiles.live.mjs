@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
-import { selectCell } from '../board.mjs'
+import { selectCell, selected } from '../board.mjs'
 import { closeDialogWith, dialogButton, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { chromiumOnly, scriptSource, IS_FIREFOX, useBrowser } from '../session.mjs'
@@ -426,8 +426,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
 
   it('the arrow keys move through the items and wrap, Tab moves on, the focused item has a ring, and no key reaches the grid', async () => {
     await selectCell(p, 4, 4)
-    const selected = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
-    const before = await selected()
+    const before = await selected(p)
     assert.deepEqual(before, [[4, 4]])
     await openFromArrow('Enter')
     for (const [key, want] of [['ArrowDown', 'pick cells 1'], ['ArrowRight', 'edit'], ['ArrowDown', 'pick cells 0'], ['ArrowUp', 'edit'], ['ArrowLeft', 'pick cells 1'], ['ArrowUp', 'pick cells 0'], ['Tab', 'pick cells 1']]) {
@@ -436,7 +435,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
     }
     const ring = await p.evaluate(() => { const s = window.getComputedStyle(document.activeElement); return [s.outlineStyle, s.outlineWidth, s.outlineColor] })
     assert.deepEqual(ring, ['solid', '2px', 'rgb(106, 27, 154)'])
-    assert.deepEqual(await selected(), before)
+    assert.deepEqual(await selected(p), before)
     await keys(p, 'Escape')
   })
 

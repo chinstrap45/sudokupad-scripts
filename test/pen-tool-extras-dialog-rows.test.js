@@ -3,22 +3,12 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const extras = require('../src/pen-tool-extras/pen-tool-extras.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
-const { lackingInternals } = require('../lib/sudokupad.js')
 
-// Blind to real SudokuPad (`npm run test:live` covers the planted throws and the dialog there), and to settings saved by an older version in a
-// real Tampermonkey install, which `npm run test:tampermonkey` does not set up.
-test('every Pen Tool Extras step names a requirement, the dialog draws each slider row from the settings table, and the saved keys stay as shipped', () => {
-  const held = [...lackingInternals(extras.FEATURES, {}).values()].flat().sort()
-  assert.deepEqual(held, Object.keys(extras.FEATURES).sort())
-
+// Blind to real SudokuPad (`npm run test:live` covers the planted throws and the dialog there).
+// The requirement of each step, the slider labels as drawn and the saved keys as shipped are asserted in pen-tool-extras.test.js.
+test('the dialog draws each slider row\'s label from the settings table', () => {
   const { SETTINGS, renderEditor } = extras
   const state = /** @type {Parameters<typeof renderEditor>[0]} */ (/** @type {unknown} */ ({ colors: SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }))
-  const html = renderEditor(state)
-  const sliders = Object.keys(SETTINGS).filter((name) => SETTINGS[name].range)
-  assert.deepEqual(sliders, ['thickness', 'opacity', 'dash', 'arrowSpacing', 'outlineWidth'])
-  for (const name of sliders) {
-    assert.match(html, new RegExp(`<div data-row="${name}"[^>]*><label [^>]*>${SETTINGS[name].dialog.label.replace(/[()]/g, '\\$&')}</label>`), name)
-  }
   const label = SETTINGS.dash.dialog.label
   SETTINGS.dash.dialog.label = 'Renamed in the table'
   try {
@@ -26,10 +16,4 @@ test('every Pen Tool Extras step names a requirement, the dialog draws each slid
   } finally {
     SETTINGS.dash.dialog.label = label
   }
-
-  // Saved data: the storage keys are the ones shipped installs wrote.
-  assert.deepEqual(Object.values(SETTINGS).map((row) => row.key), [
-    'PenColor_thickness', 'PenColor_opacity', 'PenColor_dash', 'PenColor_arrowspacing', 'PenColor_outlinewidth',
-    'PenColor_outline', 'PenColor_middleerase', 'PenColor_dragcolor', 'PenColor_linestyles', 'PenColor_sliders', 'EdgeMarks_marks'
-  ])
 })

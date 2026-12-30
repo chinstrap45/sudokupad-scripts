@@ -226,7 +226,6 @@ function group (title, extra = []) {
       const pickSudokuPad = () => editor().locator('select[data-role="color-choice"]').selectOption('sudokupad')
       // SudokuPad's own pen colors, typed out from tool-pen.css.
       const own = ['#1f8020', '#e87cf1', '#e49632', '#f53a37', '#d2be32', '#3d99f5', '#d6d6d6', '#7c7c7c', '#000000']
-      const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
       const ownSaved = { ...Object.fromEntries(own.map((c, i) => [i + 1, c])), preset: 'sudokupad' }
       assert.equal(await settle(async () => (await saved(COLORS_KEY) || {}).preset, 'page-1'), 'page-1')
       const installed = await saved(COLORS_KEY)
@@ -250,8 +249,8 @@ function group (title, extra = []) {
       assert.deepEqual(await saved(COLORS_KEY), ownSaved, 'all nine are saved, with the preset name')
       assert.deepEqual(await penStrings(p), marks, 'closing the dialog left no pen mark either')
       // Pen 3 on page 1 is 3, on page 2 c, on page 3 n and its reverse o: every page follows the color.
-      assert.equal((await styleOf('#cell-pen .cell-pen.pencolor-c')).stroke, rgbOf(own[2]))
-      assert.equal((await styleOf('#cell-pen .cell-pen.pencolor-3')).stroke, rgbOf(own[2]))
+      assert.equal((await styleOf('#cell-pen .cell-pen.pencolor-c')).stroke, extras.rgbOf(own[2]))
+      assert.equal((await styleOf('#cell-pen .cell-pen.pencolor-3')).stroke, extras.rgbOf(own[2]))
       await reload()
       assert.equal(await settle(colorOf3, own[2]), own[2], 'the saved colors are kept after a reload')
       await openExtrasEditor(p)

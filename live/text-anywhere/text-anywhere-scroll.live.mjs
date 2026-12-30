@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
-import { finishNote, gridPoint } from '../board.mjs'
+import { finishNote, gridPoint, selected } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 import { readUntil, settle } from '../settle.mjs'
 
@@ -196,7 +196,7 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     assert.ok((await scrolledTo('line 1', (n) => n.scrollTop < before)).scrollTop < before, `scrolled up from ${before}px`)
     assert.deepEqual(await wheelsSeen(), [], 'SudokuPad saw no wheel')
     await p.mouse.click(...await gridPoint(p, TALL_AT))
-    const cells = await read(() => Framework.app.puzzle.selectedCells.map((cell) => [cell.row, cell.col]))
+    const cells = await selected(p)
     assert.deepEqual(cells, [TALL_AT.map(Math.floor)], 'the click selected the cell under the note')
     await read(() => Framework.app.deselect())
     await textAnywhere.pickTextAnywhere(p)

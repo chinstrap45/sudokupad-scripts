@@ -14,12 +14,12 @@ const CELL = 64
 const NEAR_UNITS = 1.5
 const TEXT_AT = [7.5, 5.5]
 const BY = [1, 2]
-const DIGIT_CELLS = [[0, 1], [0, 2]]
+const DIGIT_CELLS = [[0, 2], [0, 3]]
 
 const browser = useBrowser()
 
 describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => {
-  let context, p, errors
+  let context, p, errors, startAt
 
   const saved = () => textAnywhere.saved(p)
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
@@ -51,7 +51,7 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
 
   it('a drag move sends one undo mark; Undo and Redo, by button and Ctrl+Z, step it in order with digits, and digits are never touched', async () => {
     await typeText(p, TEXT_AT, '15')
-    const [start] = await textAts()
+    startAt = (await textAts())[0]
     const before = await markCount()
     await digit(...DIGIT_CELLS[0], '5')
     const withFirstDigit = await grid()
@@ -60,12 +60,12 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     await digit(...DIGIT_CELLS[1], '6')
     const withBoth = await grid()
     const [end] = await textAts()
-    assert.equal(near(end, moved(start)), true, 'the note moved')
+    assert.equal(near(end, moved(startAt)), true, 'the note moved')
     await undo()
     assert.notEqual(await grid(), withBoth, 'the first Undo took the digit')
     assert.equal(near((await textAts())[0], end), true, 'the note stayed')
     await undo()
-    assert.equal(await settleAts(start), true, 'the second Undo took the move back')
+    assert.equal(await settleAts(startAt), true, 'the second Undo took the move back')
     assert.equal(await grid(), withFirstDigit, 'the move\'s Undo changed no digit')
     await redo()
     assert.equal(await settleAts(end), true, 'Redo brought the move back')
@@ -73,7 +73,7 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     await selectCell(p, 3, 3)
     await p.keyboard.press('Control+z')
     await p.keyboard.press('Control+z')
-    assert.equal(await settleAts(start), true, 'Ctrl+Z took the move back')
+    assert.equal(await settleAts(startAt), true, 'Ctrl+Z took the move back')
     await p.keyboard.press('Control+y')
     assert.equal(await settleAts(end), true, 'Ctrl+Y brought it back')
     assert.deepEqual(await textAnywhere.texts(p), ['15'])
@@ -90,6 +90,7 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     let steps = 0
     for (; steps < 5 && near((await textAts())[0], end); steps++) await undo()
     assert.equal(near((await textAts())[0], end), false, `Undo took the move back after the reload, in ${steps} steps`)
+    assert.equal(near((await textAts())[0], startAt), true, 'and back to where the note started, not just off the end')
   })
 
   it('the notes key keeps its shape and holds the current notes; the changes key holds the starting set and each mark\'s change', async () => {

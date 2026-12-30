@@ -483,7 +483,7 @@ describe('the page color dialog', { concurrency: false }, () => {
     }
   })
 
-  it('a press on Custom… lands on the color input, which opens the picker, and the dialog stays', async () => {
+  it('both ends of Custom… are the color input, so a press on it opens the picker, and the dialog still has its six swatches', async () => {
     await openDialog()
     try {
       const hit = await p.locator('.dialog .dark-page-custom').evaluate((el) => {

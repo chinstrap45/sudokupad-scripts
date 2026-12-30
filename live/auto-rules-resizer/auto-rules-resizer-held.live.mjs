@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, installAtIdle, openWith, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData } from '../puzzles.mjs'
-import { startPuzzle, saveSettings } from '../page.mjs'
+import { closeClean, startPuzzle, saveSettings } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
@@ -107,10 +107,6 @@ const open = async (viewport = WINDOW, side = SIDE, sections = SECTIONS, common 
   await openPuzzleStarted(p, puzzleOf(side, sections, common))
   await p.locator(FONT_BAR).waitFor({ state: 'attached' })
 }
-const closeClean = async () => {
-  await context.close()
-  assert.deepEqual(errors, [])
-}
 
 async function resizeAndBack () {
   const size = p.viewportSize()
@@ -162,7 +158,7 @@ const assertHeld = async (/** @type {Awaited<ReturnType<typeof layout>>} */ held
 }
 
 describe('rules that change with the selected cell', { concurrency: false }, () => {
-  afterEach(() => closeClean())
+  afterEach(() => closeClean({ context, errors }))
   beforeEach(() => open())
 
   it('leave the pane and the controls column where they were when the puzzle opened, and the text fits the pane or scrolls', async () => {
@@ -202,7 +198,7 @@ describe('rules that change with the selected cell', { concurrency: false }, () 
 })
 
 describe('the pane opens at the size of the longest set of rules', { concurrency: false }, () => {
-  afterEach(() => closeClean())
+  afterEach(() => closeClean({ context, errors }))
 
   for (const { name, sections, scrolls } of [{ name: 'fits', sections: SHORTER_SECTIONS, scrolls: false }, { name: 'scrolls', sections: SECTIONS, scrolls: true }]) {
     it(`whichever set shows first, and the size it gets with that set alone, when that set ${name}`, async () => {
@@ -312,7 +308,7 @@ describe('the pane opens no wider than 40% of the window', { concurrency: false 
 })
 
 describe('a drag saved by a version that fitted the pane to the rules shown', { concurrency: false }, () => {
-  afterEach(() => closeClean())
+  afterEach(() => closeClean({ context, errors }))
   beforeEach(() => open())
 
   it('opens where it was, and a new fit takes the longest set', async () => {
@@ -339,7 +335,7 @@ describe('a drag saved by a version that fitted the pane to the rules shown', { 
 })
 
 describe('while the puzzle opens and after', { concurrency: false }, () => {
-  afterEach(() => closeClean())
+  afterEach(() => closeClean({ context, errors }))
   beforeEach(() => open())
 
   it('rules SudokuPad adds before the first press fit the pane again, and ones added after it do not', async () => {
@@ -380,7 +376,7 @@ describe('while the puzzle opens and after', { concurrency: false }, () => {
 })
 
 describe('what still fits the pane again, to the longest set of rules', { concurrency: false }, () => {
-  afterEach(() => closeClean())
+  afterEach(() => closeClean({ context, errors }))
   beforeEach(() => open())
 
   it('a double-click on a corner, Reset puzzle size and a resized window, with the short rules shown', async () => {
@@ -461,7 +457,7 @@ describe('what still fits the pane again, to the longest set of rules', { concur
 })
 
 describe('on a board zoomed in with Test Large Puzzle UI', { concurrency: false }, () => {
-  afterEach(() => closeClean())
+  afterEach(() => closeClean({ context, errors }))
   beforeEach(async () => {
     await open(LAPTOP, LARGE_SIDE)
     await turnOnLargePuzzle(p)

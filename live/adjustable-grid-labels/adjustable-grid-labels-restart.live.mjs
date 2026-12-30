@@ -5,12 +5,12 @@
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { enter, gridPoint, restart } from '../board.mjs'
-import { openPage } from '../page.mjs'
+import { closeClean, openPage } from '../page.mjs'
 import { installAll, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { animationsDone, openSettingsDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, closeClean, expectedLabels, FILE, LABELS, NUMBERS_ID, MENU, openMenu, PLAIN, readLabels, sidesOf, SUDOKUPAD_LABELS, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, expectedLabels, FILE, LABELS, NUMBERS_ID, MENU, openMenu, PLAIN, readLabels, sidesOf, SUDOKUPAD_LABELS, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 /** @type {[number, number, string][]} */

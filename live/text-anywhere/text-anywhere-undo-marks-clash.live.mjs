@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage, startPuzzle } from '../page.mjs'
+import { closeClean, openPage, startPuzzle } from '../page.mjs'
 import { boardState, mouseDrag, pickTool, placeNote, restart, selectCell, undoAll, undoDepth } from '../board.mjs'
 import { openPenTool, penEntries } from '../pen.mjs'
 import { CLASSIC_GIVENS, installAll, NOTE_POINT, openPuzzleId, puzzleData, puzzleIdFor, resumeAfterHistory, startWithTools } from '../puzzles.mjs'
@@ -27,13 +27,7 @@ describe('Text Anywhere\'s undo marks beside the other scripts', { concurrency: 
     ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await installAll(page); await plantOddEvenCells(page) } }))
     await startWithTools(p)
   })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const markCount = () => p.evaluate(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length)
   const undoStack = () => p.evaluate(() => JSON.stringify(Framework.app.puzzle.undoStack))

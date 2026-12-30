@@ -55,7 +55,7 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
     await restart(p)
     await textAnywhere.forgetNotes(p)
     await reload()
-    await enter(p, 0, 1, '1')
+    await enter(p, 0, 3, '1')
     await typeText(p, FIRST_AT, 'maybe 7')
     await enter(p, 0, 2, '2')
     await textAnywhere.pickTextAnywhere(p)

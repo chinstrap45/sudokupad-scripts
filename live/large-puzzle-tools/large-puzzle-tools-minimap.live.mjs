@@ -8,7 +8,7 @@ import { FRAME_PASSED_MS, withClockStopped } from '../clock.mjs'
 import { addScripts, openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { openPuzzleStarted, puzzleData, CLASSIC_GIVENS } from '../puzzles.mjs'
 import { BOX, MAP, TOLERANCE_PX, assertBoxMatches, boxOnMap, gridRect, plant, rectOf, roomArea, windowArea } from './large-puzzle-tools-fixtures.mjs'
-import { turnOnLargePuzzle } from '../large-puzzle.mjs'
+import { boardMiddle, NOTCHES, turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 import { enter, selectCell } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { readUntil, settle, stable, SETTLE_MS } from '../settle.mjs'
@@ -23,8 +23,6 @@ const HALO_LAYER = '#ui-tweaks-halo-layer'
 const HALO_SLIDER = `${UI_TWEAKS_DIALOG} input[data-option="markHalo"]`
 // SudokuPad draws the recorded puzzle at 0.64 of its own size in a window this small, so it is scaled down to fit and can be zoomed.
 const SCALED_DOWN = { width: 700, height: 500 }
-// Zoom is capped at 2 less the board's own scale and floored at 1: this many notches reach either end.
-const NOTCHES = 8
 
 const browser = useBrowser()
 
@@ -38,17 +36,11 @@ async function open ({ viewport = SCALED_DOWN, saved = DEFAULTS, largePuzzle = t
   return opened
 }
 
-const boardMiddle = async (p) => {
-  const box = await p.locator('#board').boundingBox()
-  return [box.x + box.width / 2, box.y + box.height / 2]
-}
-async function wheel (p, deltaY) {
-  await p.mouse.move(...await boardMiddle(p))
-  for (let i = 0; i < NOTCHES; i++) await p.mouse.wheel(0, deltaY)
-}
+// This suite zooms often, and its checks wait for the map themselves, so the zoom is held for less than the default.
+const zoom = (p, deltaY) => wheel(p, deltaY, NOTCHES, 300)
 const zoomLevel = (p) => p.evaluate(() => Framework.features.largepuzzle.zoomLevel)
 const zoomIn = async (p) => {
-  await wheel(p, -100)
+  await zoom(p, -100)
   assert.ok(await settle(async () => (await zoomLevel(p)) > 1, true), 'the wheel zooms in')
 }
 const mapShown = (p) => p.locator(MAP).isVisible()
@@ -65,7 +57,7 @@ describe('the map while the board is zoomed', { concurrency: false }, () => {
     assert.equal(await mapShown(p), false)
     await zoomIn(p)
     assert.equal(await settle(() => mapShown(p), true), true, 'the map shows when zoomed in')
-    await wheel(p, 100)
+    await zoom(p, 100)
     assert.ok(await settle(async () => (await zoomLevel(p)) === 1, true))
     assert.equal(await settle(() => mapShown(p), false), false, 'the map goes at zoom 1')
     assert.deepEqual(errors, [])
@@ -290,7 +282,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
     const [row, col] = await lastEmptyCell(p)
     const empty = await inkOver(p, [row, col])
     assert.equal(empty < 10, true, `the picture has no ink over the empty cell: ${empty}`)
-    await wheel(p, 100)
+    await zoom(p, 100)
     assert.equal(await settle(() => mapShown(p), false), false)
     await enter(p, row, col, '9')
     await zoomIn(p)
@@ -303,7 +295,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
   it('a map that opens again over an unchanged board draws no new picture, and one over a changed board does', async () => {
     await zoomIn(p)
     await pictureDrawn(p)
-    await wheel(p, 100)
+    await zoom(p, 100)
     assert.equal(await settle(() => mapShown(p), false), false)
     await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
     await countDraws(p)
@@ -312,7 +304,7 @@ describe('the picture follows the board', { concurrency: false }, () => {
     await p.waitForTimeout(PAST_THE_WAIT_MS) // nothing is to be drawn
     assert.equal((await draws(p)).calls, 0, 'the picture it had is shown again')
     assert.equal(await pictureDrawn(p), 255, 'and it is on the canvas')
-    await wheel(p, 100)
+    await zoom(p, 100)
     assert.equal(await settle(() => mapShown(p), false), false)
     const [row, col] = await lastEmptyCell(p)
     await enter(p, row, col, '8')
@@ -430,7 +422,7 @@ describe('the first picture', { concurrency: false }, () => {
       await countDraws(p, { held: true })
       await zoomIn(p)
       await readUntil(() => draws(p), ({ now }) => now === 1) // the first picture is being drawn
-      await wheel(p, 100)
+      await zoom(p, 100)
       assert.equal(await settle(() => mapShown(p), false), false)
       await finishDraws(p)
       await p.waitForTimeout(PAST_THE_WAIT_MS)
@@ -520,7 +512,7 @@ describe('the switch and Test Large Puzzle UI', { concurrency: false }, () => {
     await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
     await zoomIn(p)
     assert.equal(await settle(() => mapShown(p), true), true, 'the map shows on a first run once zoomed in')
-    await wheel(p, 100)
+    await zoom(p, 100)
   })
 
   it('Cancel changes nothing', async () => {
@@ -620,7 +612,7 @@ describe('where the map sits', { concurrency: false }, () => {
 
   // A big map in a top corner covers SudokuPad's settings button, so the board is zoomed out, which takes the map away, while the dialog is used.
   async function choose (corner, size) {
-    await wheel(p, 100)
+    await zoom(p, 100)
     await settle(async () => (await zoomLevel(p)) === 1, true)
     await useDialog(p, async () => {
       await p.locator(CORNER).selectOption(corner)

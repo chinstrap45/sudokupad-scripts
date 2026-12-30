@@ -31,6 +31,10 @@ const plant = (p, reach) => p.evaluate((r) => {
   document.getElementById('overlay').appendChild(rect)
   Framework.app.puzzle.trigger('progressloaded')
 }, reach)
+const labelsBox = (p) => p.evaluate((groupId) => {
+  const { x, y, width, height } = /** @type {SVGGraphicsElement} */ (/** @type {Element} */ (document.getElementById(groupId))).getBBox()
+  return [x, y, width, height]
+}, GROUP_ID)
 const redraw = (p) => p.evaluate(() => Framework.app.puzzle.trigger('progressloaded'))
 const fits = (p) => p.evaluate(() => window.__fits)
 // A redraw's fit is sent in the same task; this wait shows none came.
@@ -59,8 +63,10 @@ describe('Adjustable Grid Labels refit the board after a redraw', { concurrency:
   it('art the box already holds moves the labels and asks for no fit', async () => {
     let p
     ;({ context, p } = await openWith(browser(), [FILE], { seed: plantEarlierInstall }))
+    const before = await labelsBox(p)
     await plant(p, 8)
     await quiet()
+    assert.notDeepEqual(await labelsBox(p), before, 'the labels moved out to clear the art')
     assert.equal((await extents(p)).inside, true, 'the labels still sit inside the box')
     assert.equal(await fits(p), 0)
   })

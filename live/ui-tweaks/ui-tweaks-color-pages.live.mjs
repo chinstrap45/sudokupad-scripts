@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
 import { setInputValue } from '../input.mjs'
-import { STATUS, actButton, closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens, paste, savedValue } from '../settings.mjs'
+import { STATUS, copy, closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens, paste, savedValue } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
@@ -170,9 +170,7 @@ describe('UI Tweaks: Copy settings and Paste settings carry the added color page
     await colorButton(p, 'u3').click()
     const before = await palette()
     await openDialog(p)
-    await actButton(p, 'copy-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    copied = await p.evaluate(() => navigator.clipboard.readText())
+    copied = await copy(p)
     await dialogButton(p, 'Restore defaults').click()
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await pageCount(p), 3)

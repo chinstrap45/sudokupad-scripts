@@ -1,7 +1,7 @@
 // Under SudokuPad's solved dialog the overlay swallows the mouse and a press on it dismisses the dialog, so under it attack 64 tries only keys and a pen drag.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage } from './page.mjs'
+import { closeClean, openPage } from './page.mjs'
 import { EDITOR as AUTO_COLOR_CELLS_EDITOR } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { SETTINGS_EDITOR, tool } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
@@ -28,13 +28,7 @@ describe('attacks on the puzzle changing under every script', { concurrency: fal
     idB = await puzzleIdFor(p, puzzleData({ id: 'live-attack-b', metadata: { title: 'puzzle B' }, givens: [[0, 0, 1], [8, 8, 9]] }))
     await openPuzzleId(p, idA)
   })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const markA = async () => {
     await pickTool(p, 'normal')

@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { actButton, closeDialogWith, dialogButton, openScriptDialog, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
+import { copy, paste, closeDialogWith, dialogButton, openScriptDialog, savedValue, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { addPage, useBrowser } from '../session.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
@@ -174,9 +174,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
   it('Copy settings then Paste settings in a fresh page restores the colors, size, opacity, their slider boxes, outline, box color, box border and font, and carries nothing else', async () => {
     await read(p, (values) => Object.entries(values).forEach(([key, value]) => Framework.setData(key, value)), { [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OPACITY_SHOWN_KEY]: false, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
     await p.click(SETTINGS_BUTTON)
-    await actButton(p, 'copy-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    const copied = await p.evaluate(() => navigator.clipboard.readText())
+    const copied = await copy(p)
     assert.deepEqual(Object.keys(JSON.parse(copied)).sort(), [BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY], 'colors, size, opacity, their slider boxes, outline, box color, frame and font only')
     await closeDialogWith(p, 'Cancel', EDITOR)
     await read(p, (key) => Framework.removeData(key), OPACITY_SHOWN_KEY)
@@ -184,10 +182,8 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     const other = await open()
     try {
       await pickTextAnywhere(other.p)
-      await other.p.evaluate((t) => navigator.clipboard.writeText(t), copied)
       await other.p.click(SETTINGS_BUTTON)
-      await actButton(other.p, 'paste-settings').click()
-      await other.p.locator(STATUS).filter({ hasText: 'Pasted 9 settings.' }).waitFor()
+      assert.equal(await paste(other.p, copied), 'Pasted 9 settings.')
       assert.deepEqual(await savedColors(other.p), { ...SUDOKUPAD_COLORS, 2: '#123456' })
       assert.deepEqual(await dialogColors(other.p), { ...SUDOKUPAD_COLORS, 2: '#123456' })
       // A size of 3.5 is off the old menu's six sizes, and is kept as it is.
@@ -211,18 +207,14 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await p.locator(PRESET).selectOption('page-1')
     await closeDialogWith(p, 'Save', EDITOR)
     await p.click(SETTINGS_BUTTON)
-    await actButton(p, 'copy-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    const copied = await p.evaluate(() => navigator.clipboard.readText())
+    const copied = await copy(p)
     assert.equal(JSON.parse(copied)[COLORS_KEY].preset, 'page-1')
     await closeDialogWith(p, 'Cancel', EDITOR)
     const other = await open()
     try {
       await pickTextAnywhere(other.p)
-      await other.p.evaluate((t) => navigator.clipboard.writeText(t), copied)
       await other.p.click(SETTINGS_BUTTON)
-      await actButton(other.p, 'paste-settings').click()
-      await other.p.locator(STATUS).filter({ hasText: /^Pasted \d+ settings\.$/ }).waitFor()
+      assert.match(await paste(other.p, copied), /^Pasted \d+ settings\.$/)
       assert.deepEqual(await presetShown(other.p), { value: 'page-1', label: 'Darker page 1', disabled: [] })
       assert.equal(await savedPreset(other.p), 'page-1')
       assert.deepEqual(other.errors, [])
@@ -342,9 +334,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       assert.deepEqual(await panelSliders(), [0, 0], 'the panel waits for Save')
       await closeDialogWith(p, 'Cancel', EDITOR)
       await p.click(SETTINGS_BUTTON)
-      await p.evaluate(() => navigator.clipboard.writeText('{"TextAnywhere_sizeShown":true,"TextAnywhere_opacityShown":false}'))
-      await actButton(p, 'paste-settings').click()
-      await p.locator(STATUS).filter({ hasText: 'Pasted 2 settings.' }).waitFor()
+      assert.equal(await paste(p, '{"TextAnywhere_sizeShown":true,"TextAnywhere_opacityShown":false}'), 'Pasted 2 settings.')
       assert.deepEqual([await shown('sizeShown').isChecked(), await shown('opacityShown').isChecked()], [true, false])
       assert.deepEqual(await panelSliders(), [1, 0], 'the paste reached the panel')
       await closeDialogWith(p, 'Cancel', EDITOR)
@@ -363,9 +353,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await p.click(SETTINGS_BUTTON)
     await p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="none"]`).click()
     await p.locator(`${EDITOR} input[data-role="swatch"][data-key="3"]`).fill('#102030')
-    await p.evaluate(() => navigator.clipboard.writeText('{"TextAnywhere_font":"fixed"}'))
-    await actButton(p, 'paste-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Pasted 1 setting.' }).waitFor()
+    assert.equal(await paste(p, '{"TextAnywhere_font":"fixed"}'), 'Pasted 1 setting.')
     assert.deepEqual([(await savedValues(p, [WIDTH_KEY]))[WIDTH_KEY], await valueOf(p, SIZE_SLIDER)], [9, 9], 'the saved size stays')
     assert.equal(await p.locator(`${EDITOR} [data-role="font-choice"]`).inputValue(), 'fixed', 'the pasted font is in the draft')
     assert.equal(await p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="none"]`).getAttribute('aria-pressed'), 'true', 'the unsaved halo edit is still in the draft')

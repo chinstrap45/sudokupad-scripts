@@ -1,14 +1,14 @@
 /* global Framework, ToolPen */
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectWarnings, openPage } from '../page.mjs'
+import { closeClean, collectWarnings, openPage } from '../page.mjs'
 import { gridPoint, undoDepth } from '../board.mjs'
 import { draw, penEntries, openPenTool } from '../pen.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { AUTO_COLOR_CELLS_BUTTON, labelOn } from '../scripts.mjs'
-import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, MENU, openMenu, PICK_LINE, PICK_SKIP, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, MENU, openMenu, PICK_LINE, PICK_SKIP, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'

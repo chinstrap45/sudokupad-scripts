@@ -1,12 +1,13 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
+import { clickCell, gridPoint, mouseDrag, pickTool, selected } from '../board.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, NUMBERS_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean } from '../page.mjs'
+import { BUTTON, DARK_PAGE_COLOR_VAR, DIALOG, FILE, FRAME_ID, GROUP_ID, HIGHLIGHT_SKIP, NUMBERS_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall, plantSaved } from './adjustable-grid-labels-fixtures.mjs'
 
 const BAND_CLASS = 'adjustable-grid-labels-band'
 const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`
@@ -23,7 +24,6 @@ const bands = (p) => p.evaluate((selector) => {
 }, BANDS)
 const cellSize = (p) => p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
 const bandsAre = (p, count) => readUntil(() => bands(p), (found) => found.length === count)
-const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
 const SIDES = ['bottom', 'left', 'right', 'top']
 const banded = async (p) => {
   const size = await cellSize(p)

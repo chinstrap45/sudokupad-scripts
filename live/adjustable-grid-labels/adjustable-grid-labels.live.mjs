@@ -1,11 +1,11 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage } from '../page.mjs'
+import { closeClean, openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, expectedLabels as expected, FILE, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { expectedLabels as expected, FILE, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 import { GRID_LABELS_STYLE } from '../scripts.mjs'
 
 const browser = useBrowser()

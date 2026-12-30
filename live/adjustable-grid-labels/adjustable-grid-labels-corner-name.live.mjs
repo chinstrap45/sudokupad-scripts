@@ -5,7 +5,8 @@ import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
-import { BUTTON, closeClean, DIALOG, GROUP_ID, NUMBERS_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean } from '../page.mjs'
+import { BUTTON, DIALOG, GROUP_ID, NUMBERS_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${NUMBERS_ID} text.adjustable-grid-labels-name`
 const BAND = `#${GROUP_ID} rect.adjustable-grid-labels-band`

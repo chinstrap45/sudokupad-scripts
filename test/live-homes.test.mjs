@@ -25,15 +25,25 @@ test('each helper shared by several suites has one home', () => {
     for (const name of names) assert.deepEqual(declarersOf(name).filter((file) => file.startsWith(under) && !file.endsWith('.test.mjs')), [home], name)
   }
   only('live/pixels.mjs', ['decode', 'pixelsDiffering'])
-  only('live/board.mjs', ['enter', 'markMode'])
+  only('live/board.mjs', ['enter', 'markMode', 'columnLineX'])
+  // `selected` is a common local name, so its body is looked for instead.
+  assert.deepEqual(liveFiles.filter((file) => /selectedCells\.map\(\((\w+)\) => \[\1\.row, \1\.col\]\)/.test(read(file))), ['live/board.mjs'])
+  only('live/page.mjs', ['closeClean'])
+  // The shape the copies of closeClean had in an afterEach, whatever their message; a case that closes its own page in its body is its own.
+  assert.deepEqual(liveFiles.filter((file) => /afterEach\(async \(\) => \{\s*(?:try \{\s*)?assert\.deepEqual\(errors, \[\][^\n]*\)\s*(?:\} finally \{\s*)?await context\??\.close\(\)/.test(read(file))), [])
+  // `copy` is a common local name, so the wait for Copy settings' answer is looked for instead.
+  assert.deepEqual(liveFiles.filter((file) => /hasText: [^}]*Settings copied[^}]*\}\)\.waitFor\(\)/.test(read(file))), ['live/settings.mjs'])
+  only('live/large-puzzle.mjs', ['wheel', 'boardMiddle'], 'live/')
   only('live/input.mjs', ['menuPrevented'])
   only('live/session.mjs', ['missingBefore'])
-  only('live/pen-tool-extras/pen-tool-extras-fixtures.mjs', ['edgeRight', 'innerCorner', 'back', 'unback'], 'live/pen-tool-extras/')
+  only('live/pen-tool-extras/pen-tool-extras-fixtures.mjs', ['edgeRight', 'innerCorner', 'back', 'unback', 'rgbOf'], 'live/pen-tool-extras/')
   // `shown` is a common local name, so it is checked in the two cycle suites that shared it.
   assert.ok(declares(read('live/pen-tool-extras/pen-tool-extras-fixtures.mjs'), 'shown'))
   assert.deepEqual(declarersOf('shown').filter((file) => file.includes('/pen-tool-extras-cycle-')), [])
   only('live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs', ['savedKeys', 'fontSize', 'openMenu', 'withPlant'], 'live/adjustable-grid-labels/')
   only('live/text-anywhere/text-anywhere-fixtures.mjs', ['penColor', 'sizeShown', 'selectedTexts', 'noteAt', 'clickNote'])
+  // `handleMiddle` is a common local name, so the body that finds a resize handle is looked for instead.
+  assert.deepEqual(liveFiles.filter((file) => read(file).includes('locator(HANDLES).nth(which).boundingBox()')), ['live/text-anywhere/text-anywhere-fixtures.mjs'])
 })
 
 test('a screenshot is read back as pixels in live/pixels.mjs alone, and one probe finds the text at the top of the rules pane', () => {

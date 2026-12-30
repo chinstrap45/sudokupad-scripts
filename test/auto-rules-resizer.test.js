@@ -872,14 +872,16 @@ test('stepSizing: a step told not to save applies the fit and keeps what it appl
   assert.deepEqual(store.writes, [])
 })
 
+// A corner and a window watched by watchCornerDrag, with the moves, the drag's on and off, and how each drag ended logged.
+const cornerDrag = () => {
+  const [corner, win, moves, active, outcomes] = [fakeTarget(), fakeTarget(), [], [], []]
+  watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on), (committed) => outcomes.push(committed))
+  return { corner, win, moves, active, outcomes }
+}
+
 test('watchCornerDrag: release after a move ends committed; release with no move, Escape and a lost pointer end uncommitted and stop the drag', () => {
   const ends = (act) => {
-    const corner = fakeTarget()
-    const win = fakeTarget()
-    const moves = []
-    const active = []
-    const outcomes = []
-    watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on), (committed) => outcomes.push(committed))
+    const { corner, win, moves, active, outcomes } = cornerDrag()
     corner.fire('pointerdown', 100, 100)
     act(win)
     win.fire('pointermove', 300, 100)
@@ -1035,11 +1037,7 @@ function fakeTarget () {
 }
 
 test('watchCornerDrag: follows move and release on the window, so a fast drag past the corner holds', () => {
-  const corner = fakeTarget()
-  const win = fakeTarget()
-  const moves = []
-  const active = []
-  watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on))
+  const { corner, win, moves, active } = cornerDrag()
   win.fire('pointermove', 5, 5)
   assert.deepEqual(moves, [], 'no drag before pointerdown')
   corner.fire('pointerdown', 100, 100)
@@ -1053,10 +1051,7 @@ test('watchCornerDrag: follows move and release on the window, so a fast drag pa
 })
 
 test('watchCornerDrag: vertical drift under 4 px from the press is ignored, and past it all of the vertical movement counts', () => {
-  const corner = fakeTarget()
-  const win = fakeTarget()
-  const moves = []
-  watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), () => {})
+  const { corner, win, moves } = cornerDrag()
   corner.fire('pointerdown', 100, 100)
   win.fire('pointermove', 110, 102)
   win.fire('pointermove', 120, 103)
@@ -1256,12 +1251,7 @@ for (const [name, saved, act, after] of /** @type {Array<[string, boolean, (stor
 }
 
 test('watchCornerDrag: a right press starts no drag, and a second press while one is under way stacks nothing', () => {
-  const corner = fakeTarget()
-  const win = fakeTarget()
-  const moves = []
-  const active = []
-  const outcomes = []
-  watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on), (committed) => outcomes.push(committed))
+  const { corner, win, moves, active, outcomes } = cornerDrag()
   corner.fire('pointerdown', 100, 100, { button: 2, buttons: 2 })
   win.fire('pointermove', 110, 100, { buttons: 2 })
   assert.deepEqual([moves, active], [[], []])
@@ -1275,12 +1265,7 @@ test('watchCornerDrag: a right press starts no drag, and a second press while on
 
 test('watchCornerDrag: a move with no button held, and a window blur, end the drag uncommitted', () => {
   for (const lose of [(win) => win.fire('pointermove', 120, 100, { buttons: 0 }), (win) => win.fire('blur')]) {
-    const corner = fakeTarget()
-    const win = fakeTarget()
-    const moves = []
-    const active = []
-    const outcomes = []
-    watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on), (committed) => outcomes.push(committed))
+    const { corner, win, moves, active, outcomes } = cornerDrag()
     corner.fire('pointerdown', 100, 100)
     win.fire('pointermove', 110, 100)
     lose(win)

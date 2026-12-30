@@ -139,7 +139,7 @@ describe('collectWarnings', () => {
 })
 
 describe('the picture options', () => {
-  it('are one 1200x900 viewport at a device scale of 1 in the light color scheme, with peeking Sven the only planted setting', () => {
+  it('are one viewport at a device scale of 1 in the light color scheme, with peeking Sven the only planted setting', () => {
     assert.deepEqual(PICTURE_CONTEXT, { viewport: VIEWPORT, deviceScaleFactor: 1, colorScheme: 'light' })
     assert.deepEqual(PICTURE_SETTINGS, { hidesvenpeek: true })
   })

@@ -45,15 +45,6 @@ export async function open (browser, options = {}) {
   return opened
 }
 
-/** @param {{ context?: import('playwright').BrowserContext, errors: string[] }} opened */
-export async function closeClean ({ context, errors }) {
-  try {
-    assert.deepEqual(errors, [], 'no page error or skip line')
-  } finally {
-    await context?.close()
-  }
-}
-
 // The console line each feature leaves when its own code throws.
 export const PICK_SKIP = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
 export const HIGHLIGHT_SKIP = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/

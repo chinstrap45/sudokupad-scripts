@@ -109,3 +109,6 @@ export const back = (page, fill) => page.evaluate((color) => {
 }, fill)
 /** @type {(page: Page) => Promise<void>} */
 export const unback = (page) => page.evaluate(() => document.getElementById('live-backing')?.remove())
+
+// A #rrggbb color as the page's computed style writes it.
+export const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`

@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { LARGE_PUZZLE_TOOLS_DIALOG } from '../scripts.mjs'
-import { actButton, closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens, STATUS } from '../settings.mjs'
+import { copy, closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
 
 const SCRIPT_FILE = 'large-puzzle-tools.user.js'
@@ -29,9 +29,7 @@ describe('Large Puzzle Tools first run', { concurrency: false }, () => {
 
   it('keeps its marker out of Copy settings', async () => {
     await openScriptDialog(p, 'Large Puzzle Tools', DIALOG)
-    await actButton(p, 'copy-settings').click()
-    await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
-    const copied = await p.evaluate(() => navigator.clipboard.readText())
+    const copied = await copy(p)
     assert.equal(copied.includes(MARKER), false, copied)
     assert.deepEqual(JSON.parse(copied), { LargePuzzleTools_speedFixes: true, LargePuzzleTools_wheelMoves: false, LargePuzzleTools_minimap: true, LargePuzzleTools_minimapCorner: 'bottom-left', LargePuzzleTools_minimapSize: 200 })
     await closeDialogWith(p, 'Cancel', DIALOG)

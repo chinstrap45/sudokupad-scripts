@@ -5,7 +5,7 @@ import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { closeDialogWith, closeLeftoverDialog, dialogButton, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
-import { gridPoint, restart, typeText } from '../board.mjs'
+import { gridPoint, restart, typeText, selected } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 import { buttonLook } from '../off-button.mjs'
 
@@ -308,7 +308,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
         await p.mouse.up({ button: releases[1] })
         await p.mouse.move(...await gridPoint(p, [2.5, 1.5]), { steps: 8 })
         await textAnywhere.frames(p)
-        assert.deepEqual(await textAnywhere.cellCursor(p), [])
+        assert.deepEqual(await selected(p), [])
       })
     }
   }
