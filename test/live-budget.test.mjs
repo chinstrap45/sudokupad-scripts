@@ -49,8 +49,8 @@ describe('the live time limit', () => {
   })
 
   it('fails on an entry that is not a number', () => {
-    assert.match(String(overBudget(['a', 'b'], { a: 1, b: null })), /for b:/)
-    assert.match(String(overBudget(['a', 'b'], { a: 1, b: '0x' })), /for b:/)
+    assert.match(String(overBudget(['a', 'b'], /** @type {any} */ ({ a: 1, b: null }))), /for b:/)
+    assert.match(String(overBudget(['a', 'b'], /** @type {any} */ ({ a: 1, b: '0x' }))), /for b:/)
   })
 
   it('fails on a live file with no entry', () => {
