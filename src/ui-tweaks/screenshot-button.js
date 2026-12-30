@@ -2,7 +2,7 @@ import { installBottomRowButton, removeBottomRowButton } from '../../lib/bottom-
 import { nameToolButton } from '../../lib/off-button.js'
 
 const BUTTON_NAME = 'uitweaksscreenshot'
-const LABEL = 'Screenshot'
+const BUTTON_LABEL = 'Screenshot'
 // A camera in the row's own ink, as SudokuPad's icons are: its rules size the svg, and `evenodd` cuts the lens out of the body.
 const ICON = '<div class="icon"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="' +
   'M9 4.5h6l1.5 2.3H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.8a2 2 0 0 1 2-2h3.5Z' +
@@ -21,7 +21,7 @@ export function createScreenshotButton (guard) {
   const drawn = () => /** @type {HTMLElement | null} */ (document.querySelector(`#control-${BUTTON_NAME}`))
   function nameButton () {
     const button = drawn()
-    if (button) nameToolButton(button, LABEL, guard.offNote([feature]))
+    if (button) nameToolButton(button, BUTTON_LABEL, guard.offNote([feature]))
   }
   // SudokuPad has the dialog up by the time its async handler returns, and draws the picture after. A picture that fails is its own error, as from its menu,
   // and leaves the button on; a failure with no dialog up goes to the guard.
@@ -33,7 +33,7 @@ export function createScreenshotButton (guard) {
   const draw = () => feature.run(() => {
     if (!present || wanted === (drawn() !== null)) return
     if (!wanted) return removeBottomRowButton(Framework, Framework.app, BUTTON_NAME)
-    installBottomRowButton(Framework, Framework.app, { name: BUTTON_NAME, title: LABEL, content: ICON, onClick: open })
+    installBottomRowButton(Framework, Framework.app, { name: BUTTON_NAME, title: BUTTON_LABEL, content: ICON, onClick: open })
     wired = true
     nameButton()
   })

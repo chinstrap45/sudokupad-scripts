@@ -2293,7 +2293,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
 
   // src/ui-tweaks/screenshot-button.js
   var BUTTON_NAME = "uitweaksscreenshot";
-  var LABEL2 = "Screenshot";
+  var BUTTON_LABEL = "Screenshot";
   var ICON = '<div class="icon"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M9 4.5h6l1.5 2.3H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.8a2 2 0 0 1 2-2h3.5ZM12 8.7a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9ZM12 10.7a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5Z"/></svg></div>';
   function createScreenshotButton(guard) {
     const { screenshotButton: feature } = guard.features;
@@ -2306,7 +2306,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     );
     function nameButton() {
       const button = drawn();
-      if (button) nameToolButton(button, LABEL2, guard.offNote([feature]));
+      if (button) nameToolButton(button, BUTTON_LABEL, guard.offNote([feature]));
     }
     const open = feature.bind(() => {
       const opening = Framework.features.screenshot.handleOpenDialog();
@@ -2315,7 +2315,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const draw = () => feature.run(() => {
       if (!present || wanted === (drawn() !== null)) return;
       if (!wanted) return removeBottomRowButton(Framework, Framework.app, BUTTON_NAME);
-      installBottomRowButton(Framework, Framework.app, { name: BUTTON_NAME, title: LABEL2, content: ICON, onClick: open });
+      installBottomRowButton(Framework, Framework.app, { name: BUTTON_NAME, title: BUTTON_LABEL, content: ICON, onClick: open });
       wired = true;
       nameButton();
     });
