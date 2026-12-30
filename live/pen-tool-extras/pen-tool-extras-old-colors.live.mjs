@@ -124,6 +124,62 @@ describe('Pen Tool Extras: an Undo in a solve started without it', { concurrency
     assert.equal(await undoDepth(p), 0, 'the first stroke went in one press')
   })
 
+  // The replay as SudokuPad saved it, read with no script, and the pen strokes after each of its moves; a color action is no step of its own, since the script may have added one.
+  const savedReplay = async () => {
+    await reloadWith(p, [])
+    return p.evaluate(async () => {
+      const { puzzle } = Framework.app
+      const entries = [...puzzle.replayStack]
+      const progress = puzzle.getProgress()
+      const steps = []
+      puzzle.on('act', (act) => { if (!act.startsWith('pc')) steps.push(`${act} ${puzzle.cells.flatMap((c) => c.pen.map((v) => `${c.row},${c.col}:${v}`)).sort().join(' ')}`) })
+      puzzle.restartPuzzle()
+      steps.length = 0
+      await puzzle.loadProgress(progress)
+      return { entries, steps }
+    })
+  }
+  const openAndLeave = async () => {
+    await extras.reload(p)
+    const board = await penEntries(p)
+    return { board, ...await savedReplay() }
+  }
+
+  it('a solve whose first line an Undo had already changed keeps its saved replay, entry for entry (#2356)', async () => {
+    await oldSolve(async () => {
+      await pickColor(6)
+      await line(3)
+      await pickColor(9)
+      await line(7)
+      await undoOnce(p)
+      assert.ok((await penEntries(p)).includes('1,1:19'), 'SudokuPad\'s Undo changed the first line')
+      await pickColor(1)
+      await line(5)
+    })
+    const board = await penEntries(p)
+    const before = await savedReplay()
+    const opened = await openAndLeave()
+    assert.deepEqual(opened.entries, before.entries)
+    assert.deepEqual(opened.steps, before.steps)
+    assert.deepEqual(opened.board, board)
+  })
+
+  it('a solve whose first line never changed color gets it recorded, and its replay shows the same colors at every step (#2356)', async () => {
+    await oldSolve(async () => {
+      await pickColor(6)
+      await line(3)
+      await pickColor(1)
+      await line(5)
+    })
+    const before = await savedReplay()
+    const opened = await openAndLeave()
+    const colors = (entries) => entries.filter((entry) => entry.startsWith('pc')).map((entry) => entry.split('/')[0])
+    assert.deepEqual(colors(before.entries), ['pc:5', 'pc:6', 'pc:1'])
+    assert.deepEqual(colors(opened.entries), ['pc:5', 'pc:5', 'pc:6', 'pc:1'])
+    assert.ok(before.steps.some((step) => step.includes('1,1:15')), 'the steps show the line')
+    assert.deepEqual(opened.steps, before.steps)
+  })
+
   it('a line undone before the solve was closed comes back with Redo in its color, and keeps it', async () => {
     await oldSolve(() => undoOnce(p))
     await extras.reload(p)

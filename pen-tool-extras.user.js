@@ -3375,6 +3375,31 @@ ${stack}`;
     return null;
   }
   var withoutTime = (entry) => entry.replace(/\/.*$/, "");
+  var ACTIONS_PER_STATE = 100;
+  function replayColorAt(replay, end) {
+    const entries = replay.slice(0, end).map(withoutTime);
+    const states = [];
+    let color;
+    let actions = 0;
+    let inGroup = false;
+    entries.forEach((entry, i) => {
+      if (/^(ud|rd)/.test(entry)) {
+        const stack = undoStackOf(entries.slice(0, i + 1));
+        actions = stack.length;
+        while (states.length > 0 && states[states.length - 1].actions > actions) states.pop();
+        const last = stack.findLast(isColor);
+        if (last) color = last.slice(3);
+        else if (states.length > 0) color = states[states.length - 1].color;
+      } else {
+        actions++;
+        if (isColor(entry)) color = entry.slice(3);
+        if (/^g[se]/.test(entry)) inGroup = entry.startsWith("gs");
+      }
+      const nextState = (Math.floor((states[states.length - 1]?.actions ?? 0) / ACTIONS_PER_STATE) + 1) * ACTIONS_PER_STATE;
+      if (!inGroup && !entry.startsWith("ud") && actions >= nextState) states.push({ actions, color });
+    });
+    return color ?? "1";
+  }
   function recordOldColor(puzzle, stateColor) {
     if (stateColor === void 0) return;
     const { cells, undoStack, redoStack, replayStack, stateStack, undoSelection = 0 } = puzzle;
@@ -3386,8 +3411,10 @@ ${stack}`;
     if (color === null) return;
     const places = undoStackOf([...replayStack.map((entry, i) => `${withoutTime(entry)}/${i}`), ...redoStack.map(() => "rd")]);
     if (places.map(withoutTime).join() !== played.map(withoutTime).join()) return;
+    const replayAt = Number(places[at].split("/")[1]);
+    if (replayColorAt(replayStack, replayAt) !== String(color)) return;
     const action = `pc:${color}`;
-    replayStack.splice(Number(places[at].split("/")[1]), 0, `${action}/0`);
+    replayStack.splice(replayAt, 0, `${action}/0`);
     if (at >= done.length) {
       redoStack.splice(played.length - at, 0, action);
       return;
