@@ -15,7 +15,7 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
   })
 
-  // Mark weight is a text-shadow, and Firefox draws one round the halo's wide stroke too, a ring in the mark's color (#2364). At 96 the pale ring hardly counts, and the smoothing passes at 48.
+  // Mark weight is a text-shadow, and Firefox draws one round the halo's wide stroke too, a ring in the mark's color (#2364).
   it('looks as it does with UI Tweaks alone, with Mark weight on too, on white and colored cells', async () => {
     const steps = [['marks on white and colored cells', async (p) => {
       await play(p, { seed: 7, steps: 700 })
@@ -26,7 +26,7 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
         app.deselect()
       })
     }]]
-    const results = await pictures('plain', steps, { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markWeight: '75', UiTweaks_markHalo: '8', UiTweaks_haloStrength: '100' }, step: 48, byLight: true })
+    const results = await pictures('plain', steps, { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markWeight: '75', UiTweaks_markHalo: '8', UiTweaks_haloStrength: '100' } })
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
   })
 
