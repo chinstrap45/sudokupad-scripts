@@ -16,7 +16,6 @@ interface SudokuPadFramework {
   addAuxButton: any
   addToolButton: any
   makeDataKey (key: string): string
-  removeControlButton: any
   saveSettings: any
   throttledSaveSettings: any
 }

@@ -39,6 +39,7 @@ interface SudokuPadFramework {
   getApp (): Promise<SudokuPadApp>
   getData (key: string): any
   getSetting: any
+  removeControlButton: any
   removeData (key: string): any
   setData (key: string, value: unknown): any
   setSetting: any

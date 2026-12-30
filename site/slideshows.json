@@ -247,8 +247,8 @@
       {
         "picture": "ui-tweaks.png",
         "width": 396,
-        "height": 300,
-        "alt": "The first part of the UI Tweaks options dialog, under a Keys and buttons heading: six switches, most with a line of small print under the name: Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in and Mouse wheel changes mode",
+        "height": 344,
+        "alt": "The first part of the UI Tweaks options dialog, under a Keys and buttons heading: seven switches, most with a line of small print under the name: Tab never switches to letters, Only the letter button switches to letters, Hide the Select button, Wrap buttons, Screenshot button, Right-drag pans only when zoomed in and Mouse wheel changes mode",
         "caption": "Every tweak has its own setting: keys and buttons"
       }
     ]

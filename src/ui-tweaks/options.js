@@ -9,6 +9,7 @@ export const OPTIONS = [
   { id: 'buttonOnly', key: 'UiTweaks_buttonOnly', label: 'Only the letter button switches to letters', hint: 'Puzzles open on digits. / still turns letters off.', default: false },
   { id: 'hideSelect', key: 'UiTweaks_hideSelect', label: 'Hide the Select button', hint: '', default: false },
   { id: 'wrapButtons', key: 'UiTweaks_wrapButtons', label: 'Wrap buttons', hint: 'Puts the buttons after the fifth on a second line.', default: false },
+  { id: 'screenshotButton', key: 'UiTweaks_screenshotButton', label: 'Screenshot button', hint: 'Opens SudokuPad\'s Screenshot dialog.', default: false },
   { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'Zooming back out centers the board.', default: true },
   { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Scroll over the board or the tool buttons. Shift+wheel zooms a large puzzle.', default: false }
 ]

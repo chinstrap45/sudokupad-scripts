@@ -43,7 +43,7 @@ Page](dark-page.md), [Adjustable Grid Labels](adjustable-grid-labels.md), [Puzzl
   changed: …", and shows nothing when all is well.
 - **A setting with no effect**: a row another setting of the dialog leaves with nothing to do is hidden and keeps its room (Pen Tool Extras'
   rows under a box, UI Tweaks' Halo strength while Halo size is Off). A switch that another running script leaves with nothing to do is
-  disabled, says why and keeps its saved value (UI Tweaks' Wrap buttons and Right-drag pans only when zoomed in).
+  disabled, says why and keeps its saved value (UI Tweaks' Wrap buttons and Right-drag pans only when zoomed in). UI Tweaks' Screenshot button switch is disabled the same way when SudokuPad has no Screenshot feature.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
   SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
   belongs together: Pen Tool Extras' marks table. A SudokuPad without the switch leaves the
@@ -97,8 +97,10 @@ The guard is `lib/sudokupad.js`.
   accessible name are the notice bar's sentence for that feature; pressing it changes nothing. Its corner arrow stays as it was,
   so a menu that still works stays reachable. Text Anywhere's is a SudokuPad tool button, so it is grayed as its tool turns off
   (or added grayed, when the tool never started) and its press is stopped before SudokuPad; the others skip their own press.
+  UI Tweaks' Screenshot button is grayed when a press cannot open SudokuPad's dialog.
   Pen Tool Extras' page button is grayed with its pen pages. Auto Color Cells', Adjustable Grid Labels', Text Anywhere's and Pen Tool
-  Extras' pages say what each button runs. A button whose own wiring failed (a `button` feature) is taken off the page instead.
+  Extras' pages say what each button runs. A button whose own wiring failed (a `button` feature, or
+  UI Tweaks' `screenshotButton` before the button is in place) is taken off the page instead.
 - **The error log** records every feature the guard turns off, shown on the notice bar or not: one list in the page's
   `localStorage` shared by every script, the newest 50 records, each with the time, script and version, SudokuPad's version, the
   feature, the page address and either the missing internal or the error's message and stack. A missing internal already recorded

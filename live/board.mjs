@@ -186,11 +186,15 @@ export async function restart (page, { keepTime = false } = {}) {
   await page.locator('.dialog').waitFor({ state: 'detached' })
 }
 
+// Waits for the picture in SudokuPad's open Screenshot dialog.
+/** @param {Page} page */
+export const screenshotShown = (page) => page.waitForFunction(() => /** @type {HTMLImageElement | null} */ (document.querySelector('#screenshot_preview'))?.naturalWidth > 0)
+
 // Opens SudokuPad's Screenshot dialog and gives its picture, a data URL. SudokuPad gives up after 3 s on a copy of the board that does not load as a picture, which throws here.
 /** @param {Page} page */
 export async function screenshotOf (page) {
   await page.evaluate(() => Framework.features.screenshot.handleOpenDialog())
-  await page.waitForFunction(() => /** @type {HTMLImageElement | null} */ (document.querySelector('#screenshot_preview'))?.naturalWidth > 0)
+  await screenshotShown(page)
   return page.evaluate(() => /** @type {HTMLImageElement} */ (document.querySelector('#screenshot_preview')).src)
 }
 
