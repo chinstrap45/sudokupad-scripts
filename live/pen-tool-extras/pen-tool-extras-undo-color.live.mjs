@@ -3,8 +3,8 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
-import { placeNote, redoDepth, texts, undoDepth, withoutUndoMarks } from '../board.mjs'
-import { drag, penEntries, selectPenOnPage } from '../pen.mjs'
+import { placeNote, redoOnce, texts, UNDO_PRESSES, undoOnce, withoutUndoMarks } from '../board.mjs'
+import { drawAcross, penEntries, selectPenOnPage } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import * as textAnywhere from '../text-anywhere/text-anywhere-fixtures.mjs'
@@ -14,23 +14,10 @@ const browser = useBrowser()
 describe('Pen Tool Extras: an Undo leaves an earlier line its color', { concurrency: false }, () => {
   let context, p, errors
 
-  const pressUndo = { button: () => p.click('#control-undo'), 'Ctrl+Z': () => p.keyboard.press('Control+z') }
   const lines = async () => withoutUndoMarks(await penEntries(p), textAnywhere.UNDO_MARK_PEN)
-  const undoOnce = async (how) => {
-    const depth = await undoDepth(p)
-    await pressUndo[how]()
-    assert.equal(await settle(async () => (await undoDepth(p)) < depth, true), true, 'the undo took a step')
-  }
-  const redoOnce = async () => {
-    const now = await redoDepth(p)
-    await p.click('#control-redo')
-    assert.equal(await settle(async () => (await redoDepth(p)) < now, true), true, 'the redo took a step')
-  }
   const draw = async (page, key, row) => {
     await selectPenOnPage(p, page, key)
-    // SudokuPad reads a press soon after another on one spot as a double input; a click off the grid ends that.
-    await p.mouse.click(5, 5)
-    await drag(p, [[row + 0.5, 1.5], [row + 0.5, 3.5]])
+    await drawAcross(p, row)
   }
 
   before(async () => {
@@ -41,7 +28,7 @@ describe('Pen Tool Extras: an Undo leaves an earlier line its color', { concurre
   })
   after(async () => { await context.close() })
 
-  for (const how of ['button', 'Ctrl+Z']) {
+  for (const how of Object.keys(UNDO_PRESSES)) {
     for (const [name, first, second] of [
       ['a page 1 pen', [1, 1], [1, 3]],
       ['a dashed pen', [2, 1], [1, 3]],
@@ -51,16 +38,16 @@ describe('Pen Tool Extras: an Undo leaves an earlier line its color', { concurre
         await draw(...first, 1)
         const redLine = await lines()
         assert.ok(redLine.length > 0)
-        await undoOnce(how)
+        await undoOnce(p, how)
         assert.deepEqual(await lines(), [])
         await draw(...first, 1)
         assert.deepEqual(await lines(), redLine)
         await draw(...second, 3)
         const both = await lines()
         assert.ok(both.length > redLine.length)
-        await undoOnce(how)
+        await undoOnce(p, how)
         assert.deepEqual(await lines(), redLine, 'the first line is unchanged')
-        await redoOnce()
+        await redoOnce(p)
         assert.deepEqual(await lines(), both, 'the redo brings back the second line, the first unchanged')
       })
     }
@@ -68,10 +55,10 @@ describe('Pen Tool Extras: an Undo leaves an earlier line its color', { concurre
     it(`${how}: a dashed line covered by a solid one comes back dashed`, async () => {
       await draw(2, 1, 1)
       const dashed = await lines()
-      await undoOnce(how)
+      await undoOnce(p, how)
       await draw(2, 1, 1)
       await draw(1, 1, 1)
-      await undoOnce(how)
+      await undoOnce(p, how)
       assert.deepEqual(await lines(), dashed)
     })
   }
@@ -83,15 +70,15 @@ describe('Pen Tool Extras: an Undo leaves an earlier line its color', { concurre
     await placeNote(p, [4.5, 2.5], 'hi')
     await draw(1, 3, 3)
     const all = await lines()
-    await undoOnce('button')
+    await undoOnce(p)
     assert.deepEqual(await lines(), first)
     assert.equal(await count(), 1)
-    await undoOnce('button')
+    await undoOnce(p)
     assert.equal(await settle(count, 0), 0, 'the note is gone')
     assert.deepEqual(await lines(), first)
-    await redoOnce()
+    await redoOnce(p)
     assert.equal(await settle(count, 1), 1, 'the note is back')
-    await redoOnce()
+    await redoOnce(p)
     assert.deepEqual(await lines(), all)
   })
 

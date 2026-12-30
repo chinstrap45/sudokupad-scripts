@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { dialogButton } from '../settings.mjs'
-import { cellCentre, mouseDrag, restart } from '../board.mjs'
+import { cellCentre, mouseDrag, redoOnce, restart, undoOnce } from '../board.mjs'
 import { PAGE_ONE, draw as drawLine, goToPenPage, openPenTool } from '../pen.mjs'
 import { setInputValue } from '../input.mjs'
 import { settle } from '../settle.mjs'
@@ -274,11 +274,11 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     const [x, y] = await cellCentre(p, 2, 4)
     // Each drag starts on a cell no drag before it started on: SudokuPad takes two quick presses on one spot as a double press.
     assert.equal(await changesIn(() => drawCenterOnlyLine(2), 2), 0, 'drawn')
-    assert.equal(await changesIn(() => p.click('#control-undo'), 0), ONCE, 'Undo')
-    assert.equal(await changesIn(() => p.click('#control-redo'), 2), 0, 'Redo that draws')
+    assert.equal(await changesIn(() => undoOnce(p), 0), ONCE, 'Undo')
+    assert.equal(await changesIn(() => redoOnce(p), 2), 0, 'Redo that draws')
     assert.equal(await changesIn(() => p.mouse.click(x, y, { button: 'right' }), 0), ONCE, 'right click erase')
-    assert.equal(await changesIn(() => p.click('#control-undo'), 2), 0, 'Undo that draws')
-    assert.equal(await changesIn(() => p.click('#control-redo'), 0), ONCE, 'Redo that erases')
+    assert.equal(await changesIn(() => undoOnce(p), 2), 0, 'Undo that draws')
+    assert.equal(await changesIn(() => redoOnce(p), 0), ONCE, 'Redo that erases')
     assert.equal(await changesIn(() => drawCenterOnlyLine(3), 2), 0, 'drawn again')
     assert.equal(await changesIn(() => mouseDrag(p, [[3.5, 5.5], [3.5, 3.5]]), 0), ONCE, 'erased by drawing over it')
     assert.equal(await changesIn(() => mouseDrag(p, [[5.5, 3.5], [5.5, 4.5]]), 1), 0, 'one stroke drawn')
@@ -291,7 +291,7 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     assert.equal(await read((id) => document.getElementById(id), OUTLINE_FILTER_ID), null)
     await goToPenPage(p, PAGE_ONE)
     await drawCenterOnlyLine(7)
-    await p.click('#control-undo')
+    await undoOnce(p)
     const strokes = () => read(() => document.querySelectorAll('#cell-pen .cell-pen').length)
     assert.equal(await settle(strokes, 0), 0)
   })

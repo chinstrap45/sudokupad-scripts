@@ -15,6 +15,8 @@ import { EXTRAS_EDITOR, PEN_TOOL_EXTRAS_STYLE } from '../scripts.mjs'
 export const SCRIPT_FILE = 'pen-tool-extras.user.js'
 export const script = scriptSource(SCRIPT_FILE)
 export const STYLE = PEN_TOOL_EXTRAS_STYLE
+// SudokuPad's own `.penhint`, which the script moves into its hint layer, and the arrowheads beside it.
+export const HINTS = '.penhint, #pen-tool-extras-hint *'
 export const MARKS_DATA_KEY = 'EdgeMarks_marks'
 
 export const scriptExports = createRequire(import.meta.url)('../../src/pen-tool-extras/pen-tool-extras.js')

@@ -124,6 +124,7 @@ var __exports = (() => {
     planActs: () => planActs,
     readPenColors: () => readPenColors,
     readSettings: () => readSettings,
+    recordOldColor: () => recordOldColor,
     renderEditor: () => renderEditor,
     renderLineModeButton: () => renderLineModeButton,
     renderOutlineFilter: () => renderOutlineFilter,
@@ -140,6 +141,7 @@ var __exports = (() => {
     stepType: () => stepType,
     syncHiddenRows: () => syncHiddenRows,
     thicknessKeyStep: () => thicknessKeyStep,
+    uncoloredStroke: () => uncoloredStroke,
     watchControls: () => watchControls,
     whenReady: () => whenReady
   });
@@ -2038,7 +2040,9 @@ ${stack}`;
       lastButton: 0,
       // The pen of the line the current press started on, which the drag draws in instead of the selected pen; else null.
       /** @type {string | null} */
-      lentPen: null
+      lentPen: null,
+      // Whether Undo's key cancelled the line of the press that is on now, whose release then makes no mark either.
+      lineCancelled: false
     };
   }
 
@@ -2208,6 +2212,9 @@ ${stack}`;
   function sendActs(tool, acts) {
     acts.forEach((act) => tool.actAdd(act));
     tool.actSend();
+  }
+  function ensureKeydown(tool) {
+    if (typeof tool.handleKeydown !== "function") tool.handleKeydown = () => false;
   }
   function layerIn(id, beside) {
     let layer = document.getElementById(id);
@@ -2758,7 +2765,7 @@ ${stack}`;
       stock();
       setPadPage(0);
     });
-    if (typeof tool.handleKeydown !== "function") tool.handleKeydown = () => false;
+    ensureKeydown(tool);
     steps.pages.wrap(tool, "handleKeydown", function(stock, event) {
       const penToolOn = Framework.app.tool === this.name;
       const digitPen = penToolOn && digitKeyPen(event, currentPage());
@@ -2835,6 +2842,46 @@ ${stack}`;
       layer.appendChild(hintArrows);
     }
     hintArrows.setAttribute("d", hintArrowsPath(path, runtime.inForce.arrowSpacing));
+  }
+  var Z_KEY_CODE = 90;
+  function installLineEnd(runtime, app, tool) {
+    const { steps } = runtime;
+    const dropLine = () => {
+      document.querySelectorAll(".penhint").forEach((hint) => hint.remove());
+      removeHintArrows();
+      tool.dragStartPos = void 0;
+      tool.linePart = void 0;
+      tool.inputIsDown = false;
+      tool.lineReset();
+    };
+    const finishLine = () => {
+      if (tool.dragStartPos !== void 0) tool.handleDragEnd();
+      dropLine();
+    };
+    let endRelease = null;
+    const settleRelease = () => {
+      const end = endRelease;
+      endRelease = null;
+      end?.();
+    };
+    PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, steps.lineEnd.bind(() => {
+      endRelease = type === "pointerup" && (app.prevTool ?? app.tool) === "pen" ? finishLine : dropLine;
+      setTimeout(steps.lineEnd.bind(settleRelease), 0);
+    }), true));
+    window.addEventListener("pointerdown", steps.lineEnd.bind(() => {
+      settleRelease();
+      dropLine();
+      runtime.lineCancelled = false;
+    }), true);
+    ensureKeydown(tool);
+    steps.lineEnd.wrap(tool, "handleKeydown", (stock, event) => {
+      settleRelease();
+      if (event.keyCode !== Z_KEY_CODE || !app.controlPressed || tool.linePart === void 0) return stock(event);
+      dropLine();
+      app.isDragging = false;
+      runtime.lineCancelled = true;
+      return true;
+    });
   }
 
   // src/pen-tool-extras/line-tools.js
@@ -3222,7 +3269,7 @@ ${stack}`;
             if (press !== mine) return;
             press = null;
             const moved = Math.hypot(endEvent.clientX - mine.at.clientX, endEvent.clientY - mine.at.clientY);
-            if (endEvent.type !== "pointerup" || mine.sent || toolAtRelease !== "pen" || moved < app.constructor.DoubleInputDistance) return;
+            if (endEvent.type !== "pointerup" || mine.sent || runtime.lineCancelled || toolAtRelease !== "pen" || moved < app.constructor.DoubleInputDistance) return;
             const targets = new Set([...mine.path, pointerRc(endEvent)].map(targetAt));
             if (targets.size !== 1) return;
             withOwnProperty(tool, "getInputRc", () => mine.point, () => tool.clickCell());
@@ -3245,6 +3292,110 @@ ${stack}`;
   }
   function marksLayer() {
     return layerIn(MARKS_LAYER_ID, false);
+  }
+
+  // lib/replay-entries.js
+  var isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry);
+  var kindOf = (entry) => entry.slice(0, 2);
+  function undoStackOf(actions) {
+    const stack = [];
+    let redo = [];
+    let selectionsSinceUndo = 0;
+    let inGroup = false;
+    const play = (entry) => {
+      if (/^g[se]/.test(entry)) inGroup = kindOf(entry) === "gs";
+    };
+    const stepBack = () => {
+      let first = true;
+      while (stack.length > 0) {
+        const entry = (
+          /** @type {string} */
+          stack.pop()
+        );
+        if (/^g[se]/.test(entry)) inGroup = kindOf(entry) === "ge";
+        if (selectionsSinceUndo === 0) redo.push(entry);
+        else if (--selectionsSinceUndo === 0) break;
+        if (first && kindOf(entry) === "ds") break;
+        first = false;
+        if (!inGroup && !isSelectionEntry(entry)) break;
+      }
+    };
+    const stepForward = () => {
+      if (redo.length === 0) return;
+      if (selectionsSinceUndo > 0) stepBack();
+      while (redo.length > 0) {
+        const entry = (
+          /** @type {string} */
+          redo.pop()
+        );
+        play(entry);
+        stack.push(entry);
+        if (!inGroup && !isSelectionEntry(entry)) return;
+      }
+    };
+    for (const action of actions) {
+      if (kindOf(action) === "ud") stepBack();
+      else if (kindOf(action) === "rd") stepForward();
+      else {
+        play(action);
+        if (redo.length > 0 && isSelectionEntry(action)) selectionsSinceUndo++;
+        else {
+          redo = [];
+          selectionsSinceUndo = 0;
+        }
+        stack.push(action);
+      }
+    }
+    return stack;
+  }
+
+  // src/pen-tool-extras/old-colors.js
+  var isColor = (entry) => entry.startsWith("pc");
+  var plainValue = (entry) => /^pe:([^0/])(?:\/|$)/u.exec(entry)?.[1] ?? null;
+  function uncoloredStroke(stack) {
+    const first = stack.findIndex((entry) => isColor(entry) || plainValue(entry) !== null);
+    return first === -1 || isColor(stack[first]) ? -1 : first;
+  }
+  function uncoloredOnBoard(stack, cells) {
+    const selected = /* @__PURE__ */ new Set();
+    const last = /* @__PURE__ */ new Map();
+    let colored = false;
+    for (const entry of stack) {
+      const named = entry.match(/r\d+c\d+/g) ?? [];
+      if (/^(sl|hl)/.test(entry)) named.forEach((rc) => selected.add(rc));
+      else if (entry.startsWith("ds")) (named.length > 0 ? named : [...selected]).forEach((rc) => selected.delete(rc));
+      else if (isColor(entry)) colored = true;
+      else if (entry.startsWith("pe:")) selected.forEach((rc) => last.set(rc + entry[3], { rc, value: entry[3], plain: !colored && plainValue(entry) !== null }));
+    }
+    const pens = new Map(cells.map((cell) => [cell.toRC(), cell.pen]));
+    for (const { rc, value, plain } of last.values()) {
+      const held = plain && pens.get(rc)?.find((pen) => pen[0] === value);
+      if (held) return held[1];
+    }
+    return null;
+  }
+  var withoutTime = (entry) => entry.replace(/\/.*$/, "");
+  function recordOldColor(puzzle, stateColor) {
+    if (stateColor === void 0) return;
+    const { cells, undoStack, redoStack, replayStack, stateStack, undoSelection = 0 } = puzzle;
+    const done = undoStack.slice(0, undoStack.length - undoSelection);
+    const played = [...done, ...redoStack.slice().reverse()];
+    const at = uncoloredStroke(played);
+    if (at === -1) return;
+    const color = uncoloredOnBoard(done, cells) ?? (done.some(isColor) ? null : stateColor);
+    if (color === null) return;
+    const places = undoStackOf([...replayStack.map((entry, i) => `${withoutTime(entry)}/${i}`), ...redoStack.map(() => "rd")]);
+    if (places.map(withoutTime).join() !== played.map(withoutTime).join()) return;
+    const action = `pc:${color}`;
+    replayStack.splice(Number(places[at].split("/")[1]), 0, `${action}/0`);
+    if (at >= done.length) {
+      redoStack.splice(played.length - at, 0, action);
+      return;
+    }
+    undoStack.splice(at, 0, action);
+    stateStack.forEach((state) => {
+      if (state.actions > at) state.actions++;
+    });
   }
 
   // lib/dialog-rows.js
@@ -3616,6 +3767,17 @@ ${editor} .${prefix}divider { margin-left: 0; }
       label: "arrow lines",
       needs: { ...APP, "Framework.app.svgRenderer.renderPen": "function", "Framework.app.svgRenderer.renderPart": "function", ...PEN_ACTIONS, ...CELLS }
     },
+    oldColors: {
+      label: "older line colors",
+      needs: {
+        ...APP,
+        "ToolPen.tool": "object",
+        "Framework.app.puzzle.on": "function",
+        ...Object.fromEntries(["undoStack", "redoStack", "replayStack", "stateStack"].map((name) => [`Framework.app.puzzle.${name}`, "array"])),
+        ...CELLS
+      }
+    },
+    lineEnd: { label: "interrupted lines", needs: { ...APP, "ToolPen.tool.lineReset": "function", "ToolPen.tool.handleDragEnd": "function" } },
     dragHint: { label: "line preview", needs: { ...APP, "ToolPen.tool.drawLineHint": "function" } },
     marks: {
       label: "marks",
@@ -3673,6 +3835,16 @@ ${editor} .${prefix}divider { margin-left: 0; }
       steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool));
       steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick));
       steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)));
+      steps.oldColors.run(() => {
+        const record = () => recordOldColor(
+          /** @type {any} */
+          app.puzzle,
+          app.tools.pen && ToolPen.tool.stateColor
+        );
+        record();
+        app.puzzle.on("progressloaded", steps.oldColors.bind(record));
+      });
+      steps.lineEnd.run(() => installLineEnd(pageRuntime, app, ToolPen.tool));
       steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool));
       steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool));
       steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)));

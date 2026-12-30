@@ -47,6 +47,12 @@ export function sendActs (tool, acts) {
   tool.actSend()
 }
 
+// SudokuPad asks a tool's `handleKeydown` when it has one, and its pen tool has none to wrap.
+/** @param {PenTool} tool */
+export function ensureKeydown (tool) {
+  if (typeof tool.handleKeydown !== 'function') tool.handleKeydown = () => false
+}
+
 /**
  * @param {string} id
  * @param {boolean} beside

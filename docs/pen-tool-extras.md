@@ -199,6 +199,21 @@ under its first segment:
 
 One drag is one undo step, and the replay and a reload keep the result. There is no settings box.
 
+## A line cut short
+
+A key pressed while you drag a line can give the release to another tool, and SudokuPad then leaves the line open. The script ends it:
+
+- **Shift, Ctrl or Alt held as you let go**: the line is finished, or erased where the drag erases, as one undo step.
+- **Ctrl+Z (Cmd+Z) during the drag**: the line is cancelled and nothing else is undone. Redo keeps what it had, and letting go draws nothing. A touchpad with drag lock lets go late, so an Undo pressed at once can come before the release.
+- **A tool key such as X during the drag**: the line is dropped, with no undo step.
+- **A release the page never hears of**: the line is dropped at the next press.
+
+Shift tapped and let go during the drag changes nothing: the line is drawn.
+
+## Undo in a solve you started earlier
+
+SudokuPad stores a line's color only when it differs from the last one used, so a line drawn, undone and drawn again has none, and undoing a line in another color turned it that color. The script stores the color of every new line and mark. When it opens a solve started without it, or in 1.34.1 or older, whose first line or mark has no color stored, it stores the color shown for it, in the undo history and in the saved solve. Undo, Redo and a reload then keep the colors, back past the point where you reopened the solve too. A color that had already changed when the solve was saved stays as it is. When every line and mark with no stored color has since been erased or drawn over and another color has been used, their color is not known, and an Undo that brings them back can show another one. A solve opened with SudokuPad's pen tool off, or whose saved moves do not come to its undo history, is left as it is.
+
 ## Edge marks
 
 Clicking a cell edge cycles through the marks ticked in the dialog's Marks to cycle table (the Edge row), in this order, then empty:
@@ -297,6 +312,8 @@ The settings dialog names the skipped steps in one line under its title (every s
 | color save | Framework's `setData`; also skipped when the color tool holds no palette within 10 seconds | The install save is not made: with no pen colors saved, the pens keep SudokuPad's own colors until a set is saved in the dialog |
 | pen pages | the pen tool's `setSelectedColor`, `handleToolEnter` or `handleToolExit` | Only SudokuPad's nine pens. Tab, the mouse wheel and the digit keys do nothing, the page button stays, grayed, and says in its tooltip and accessible name that pen pages is off ([What every script shares](shared.md)), and a pen on page 2 or 3 that was selected is replaced by the same color on page 1. Lines already stored with a page 2 or page 3 pen keep their color |
 | arrow lines | the renderer's `renderPen` or `renderPart`, the pen tool's `clickCell`, `actStart`, `actAdd`, `actSend` or `_actList`, or the app's `puzzle.cells` | Page 3 lines draw as plain lines of the pen's color, and a line dragged with a page 3 pen is stored in the pen's own character, with no direction |
+| older line colors | the pen tool (`ToolPen.tool`), or the app's `puzzle.cells`, `on`, `undoStack`, `redoStack`, `replayStack` or `stateStack` | In a solve started without the script, or in 1.34.1 or older, an Undo can turn the older lines and marks the color of the line it takes back |
+| interrupted lines | the pen tool's `lineReset` or `handleDragEnd` | A line whose drag a key cuts short leaves its preview on the board, and the next line joins onto it. Ctrl+Z during a drag undoes the stroke before it |
 | line preview | the pen tool's `drawLineHint` | The highlight of a line being dragged fades with the opacity setting and takes the white outline, and it is the same solid stroke for every pen |
 | marks | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the renderer's `renderPen`, `rcToPathData` or `CellSize`, the grid's `getCell`, `rows` or `cols`, or the app's `xyToRCExact` or `puzzle.cells` | A click on an edge or a corner is SudokuPad's own edge click (its X), and a click in a cell's middle is SudokuPad's own circle and cross. The arrows, circles, corner marks and dots you drew stay stored in the puzzle and its replay, and draw as nothing |
 | pen panel | the pen tool (`ToolPen.tool`), or the `.penlinemode` element in its panel (checked a second after the panel shows) | SudokuPad's own line mode pulldown stays in the panel, and the sliders, the tray and the three control buttons (line mode, page and settings), which would take its rows, are left out. Tab still turns pages |
