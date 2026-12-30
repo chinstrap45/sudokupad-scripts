@@ -1,6 +1,5 @@
 /* global Framework */
-import assert from 'node:assert/strict'
-import { settle, stable } from './settle.mjs'
+import { readUntil, stable } from './settle.mjs'
 
 // Room for a browser that splits the page a little differently, in a comparison of two counts: well under what a board that falls apart adds.
 export const LAYER_ROOM = 4
@@ -14,7 +13,8 @@ export async function layersOf (context, p) {
   await cdp.send('LayerTree.enable')
   // The browser names its layers at the next change of the page.
   await p.evaluate(() => { document.body.style.outline = '1px solid red' })
-  assert.equal(await settle(() => count > 0, true), true, 'the browser names its layers')
+  // Not `settle`, which gives up on a value that stays the same for a second: a busy runner takes longer to draw the next frame.
+  await readUntil(() => count, (layers) => layers > 0)
   const layers = await stable(() => count)
   await cdp.detach()
   return layers
