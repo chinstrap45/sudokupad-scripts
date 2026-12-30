@@ -299,9 +299,9 @@ export const waitedForStart = (p) => p.evaluate(() => { Framework.app.timer.last
 // Returns once the controls exist. `beforeStart()` runs while the Start Puzzle button still shows.
 // SudokuPad logs the end of a pause of 1 s or more, a slow start and a page out of focus included, and its `Replay.fixReplay` then cuts a single move made after it from the progress a reload loads.
 // So whether a test's one move survives would hang on the machine's speed: no pause is logged unless `logPauses`.
-/** @param {Page} p @param {{ beforeStart?: () => unknown, logPauses?: boolean }} [options] */
-export async function startPuzzle (p, { beforeStart, logPauses = false } = {}) {
-  await waitForFramework(p)
+/** @param {Page} p @param {{ beforeStart?: () => unknown, logPauses?: boolean, frameworkMs?: number }} [options] frameworkMs: how long the board may take to appear, for a large board loaded again */
+export async function startPuzzle (p, { beforeStart, logPauses = false, frameworkMs = FRAMEWORK_MS } = {}) {
+  await waitForFramework(p, frameworkMs)
   if (!logPauses) await p.evaluate(() => { Timer.MinPauseDurationMs = Infinity })
   const start = p.getByRole('button', { name: START }).first()
   await start.waitFor({ state: 'visible' })

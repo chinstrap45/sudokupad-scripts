@@ -67,7 +67,7 @@ const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
 const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
 const savedMarkSize = oneOf(MARK_SIZES)
 
-// Mark weight: the stroke that thickens center and corner marks, in hundredths of a board px so the slider lands on 0.75 exactly; 0 is Off.
+// Mark weight: the shadows that thicken center and corner marks, in hundredths of a board px so the slider lands on 0.75 exactly; 0 is Off.
 export const MARK_WEIGHT = 'markWeight'
 export const MARK_WEIGHT_LABEL = 'Mark weight'
 export const MARK_WEIGHTS = stepsOf(SIZE_RANGES.markWeight)

@@ -44,8 +44,8 @@ function haloCss (size, strength, weight) {
     haloWeightCss(HALO_GROUP_ORDER.flatMap((id) => [`#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} text`, `#${HALO_LAYER_ID} > .${HALO_CLASS} > .${id} tspan`]), size, weight)
 }
 
-// Mark weight (#1974): a round-joined stroke in the mark's own fill color, in px of the board (a cell is 64). A stroke cannot be said to be "the fill", so each fill SudokuPad gives a mark has its
-// stroke written in the same variable; a fill another script sets by a rule of its own is not followed.
+// Mark weight (#1974): four text-shadow copies in the mark's own fill color, in px of the board (a cell is 64). A shadow cannot be said to be "the fill", so each fill SudokuPad gives a mark has its
+// shadow written in the same variable; a fill another script sets by a rule of its own is not followed.
 const CENTER_INK = 'var(--puzzle-candidate, #000)'
 const CORNER_INK = 'var(--puzzle-pencilmark, #000)'
 // Later wins at equal specificity, so the conflict color comes last.
@@ -68,11 +68,14 @@ export const haloWeightCss = (selectors, size, weight) => (weight ? '\n' + `${se
  */
 export function markWeightCss (weight, { center = '#svgrenderer #cell-candidates text.cell-candidate', corner = '#svgrenderer #cell-pencilmarks text.cell-pencilmark', colors = BOARD_MARK_COLORS } = {}) {
   if (!weight) return false
-  const look = (/** @type {string} */ ink) => `stroke: ${ink} !important; stroke-width: ${weight}px !important; stroke-linejoin: round !important; stroke-linecap: round !important;`
+  // Copies of the digit in its own ink, shifted half the weight left, right, up and down. A stroke over the fill left pale specks inside round digits (#2338).
+  const half = Math.round(weight / 2 * 1e4) / 1e4
+  // SudokuPad's own outline stroke would paint over the shadow, so it goes.
+  const look = (/** @type {string} */ ink) => `stroke: none !important; text-shadow: ${[[half, 0], [-half, 0], [0, half], [0, -half]].map(([x, y]) => `${x}px ${y}px 0 ${ink}`).join(', ')} !important;`
   return [
     `${center} { ${look(CENTER_INK)} }`,
     `${corner} { ${look(CORNER_INK)} }`,
-    ...colors.map(([selectors, ink]) => `${selectors.join(', ')} { stroke: ${ink} !important; }`)
+    ...colors.map(([selectors, ink]) => `${selectors.join(', ')} { ${look(ink)} }`)
   ].join('\n')
 }
 
@@ -96,7 +99,7 @@ const LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 }
  * @param {number} count
  * @param {boolean} [large] under Large digits
  * @param {boolean} [firefox] by Firefox's widths
- * @param {number} [weight] Mark weight in board px, a cell being 64: its stroke widens the mark by that much
+ * @param {number} [weight] Mark weight in board px, a cell being 64: its shadows widen the mark by that much
  */
 export function centerMarkScale (percent, count, large = false, firefox = isFirefox(), weight = 0) {
   const widths = firefox

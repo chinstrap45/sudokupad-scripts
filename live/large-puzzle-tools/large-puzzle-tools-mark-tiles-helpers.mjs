@@ -90,7 +90,7 @@ async function pictureOfWindow (p) {
 
 export const tilesUp = async (p) => assert.equal(await settle(() => p.evaluate((selector) => document.querySelectorAll(selector).length > 0, TILES), true), true, 'the tiles come up')
 // The tiles hold the marks and SudokuPad's own are off: nothing of the board's marks is drawn twice, and none is missing.
-async function tilesDraw (p, label) {
+export async function tilesDraw (p, label) {
   const counts = await p.evaluate((selector) => ({
     own: document.querySelectorAll('#cell-pencilmarks > *, #cell-candidates > *').length,
     off: document.querySelectorAll('#svgrenderer [data-large-puzzle-tools-tiled]').length,
@@ -152,7 +152,8 @@ export const STEPS = [
 const RELOAD = ['saved progress reopened by a reload', async (p) => {
   await p.evaluate(() => { Framework.saveSettings(); Framework.app.puzzle.saveProgress(true) })
   await p.reload({ waitUntil: 'load' })
-  await startPuzzle(p)
+  // A board of about 5,000 cells loaded again with two scripts can take longer than 30 s on a loaded CI runner (#2338's repeat run timed out there).
+  await startPuzzle(p, { frameworkMs: 120000 })
   await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
 }]
 export const LOAD_STEPS = STEPS.map((step) => step[0] === 'saved progress reopened' ? RELOAD : step)

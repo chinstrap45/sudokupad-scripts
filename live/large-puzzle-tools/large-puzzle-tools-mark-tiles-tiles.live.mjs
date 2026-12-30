@@ -9,18 +9,36 @@ import { flushSave } from '../all-scripts.mjs'
 import { screenshotOf, undoDepth } from '../board.mjs'
 import { canvasPixels, imagePixels, pixelsDiffering } from '../pixels.mjs'
 import { settle, stable } from '../settle.mjs'
-import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, zoomLevel, pictures, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
+import { TILES, TILE_MARK, MINIMAP, PUZZLES, open, play, givenMarks, tilesUp, tilesDraw, zoomLevel, pictures, LOAD_STEPS, SAME_PIXELS, PICTURE_STEP } from './large-puzzle-tools-mark-tiles-helpers.mjs'
 import { turnOnLargePuzzle, wheel } from '../large-puzzle.mjs'
 
 // The minimap's pixels once they have stopped changing.
 const settledMap = (p) => stable(() => canvasPixels(p, MINIMAP), 10000, (a, b) => a.data.equals(b.data))
 
-// UI Tweaks' larger marks and a heavier stroke, and Dark Page's color, change what the page's rules give a mark.
+// UI Tweaks' larger marks and Dark Page's color, change what the page's rules give a mark.
 describe('the large board with UI Tweaks\' larger marks and Dark Page', { concurrency: false }, () => {
   it('looks the same with Speed fixes on and off, the scripts installed at the page load', async () => {
-    const saved = { UiTweaks_centerMarkSize: '145', UiTweaks_cornerMarkSize: '140', UiTweaks_markWeight: '50', DarkPage_color: '#336699' }
+    const saved = { UiTweaks_centerMarkSize: '145', UiTweaks_cornerMarkSize: '140', DarkPage_color: '#336699' }
     const results = await pictures('plain', LOAD_STEPS.slice(0, 5), { atLoad: true, scripts: ['ui-tweaks.user.js', 'dark-page.user.js'], saved, step: 48, byLight: true })
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+  })
+
+  // Mark weight is text-shadow copies, which a tile's own layer smooths differently from the page's (#2338): the copy is checked by its style, not by pixels.
+  it('copies a mark\'s weight, its text-shadow, into the tiles', async () => {
+    const { context, p, errors } = await open(PUZZLES.plain(), { on: true, scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markWeight: '75' } })
+    try {
+      await p.evaluate(() => Framework.setSetting('largepuzzle', true))
+      await p.waitForFunction(() => Framework.features.largepuzzle.featureEnabled)
+      await tilesUp(p)
+      await play(p, { seed: 7, steps: 200 })
+      await tilesDraw(p, 'marks')
+      const shadows = await p.evaluate((selector) => [...document.querySelectorAll(selector)].map((m) => window.getComputedStyle(m).textShadow), TILE_MARK)
+      assert.ok(shadows.length > 0)
+      assert.ok(shadows.every((shadow) => shadow.split(', rgb').length === 4 && shadow.includes('0.375px')), [...new Set(shadows)].join(' | '))
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
   })
 
   it('looks the same when a page style changes under the tiles', async () => {

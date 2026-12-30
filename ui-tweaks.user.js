@@ -1747,11 +1747,12 @@ ${group} { opacity: ${strength / 100}; }`;
 ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
   function markWeightCss(weight, { center = "#svgrenderer #cell-candidates text.cell-candidate", corner = "#svgrenderer #cell-pencilmarks text.cell-pencilmark", colors = BOARD_MARK_COLORS } = {}) {
     if (!weight) return false;
-    const look = (ink) => `stroke: ${ink} !important; stroke-width: ${weight}px !important; stroke-linejoin: round !important; stroke-linecap: round !important;`;
+    const half = Math.round(weight / 2 * 1e4) / 1e4;
+    const look = (ink) => `stroke: none !important; text-shadow: ${[[half, 0], [-half, 0], [0, half], [0, -half]].map(([x, y]) => `${x}px ${y}px 0 ${ink}`).join(", ")} !important;`;
     return [
       `${center} { ${look(CENTER_INK)} }`,
       `${corner} { ${look(CORNER_INK)} }`,
-      ...colors.map(([selectors, ink]) => `${selectors.join(", ")} { stroke: ${ink} !important; }`)
+      ...colors.map(([selectors, ink]) => `${selectors.join(", ")} { ${look(ink)} }`)
     ].join("\n");
   }
   var CELL_WIDTH = 70.59;

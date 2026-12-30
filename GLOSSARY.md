@@ -251,7 +251,7 @@ Behavior: the README's script notes.
 - **Digit size** — UI Tweaks' Board text row that scales SudokuPad's givens and entered digits.
 - **Halo size** — UI Tweaks' first Board text row, which sets the width of the **digit halo**, or turns it off.
 - **Halo strength** — UI Tweaks' Board text row that sets the opacity of the **digit halo**, hidden while **Halo size** is Off.
-- **Mark weight** — UI Tweaks' Board text row that thickens center and corner marks with a round-joined stroke in each mark's own fill color; its slider counts hundredths of a board px, so 0.75 px is a step.
+- **Mark weight** — UI Tweaks' Board text row that thickens center and corner marks with four text-shadow copies of it in each mark's own fill color, half the weight out; its slider counts hundredths of a board px, so 0.75 px is a step.
 - **options** — UI Tweaks' settings, each a Keys and buttons switch or a Board text row, all in its one dialog.
 - **Tuck killer totals into the corner** — UI Tweaks' Board text switch that draws each cage total smaller and nearer its cell's corner, clear of the corner marks.
 - **UI Tweaks** — the script `ui-tweaks.user.js`: **options** for SudokuPad's keys, buttons and board text.

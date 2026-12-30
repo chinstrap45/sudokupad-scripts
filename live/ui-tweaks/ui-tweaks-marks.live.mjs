@@ -1329,9 +1329,9 @@ describe('Mark weight (#1974)', { concurrency: false }, () => {
     await slideTo(p, HALO, String(halo))
     await closeDialogWith(p, 'Save', DIALOG)
   }
-  // The stroke and fill of a center mark's digit, a corner mark and a given, as the page computes them.
+  // The stroke, fill and text-shadow of a center mark's digit, a corner mark and a given, as the page computes them.
   const marks = () => p.evaluate(() => {
-    const read = (el) => { const s = window.getComputedStyle(el); return { stroke: s.stroke, fill: s.fill, width: s.strokeWidth, join: s.strokeLinejoin } }
+    const read = (el) => { const s = window.getComputedStyle(el); return { stroke: s.stroke, fill: s.fill, width: s.strokeWidth, shadow: s.textShadow } }
     return { center: read(document.querySelector('#svgrenderer #cell-candidates tspan')), corner: read(document.querySelector('#svgrenderer #cell-pencilmarks text')), given: read(document.querySelector('#svgrenderer #cell-givens text')) }
   })
 
@@ -1339,20 +1339,23 @@ describe('Mark weight (#1974)', { concurrency: false }, () => {
     const before = await marks()
     assert.equal(before.center.width, OUTLINE_WIDTH)
     await choose(0, 4)
-    assert.equal((await marks()).center.stroke, 'none')
+    assert.equal((await marks()).center.shadow, 'none')
     await choose(0, 0)
   })
 
   for (const halo of [0, 4]) {
-    it(`at 0.75 px with Halo size ${halo}: a center and a corner mark are stroked round in their own fill, a given digit is left alone, and the halo copies are wider by the weight`, async () => {
+    it(`at 0.75 px with Halo size ${halo}: a center and a corner mark are thickened by shadows in their own fill, a given digit is left alone, and the halo copies are wider by the weight`, async () => {
       await choose(75, halo)
       const now = await marks()
       for (const kind of ['center', 'corner']) {
-        assert.equal(now[kind].width, '0.75px', kind)
-        assert.equal(now[kind].join, 'round', kind)
-        assert.equal(now[kind].stroke, now[kind].fill, `${kind}: stroke is the fill`)
+        // Four copies of the digit in its own fill, 0.375px left, right, up and down; no stroke over the fill (#2338).
+        const copies = now[kind].shadow.split(/, (?=rgb)/)
+        assert.equal(copies.length, 4, kind)
+        for (const copy of copies) assert.ok(copy.startsWith(now[kind].fill), `${kind}: ${copy} is the fill`)
+        assert.deepEqual(copies.map((c) => c.replace(/^rgba?\([^)]*\) /, '')).sort(), ['-0.375px 0px 0px', '0.375px 0px 0px', '0px -0.375px 0px', '0px 0.375px 0px'].sort(), kind)
+        assert.equal(now[kind].stroke, 'none', kind)
       }
-      assert.notEqual(now.given.width, '0.75px')
+      assert.equal(now.given.shadow, 'none')
       if (halo) assert.deepEqual((await haloLook(p, `${HALO_GROUP} .cell-candidates`))?.widths, ['4.75px'])
     })
   }
@@ -1360,7 +1363,7 @@ describe('Mark weight (#1974)', { concurrency: false }, () => {
   it('the readout shows the weight, and the sample draws it', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(`${DIALOG} output[data-readout="markWeight"]`).textContent(), '0.75 px')
-    assert.ok(await p.locator('#ui-tweaks-sample > text.sample-candidate').first().evaluate((el) => window.getComputedStyle(el).strokeWidth === '0.75px'))
+    assert.ok(await p.locator('#ui-tweaks-sample > text.sample-candidate').first().evaluate((el) => window.getComputedStyle(el).textShadow.includes('0.375px')))
     await closeDialogWith(p, 'Cancel', DIALOG)
     await choose(0, 0)
   })

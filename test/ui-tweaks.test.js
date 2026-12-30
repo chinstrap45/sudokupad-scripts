@@ -750,6 +750,8 @@ test('a paste refuses color pages that are no list of pages on the script\'s own
   for (const bad of [null, {}, 'u0', [null], [{}], [['u0']], [{ 1: 'red' }], [{ x0: 'red' }], [{ u0: 1 }], [{ u0: 'url(//x.test/a)' }], [{ u0: 'red; color: blue' }], [{ u0: 'var(--a)' }]]) assert.equal(read(bad), undefined, JSON.stringify(bad))
 })
 
+// The rule body Mark weight writes at 0.75 px: no stroke, and four shadows of half the weight in the mark's ink (#2338).
+const weightLook = (ink) => `stroke: none !important; text-shadow: ${['0.375px 0px', '-0.375px 0px', '0px 0.375px', '0px -0.375px'].map((at) => `${at} 0 ${ink}`).join(', ')} !important;`
 test('Mark weight (#1974): the slider lands on 0.75 px exactly, and Off at 0', () => {
   assert.ok(MARK_WEIGHTS.includes(75))
   assert.equal(DEFAULT_OPTIONS.markWeight, 0)
@@ -757,39 +759,40 @@ test('Mark weight (#1974): the slider lands on 0.75 px exactly, and Off at 0', (
   assert.equal(readOptions(fakeStore({ UiTweaks_markWeight: 77 })).markWeight, 0, 'a value off the steps reads as the default')
 })
 
-test('Mark weight: Off adds no CSS; on, the board has a round-joined stroke of the weight on center and corner marks alone', () => {
+test('Mark weight: Off adds no CSS; on, the board has four text-shadow copies, half the weight out, on center and corner marks alone', () => {
   assert.equal(buildCss(DEFAULT_OPTIONS), '')
   const css = buildCss({ ...DEFAULT_OPTIONS, markWeight: 75 })
-  assert.ok(css.includes('#svgrenderer #cell-candidates text.cell-candidate { stroke: var(--puzzle-candidate, #000) !important; stroke-width: 0.75px !important; stroke-linejoin: round !important;'))
-  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark { stroke: var(--puzzle-pencilmark, #000) !important; stroke-width: 0.75px !important;'))
+  assert.ok(css.includes('#svgrenderer #cell-candidates text.cell-candidate { ' + weightLook('var(--puzzle-candidate, #000)') + ' }'))
+  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark { ' + weightLook('var(--puzzle-pencilmark, #000)') + ' }'))
+  assert.ok(!css.includes('stroke-width'), 'no stroke over the fill: it left pale specks in round digits (#2338)')
   assert.ok(!css.includes('cell-given') && !css.includes('cell-value'))
 })
 
-test('Mark weight: a conflicting mark strokes in the conflict color, with the halo on or off', () => {
+test('Mark weight: a conflicting mark is thickened in the conflict color, with the halo on or off', () => {
   for (const markHalo of [0, 4]) {
     const css = buildBoardCss({ ...DEFAULT_OPTIONS, markWeight: 75, markHalo })
-    assert.ok(css.includes('.setting-checkpencilmarks #svgrenderer #cell-candidates .conflict, .setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict { stroke: var(--puzzle-pencilmarkerror) !important; }'), String(markHalo))
+    assert.ok(css.includes('.setting-checkpencilmarks #svgrenderer #cell-candidates .conflict, .setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict { ' + weightLook('var(--puzzle-pencilmarkerror)') + ' }'), String(markHalo))
   }
 })
 
-test('Mark weight: with the halo on, the stroke is not the halo\'s stroke: none, and the halo copies of marks widen by the weight', () => {
+test('Mark weight: with the halo on, the board style holds no halo rule, and the halo copies of marks widen by the weight', () => {
   const options = { ...DEFAULT_OPTIONS, markWeight: 75, markHalo: 4, haloStrength: 70 }
   assert.ok(buildHaloCss(options).includes('#svgrenderer #cell-candidates text, '))
   assert.ok(buildHaloCss(options).includes('> .cell-candidates text, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-candidates tspan, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-pencilmarks text, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-pencilmarks tspan { stroke-width: 4.75px !important; }'))
   assert.ok(!buildHaloCss({ ...options, markWeight: 0 }).includes('4.75px'))
   assert.ok(!buildHaloCss({ ...options, markWeight: 0 }).includes('> .cell-candidates text'))
-  assert.ok(!buildBoardCss(options).includes('stroke: none'), 'the board style holds no halo rule')
+  assert.ok(!buildBoardCss(options).includes('#svgrenderer #cell-givens text') && !buildBoardCss(options).includes('ui-tweaks-halo-layer'), 'the board style holds no halo rule')
 })
 
-test('Mark weight: every center mark fits the cell with its stroke at the maximum weight and size, in Chrome and Firefox, with and without Large digits (the stroke is in board units, a cell being 64)', () => {
+test('Mark weight: every center mark fits the cell with its shadows at the maximum weight and size, in Chrome and Firefox, with and without Large digits (the weight is in board units, a cell being 64)', () => {
   const max = MARK_WEIGHTS[MARK_WEIGHTS.length - 1] / 100
-  const strokeOnScreen = max * CELL_WIDTH / 64
+  const shadowOnScreen = max * CELL_WIDTH / 64
   for (const firefox of [false, true]) {
     for (const large of [false, true]) {
       const widths = firefox ? (large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS) : (large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS)
       for (let count = 1; count <= 10; count++) {
         const scale = centerMarkScale(150, count, large, firefox, max)
-        assert.ok(widths[count] * scale + strokeOnScreen <= CELL_WIDTH, `${count} ${large} ${firefox}`)
+        assert.ok(widths[count] * scale + shadowOnScreen <= CELL_WIDTH, `${count} ${large} ${firefox}`)
       }
     }
   }
@@ -802,18 +805,18 @@ test('sizeText: Mark weight reads Off at 0 and its px otherwise; Halo size likew
   assert.equal(sizeText('centerMarkSize', 120), '120%')
 })
 
-test('Mark weight: a given mark strokes in its own given color, and a conflict still wins over it', () => {
+test('Mark weight: a given mark is thickened in its own given color, and a conflict still wins over it', () => {
   const css = buildBoardCss({ ...DEFAULT_OPTIONS, markWeight: 75 })
-  assert.ok(css.includes('#svgrenderer #cell-candidates .cell-candidate .given { stroke: var(--puzzle-givenCandidate, #000) !important; }'))
-  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark { stroke: var(--puzzle-givenCornermark, #000) !important; }'))
+  assert.ok(css.includes('#svgrenderer #cell-candidates .cell-candidate .given { ' + weightLook('var(--puzzle-givenCandidate, #000)') + ' }'))
+  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark { ' + weightLook('var(--puzzle-givenCornermark, #000)') + ' }'))
   assert.ok(css.indexOf('.givenCornermark') < css.indexOf('--puzzle-pencilmarkerror'), 'the conflict rule comes last')
 })
 
 test('Mark weight: the sample shows the weight on its center and corner marks, and Off adds none', () => {
-  assert.ok(!sampleBoardSvg(DEFAULT_OPTIONS).includes('stroke-linejoin: round'))
+  assert.ok(!sampleBoardSvg(DEFAULT_OPTIONS).includes('text-shadow'))
   const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markWeight: 75 })
-  assert.ok(on.includes('#ui-tweaks-sample .sample-candidate { stroke: var(--puzzle-candidate, #000) !important; stroke-width: 0.75px !important;'))
-  assert.ok(on.includes('#ui-tweaks-sample .sample-pencilmark { stroke: var(--puzzle-pencilmark, #000) !important;'))
+  assert.ok(on.includes('#ui-tweaks-sample .sample-candidate { ' + weightLook('var(--puzzle-candidate, #000)') + ' }'))
+  assert.ok(on.includes('#ui-tweaks-sample .sample-pencilmark { ' + weightLook('var(--puzzle-pencilmark, #000)') + ' }'))
   assert.ok(!on.includes('.conflict'))
   const both = sampleBoardSvg({ ...DEFAULT_OPTIONS, markWeight: 75, markHalo: 4 })
   assert.ok(both.includes('.sample-candidate, #ui-tweaks-sample .ui-tweaks-halo .sample-pencilmark { stroke-width: 4.75px !important; }'))
