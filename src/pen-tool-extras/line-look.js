@@ -4,7 +4,7 @@
 import { isFirefox } from '../../lib/browser.js'
 import { PEN_HINT_LAYER_ID } from '../../lib/pen-marks.js'
 import { PRESS_END_EVENTS } from '../../lib/press-end.js'
-import { HINT_ARROWS_CLASS, HINT_WIDTH, OUTLINE_FILTER_ID, OUTLINE_HOLDER_ID, OUTLINE_REGION, renderOutlineFilter } from './line-css.js'
+import { HINT_ARROWS_CLASS, HINT_WIDTH, OUTLINE_FILTER_ID, OUTLINE_HOLDER_ID, renderOutlineFilter } from './line-css.js'
 import { CELL_UNITS, arrowLineWayOf, arrowRun } from './pen-lines.js'
 import { selectedPen } from './pen-pages.js'
 import { layerIn } from './pen-tool.js'
@@ -18,7 +18,7 @@ export function adoptOutline (runtime) {
   if (inForce.outline) document.body.insertAdjacentHTML('beforeend', renderOutlineFilter(inForce.outlineWidth))
 }
 
-// Firefox leaves a stroke taken off the filtered pen layer on the screen, often until the next stroke (#2347), and a change to the filter makes it paint the layer again. The width changes by one unit, far past
+// Firefox leaves a stroke taken off the filtered pen layer on the screen, often until the next stroke (#2347), and a change to the filter makes it paint the layer again. The width goes one unit up, then back down, far past
 // any grid, so nothing looks different; the layer itself is not touched, so nothing that watches the board sees a change. The observer reports a whole Undo at once, however many strokes it takes off.
 export function repaintRemovedStrokes () {
   const layer = document.querySelector(PEN_LAYER)
@@ -28,8 +28,7 @@ export function repaintRemovedStrokes () {
     const filter = document.getElementById(OUTLINE_FILTER_ID)
     // The line preview is moved from the pen layer to its own, still in the page: no stroke went.
     if (!filter || !records.some(({ removedNodes }) => [...removedNodes].some((node) => !node.isConnected))) return
-    const { size } = OUTLINE_REGION
-    filter.setAttribute('width', String(filter.getAttribute('width') === String(size) ? size + 1 : size))
+    filter.setAttribute('width', String(Number(filter.getAttribute('width')) ^ 1))
   }).observe(layer, { childList: true, subtree: true })
 }
 

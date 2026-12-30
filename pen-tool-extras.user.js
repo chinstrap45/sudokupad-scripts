@@ -2802,8 +2802,7 @@ ${stack}`;
     new window.MutationObserver((records) => {
       const filter = document.getElementById(OUTLINE_FILTER_ID);
       if (!filter || !records.some(({ removedNodes }) => [...removedNodes].some((node) => !node.isConnected))) return;
-      const { size } = OUTLINE_REGION;
-      filter.setAttribute("width", String(filter.getAttribute("width") === String(size) ? size + 1 : size));
+      filter.setAttribute("width", String(Number(filter.getAttribute("width")) ^ 1));
     }).observe(layer, { childList: true, subtree: true });
   }
   function hintLayer() {

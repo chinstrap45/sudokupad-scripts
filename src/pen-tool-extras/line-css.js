@@ -30,7 +30,7 @@ export const OUTLINE_HOLDER_ID = `${CLASS_PREFIX}outline-holder`
 
 // The filter's region, in cell units, is far past any grid (100000 is over 1500 cells): the default region is a margin of the layer's bounding box, which gives a lone
 // horizontal line no height to hold an outline in.
-export const OUTLINE_REGION = { min: -100000, size: 200000 }
+const OUTLINE_REGION = { min: -100000, size: 200000 }
 
 /** @param {number} thickness */
 export function markGrowthScale (thickness) {

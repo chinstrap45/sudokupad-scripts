@@ -116,7 +116,7 @@ The dialog's Other section has a White outlines box, on by default and saved und
 - The outline is a filter on the pen layer (`#cell-pen`). The line preview sits in its own group beside the layer, so the drag and
   erase highlights are not outlined.
 - Firefox often leaves an undone or erased stroke on the screen while the layer has a filter, though the puzzle no longer holds it. So in Firefox the script changes the
-  filter's width by one unit, which changes nothing you see, each time strokes leave the layer, and Firefox then paints the whole layer again (#2347). A Playwright page
+  filter's width by one unit, which changes nothing you see, each time strokes leave the layer, and Firefox then paints the whole layer again (#2347). A stroke added to a cell that holds one counts too, since SudokuPad draws that cell's strokes anew. A Playwright page
   screenshot never shows the fault, because taking one repaints the page: only a picture of the real window does.
 - With Dark Page, a mark stays inside the rectangle Dark Page keeps, but its outline can reach past it. Dark Page's rectangle also stops at the puzzle's own edge, which on a standard puzzle is a quarter of a cell (16 units) outside the grid, and nothing is drawn past that edge. At a cell width of about 70 px (measured on sudokupad.app) that edge is 17.6 px out, so the part of the white band past it is cut, whatever Dark Page's margin. Only on cells wider than 128 px does Dark Page's own 32 px margin set the cut instead.
 - Nothing about it is stored in the puzzle, so replays don't change. Settings saved before the outline was on by default, with no value saved, load with it on at width 1. Restore defaults sets the box on and the width to 1 in the dialog (Save keeps them).

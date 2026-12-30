@@ -31,7 +31,8 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
   const saved = (key) => read((k) => Framework.getData(k), key)
   const outlineBox = () => editor().locator('input[data-box="outline"]')
   const layerFilter = () => read(() => window.getComputedStyle(document.querySelector('#cell-pen')).filter)
-  const FILTER_ON = 'url("#pen-tool-extras-outline-filter")'
+  const { OUTLINE_FILTER_ID } = extras.scriptExports
+  const FILTER_ON = `url("#${OUTLINE_FILTER_ID}")`
 
   const drawCenterOnlyLine = async (row = 8, page = 0) => {
     await openPenTool(p)
@@ -251,21 +252,21 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
   })
 
   // Firefox leaves a removed stroke on the screen until the filter changes (#2347). No screenshot shows it, since taking one repaints the page, so this counts the filter's changes.
-  it('in Firefox the outline filter changes once for each undo, redo, erase or restart that takes strokes off, whatever their number, and not for a stroke drawn; in Chromium it never changes', async () => {
+  it('in Firefox the outline filter changes once for each undo, redo, erase or restart that takes strokes off, one or two, and not for a stroke drawn on cells with none; in Chromium it never changes', async () => {
     const ONCE = IS_FIREFOX ? 1 : 0
     const strokes = () => read(() => document.querySelectorAll('#cell-pen .cell-pen').length)
     const changesIn = async (act, left) => {
-      await read(() => {
+      await read((id) => {
         window.filterChanges = 0
         window.filterWatch?.disconnect()
         window.filterWatch = new window.MutationObserver((records) => { window.filterChanges += records.length })
-        window.filterWatch.observe(document.getElementById('pen-tool-extras-outline-filter'), { attributes: true })
-      })
+        window.filterWatch.observe(document.getElementById(id), { attributes: true })
+      }, OUTLINE_FILTER_ID)
       await act()
       assert.equal(await settle(strokes, left), left)
       return read(() => window.filterChanges)
     }
-    // At DOMContentLoaded, the earliest `live/session.mjs` injects a script.
+    // A player's copy starts before Start Puzzle, and the pen layer is looked up once, at the start: it must be there by then.
     await extras.reload(p, { mode: 'document-idle' })
     await goToPenPage(p, PAGE_ONE)
     await restart(p)
@@ -280,8 +281,19 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     assert.equal(await changesIn(() => p.click('#control-redo'), 0), ONCE, 'Redo that erases')
     assert.equal(await changesIn(() => drawCenterOnlyLine(3), 2), 0, 'drawn again')
     assert.equal(await changesIn(() => mouseDrag(p, [[3.5, 5.5], [3.5, 3.5]]), 0), ONCE, 'erased by drawing over it')
-    assert.equal(await changesIn(() => drawCenterOnlyLine(5), 2), 0, 'drawn on another row')
+    assert.equal(await changesIn(() => mouseDrag(p, [[5.5, 3.5], [5.5, 4.5]]), 1), 0, 'one stroke drawn')
     assert.equal(await changesIn(() => restart(p), 0), ONCE, 'restart')
+  })
+
+  it('with White outlines off a stroke is drawn and undone with no filter on the page (the last check here reads the page errors)', async () => {
+    await read(([k]) => Framework.setData(k, false), [OUTLINE_KEY])
+    await extras.reload(p, { mode: 'document-idle' })
+    assert.equal(await read((id) => document.getElementById(id), OUTLINE_FILTER_ID), null)
+    await goToPenPage(p, PAGE_ONE)
+    await drawCenterOnlyLine(7)
+    await p.click('#control-undo')
+    const strokes = () => read(() => document.querySelectorAll('#cell-pen .cell-pen').length)
+    assert.equal(await settle(strokes, 0), 0)
   })
 
   it('no uncaught page errors', () => {
