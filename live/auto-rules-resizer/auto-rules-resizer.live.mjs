@@ -26,7 +26,7 @@ const LAPTOP = { width: 1366, height: 768 }
 // Too long for SudokuPad's own size at its own width, so the fit widens the pane.
 const LONG_RULES = Array(8).fill(RULES).join(' ')
 // Scrolls at the widest the fit makes the pane, in the smallest text.
-const VERY_LONG_RULES = Array(40).fill(RULES).join(' ')
+const VERY_LONG_RULES = Array(60).fill(RULES).join(' ')
 // Needs more than 500 css px of width at SudokuPad's own size.
 const WIDE_RULES = Array(12).fill(RULES).join(' ')
 // At SudokuPad's own width the fit lands on a font between SudokuPad's and the 150% cap.
@@ -111,8 +111,9 @@ const pane = (p) => p.evaluate(() => {
     scrolls: rules.scrollHeight > rules.clientHeight
   }
 }).then((at) => ({ ...at, font: asExpected(at.font) }))
-// The widest the automatic fit makes the pane, in a LANDSCAPE window.
-const assertThird = ({ width }) => assert.equal(Math.abs(width - LANDSCAPE.width / 3) <= 2, true, `${width} px of a ${LANDSCAPE.width} px window`)
+// The widest the automatic fit makes the pane, as a share of the window: typed out, so the script's own number is checked.
+const MAX_WIDTH_SHARE = 0.4
+const assertWidest = ({ width }) => assert.equal(Math.abs(width - LANDSCAPE.width * MAX_WIDTH_SHARE) <= 2, true, `${width} px of a ${LANDSCAPE.width} px window`)
 const scrolledTo = (p) => p.evaluate(() => Math.round(document.querySelector('.puzzle-rules').scrollTop))
 const fontPx = async (p) => (await pane(p)).font
 const controlsMoved = (p) => p.evaluate(() => document.getElementById('controls').style.translate)
@@ -421,7 +422,7 @@ describe('scrolled rules when the layout changes under an open dialog', { concur
   const SCROLLED_PX = 250
   let context, p, errors
   beforeEach(async () => {
-    ;({ context, p, errors } = await rulesPage(LAPTOP, undefined, ruleLines(30)))
+    ;({ context, p, errors } = await rulesPage(LAPTOP, undefined, VERY_LONG_RULES))
     await inject(p)
     await stable(() => pane(p))
     await p.evaluate((top) => { document.querySelector('.puzzle-rules').scrollTop = top }, SCROLLED_PX)
@@ -837,14 +838,14 @@ describe('rules too long for SudokuPad\'s size', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('widen the pane just enough to stop scrolling at SudokuPad\'s font size, short of a third of the window', async () => {
+  it('widen the pane just enough to stop scrolling at SudokuPad\'s font size, short of 40% of the window', async () => {
     assert.equal(own.scrolls, true, 'scrolls in SudokuPad\'s own layout')
     const fitted = await settle(async () => (await pane(p)).scrolls, false)
     assert.equal(fitted, false, 'stopped scrolling')
     const now = await pane(p)
     assert.equal(now.font >= SUDOKUPAD_FONT_PX, true, `font ${now.font}, not under SudokuPad's own: widened before it shrank`)
     assert.equal(now.width > own.width, true, `width ${own.width} -> ${now.width}`)
-    assert.equal(now.width < LANDSCAPE.width / 3 - 2, true, `width ${now.width}, short of a third of the window`)
+    assert.equal(now.width < LANDSCAPE.width * MAX_WIDTH_SHARE - 2, true, `width ${now.width}, short of 40% of the window`)
     const scrollsNarrower = await p.evaluate((px) => {
       const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
       rules.style.width = `${px - 2}px`
@@ -878,7 +879,7 @@ describe('rules that need the smaller text', { concurrency: false }, () => {
     assert.equal(now.scrolls, false, 'no scroll bar')
     assert.equal(now.font >= MIN_FONT_PX, true, `font ${now.font}, not under 70%`)
     assert.equal(now.width > own.width, true, `width ${own.width} -> ${now.width}`)
-    assertThird(now)
+    assertWidest(now)
     assert.equal(now.cssHeight >= 0.85 * own.cssHeight, true, `pane ${now.cssHeight} css px tall, SudokuPad's own ${own.cssHeight}: the room is used, not given up for width`)
   })
 
@@ -1097,7 +1098,7 @@ describe('the max auto width and height', { concurrency: false }, () => {
 })
 
 // More characters than a line of the pane at its widest, in the smallest text.
-const LINE_CHARS = 110
+const LINE_CHARS = 140
 const COPY_ICON = '.rules-copy'
 
 const lineStats = (p) => p.evaluate(() => {
@@ -1206,7 +1207,7 @@ describe('the scrollbar track (a classic scrollbar, as Windows Chrome draws)', {
   })
 })
 
-describe('very long rules (about 5,600 characters)', { concurrency: false }, () => {
+describe('very long rules (about 8,400 characters)', { concurrency: false }, () => {
   let context, p, errors, own
 
   before(async () => {
@@ -1217,12 +1218,12 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
   })
   after(async () => { await context.close() })
 
-  it('get a third of the window, no more, and still scroll', async () => {
+  it('get 40% of the window, no more, and still scroll', async () => {
     const now = await pane(p)
     assert.equal(now.scrolls, true)
     assert.equal(now.font, MIN_FONT_PX, '70% of SudokuPad\'s size and it still scrolls')
     assert.equal(now.cssHeight >= own.cssHeight, true, `pane ${now.cssHeight} css px tall, SudokuPad's own ${own.cssHeight}: all the room`)
-    assertThird(now)
+    assertWidest(now)
   })
 
   it('the small A goes no lower, and the large A makes the text bigger in the same width', async () => {
@@ -1237,7 +1238,7 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
   })
 
   it('keep the line at the top at the top after a resize', async () => {
-    // The text offset of the line at the pane's top: the width holds across both windows, so the lines break alike.
+    // The text offset of the line at the pane's top. The pane's width in its own css px changes with the window, so the lines break elsewhere and the place holds to a line a resize.
     // A line and a half down, so the probe lands mid-line, not on the border of two.
     const { lineHeight } = await lineStats(p)
     await p.evaluate((lh) => {
@@ -1256,9 +1257,9 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
       return stable(offsetNow)
     }
     const smaller = await refitTo(SMALLER)
-    assert.equal(Math.abs(smaller - heldAt) <= 10, true, `smaller window: text offset ${smaller}, the top line was at ${heldAt}`)
+    assert.equal(Math.abs(smaller - heldAt) <= LINE_CHARS, true, `smaller window: text offset ${smaller}, the top line was at ${heldAt}`)
     const back = await refitTo(LANDSCAPE)
-    assert.equal(Math.abs(back - heldAt) <= 10, true, `back in the first window: text offset ${back}, the top line was at ${heldAt}`)
+    assert.equal(Math.abs(back - heldAt) <= 2 * LINE_CHARS, true, `back in the first window: text offset ${back}, the top line was at ${heldAt}`)
   })
 
   it('keep the line at the top within a line a press while the large A makes the text bigger', async () => {

@@ -5007,7 +5007,7 @@ ${stack}`;
 
   // src/auto-rules-resizer/fit-math.js
   var EDGE_PX = 8;
-  var MAX_WIDTH_SHARE = 1 / 3;
+  var MAX_WIDTH_SHARE = 0.4;
   var MIN_FONT_RATIO = 0.7;
   var MAX_FONT_RATIO = 1.5;
   var REM_PX = 16;
@@ -5100,7 +5100,7 @@ ${stack}`;
   var savedLimit = (floor) => (data) => data === null ? null : Number.isInteger(data) ? Math.max(data, floor) : void 0;
   var pastedLimit = (limit) => (data) => data === null || isLimit(limit, data) ? data : void 0;
   var LIMITS = [
-    { name: "maxWidth", key: "AutoRulesResizer_maxWidth", floor: RULES_MIN.width, label: "Max auto width", hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more. Empty: one third of the window.`, whenEmpty: "auto", inputId: `${ID}-max-width` },
+    { name: "maxWidth", key: "AutoRulesResizer_maxWidth", floor: RULES_MIN.width, label: "Max auto width", hint: `The widest the automatic fit makes the rules, ${RULES_MIN.width} px or more. Empty: ${MAX_WIDTH_SHARE * 100}% of the window.`, whenEmpty: "auto", inputId: `${ID}-max-width` },
     { name: "maxHeight", key: "AutoRulesResizer_maxHeight", floor: RULES_MIN.height, label: "Max auto height", hint: `The tallest the automatic fit makes the rules, ${RULES_MIN.height} px or more. Empty: no limit.`, whenEmpty: "no limit", inputId: `${ID}-max-height` }
   ].map((limit) => ({ ...limit, fallback: (
     /** @type {number | null} */
@@ -5152,7 +5152,7 @@ ${stack}`;
   function holdOwnSize(rules, own) {
     Object.assign(rules.style, { boxSizing: "border-box", width: `${own.width}px`, maxWidth: "none", height: `${own.height}px`, maxHeight: "none" });
   }
-  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }) {
+  function fitBase({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, own, limits }, { home, column, scale, ownPx, ownMaxHeight }, severalSets) {
     const visualRoom = rulesRoom({
       rulesTop: home.top,
       containerBottom: container.getBoundingClientRect().bottom,
@@ -5178,6 +5178,7 @@ ${stack}`;
       fits: fitsAt
     });
     fitsAt(width, fontPx);
+    if (severalSets && fontPx < ownPx) rules.style.height = `${Math.max(autoRoom, cssSizeOf(rules, getStyle).height)}px`;
     const lift = Math.max(0, Math.ceil(controls.getBoundingClientRect().bottom - viewport.height));
     return {
       left: home.left,
@@ -5207,7 +5208,7 @@ ${stack}`;
     const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
     rules.style.paddingTop = `${padding.Top}px`;
     rules.style.paddingBottom = `${padding.Bottom}px`;
-    const held = base && sameColumn(base.column, column) ? base : withAllSets(() => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }));
+    const held = base && sameColumn(base.column, column) ? base : withAllSets((severalSets) => fitBase(page, { home, column, scale, ownPx, ownMaxHeight }, severalSets));
     if (!held) {
       FIT_STYLES.forEach((k, n) => {
         rules.style[k] = before[n];
@@ -5878,9 +5879,9 @@ ${stack}`;
     }
     function withAllSets(rules, measure) {
       const removeSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null);
-      if (!removeSets) return measure();
+      if (!removeSets) return measure(false);
       try {
-        return measure();
+        return measure(true);
       } finally {
         removeSets();
         textWatch?.takeRecords();

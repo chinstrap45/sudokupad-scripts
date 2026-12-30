@@ -14,6 +14,8 @@ const SCRIPT_FILE = 'auto-rules-resizer.user.js'
 const WINDOW = { width: 1920, height: 1080 }
 const SMALL_WINDOW = { width: 1366, height: 768 }
 const LAPTOP = { width: 1200, height: 900 }
+// The widest the automatic fit makes the pane, as a share of the window: typed out, so the script's own number is checked.
+const MAX_WIDTH_SHARE = 0.4
 const LARGE_WINDOW = { width: 2560, height: 1440 }
 // 70% of SudokuPad's 17.6 px, to a tenth as `text` reads it.
 const MIN_FONT_PX = 12.3
@@ -256,35 +258,45 @@ describe('the pane opens at the size of the longest set of rules', { concurrency
 const paragraph = (/** @type {number} */ count) => ruleLines(count).replaceAll('\n', ' ')
 const OVERLONG_SECTIONS = { short: paragraph(1), middle: paragraph(17), long: paragraph(27) }
 const ONE_LINE = 'Every area is its own puzzle.'
-describe('the pane opens no wider than a third of the window', { concurrency: false }, () => {
+describe('the pane opens no wider than 40% of the window', { concurrency: false }, () => {
   afterEach(() => closeClean())
   /** @param {{ width: number }} viewport @param {{ width: number }} pane */
-  const assertThird = (viewport, { width }, why = '') => assert.equal(Math.abs(width - viewport.width / 3) <= 2, true, `${why} ${width} px of a ${viewport.width} px window`)
+  const assertWidest = (viewport, { width }, why = '') => assert.equal(Math.abs(width - viewport.width * MAX_WIDTH_SHARE) <= 2, true, `${why} ${width} px of a ${viewport.width} px window`)
 
-  it('at 1366x768 it is a third wide for every set, and only the set that fits at no text size scrolls', async () => {
+  it('at 1366x768 it is 40% of the window wide for every set, and only the set that fits at no text size scrolls', async () => {
     await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
-    assertThird(SMALL_WINDOW, (await stable(() => layout(p))).pane, 'before a cell is selected')
+    assertWidest(SMALL_WINDOW, (await stable(() => layout(p))).pane, 'before a cell is selected')
     for (const section of BANDS) {
-      assertThird(SMALL_WINDOW, (await select(p, section)).pane, section)
+      assertWidest(SMALL_WINDOW, (await select(p, section)).pane, section)
       assert.equal((await text(p)).scrolls, section === 'long', `the ${section} rules scroll`)
     }
   })
 
   for (const { name, sections } of [{ name: 'rules that fit at SudokuPad\'s text size', sections: SHORTER_SECTIONS }, { name: 'rules that fit at a smaller size', sections: OVERLONG_SECTIONS }, { name: 'rules that fit at no size', sections: { ...OVERLONG_SECTIONS, long: paragraph(120) } }]) {
-    it(`at 2560x1440 it is a third wide at the most, with ${name}`, async () => {
+    it(`at 2560x1440 it is 40% of the window wide at the most, with ${name}`, async () => {
       await open(LARGE_WINDOW, SIDE, sections, ONE_LINE)
       const { pane } = await select(p, 'long')
-      assert.equal(pane.width <= LARGE_WINDOW.width / 3 + 1, true, `${pane.width} px`)
-      if (sections.long.length > 10000) assertThird(LARGE_WINDOW, pane)
+      assert.equal(pane.width <= LARGE_WINDOW.width * MAX_WIDTH_SHARE + 1, true, `${pane.width} px`)
+      if (sections.long.length > 10000) assertWidest(LARGE_WINDOW, pane)
     })
   }
 
-  it('a corner drag goes past the third and comes back after a reload, and a double-click on a corner and Reset puzzle size go back to the third', async () => {
+  it('a set that fits at SudokuPad\'s text size keeps it beside one that needs smaller text', async () => {
+    // At 1366x768 the middle set just fits at 17.6 px, in nearly all of the pane's height.
+    const middle = paragraph(10)
+    await open(SMALL_WINDOW, SIDE, { ...OVERLONG_SECTIONS, middle, long: paragraph(12) }, ONE_LINE)
+    await select(p, 'long')
+    assert.equal((await text(p)).font < 17, true, `the long set at ${(await text(p)).font} px`)
+    await select(p, 'middle')
+    assert.deepEqual(await text(p), { font: 17.6, scrolls: false })
+  })
+
+  it('a corner drag goes past the 40% and comes back after a reload, and a double-click on a corner and Reset puzzle size go back to the 40%', async () => {
     await open(SMALL_WINDOW, SIDE, OVERLONG_SECTIONS, ONE_LINE)
     const opened = await select(p, 'middle')
     for (const reset of [doubleClickCorner, resetPuzzleSize]) {
-      const dragged = await draggedBy(p, 'ur', 80, 0)
-      assert.equal(dragged.pane.width - opened.pane.width, 80)
+      const dragged = await draggedBy(p, 'ur', 60, 0)
+      assert.equal(dragged.pane.width - opened.pane.width, 60)
       assert.deepEqual(await reload(p), dragged, 'after a reload')
       await reset()
       assert.deepEqual(await stable(() => layout(p)), opened, reset.name)

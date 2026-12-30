@@ -1,6 +1,6 @@
 export const EDGE_PX = 8
-// The widest the automatic fit makes the pane, as a share of the window's width (Chris, 2026-12-29). The dialog, the README and the site say it in words.
-const MAX_WIDTH_SHARE = 1 / 3
+// The widest the automatic fit makes the pane, as a share of the window's width (#2351). The README, `docs/auto-rules-resizer.md` and the site say it too.
+export const MAX_WIDTH_SHARE = 0.4
 const MIN_FONT_RATIO = 0.7
 const MAX_FONT_RATIO = 1.5
 const REM_PX = 16

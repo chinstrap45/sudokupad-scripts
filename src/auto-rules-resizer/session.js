@@ -158,14 +158,14 @@ export function runPage (guard, script) {
   /**
    * @template T
    * @param {HTMLElement} rules
-   * @param {() => T} measure
+   * @param {(severalSets: boolean) => T} measure `severalSets` is whether the pane holds the sets of a puzzle that has them
    * @returns {T}
    */
   function withAllSets (rules, measure) {
     const removeSets = rulesSets.run(() => showAllSets(rules, Framework.app.puzzle), () => null)
-    if (!removeSets) return measure()
+    if (!removeSets) return measure(false)
     try {
-      return measure()
+      return measure(true)
     } finally {
       removeSets()
       textWatch?.takeRecords()
