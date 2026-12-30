@@ -3,7 +3,7 @@
 // action slow (#2110, docs/research/large-puzzle-speed.md § The see-through halo). A count, never a time.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { layersOf } from './layers.mjs'
+import { layersOf, nearlyFinish } from './layers.mjs'
 import { readyForPicture } from './page.mjs'
 import { loadInPlace, puzzleData, puzzleIdFor } from './puzzles.mjs'
 import { seedAutoColorCellsOn } from './scripts.mjs'
@@ -20,7 +20,6 @@ const TILE_HALOS = '#large-puzzle-tools-tiles [data-halo-layer]'
 // Turned texts far apart, one of them outside the grid.
 const TURNED = [[-0.5, 3.5], [4.5, 44.5], [24.5, 24.5], [44.5, 4.5]].map((center) => ({ center, width: 1, height: 1, angle: 45, text: 'ab', fontSize: 24, color: '#000000' }))
 
-// Every other row holds digits, and the other cells three corner marks and a center one.
 /** @param {string[]} scripts @param {{ halo: number, overlays?: object[] }} options */
 async function openNearlyFinished (scripts, { halo, overlays = [] }) {
   const opened = await openWith(browser(), scripts, {
@@ -30,15 +29,7 @@ async function openNearlyFinished (scripts, { halo, overlays = [] }) {
     },
     afterStart: async (page) => {
       await loadInPlace(page, undefined, { source: await puzzleIdFor(page, puzzleData({ id: 'see-through-halo', rows: SIDE, cols: SIDE, boxRows: 6, boxCols: 8, overlays })) })
-      await page.evaluate(() => {
-        const { app } = Framework
-        const act = (cells, type, arg) => { app.deselect(); app.select(cells); app.act({ type, arg }) }
-        const isLeft = (c) => c.row % 2 === 1
-        for (let d = 1; d <= 9; d++) act(app.puzzle.cells.filter((c) => !isLeft(c) && 1 + (c.row * 4 + c.col) % 9 === d), 'value', String(d))
-        for (const mark of ['1', '2', '3']) act(app.puzzle.cells.filter(isLeft), 'pencilmarks', mark)
-        act(app.puzzle.cells.filter(isLeft), 'candidates', '4')
-        app.deselect()
-      })
+      await nearlyFinish(page)
     }
   })
   await readyForPicture(opened.p)
