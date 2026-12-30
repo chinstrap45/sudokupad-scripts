@@ -140,7 +140,7 @@ group, and Chromium could not keep that group in one drawing layer.
   to answer with all nine against 2.3 to 2.9 s with only Large Puzzle Tools.
 - **Not held on a smaller board:** a selection with all nine is 1.4 times one with only Large Puzzle Tools on the 70x72, and 2.4 times on the 48x48 below (17 and 7 ms).
 - **Each script's part:** before the fix, all but Dark Page made 518 layers, all but Adjustable Grid Labels 515, all but UI Tweaks 66. So the halo makes the layers, and the other two add few of their own. The larger part they had on
-  the real board of the ticket (a selection of 211 to 241 ms with all nine, 68 without Dark Page, 99 without the labels) did not show on this board, and why is not known.
+  the real board of the ticket (a selection of 211 to 241 ms with all nine, 68 without Dark Page, 99 without the labels) did not show on this board, and why was not known. § Dark Page with the grid labels names a fault of that pair found later; that it made these figures is likely, not checked.
 - **The picture** (a made-up 24x24 with colored cells, halo 10, light and Dark Page, with and without Large Puzzle Tools, zoomed in and out): the old layers were each drawn a fraction of a pixel off, which softened all of the board's
   text a little (seen at 70 and 35%). So with a see-through halo the text is now a little sharper than before. Now the row and column numbers of the light page are the same pixels as with the halo off. A halo at 70% is the halo-off picture and the one at 100% mixed 30 to 70, overlaps too, but for up to 36 pixels.
   With Dark Page zoomed in, the halo still softens the text as before. At strength 100 no pixel moved by more than 16 of 255, and SudokuPad's Screenshot with UI Tweaks alone is the same to the pixel.
@@ -657,3 +657,31 @@ All scripts of `acc819d6`, the made-up board of 5,103 cells, nearly finished, vi
 - `WINDOWS_MCP_WATCHDOG=off` turns the listener off. A copy started so still took a snapshot of the desktop. It is set in this machine's Claude setup since this day.
 - **Large puzzle figures taken before this in the visible Chrome hold this cost** where the scripts draw many marks. Before a timing, check that no program holds Chrome's accessibility on: a trace with `HandleAXEvents` in it says one does.
 - A player with a screen reader, or another program that reads the screen, still pays it, so hiding the halo's copies (#2296) stays worth having.
+
+## Dark Page with the grid labels (2026-12-30, #2362)
+
+Question: why is every click slow with Dark Page and Adjustable Grid Labels both on, and not with either alone? Because of the 2-pixel `box-shadow` that Adjustable Grid Labels drew round the board under Dark Page. It is an `outline` now.
+
+- **Chromium's rule** (`PendingLayer::CanMerge` in `pending_layer.cc`): on an ordinary-resolution screen that smooths text in color, two pieces are not joined into one drawing layer when a text known to lie on an opaque background would lose
+  that. `--disable-prefer-compositing-to-lcd-text` forces the preference. Headless Chromium showed the fault on this machine without it too (204 ms before, 33 after, for the pair with Large Puzzle Tools), and not with `--disable-lcd-text` (30 ms before). What hid it in earlier headless runs with all the scripts is the halo, below.
+- **Why the shadow counts** (read from `CalculateRectKnownToBeOpaqueForRecord` in `drawing_display_item.cc`, and it fits every run below): the shadow and the board's background are one drawing, the shadow first and clipped to the outside of the box. Chromium looks for the opaque
+  area from the start of the drawing and stops before it reaches the background, so the whole board counts as not opaque. The labels' own opaque rects then make some texts "known opaque", and those are kept out of the board's layer, with everything drawn after them.
+  Dark Page alone has the background and no shadow; the labels alone have neither.
+- **An outline** is a drawing of its own, after the board's contents, so the background is read as opaque and everything joins it. It covers the same light line at the box's edge that the shadow was for: with neither, `adjustable-grid-labels-band.live.mjs` goes red.
+- **What was tried**, Large Puzzle Tools with the pair: no shadow 31 ms, the labels' group hidden 29; background clear 193, numbers hidden 178, frame hidden 200, page body clear 207. So the changes the ticket tried left the shadow in place.
+- **Before and after**, headless Chromium with that option, the timing's made-up board of 5,103 cells, nearly finished, 2030x1000, `Layerize` over an 18-move drag, one run each:
+
+| Scripts | `Layerize`, before and after | Longest | Layers | Without Dark Page | Without the labels |
+| --- | --- | --- | --- | --- | --- |
+| Large Puzzle Tools and the pair | 191, 31 ms | 13.8, 2.0 ms | 59, 58 | 30 ms, 58 layers | 28 ms, 56 layers |
+| all, halo off | 198, 30 ms | 14.4, 2.4 ms | 67, 66 | 30 ms, 66 layers | 27 ms, 63 layers |
+| all, halo 8 at 70% | 25, 36 ms | 1.8, 2.5 ms | 67, 66 | 38 ms, 66 layers | 39 ms, 63 layers |
+
+- **With UI Tweaks' halo on** the headless board was split in two before the change as well (67 layers, 66 after), but cheaply, because of the halo's clear rect (`lib/one-layer.js`): with that rect hidden, `Layerize` took 3,505 ms over the drag before the change (longest 316) and 38 after it
+  (longest 2.9). So the rect hid the fault in headless runs, at nine window sizes and browser settings. That it does not shelter the visible Chrome is the likely reason that one is slow with the halo too; why it does not was not found. The change does not need the rect.
+  In the table's halo row the change gains nothing: 25 and 36 ms are one run each, and the 36 is what the same scripts take without either of the pair (38 and 39).
+- **Owed:** the visible Chrome on Windows was not timed again after the change.
+- **A small board shows it in layers**: 18x18 without Large Puzzle Tools, with cage totals, went from 46 layers to 28. A board with no text of the puzzle's own does not show it. `live/adjustable-grid-labels/adjustable-grid-labels-layers.live.mjs` guards it.
+- **The picture** changes only where the board was split, and there for the better: the split drew the digits and the labels in a layer of their own a fraction of a pixel off and without color smoothing, so they were softer. Now they are sharp, on a screen with color smoothing
+  and on one without. In the crops looked at, only the edges of digits, labels and the halo differ, by up to 217 of 255; the lines, the frame and the selection band are the same. Where Chromium never split the board (`--disable-lcd-text`), and without Dark Page, old and new are the same to the pixel.
+  Compared on an 18x18 board, zoomed in and out, with the dark and the light frame, two and four sides, the halo on and off, at device scale 1 and 2.

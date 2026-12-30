@@ -70,8 +70,9 @@ export const buildCss = (settings, darkPageOn = false) => {
     `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
     // More specific than Dark Page's own rule for the box (the `:not` adds an id for that alone), whichever script's style comes last; no `:has()`, which made the browser
     // restyle the page for every mark (#2085). The box sits at a fraction of a pixel, and the light area's fill showed
-    // through its partly covered last pixel column and row: a page-colored shadow round the box covers it.
-    ...(darkPageOn ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
+    // through its partly covered last pixel column and row: a page-colored outline round the box covers it.
+    // Not a `box-shadow`: Chromium reads no opaque area from a box drawn with one, and on a screen that smooths text it then splits the board into layers (#2362, docs/research/large-puzzle-speed.md § Dark Page with the grid labels).
+    ...(darkPageOn ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body ${BOARD_SELECTOR}.${FRAMED_CLASS}:not(#${GROUP_ID}) { background-color: ${PAGE_COLOR} !important; outline: 2px solid ${PAGE_COLOR}; }`] : []),
     `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
   ].join('\n')
 }

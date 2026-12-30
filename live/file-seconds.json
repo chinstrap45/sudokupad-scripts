@@ -175,6 +175,7 @@
   "live/text-anywhere/text-anywhere-background.live.mjs": 6,
   "live/text-anywhere/text-anywhere-edit-mode.live.mjs": 6,
   "live/text-anywhere/text-anywhere-press.live.mjs": 6,
+  "live/adjustable-grid-labels/adjustable-grid-labels-layers.live.mjs": 6,
   "live/auto-color-cells/auto-color-cells-guard.live.mjs": 5,
   "live/large-puzzle-tools/large-puzzle-tools-board-lock.live.mjs": 5,
   "live/pen-tool-extras/pen-tool-extras-sliders.live.mjs": 5,
