@@ -256,15 +256,14 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     const ONCE = IS_FIREFOX ? 1 : 0
     const strokes = () => read(() => document.querySelectorAll('#cell-pen .cell-pen').length)
     const changesIn = async (act, left) => {
-      await read((id) => {
-        window.filterChanges = 0
-        window.filterWatch?.disconnect()
-        window.filterWatch = new window.MutationObserver((records) => { window.filterChanges += records.length })
-        window.filterWatch.observe(document.getElementById(id), { attributes: true })
+      const watch = await p.evaluateHandle((id) => {
+        const seen = { changes: 0 }
+        new window.MutationObserver((records) => { seen.changes += records.length }).observe(document.getElementById(id), { attributes: true })
+        return seen
       }, OUTLINE_FILTER_ID)
       await act()
       assert.equal(await settle(strokes, left), left)
-      return read(() => window.filterChanges)
+      return watch.evaluate((seen) => seen.changes)
     }
     // A player's copy starts before Start Puzzle, and the pen layer is looked up once, at the start: it must be there by then.
     await extras.reload(p, { mode: 'document-idle' })
