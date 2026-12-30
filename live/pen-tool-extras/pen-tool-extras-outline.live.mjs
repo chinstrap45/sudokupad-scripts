@@ -4,11 +4,11 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { dialogButton } from '../settings.mjs'
-import { cellCentre } from '../board.mjs'
-import { draw as drawLine, openPenTool } from '../pen.mjs'
+import { cellCentre, mouseDrag, restart } from '../board.mjs'
+import { PAGE_ONE, draw as drawLine, goToPenPage, openPenTool } from '../pen.mjs'
 import { setInputValue } from '../input.mjs'
 import { settle } from '../settle.mjs'
-import { useBrowser } from '../session.mjs'
+import { IS_FIREFOX, useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
 import { decode } from '../pixels.mjs'
 
@@ -248,6 +248,40 @@ describe('Pen Tool Extras outline: injected after Start Puzzle', { concurrency: 
     assert.equal(await settle(() => brightnessAbove(2, DOT_ROW).then((v) => v > 200), true), true, 'white 2 units above the dots at width 3 (a dot edge is 0.5 out, so the outline reaches 3.5 from its middle, and the pixel may sit between two dots 5 units apart)')
     await extras.unback(p)
     await clearSaved()
+  })
+
+  // Firefox leaves a removed stroke on the screen until the filter changes (#2347). No screenshot shows it, since taking one repaints the page, so this counts the filter's changes.
+  it('in Firefox the outline filter changes once for each undo, redo, erase or restart that takes strokes off, whatever their number, and not for a stroke drawn; in Chromium it never changes', async () => {
+    const ONCE = IS_FIREFOX ? 1 : 0
+    const strokes = () => read(() => document.querySelectorAll('#cell-pen .cell-pen').length)
+    const changesIn = async (act, left) => {
+      await read(() => {
+        window.filterChanges = 0
+        window.filterWatch?.disconnect()
+        window.filterWatch = new window.MutationObserver((records) => { window.filterChanges += records.length })
+        window.filterWatch.observe(document.getElementById('pen-tool-extras-outline-filter'), { attributes: true })
+      })
+      await act()
+      assert.equal(await settle(strokes, left), left)
+      return read(() => window.filterChanges)
+    }
+    // At DOMContentLoaded, the earliest `live/session.mjs` injects a script.
+    await extras.reload(p, { mode: 'document-idle' })
+    await goToPenPage(p, PAGE_ONE)
+    await restart(p)
+    assert.equal(await settle(strokes, 0), 0)
+    const [x, y] = await cellCentre(p, 2, 4)
+    // Each drag starts on a cell no drag before it started on: SudokuPad takes two quick presses on one spot as a double press.
+    assert.equal(await changesIn(() => drawCenterOnlyLine(2), 2), 0, 'drawn')
+    assert.equal(await changesIn(() => p.click('#control-undo'), 0), ONCE, 'Undo')
+    assert.equal(await changesIn(() => p.click('#control-redo'), 2), 0, 'Redo that draws')
+    assert.equal(await changesIn(() => p.mouse.click(x, y, { button: 'right' }), 0), ONCE, 'right click erase')
+    assert.equal(await changesIn(() => p.click('#control-undo'), 2), 0, 'Undo that draws')
+    assert.equal(await changesIn(() => p.click('#control-redo'), 0), ONCE, 'Redo that erases')
+    assert.equal(await changesIn(() => drawCenterOnlyLine(3), 2), 0, 'drawn again')
+    assert.equal(await changesIn(() => mouseDrag(p, [[3.5, 5.5], [3.5, 3.5]]), 0), ONCE, 'erased by drawing over it')
+    assert.equal(await changesIn(() => drawCenterOnlyLine(5), 2), 0, 'drawn on another row')
+    assert.equal(await changesIn(() => restart(p), 0), ONCE, 'restart')
   })
 
   it('no uncaught page errors', () => {

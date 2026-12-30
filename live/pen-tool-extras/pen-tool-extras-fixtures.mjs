@@ -57,9 +57,9 @@ export async function openSecondWindow (context) {
   return opened
 }
 
-/** @param {Page} p @param {ReadyOptions & { scripts?: Script[] }} [options] */
-export async function reload (p, { scripts = [SCRIPT_FILE], penTool, settings } = {}) {
-  await reloadWith(p, scripts)
+/** @param {Page} p @param {ReadyOptions & { scripts?: Script[], mode?: string }} [options] */
+export async function reload (p, { scripts = [SCRIPT_FILE], mode, penTool, settings } = {}) {
+  await reloadWith(p, scripts, { mode })
   await ready(p, { penTool, settings })
 }
 
