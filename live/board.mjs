@@ -142,6 +142,20 @@ export const undoDepth = (page) => page.evaluate(() => Framework.app.puzzle.undo
 /** @type {(page: Page) => Promise<number>} */
 export const redoDepth = (page) => page.evaluate(() => Framework.app.puzzle.redoStack.length)
 
+/** @param {() => Promise<number>} depth @param {() => Promise<unknown>} press */
+async function oneStep (depth, press) {
+  const now = await depth()
+  await press()
+  assert.equal(await settle(async () => (await depth()) < now, true), true, 'the press took a step')
+}
+// The two ways a player presses Undo.
+/** @type {Record<string, (page: Page) => Promise<void>>} */
+export const UNDO_PRESSES = { button: (page) => page.click('#control-undo'), 'Ctrl+Z': (page) => page.keyboard.press('Control+z') }
+/** @param {Page} page @param {string} [how] */
+export const undoOnce = (page, how = 'button') => oneStep(() => undoDepth(page), () => UNDO_PRESSES[how](page))
+/** @param {Page} page */
+export const redoOnce = (page) => oneStep(() => redoDepth(page), () => page.click('#control-redo'))
+
 // The first Undo after a Restart brings the board from before it back, which grows the stack. A press that changes nothing fails the step.
 // An Undo with a note open finishes the note (`applyMarkedNotes` of Text Anywhere's saving.js) and takes that typing back, which leaves the stack as long as it was, so an open note is finished first, as a player undoing everything does.
 /** @param {Page} page @param {() => Promise<unknown>} [press] */

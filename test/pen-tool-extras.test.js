@@ -1738,7 +1738,7 @@ test('lineSegmentsOf lists the line values of every cell with their color, and l
 })
 
 const FRAMEWORK_FNS = ['getApp', 'getData', 'setData', 'removeData', 'addSetting', 'showDialog', 'closeDialog', 'getSetting', 'setSetting', 'on', 'off']
-const TOOL_FNS = ['actStart', 'actAdd', 'actSend', 'clickCell', 'getInputRc', 'setSelectedColor', 'handleToolEnter', 'handleToolExit', 'drawLineHint', 'getEraseMode', 'handleDragEnd', 'cellHasPen']
+const TOOL_FNS = ['actStart', 'actAdd', 'actSend', 'clickCell', 'getInputRc', 'setSelectedColor', 'handleToolEnter', 'handleToolExit', 'drawLineHint', 'getEraseMode', 'handleDragEnd', 'cellHasPen', 'lineReset']
 const completeSudokuPad = () => {
   class Renderer {
     static CellSize = 64
@@ -1756,7 +1756,7 @@ const completeSudokuPad = () => {
     tools: { colour: {} },
     svgRenderer: renderer,
     grid: { rows: 9, cols: 9, getCell: () => {} },
-    puzzle: { cells: [] },
+    puzzle: { cells: [], undoStack: [], redoStack: [], replayStack: [], stateStack: [], on: () => {} },
     xyToRCExact: () => {}
   })
   const framework = { app }
@@ -1771,7 +1771,7 @@ test('a complete SudokuPad lacks nothing', () => {
 /** @typedef {[internal: string, remove: (roots: any) => void, featureNames: string[]]} Lacking A SudokuPad internal, how to remove it, and the features then lacking. */
 /** @type {Lacking[]} */
 const LACKING_ALONE = [
-  ...['getEraseMode', 'handleDragEnd', 'cellHasPen'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['lineReplace']]),
+  ...['getEraseMode', 'handleDragEnd', 'cellHasPen'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, [...(name === 'handleDragEnd' ? ['lineEnd'] : []), 'lineReplace']]),
   ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, [...(name === 'actSend' ? ['pages'] : []), 'arrowLines', 'marks', 'penErase', ...(name === 'actSend' || name === 'clickCell' ? ['dragColor'] : []), 'lineReplace']]),
   ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase']],
   ['ToolPen.tool.setSelectedColor', (s) => { delete s.ToolPen.tool.setSelectedColor }, ['pages']],
@@ -1779,7 +1779,9 @@ const LACKING_ALONE = [
   ['ToolPen.tool.handleToolExit', (s) => { delete s.ToolPen.tool.handleToolExit }, ['pages']],
   ['ToolPen.tool.drawLineHint', (s) => { delete s.ToolPen.tool.drawLineHint }, ['dragHint', 'dragColor']],
   ['Framework.app.grid.getCell', (s) => { delete s.Framework.app.grid.getCell }, ['marks', 'penErase']],
-  ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'marks', 'penErase', 'dragColor', 'lineReplace']],
+  ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'oldColors', 'marks', 'penErase', 'dragColor', 'lineReplace']],
+  ...['undoStack', 'redoStack', 'replayStack', 'stateStack', 'on'].map(/** @returns {Lacking} */ (name) => [`Framework.app.puzzle.${name}`, (s) => { delete s.Framework.app.puzzle[name] }, ['oldColors']]),
+  ['ToolPen.tool.lineReset', (s) => { delete s.ToolPen.tool.lineReset }, ['lineEnd']],
   ['Framework.app.grid.rows', (s) => { s.Framework.app.grid.rows = '9' }, ['marks', 'penErase']],
   ['Framework.app.grid.cols', (s) => { s.Framework.app.grid.cols = 9.5 }, ['marks', 'penErase']],
   ['Framework.app.constructor.DoubleInputDistance', (s) => { delete s.Framework.app.constructor.DoubleInputDistance }, ['marks']],
@@ -1789,7 +1791,7 @@ const LACKING_ALONE = [
   ['Framework.app.svgRenderer.renderPart', (s) => { delete s.Framework.app.svgRenderer.renderPart }, ['arrowLines']],
   ['Framework.app.xyToRCExact', (s) => { delete s.Framework.app.xyToRCExact }, ['marks', 'penErase', 'dragColor']],
   ['Framework.app.tools.colour', (s) => { delete s.Framework.app.tools.colour }, ['colors']],
-  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'dragHint', 'marks', 'penPanel', 'penErase', 'dragColor', 'lineReplace', 'penTool']],
+  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'oldColors', 'lineEnd', 'dragHint', 'marks', 'penPanel', 'penErase', 'dragColor', 'lineReplace', 'penTool']],
   ...['getData', 'removeData'].map(/** @returns {Lacking} */ (name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['saved']]),
   // The install save writes the colors with setData.
   ['Framework.setData', (s) => { delete s.Framework.setData }, ['saved', 'colorSave']],
@@ -1816,8 +1818,9 @@ test('without a pen tool, every step that needs it is reported under the first i
   assert.deepEqual(lackingInternals(FEATURES, roots), new Map([
     ['ToolPen.tool.setSelectedColor', ['pages']],
     ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase', 'lineReplace']],
-    ['ToolPen.tool.drawLineHint', ['dragHint', 'dragColor']],
-    ['ToolPen.tool', ['penPanel']]
+    ['ToolPen.tool', ['oldColors', 'penPanel']],
+    ['ToolPen.tool.lineReset', ['lineEnd']],
+    ['ToolPen.tool.drawLineHint', ['dragHint', 'dragColor']]
   ]))
 })
 
@@ -1843,7 +1846,7 @@ test('a Framework with no getApp turns every install step off in one warning nam
   delete framework.getApp
   const entries = []
   framework.addSetting = (setting) => entries.push(setting.name)
-  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'line preview', 'marks', 'pen panel', 'pen erase', 'line color pickup', 'line replace', 'automatic pen tool']
+  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'older line colors', 'interrupted lines', 'line preview', 'marks', 'pen panel', 'pen erase', 'line color pickup', 'line replace', 'automatic pen tool']
   const warnings = withPage(() => loadWithFramework(framework))
   assert.deepEqual(warnings, [`pen-tool-extras: ${steps.join(', ')} skipped because SudokuPad has no Framework.getApp`])
   assert.deepEqual(entries, ['pentoolextras'])

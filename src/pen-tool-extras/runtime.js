@@ -39,6 +39,8 @@ export function createRuntime (guard, { version }) {
     lastButton: 0,
     // The pen of the line the current press started on, which the drag draws in instead of the selected pen; else null.
     /** @type {string | null} */
-    lentPen: null
+    lentPen: null,
+    // Whether Undo's key cancelled the line of the press that is on now, whose release then makes no mark either.
+    lineCancelled: false
   }
 }

@@ -66,6 +66,7 @@ interface Window {
   __keptWatcher: MutationObserver
   __keptWrites: number
   __keydowns: boolean[]
+  __dropRelease?: boolean
   __leakedMousedowns: number
   __lookups: number
   __maxWritesPerFrame: number

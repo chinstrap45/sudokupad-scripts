@@ -49,6 +49,13 @@ export async function drag (page, points) {
   if (changed !== true) throw new Error('the drag changed nothing on the grid')
 }
 
+// A line across two cells of `row`, from column 1. SudokuPad reads a press soon after another on one spot as a double input; a click off the grid ends that.
+/** @param {Page} page @param {number} row */
+export async function drawAcross (page, row) {
+  await page.mouse.click(5, 5)
+  await drag(page, [[row + 0.5, 1.5], [row + 0.5, 3.5]])
+}
+
 // One line in pen color 1, a real drag from the cell's centre. The wait passes on any color 1 line already drawn, and a
 // line over an existing one erases it, so a second line takes another row.
 /** @param {Page} page @param {number} row @param {{ col?: number, dx?: number, dy?: number, steps?: number }} [options] */
@@ -111,3 +118,7 @@ export async function clickLeftEdge (page, selector) {
 
 /** @type {(page: Page) => Promise<number>} */
 export const penDrawnCount = (page) => page.evaluate(() => document.querySelectorAll('#cell-pen .cell-pen').length)
+
+// What each drawn stroke is, by its classes, sorted.
+/** @type {(page: Page) => Promise<string[]>} */
+export const penDrawn = (page) => page.evaluate(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((e) => e.getAttribute('class').replace(/^cell-pen /, '')).sort())
