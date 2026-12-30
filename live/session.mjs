@@ -65,15 +65,16 @@ const FIREFOX_PREFS = { 'dom.events.asyncClipboard.readText': true, 'dom.events.
 /** @type {<T extends import('playwright').LaunchOptions>(options?: T) => T | undefined} */
 const forLaunch = (options) => BROWSER === 'firefox' ? /** @type {any} */ ({ ...options, firefoxUserPrefs: { ...FIREFOX_PREFS, ...options?.firefoxUserPrefs } }) : options
 
-// Call at the top of a test file. Returns a function that gives the browser, since it exists only once the tests start.
+// Call at the top of a test file. Returns a function that gives the browser, since it exists only once the tests start. A `launchOptions` function is
+// called before the launch, for options that something must be started for first: Node runs a file's top-level `before` hooks side by side.
 /**
- * @param {import('playwright').LaunchOptions} [launchOptions]
+ * @param {import('playwright').LaunchOptions | (() => Promise<import('playwright').LaunchOptions>)} [launchOptions]
  * @returns {() => Browser}
  */
 export function useBrowser (launchOptions) {
   /** @type {Browser} */
   let browser
-  before(async () => { browser = await BROWSER_TYPES[BROWSER].launch(forLaunch(launchOptions)) })
+  before(async () => { browser = await BROWSER_TYPES[BROWSER].launch(forLaunch(typeof launchOptions === 'function' ? await launchOptions() : launchOptions)) })
   after(async () => { await browser?.close() })
   return () => browser
 }

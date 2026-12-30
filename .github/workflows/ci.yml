@@ -39,6 +39,9 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4]
+    env:
+      # The window pictures run in the nightly watch and gate no pull request (live/README.md § The window pictures).
+      LIVE_WINDOW: '0'
     steps:
       # A pull request's checkout is its merge commit, whose first parent is the base.
       - uses: actions/checkout@v6
@@ -90,6 +93,8 @@ jobs:
         include: ${{ fromJSON(needs.repeat-plan.outputs.parts) }}
     env:
       LIVE_BROWSER: ${{ matrix.browser }}
+      # As for `live`.
+      LIVE_WINDOW: '0'
     steps:
       - uses: actions/checkout@v6
         with:

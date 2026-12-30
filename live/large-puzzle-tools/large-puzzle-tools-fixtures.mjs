@@ -7,6 +7,8 @@ import { settle } from '../settle.mjs'
 export const MAP = '#large-puzzle-tools-minimap'
 export const MINIMAP = `${MAP} canvas`
 export const BOX = `${MAP} .large-puzzle-tools-minimap-box`
+export const TILES = '#large-puzzle-tools-tiles'
+export const TILE_MARK = `${TILES} .large-puzzle-tools-mark`
 export const TOLERANCE_PX = 2
 const PICK = 5
 

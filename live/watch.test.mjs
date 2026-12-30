@@ -24,7 +24,7 @@ describe('suiteEnv', () => {
 
   it('is what the suite runs with, beside its refresh and timing-gate settings', () => {
     assert.deepEqual(suiteRunEnv({ XDG_CACHE_HOME: '/x/cache' }, '/home/u', 'linux'), {
-      XDG_CACHE_HOME: '/x/cache', PLAYWRIGHT_BROWSERS_PATH: '/home/u/.cache/ms-playwright', LIVE_REFRESH: '1', LIVE_TIMING: '1'
+      XDG_CACHE_HOME: '/x/cache', PLAYWRIGHT_BROWSERS_PATH: '/home/u/.cache/ms-playwright', LIVE_REFRESH: '1', LIVE_TIMING: '1', LIVE_WINDOW: '1'
     })
   })
 
