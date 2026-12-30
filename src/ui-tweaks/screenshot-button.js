@@ -17,21 +17,30 @@ export function createScreenshotButton (guard) {
   const { screenshotButton: feature } = guard.features
   let wanted = false
   let present = false
+  let wired = false
   const drawn = () => /** @type {HTMLElement | null} */ (document.querySelector(`#control-${BUTTON_NAME}`))
   function nameButton () {
     const button = drawn()
     if (button) nameToolButton(button, LABEL, guard.offNote([feature]))
   }
-  // The promise is dropped, so a picture that fails in the open dialog is SudokuPad's own error, as from its menu, and leaves the button on.
+  // SudokuPad has the dialog up by the time its async handler returns, and draws the picture after. A picture that fails is its own error, as from its menu,
+  // and leaves the button on; a failure with no dialog up goes to the guard.
   // SudokuPad's `featureEnabled` is not asked: it is false on this feature always, and SudokuPad's own menu entry does not read it.
-  const open = feature.bind(() => { Framework.features.screenshot.handleOpenDialog() })
+  const open = feature.bind(() => {
+    const opening = Framework.features.screenshot.handleOpenDialog()
+    if (!document.querySelector('.dialog')) return opening
+  })
   const draw = () => feature.run(() => {
     if (!present || wanted === (drawn() !== null)) return
     if (!wanted) return removeBottomRowButton(Framework, Framework.app, BUTTON_NAME)
     installBottomRowButton(Framework, Framework.app, { name: BUTTON_NAME, title: LABEL, content: ICON, onClick: open })
+    wired = true
     nameButton()
   })
-  feature.onSkip(nameButton)
+  feature.onSkip(() => {
+    if (wired) nameButton()
+    else drawn()?.remove()
+  })
   feature.whenPresent(() => {
     present = true
     draw()

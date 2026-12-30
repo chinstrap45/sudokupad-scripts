@@ -2299,6 +2299,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     const { screenshotButton: feature } = guard.features;
     let wanted = false;
     let present = false;
+    let wired = false;
     const drawn = () => (
       /** @type {HTMLElement | null} */
       document.querySelector(`#control-${BUTTON_NAME}`)
@@ -2308,15 +2309,20 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
       if (button) nameToolButton(button, LABEL2, guard.offNote([feature]));
     }
     const open = feature.bind(() => {
-      Framework.features.screenshot.handleOpenDialog();
+      const opening = Framework.features.screenshot.handleOpenDialog();
+      if (!document.querySelector(".dialog")) return opening;
     });
     const draw = () => feature.run(() => {
       if (!present || wanted === (drawn() !== null)) return;
       if (!wanted) return removeBottomRowButton(Framework, Framework.app, BUTTON_NAME);
       installBottomRowButton(Framework, Framework.app, { name: BUTTON_NAME, title: LABEL2, content: ICON, onClick: open });
+      wired = true;
       nameButton();
     });
-    feature.onSkip(nameButton);
+    feature.onSkip(() => {
+      if (wired) nameButton();
+      else drawn()?.remove();
+    });
     feature.whenPresent(() => {
       present = true;
       draw();

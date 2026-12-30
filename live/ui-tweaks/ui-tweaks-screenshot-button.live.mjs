@@ -2,13 +2,13 @@
 // The Screenshot button in SudokuPad's bottom row (#2366). Live, since only the page shows whether SudokuPad binds the button, what its press opens and where the row puts it.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { currentTool, selectCell, selected } from '../board.mjs'
+import { currentTool, screenshotShown, selectCell, selected } from '../board.mjs'
 import { puzzleData, puzzleIdFor, loadInPlace } from '../puzzles.mjs'
 import { GRID_LABELS_BUTTON, UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
 import { MEGAPACK, openWith, reloadWith, useBrowser, GM_PREFIX } from '../session.mjs'
 import { closeDialogsAFailedCaseOpens, closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
-import { settle } from '../settle.mjs'
+import { clickUntil, settle, SETTLE_MS } from '../settle.mjs'
 import { SWITCHES_KEY } from '../../src/puzzle-megapack/switches.js'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
@@ -39,13 +39,11 @@ const rowLines = (p) => p.evaluate(() => {
 const withButton = [...SUDOKUPAD_ROW, BUTTON.slice(1)]
 const seedOn = (p) => p.addInitScript((key) => window.localStorage.setItem(key, 'true'), KEY)
 
-// SudokuPad binds the page's buttons a moment after it is asked to (`refreshControls` is throttled), so a press as the button first appears on a load would come too early.
-const bound = (p) => p.waitForFunction((selector) => Framework.app.attachedButtons?.includes(document.querySelector(selector)), BUTTON)
+// A press as the button first appears on a load can come before SudokuPad has bound it.
 async function pressOpensDialog (p) {
-  await bound(p)
-  await p.click(BUTTON)
-  await p.locator(SCREENSHOT_DIALOG).waitFor({ state: 'visible' })
-  await p.waitForFunction(() => /** @type {HTMLImageElement | null} */ (document.querySelector('#screenshot_preview'))?.naturalWidth > 0)
+  const open = () => p.locator(SCREENSHOT_DIALOG).count()
+  assert.equal(await clickUntil(() => p.click(BUTTON), open, 1, SETTLE_MS), 1)
+  await screenshotShown(p)
 }
 async function closeScreenshot (p) {
   await dialogButton(p, 'Close').click()
@@ -76,11 +74,13 @@ describe('the Screenshot button', { concurrency: false }, () => {
   })
 
   it('a press opens SudokuPad\'s Screenshot dialog with the choices last used, and leaves the tool, the selection and those choices alone', async () => {
+    // The height is not read back: SudokuPad works it out again from the width and the puzzle's shape at every opening.
     const chosen = { width: 300, height: 300, type: 'SVG', trim: true, blank: false, filename: 'mine' }
     await p.evaluate((options) => Framework.setData('screenshot', options), chosen)
     await p.click('#control-corner')
     await selectCell(p, 4, 4)
     await pressOpensDialog(p)
+    assert.equal(await p.locator('#ssoption_width').inputValue(), '300')
     assert.equal(await p.locator('#ssoption_type').inputValue(), 'SVG')
     assert.equal(await p.locator('#ssoption_filename').inputValue(), 'mine')
     assert.equal(await p.locator('#ssoption_trim').isChecked(), true)
@@ -88,8 +88,8 @@ describe('the Screenshot button', { concurrency: false }, () => {
     await closeScreenshot(p)
     assert.equal(await currentTool(p), 'corner')
     assert.deepEqual(await selected(p), [[4, 4]])
-    assert.deepEqual(await p.evaluate(() => { const { type, trim, blank, filename } = Framework.getData('screenshot'); return { type, trim, blank, filename } }),
-      { type: 'SVG', trim: true, blank: false, filename: 'mine' })
+    assert.deepEqual(await p.evaluate(() => { const { width, type, trim, blank, filename } = Framework.getData('screenshot'); return { width, type, trim, blank, filename } }),
+      { width: 300, type: 'SVG', trim: true, blank: false, filename: 'mine' })
   })
 
   it('after Close the puzzle takes digits, and the button opens the dialog again', async () => {
@@ -111,13 +111,20 @@ describe('the Screenshot button', { concurrency: false }, () => {
     await closeScreenshot(p)
   })
 
-  it('with Wrap buttons on, its five fill the first line; with the Select button hidden too, four do', async () => {
+  it('with a sixth button beside it, Wrap buttons on puts the sixth on a second line, and hiding the Select button too makes it one line of five', async () => {
+    await p.evaluate(() => {
+      Framework.addControlButton({ parent: '.controls-aux', name: 'sixth', title: 'sixth', content: '<div class="icon">6</div>', onClick () {} })
+      Framework.app.refreshControls()
+    })
+    const six = [...withButton, 'control-sixth']
+    assert.deepEqual(await settle(() => rowLines(p), [six]), [six], 'one line with the option off')
     await chooseAndSave(p, { wrapButtons: true })
-    assert.deepEqual(await settle(() => rowLines(p), [withButton]), [withButton])
+    assert.deepEqual(await settle(() => rowLines(p), [withButton, ['control-sixth']]), [withButton, ['control-sixth']])
     await chooseAndSave(p, { hideSelect: true })
-    const noSelect = withButton.filter((id) => id !== 'control-select')
+    const noSelect = six.filter((id) => id !== 'control-select')
     assert.deepEqual(await settle(() => rowLines(p), [noSelect]), [noSelect])
     await chooseAndSave(p, { wrapButtons: false, hideSelect: false })
+    await p.evaluate(() => Framework.removeControlButton('sixth'))
   })
 
   it('Save with it off takes it away at once, and on again brings one back that works', async () => {
@@ -177,16 +184,61 @@ it('a SudokuPad with no Screenshot feature loses only this button, and the setti
   }
 })
 
-it('a Screenshot feature that is gone at the press turns only the button off, grayed with the reason, and it stays in the row', async () => {
-  const { context, p, errors } = await openWith(browser(), [SCRIPT_FILE], { seed: seedOn, expectedSkips: [/^ui-tweaks: screenshot button skipped/] })
+for (const [name, broken] of [
+  ['is gone', () => { Framework.features.screenshot = {} }],
+  ['fails before its dialog is up', () => { Framework.features.screenshot.handleOpenDialog = async () => { throw new Error('no board') } }]
+]) {
+  it(`a Screenshot feature that ${name} at the press turns only the button off, grayed with the reason, and it stays in the row`, async () => {
+    const { context, p, errors } = await openWith(browser(), [SCRIPT_FILE], { seed: seedOn, expectedSkips: [/^ui-tweaks: screenshot button skipped/] })
+    try {
+      await p.locator(BUTTON).waitFor({ state: 'visible' })
+      await p.evaluate(broken)
+      const note = 'UI Tweaks: screenshot button is off because SudokuPad changed.'
+      const off = { title: note, label: note, disabled: 'true', grayed: true }
+      assert.deepEqual(await clickUntil(() => pressMiddle(p, BUTTON), () => buttonLook(p, BUTTON), off, SETTLE_MS), off)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+it('a picture that fails in the open dialog is SudokuPad\'s own error, and the button stays on', async () => {
+  const { context, p, errors } = await openWith(browser(), [SCRIPT_FILE], { seed: seedOn })
   try {
+    await p.evaluate(() => { Framework.features.screenshot.updateScreenshot = async () => { throw new Error('no picture') } })
     await p.locator(BUTTON).waitFor({ state: 'visible' })
-    await bound(p)
-    await p.evaluate(() => { Framework.features.screenshot = {} })
-    await pressMiddle(p, BUTTON)
-    const note = 'UI Tweaks: screenshot button is off because SudokuPad changed.'
-    const off = { title: note, label: note, disabled: 'true', grayed: true }
-    assert.deepEqual(await settle(() => buttonLook(p, BUTTON), off), off)
+    assert.equal(await clickUntil(() => p.click(BUTTON), () => p.locator(SCREENSHOT_DIALOG).count(), 1, SETTLE_MS), 1)
+    assert.equal(await settle(() => errors.length, 1), 1)
+    assert.match(String(errors[0]), /no picture/)
+    await closeScreenshot(p)
+    assert.equal((await buttonLook(p, BUTTON)).disabled, null)
+  } finally {
+    await context.close()
+  }
+})
+
+it('a button SudokuPad fails to wire is taken off the page', async () => {
+  const failing = { code: "Framework.app.refreshControls = () => { throw new Error('no controls') }" }
+  const { context, p, errors } = await openWith(browser(), [failing, SCRIPT_FILE], { seed: seedOn, expectedSkips: [/^ui-tweaks: screenshot button skipped/] })
+  try {
+    await p.locator('#sudokupad-scripts-notices', { hasText: 'screenshot button is off' }).waitFor({ state: 'visible' })
+    assert.equal(await p.locator(BUTTON).count(), 0)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+it('a Screenshot feature that loads after the script still gets its button', async () => {
+  const late = { code: 'window.__late = Framework.features.screenshot; delete Framework.features.screenshot' }
+  const { context, p, errors } = await openWith(browser(), [late, SCRIPT_FILE], { seed: seedOn })
+  try {
+    assert.equal(await p.locator(BUTTON).count(), 0)
+    await p.evaluate(() => { Framework.features.screenshot = /** @type {any} */ (window).__late })
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+    await pressOpensDialog(p)
+    await closeScreenshot(p)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

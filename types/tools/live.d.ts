@@ -2,7 +2,6 @@
 // that reads one of them still fails its own check.
 
 interface SudokuPadApp {
-  attachedButtons: any
   check: any
   getReplay: any
   loadCTCPuzzle: any
@@ -17,7 +16,6 @@ interface SudokuPadFramework {
   addAuxButton: any
   addToolButton: any
   makeDataKey (key: string): string
-  removeControlButton: any
   saveSettings: any
   throttledSaveSettings: any
 }
