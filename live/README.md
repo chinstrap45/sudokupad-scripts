@@ -180,7 +180,7 @@ window, makes the page paint everything anew and photographs it again. The two p
 - **The window** (`live/window.mjs`) is a headed browser on a virtual screen, Xvfb, which the check starts itself: nothing opens on the desktop. The photographs need no other program: Xvfb keeps its screen in a file (`-fbdir`)
   that Node reads. GitHub's Ubuntu runners have Xvfb, and `npx playwright install-deps` installs it.
 - **When it runs**: in the nightly watch, in both browsers, and so in the full run before a promotion. The watch sets `LIVE_WINDOW=1`, under which a machine with no Xvfb is red. CI sets `LIVE_WINDOW=0`, so it gates no pull request. With neither,
-  as in `npm run test:live`, it runs where Xvfb is installed and is skipped by name where it is not. It takes about a minute a browser and writes what it photographed into the run's summary. By hand:
+  as in `npm run test:live`, it runs where Xvfb is installed and is skipped by name where it is not. It takes a minute and a half a browser on the desktop, two to three minutes beside the other files on GitHub, and writes what it photographed into the run's summary. By hand:
   `LIVE_BROWSER=firefox npm run test:live:files -- live/window-removals.live.mjs`.
 - **32 removals a script**, from a fixed seed: the fault of #2347 showed in 2 to 6 of 16. At 1 in 8 all 32 miss it once in 72 runs.
 - **No picture waits on a clock alone.** A small square in the page's corner changes color after each change, and a picture is taken once the new color is on the screen: by then the browser has painted the change, or will not of itself.
