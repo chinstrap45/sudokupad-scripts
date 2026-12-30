@@ -2390,7 +2390,7 @@ ${stack}`;
   var STYLE_ID = `${TILES_ID}-style`;
   var MARK_CLASS = `${CLASS_PREFIX}mark`;
   var HALO_CLASS = `${CLASS_PREFIX}mark-halo`;
-  var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order"];
+  var HALO_PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linejoin", "stroke-linecap", "paint-order", "text-shadow"];
   var COPIED_STYLES = [
     "display",
     "visibility",

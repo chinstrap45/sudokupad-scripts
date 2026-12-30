@@ -1,4 +1,4 @@
-/* global PuzzleTools */
+/* global Framework, PuzzleTools */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { LARGE_PUZZLE_TOOLS_DIALOG, UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -12,6 +12,21 @@ describe('the large board with UI Tweaks\' halo on', { concurrency: false }, () 
   // full strength is far past it. Other strengths are read off the tiles' halo opacity below.
   it('looks as it does with UI Tweaks alone, at halo size 10 and strength 100, with tiles and the halo in them', async () => {
     const results = await pictures('plain', HALO_STEPS, { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markHalo: '10', UiTweaks_haloStrength: '100' }, step: 96, byLight: true })
+    for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
+  })
+
+  // Mark weight is a text-shadow, and Firefox draws one round the halo's wide stroke too, a ring in the mark's color (#2364). At 96 the pale ring hardly counts, and the smoothing passes at 48.
+  it('looks as it does with UI Tweaks alone, with Mark weight on too, on white and colored cells', async () => {
+    const steps = [['marks on white and colored cells', async (p) => {
+      await play(p, { seed: 7, steps: 700 })
+      await p.evaluate(() => {
+        const { app } = Framework
+        for (const cell of app.puzzle.cells.filter((c) => c.col % 2 === 0)) app.select(cell)
+        app.act({ type: 'colour', arg: '3' })
+        app.deselect()
+      })
+    }]]
+    const results = await pictures('plain', steps, { scripts: ['ui-tweaks.user.js'], saved: { UiTweaks_markWeight: '75', UiTweaks_markHalo: '8', UiTweaks_haloStrength: '100' }, step: 48, byLight: true })
     for (const { label, count } of results) assert.ok(count <= SAME_PIXELS, `after ${label}: ${count} pixels differ`)
   })
 
