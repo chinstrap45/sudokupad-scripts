@@ -757,18 +757,19 @@ test('Mark weight (#1974): the slider lands on 0.75 px exactly, and Off at 0', (
   assert.equal(readOptions(fakeStore({ UiTweaks_markWeight: 77 })).markWeight, 0, 'a value off the steps reads as the default')
 })
 
-test('Mark weight: Off adds no CSS; on, the board has a round-joined stroke of the weight on center and corner marks alone', () => {
+test('Mark weight: Off adds no CSS; on, the board has four text-shadow copies, half the weight out, on center and corner marks alone', () => {
   assert.equal(buildCss(DEFAULT_OPTIONS), '')
   const css = buildCss({ ...DEFAULT_OPTIONS, markWeight: 75 })
-  assert.ok(css.includes('#svgrenderer #cell-candidates text.cell-candidate { stroke: var(--puzzle-candidate, #000) !important; stroke-width: 0.75px !important; stroke-linejoin: round !important;'))
-  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark { stroke: var(--puzzle-pencilmark, #000) !important; stroke-width: 0.75px !important;'))
+  assert.ok(css.includes('#svgrenderer #cell-candidates text.cell-candidate { stroke: none !important; text-shadow: 0.375px 0px 0 var(--puzzle-candidate, #000), -0.375px 0px 0 var(--puzzle-candidate, #000), 0px 0.375px 0 var(--puzzle-candidate, #000), 0px -0.375px 0 var(--puzzle-candidate, #000) !important; }'))
+  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark { stroke: none !important; text-shadow: 0.375px 0px 0 var(--puzzle-pencilmark, #000), -0.375px 0px 0 var(--puzzle-pencilmark, #000), 0px 0.375px 0 var(--puzzle-pencilmark, #000), 0px -0.375px 0 var(--puzzle-pencilmark, #000) !important; }'))
+  assert.ok(!css.includes('stroke-width'), 'no stroke over the fill: it left pale specks in round digits (#2338)')
   assert.ok(!css.includes('cell-given') && !css.includes('cell-value'))
 })
 
 test('Mark weight: a conflicting mark strokes in the conflict color, with the halo on or off', () => {
   for (const markHalo of [0, 4]) {
     const css = buildBoardCss({ ...DEFAULT_OPTIONS, markWeight: 75, markHalo })
-    assert.ok(css.includes('.setting-checkpencilmarks #svgrenderer #cell-candidates .conflict, .setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict { stroke: var(--puzzle-pencilmarkerror) !important; }'), String(markHalo))
+    assert.ok(css.includes('.setting-checkpencilmarks #svgrenderer #cell-candidates .conflict, .setting-checkpencilmarks #svgrenderer #cell-pencilmarks .conflict { stroke: none !important; text-shadow: 0.375px 0px 0 var(--puzzle-pencilmarkerror), -0.375px 0px 0 var(--puzzle-pencilmarkerror), 0px 0.375px 0 var(--puzzle-pencilmarkerror), 0px -0.375px 0 var(--puzzle-pencilmarkerror) !important; }'), String(markHalo))
   }
 })
 
@@ -778,7 +779,7 @@ test('Mark weight: with the halo on, the stroke is not the halo\'s stroke: none,
   assert.ok(buildHaloCss(options).includes('> .cell-candidates text, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-candidates tspan, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-pencilmarks text, #ui-tweaks-halo-layer > .ui-tweaks-halo > .cell-pencilmarks tspan { stroke-width: 4.75px !important; }'))
   assert.ok(!buildHaloCss({ ...options, markWeight: 0 }).includes('4.75px'))
   assert.ok(!buildHaloCss({ ...options, markWeight: 0 }).includes('> .cell-candidates text'))
-  assert.ok(!buildBoardCss(options).includes('stroke: none'), 'the board style holds no halo rule')
+  assert.ok(!buildBoardCss(options).includes('#svgrenderer #cell-givens text'), 'the board style holds no halo rule')
 })
 
 test('Mark weight: every center mark fits the cell with its stroke at the maximum weight and size, in Chrome and Firefox, with and without Large digits (the stroke is in board units, a cell being 64)', () => {
@@ -804,16 +805,16 @@ test('sizeText: Mark weight reads Off at 0 and its px otherwise; Halo size likew
 
 test('Mark weight: a given mark strokes in its own given color, and a conflict still wins over it', () => {
   const css = buildBoardCss({ ...DEFAULT_OPTIONS, markWeight: 75 })
-  assert.ok(css.includes('#svgrenderer #cell-candidates .cell-candidate .given { stroke: var(--puzzle-givenCandidate, #000) !important; }'))
-  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark { stroke: var(--puzzle-givenCornermark, #000) !important; }'))
+  assert.ok(css.includes('#svgrenderer #cell-candidates .cell-candidate .given { stroke: none !important; text-shadow: 0.375px 0px 0 var(--puzzle-givenCandidate, #000), -0.375px 0px 0 var(--puzzle-givenCandidate, #000), 0px 0.375px 0 var(--puzzle-givenCandidate, #000), 0px -0.375px 0 var(--puzzle-givenCandidate, #000) !important; }'))
+  assert.ok(css.includes('#svgrenderer #cell-pencilmarks text.cell-pencilmark.givenCornermark { stroke: none !important; text-shadow: 0.375px 0px 0 var(--puzzle-givenCornermark, #000), -0.375px 0px 0 var(--puzzle-givenCornermark, #000), 0px 0.375px 0 var(--puzzle-givenCornermark, #000), 0px -0.375px 0 var(--puzzle-givenCornermark, #000) !important; }'))
   assert.ok(css.indexOf('.givenCornermark') < css.indexOf('--puzzle-pencilmarkerror'), 'the conflict rule comes last')
 })
 
 test('Mark weight: the sample shows the weight on its center and corner marks, and Off adds none', () => {
-  assert.ok(!sampleBoardSvg(DEFAULT_OPTIONS).includes('stroke-linejoin: round'))
+  assert.ok(!sampleBoardSvg(DEFAULT_OPTIONS).includes('text-shadow'))
   const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markWeight: 75 })
-  assert.ok(on.includes('#ui-tweaks-sample .sample-candidate { stroke: var(--puzzle-candidate, #000) !important; stroke-width: 0.75px !important;'))
-  assert.ok(on.includes('#ui-tweaks-sample .sample-pencilmark { stroke: var(--puzzle-pencilmark, #000) !important;'))
+  assert.ok(on.includes('#ui-tweaks-sample .sample-candidate { stroke: none !important; text-shadow: 0.375px 0px 0 var(--puzzle-candidate, #000), -0.375px 0px 0 var(--puzzle-candidate, #000), 0px 0.375px 0 var(--puzzle-candidate, #000), 0px -0.375px 0 var(--puzzle-candidate, #000) !important; }'))
+  assert.ok(on.includes('#ui-tweaks-sample .sample-pencilmark { stroke: none !important; text-shadow: 0.375px 0px 0 var(--puzzle-pencilmark, #000), -0.375px 0px 0 var(--puzzle-pencilmark, #000), 0px 0.375px 0 var(--puzzle-pencilmark, #000), 0px -0.375px 0 var(--puzzle-pencilmark, #000) !important; }'))
   assert.ok(!on.includes('.conflict'))
   const both = sampleBoardSvg({ ...DEFAULT_OPTIONS, markWeight: 75, markHalo: 4 })
   assert.ok(both.includes('.sample-candidate, #ui-tweaks-sample .ui-tweaks-halo .sample-pencilmark { stroke-width: 4.75px !important; }'))
