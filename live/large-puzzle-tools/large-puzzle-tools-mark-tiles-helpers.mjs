@@ -92,7 +92,7 @@ async function pictureOfWindow (p) {
 
 export const tilesUp = async (p) => assert.equal(await settle(() => p.evaluate((selector) => document.querySelectorAll(selector).length > 0, TILES), true), true, 'the tiles come up')
 // The tiles hold the marks and SudokuPad's own are off: nothing of the board's marks is drawn twice, and none is missing.
-async function tilesDraw (p, label) {
+export async function tilesDraw (p, label) {
   const counts = await p.evaluate((selector) => ({
     own: document.querySelectorAll('#cell-pencilmarks > *, #cell-candidates > *').length,
     off: document.querySelectorAll('#svgrenderer [data-large-puzzle-tools-tiled]').length,

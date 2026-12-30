@@ -1329,7 +1329,7 @@ describe('Mark weight (#1974)', { concurrency: false }, () => {
     await slideTo(p, HALO, String(halo))
     await closeDialogWith(p, 'Save', DIALOG)
   }
-  // The stroke and fill of a center mark's digit, a corner mark and a given, as the page computes them.
+  // The stroke, fill and text-shadow of a center mark's digit, a corner mark and a given, as the page computes them.
   const marks = () => p.evaluate(() => {
     const read = (el) => { const s = window.getComputedStyle(el); return { stroke: s.stroke, fill: s.fill, width: s.strokeWidth, shadow: s.textShadow } }
     return { center: read(document.querySelector('#svgrenderer #cell-candidates tspan')), corner: read(document.querySelector('#svgrenderer #cell-pencilmarks text')), given: read(document.querySelector('#svgrenderer #cell-givens text')) }

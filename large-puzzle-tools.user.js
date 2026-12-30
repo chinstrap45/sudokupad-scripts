@@ -2407,6 +2407,7 @@ ${stack}`;
     "stroke-linejoin",
     "stroke-miterlimit",
     "paint-order",
+    "text-shadow",
     "font-family",
     "font-size",
     "font-weight",

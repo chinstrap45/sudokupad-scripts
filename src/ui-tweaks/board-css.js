@@ -70,7 +70,7 @@ export function markWeightCss (weight, { center = '#svgrenderer #cell-candidates
   if (!weight) return false
   // Copies of the digit in its own ink, shifted half the weight left, right, up and down. A stroke over the fill left pale specks inside round digits (#2338).
   const half = Math.round(weight / 2 * 1e4) / 1e4
-  // SudokuPad's own outline stroke would paint over the shadow, so it goes: the mark's stroke was replaced by the weight's before, too.
+  // SudokuPad's own outline stroke would paint over the shadow, so it goes.
   const look = (/** @type {string} */ ink) => `stroke: none !important; text-shadow: ${[[half, 0], [-half, 0], [0, half], [0, -half]].map(([x, y]) => `${x}px ${y}px 0 ${ink}`).join(', ')} !important;`
   return [
     `${center} { ${look(CENTER_INK)} }`,
@@ -99,7 +99,7 @@ const LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 }
  * @param {number} count
  * @param {boolean} [large] under Large digits
  * @param {boolean} [firefox] by Firefox's widths
- * @param {number} [weight] Mark weight in board px, a cell being 64: its stroke widens the mark by that much
+ * @param {number} [weight] Mark weight in board px, a cell being 64: its shadows widen the mark by that much
  */
 export function centerMarkScale (percent, count, large = false, firefox = isFirefox(), weight = 0) {
   const widths = firefox

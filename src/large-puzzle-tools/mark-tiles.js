@@ -21,7 +21,7 @@ const HALO_PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-op
 const COPIED_STYLES = [
   'display', 'visibility', 'opacity', 'transform', 'transform-origin', 'transform-box',
   'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'paint-order',
-  'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'font-stretch', 'letter-spacing', 'word-spacing', 'text-transform', 'text-anchor', 'text-rendering', 'white-space',
+  'text-shadow', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant', 'font-stretch', 'letter-spacing', 'word-spacing', 'text-transform', 'text-anchor', 'text-rendering', 'white-space',
   'dominant-baseline', 'alignment-baseline', 'baseline-shift'
 ]
 // Only the board's own SVG: the same attribute in a picture of the board (another SVG, with no `#board` over it) switches nothing off.
