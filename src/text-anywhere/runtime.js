@@ -143,7 +143,11 @@ export function runPage (guard, { version }) {
       window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })
       window.addEventListener('keydown', textTool.bind(switchOnT), { capture: true })
       window.addEventListener('keyup', textTool.bind(parts.keyHolds.releaseKey), { capture: true })
-      window.addEventListener('pagehide', textTool.bind(parts.textBox.saveOpenNote))
+      window.addEventListener('pagehide', textTool.bind(() => {
+        state.pageHidden = true
+        parts.textBox.saveOpenNote()
+      }))
+      window.addEventListener('pageshow', textTool.bind(() => { state.pageHidden = false }))
       document.addEventListener('visibilitychange', textTool.bind(() => {
         if (document.visibilityState !== 'hidden') return
         parts.keyHolds.endHolds()
