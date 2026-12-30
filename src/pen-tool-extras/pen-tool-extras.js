@@ -7,7 +7,7 @@ import { settingsFeature, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { COLORS_KEY, installPenPickers, readPenColors, startupPenColors, waitForColorTool } from './colors.js'
 import { adoptColors, applyStyle, effectsOf, saveColors, savePenColor, saveSettings } from './effects.js'
-import { installHintLayer, installLineEnd } from './line-look.js'
+import { installHintLayer, installLineEnd, repaintRemovedStrokes } from './line-look.js'
 import { installArrowLines, installLineReplace } from './line-tools.js'
 import { installMarks } from './marks.js'
 import { recordOldColor } from './old-colors.js'
@@ -162,6 +162,7 @@ function runPage () {
     watchControls(pageRuntime)
     effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime))
     applyStyle(pageRuntime)
+    repaintRemovedStrokes()
     addSettingsEntry(dialogs, steps.settings, { name: 'pentoolextras', content: SCRIPT_NAME, open: () => openDialog(pageRuntime) })
     turnPenToolOn(pageRuntime)
     const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool)
