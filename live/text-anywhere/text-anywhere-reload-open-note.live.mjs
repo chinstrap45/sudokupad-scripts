@@ -145,6 +145,54 @@ describe('Text Anywhere: a reload with a note open (#1980)', { concurrency: fals
     assert.deepEqual(await savedTexts(), ['maybe 7'])
   })
 
+  // Firefox takes the focus off the open note after `pagehide`, Chromium does not.
+  async function undoneNote () {
+    await openOldNote()
+    await finishNote(p)
+    await typeText(p, SECOND_AT, 'third')
+    await undo()
+    assert.deepEqual(await shown(['maybe 7']), ['maybe 7'])
+  }
+
+  it('a note undone, then an old note open and added to at a reload: Redo brings the undone one back (#2357)', async () => {
+    await undoneNote()
+    await textAnywhere.reopen(p, await gridPoint(p, FIRST_AT))
+    await p.keyboard.type(' or 8')
+    await reload()
+    assert.deepEqual(await textAnywhere.texts(p), ['maybe 7 or 8'])
+    await redoAll(p)
+    assert.deepEqual((await shown(['maybe 7 or 8', 'third'])).sort(), ['maybe 7 or 8', 'third'])
+  })
+
+  it('a note undone, then a new note open at a reload: Redo brings the undone one back, and there is one of each (#2357)', async () => {
+    await undoneNote()
+    await clickAt(p, THIRD_AT)
+    await p.locator(TEXT_BOX).waitFor({ state: 'attached' })
+    await p.keyboard.type('new')
+    await reload()
+    assert.deepEqual((await textAnywhere.texts(p)).sort(), ['maybe 7', 'new'])
+    await redoAll(p)
+    await settle(() => textAnywhere.texts(p).then((texts) => texts.length), 3)
+    assert.deepEqual((await textAnywhere.texts(p)).sort(), ['maybe 7', 'new', 'third'])
+  })
+
+  // The harness cannot bring a page back from the back/forward cache, so the page is sent the events that does.
+  it('a note open in a page that is left stays open when it loses the focus, and once the page is back it is finished as before (#2357)', async () => {
+    await openOldNote()
+    await p.keyboard.type(' or 8')
+    const blurAfter = (type) => p.evaluate(([event, box]) => {
+      window.dispatchEvent(new PageTransitionEvent(event, { persisted: true }))
+      const note = /** @type {HTMLElement} */ (document.querySelector(box))
+      note.focus()
+      note.blur()
+    }, [type, TEXT_BOX])
+    await blurAfter('pagehide')
+    assert.equal(await boxOpen(p), true)
+    await blurAfter('pageshow')
+    assert.equal(await boxOpen(p), false)
+    assert.deepEqual(await shown(['maybe 7 or 8']), ['maybe 7 or 8'])
+  })
+
   for (const delay of [0, 120, 400]) {
     it(`a reload ${delay} ms after a note is placed keeps it, and Undo takes it back (#2024)`, async () => {
       await restart(p)

@@ -124,10 +124,10 @@ export function installPenPages (runtime, tool, onPageChange) {
     onPageChange()
   })
   // SudokuPad's `actSend` records the color only when it differs from the tool's `stateColor`, which an Undo leaves as it was, so a stroke redrawn after its Undo is stored with no color and
-  // takes the color of the stroke undone after it (an Undo of a blue line turns the redrawn red one blue). Clearing it before each send makes every stroke record its color. A bug in
-  // SudokuPad's own code, worked around here (#2028).
+  // takes the color of the stroke undone after it (an Undo of a blue line turns the redrawn red one blue). Clearing it before each send makes every stroke record its color. A send
+  // with nothing in it records none and leaves it be, or the next Undo draws an older line in no color (#2359). A bug in SudokuPad's own code, worked around here (#2028).
   steps.pages.wrap(tool, 'actSend', function (stock, ...args) {
-    tool.stateColor = null
+    if (tool._actList.length > 0) tool.stateColor = null
     return stock(...args)
   })
   // SudokuPad's own enter selects the saved color number through the `setSelectedColor` wrapper, which saves it as the

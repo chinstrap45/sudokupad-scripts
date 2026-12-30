@@ -3193,7 +3193,7 @@ ${stack}`;
   var isWaitEntry = (entry) => /^wt(?![a-z])/.test(entry);
   var isNoMove = (entry) => isSelectionEntry(entry) || isWaitEntry(entry) || /^(ud|rd)(?![a-z])/.test(entry);
   var kindOf = (entry) => entry.slice(0, 2);
-  function undoStackOf(actions) {
+  function undoStackOf(actions, onPlayed) {
     const stack = [];
     let redo = [];
     let selectionsSinceUndo = 0;
@@ -3241,6 +3241,7 @@ ${stack}`;
         }
         stack.push(action);
       }
+      onPlayed?.(stack, action);
     }
     return stack;
   }
@@ -9817,7 +9818,7 @@ ${stack}`;
       onPageChange();
     });
     steps.pages.wrap(tool, "actSend", function(stock, ...args) {
-      tool.stateColor = null;
+      if (tool._actList.length > 0) tool.stateColor = null;
       return stock(...args);
     });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
@@ -9935,6 +9936,7 @@ ${stack}`;
     window.addEventListener("pointerdown", steps.lineEnd.bind(() => {
       settleRelease();
       dropLine();
+      app.isDragging = false;
       runtime.lineCancelled = false;
     }), true);
     ensureKeydown(tool);
@@ -10367,6 +10369,26 @@ ${stack}`;
     return null;
   }
   var withoutTime = (entry) => entry.replace(/\/.*$/, "");
+  var ACTIONS_PER_STATE = 100;
+  function replayColorAt(replay, end) {
+    const states = [];
+    let color;
+    let inGroup = false;
+    undoStackOf(replay.slice(0, end).map(withoutTime), (stack, entry) => {
+      const actions = stack.length;
+      if (isColor(entry)) color = entry.slice(3);
+      else if (/^g[se]/.test(entry)) inGroup = entry.startsWith("gs");
+      else if (/^(ud|rd)/.test(entry)) {
+        while (states.length > 0 && states[states.length - 1].actions > actions) states.pop();
+        const last = stack.findLast(isColor);
+        if (last) color = last.slice(3);
+        else if (states.length > 0) color = states[states.length - 1].color;
+      }
+      const nextState = (Math.floor((states[states.length - 1]?.actions ?? 0) / ACTIONS_PER_STATE) + 1) * ACTIONS_PER_STATE;
+      if (!inGroup && !entry.startsWith("ud") && actions >= nextState) states.push({ actions, color });
+    });
+    return color ?? "1";
+  }
   function recordOldColor(puzzle, stateColor) {
     if (stateColor === void 0) return;
     const { cells, undoStack, redoStack, replayStack, stateStack, undoSelection = 0 } = puzzle;
@@ -10378,8 +10400,10 @@ ${stack}`;
     if (color === null) return;
     const places = undoStackOf([...replayStack.map((entry, i) => `${withoutTime(entry)}/${i}`), ...redoStack.map(() => "rd")]);
     if (places.map(withoutTime).join() !== played.map(withoutTime).join()) return;
+    const replayAt = Number(places[at].split("/")[1]);
+    if (replayColorAt(replayStack, replayAt) !== String(color)) return;
     const action = `pc:${color}`;
-    replayStack.splice(Number(places[at].split("/")[1]), 0, `${action}/0`);
+    replayStack.splice(replayAt, 0, `${action}/0`);
     if (at >= done.length) {
       redoStack.splice(played.length - at, 0, action);
       return;
@@ -10744,7 +10768,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     // With pen pages off the pad cannot turn back from page 2 or 3, so it and the pen go back to page 1.
     pages: {
       label: "pen pages",
-      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
+      needs: { ...APP, "ToolPen.tool.setSelectedColor": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool._actList": "array", "ToolPen.tool.handleToolEnter": "function", "ToolPen.tool.handleToolExit": "function" },
       onSkip() {
         setPadPage(0);
         putStockPenBack();
@@ -14128,6 +14152,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
       // The note open for typing: the index of the text it reopened (-1 for a new one), the note and its element.
       /** @type {import('./types.js').OpenText | null} */
       textBox: null,
+      // True from `pagehide` until `pageshow`, which fires when the browser brings the same page back from its back/forward cache.
+      pageLeft: false,
       // True from a press that only finished a text box until its release, so the press does nothing else on the page.
       pressFinishedText: false,
       /** @type {TextNote[]} */
@@ -15101,7 +15127,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       element2.spellcheck = false;
       for (const type of ["mousedown", "touchstart"]) element2.addEventListener(type, (event) => event.stopPropagation());
       element2.addEventListener("blur", textTool.bind((event) => {
-        if (!state.textBox || state.textBox.element !== element2) return;
+        if (state.pageLeft || !state.textBox || state.textBox.element !== element2) return;
         if (isPanelControl(event.relatedTarget)) state.textBox.caret = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null;
         else finishText();
       }));
@@ -15964,7 +15990,13 @@ ${editor} .${prefix}divider { margin-left: 0; }
         window.addEventListener("keydown", textTool.bind(stopUndoInGesture), { capture: true });
         window.addEventListener("keydown", textTool.bind(switchOnT), { capture: true });
         window.addEventListener("keyup", textTool.bind(parts.keyHolds.releaseKey), { capture: true });
-        window.addEventListener("pagehide", textTool.bind(parts.textBox.saveOpenNote));
+        window.addEventListener("pagehide", textTool.bind(() => {
+          state.pageLeft = true;
+          parts.textBox.saveOpenNote();
+        }));
+        window.addEventListener("pageshow", textTool.bind(() => {
+          state.pageLeft = false;
+        }));
         document.addEventListener("visibilitychange", textTool.bind(() => {
           if (document.visibilityState !== "hidden") return;
           parts.keyHolds.endHolds();

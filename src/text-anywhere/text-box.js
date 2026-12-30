@@ -89,7 +89,8 @@ export function createTextBox ({ textTool, state, parts }) {
     // As SudokuPad's own buttons do: a press in the note is the note's, and never reaches a tool.
     for (const type of ['mousedown', 'touchstart']) element.addEventListener(type, (event) => event.stopPropagation())
     element.addEventListener('blur', textTool.bind((event) => {
-      if (!state.textBox || state.textBox.element !== element) return
+      // Firefox fires this while the page closes, after `pagehide` saved the note: an undo mark sent now is not in the stack SudokuPad saved (#2357).
+      if (state.pageLeft || !state.textBox || state.textBox.element !== element) return
       if (isPanelControl(event.relatedTarget)) state.textBox.caret = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null
       else finishText()
     }))
