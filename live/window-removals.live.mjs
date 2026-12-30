@@ -6,9 +6,9 @@ import { after, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mouseDrag, placeNote, selectCell, TEXTS, undoOnce } from './board.mjs'
 import { plant, roomArea, seededNumbers, TILE_MARK } from './large-puzzle-tools/large-puzzle-tools-fixtures.mjs'
-import { closeClean, startPuzzle } from './page.mjs'
+import { closeClean } from './page.mjs'
 import { penDrawnCount } from './pen.mjs'
-import { answerTagManager, puzzleData, puzzleIdFor } from './puzzles.mjs'
+import { openPuzzleStarted, puzzleData } from './puzzles.mjs'
 import { AUTO_COLOR_CELLS_MODE_KEY, AUTO_COLOR_CELLS_ON, AUTO_COLOR_LAYER, GRID_LABELS, GRID_LABELS_BUTTON, scriptRecord } from './scripts.mjs'
 import { BROWSER } from './run-browser.mjs'
 import { addScripts, openWith, SCRIPT_FILES } from './session.mjs'
@@ -81,9 +81,7 @@ async function open (browser, { file, saved = {}, puzzle }) {
   if (!puzzle) return openWith(browser, [file], { seed: plant(saved) })
   const opened = await openWith(browser, [], { seed: plant(saved) })
   const { p } = opened
-  await answerTagManager(p)
-  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, puzzle)}`, { waitUntil: 'load' })
-  await startPuzzle(p)
+  await openPuzzleStarted(p, puzzle)
   await addScripts(p, [file])
   return opened
 }
@@ -99,6 +97,32 @@ describe('The real window after a removal', { concurrency: false, skip }, () => 
   // The run's page on GitHub names what was photographed: a check that quietly stopped running shows there.
   after(() => {
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Window pictures in ${BROWSER}\n\n${done.map((line) => `- ${line}\n`).join('')}\n`)
+  })
+
+  // The browser's own repaint is all this mark waits for: its fade is over, and boxes made anew start it again.
+  it('finds a mark that shows only once the page is painted anew', async () => {
+    const opened = await openWith(browser(), [])
+    const { p } = opened
+    try {
+      await p.evaluate(() => {
+        const style = document.createElement('style')
+        style.textContent = '@keyframes planted-fade { from, 99% { opacity: 1 } to { opacity: 0 } } #planted { position: fixed; left: 200px; top: 300px; width: 40px; height: 3px; background: red; animation: planted-fade 600s forwards }'
+        const mark = Object.assign(document.createElement('div'), { id: 'planted' })
+        document.head.append(style)
+        document.body.append(mark)
+        mark.getAnimations()[0].finish()
+      })
+      const { painted, repaint, picture } = await windowOf(p, screen)
+      const around = () => picture({ x: 190, y: 290, width: 60, height: 20 })
+      await painted()
+      const before = around()
+      await painted()
+      assert.equal(pixelsLeft(before, around()), 0, 'nothing changes without a repaint')
+      await repaint()
+      assert.equal(pixelsLeft(before, around()), 120)
+    } finally {
+      await closeClean(opened)
+    }
   })
 
   for (const drawing of DRAWINGS) {
@@ -132,7 +156,7 @@ describe('The real window after a removal', { concurrency: false, skip }, () => 
           await remove(p)
           assert.equal(await settle(() => shown(p), before), before, `removal ${i}: the page holds it no more`)
           await letGo()
-          // The board as it was is the end of the wait and not the verdict: a slow machine gets the time it needs, and only what stays costs the whole wait.
+          // Not the verdict: a board that looks as it did before ends the wait, and one that does not gets about a second more.
           await settle(() => same(board(), clean), true)
           const removed = board()
           await repaint()

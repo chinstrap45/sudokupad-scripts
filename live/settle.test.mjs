@@ -61,6 +61,7 @@ describe('settle', { concurrency: true }, () => {
     await assert.rejects(() => settle(async () => 'old', 'new', 500, -1), /quietMs/)
     await assert.rejects(() => stable(async () => 'still', NaN), /timeoutMs/)
     await assert.rejects(() => readUntil(async () => 0, Boolean, NaN), /timeoutMs/)
+    await assert.rejects(() => readUntil(async () => 0, Boolean, 10, NaN), /pollMs/)
     await assert.rejects(() => clickUntil(async () => {}, async () => 0, 1, NaN), /deadlineMs/)
     await assert.rejects(() => clickUntil(async () => {}, async () => 0, 1, 500, NaN), /clickTakesMs/)
   })

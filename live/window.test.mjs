@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { findMarker, pixelsLeft, readXwd, windowSkip } from './window.mjs'
 
 // A screen as Xvfb keeps it, written by hand: a header with a name behind it, a color table, then rows of blue, green, red and one byte unused, each row with room to spare.
-const xwd = (rows, { depth = 24, colors = 2, spare = 4 } = {}) => {
+const xwd = (rows, { depth = 24, byteOrder = 0, bitsPerPixel = 32, colors = 2, spare = 4 } = {}) => {
   const name = Buffer.from('Xvfb screen\0')
   const [width, height] = [rows[0].length, rows.length]
   const lineBytes = width * 4 + spare
   const header = Buffer.alloc(100)
-  const fields = [100 + name.length, 7, 2, depth, width, height, 0, 0, 32, 0, 32, 32, lineBytes, 4, 0xff0000, 0xff00, 0xff, 8, 256, colors]
+  const fields = [100 + name.length, 7, 2, depth, width, height, 0, byteOrder, 32, 0, 32, bitsPerPixel, lineBytes, 4, 0xff0000, 0xff00, 0xff, 8, 256, colors]
   fields.forEach((value, i) => header.writeUInt32BE(value, i * 4))
   const pixels = Buffer.alloc(lineBytes * height, 0x55)
   rows.forEach((row, y) => row.forEach((color, x) => pixels.writeUInt32LE(color, y * lineBytes + x * 4)))
@@ -29,9 +29,14 @@ describe('readXwd', () => {
     assert.deepEqual([width, height, [...data]], [2, 1, [0, 0, 255, 255, 16, 32, 48, 255]])
   })
 
-  it('refuses a part that is not on the screen, and a screen of another depth', () => {
+  it('refuses a part that is not on the screen, and a screen of another make', () => {
     assert.throws(() => readXwd(screen, { x: 2, y: 0, width: 2, height: 1 }), /2x1 at 2,0 is not on the 3x2 screen/)
+    assert.throws(() => readXwd(screen, { x: 0, y: 1, width: 1, height: 2 }), /is not on the 3x2 screen/)
+    assert.throws(() => readXwd(screen, { x: -1, y: 0, width: 1, height: 1 }), /is not on the 3x2 screen/)
+    assert.throws(() => readXwd(screen, { x: 0, y: -1, width: 1, height: 1 }), /is not on the 3x2 screen/)
     assert.throws(() => readXwd(xwd([[0]], { depth: 16 })), /depth 16/)
+    assert.throws(() => readXwd(xwd([[0]], { byteOrder: 1 })), /byte order 1/)
+    assert.throws(() => readXwd(xwd([[0]], { bitsPerPixel: 24 })), /24 bits a pixel/)
   })
 })
 

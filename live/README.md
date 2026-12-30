@@ -20,7 +20,7 @@ skipped, so there is no list. CI's `live` job and the daily watch run a failed f
 
 ## The live gate (#2011)
 
-CI runs every live file in Chromium on every pull request, a slice of a spec included, and on every push to `dev`
+CI runs every live file in Chromium (all but the window pictures, § The window pictures) on every pull request, a slice of a spec included, and on every push to `dev`
 (`.github/workflows/ci.yml`, job `live`); only a pull request that changes nothing but `docs/` and `*.md` files skips them. Wait
 for the check named `test`: it is red unless the unit tests, every part of `live` and the repeat run (§ The repeat run) passed.
 
@@ -44,7 +44,7 @@ changes the live tests that check the old behavior: find them by searching `live
 ## The repeat run (#2253)
 
 Each live test a pull request adds or edits runs 10 times in Chromium and 10 times in Firefox on a slowed machine, and one failure in
-the 20 makes the `test` check red. There is no second try: a test that fails now and then is caught here and not on a later night.
+the 20 makes the `test` check red; the window pictures alone are left out (§ The window pictures), so a change to them is repeated by hand. There is no second try: a test that fails now and then is caught here and not on a later night.
 `live/repeat-changed.mjs` runs it, in CI's jobs `repeat-plan` and `repeat`. The same run on this machine, one browser after the other, 4 test files at once:
 
 ```
@@ -186,6 +186,7 @@ window, makes the page paint everything anew and photographs it again. The two p
 
 What it cannot see:
 
+- Something the script itself leaves in the page: it is in both pictures. That is for the script's own live files, which read the page.
 - A virtual screen has no graphics card, so both browsers paint in software. A fault of a graphics card, its driver or the browser's use of them does not show, nor one of Windows or macOS.
 - Only the board's side of the page is compared, at a device scale of 1, not the controls. Large Puzzle Tools' minimap, which shows only while zoomed in, is not up.
 - Something that stays for less than about a second, or that any later change on the page clears, passes.

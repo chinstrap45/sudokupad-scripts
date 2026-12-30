@@ -46,7 +46,6 @@ const MARKER_COLORS = [0xff00ff, 0x00ffff]
 /** @param {Picture} picture @param {number} x @param {number} y */
 const colorAt = ({ width, data }, x, y) => data.readUIntBE((y * width + x) * 4, 3)
 
-// Where the first MARKER_PX square of one color stands, or null.
 /** @param {Picture} picture @param {number} color */
 export function findMarker (picture, color) {
   const whole = (x, y) => {
@@ -73,7 +72,7 @@ export function pixelsLeft (removed, repainted) {
   return count > FEW_PIXELS ? count : 0
 }
 
-// Why the window pictures are not taken in this run, or false. LIVE_WINDOW=0 leaves them out (a pull request's run); LIVE_WINDOW=1, the watch's, takes them whatever this machine has, so a missing Xvfb is a red night and no skip.
+// LIVE_WINDOW=1 never skips, so a machine that lost its Xvfb is a red run and not a quiet one.
 /** @param {NodeJS.ProcessEnv} env @param {() => boolean} [installed] @returns {string | false} */
 export function windowSkip (env, installed = hasXvfb) {
   if (env.LIVE_WINDOW === '0') return 'LIVE_WINDOW=0: the window pictures run in the nightly watch'

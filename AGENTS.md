@@ -116,7 +116,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Listing**: `node live/run-live.mjs --list --changed origin/dev`
 - **Slice**: `npm test && npm run lint && npm run test:live:changed -- --changed origin/dev`
 - **The per-change run** is the `Narrowed` line: `npm test`, lint, then the live files the diff itself adds or edits. GitHub runs
-  every live file on the pull request (`live/README.md` § The live gate) and repeats each live test it adds or edits 20 times (§ The repeat run; here, `npm run test:live:repeat`): merge only on a green `test` check.
+  every live file but the window pictures (`live/README.md` § The window pictures) on the pull request (§ The live gate) and repeats each live test it adds or edits 20 times (§ The repeat run; here, `npm run test:live:repeat`): merge only on a green `test` check.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
   covers them in headless Chromium (and in Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
@@ -128,7 +128,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns
   nothing that report names by its command, with a pass count and no failure, at the PR's head, while the base is in that head. A
   moved base or a run the report does not name is run at the merge. The controller names each run it skipped in a PR comment.
-  GitHub's `test` check (`npm test`, lint, every live file in Chromium and the repeat run) must be green on every PR.
+  GitHub's `test` check (`npm test`, lint, every live file but the window pictures in Chromium and the repeat run) must be green on every PR.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not, and the nightly watch covers a new Tampermonkey.
 - **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run.
