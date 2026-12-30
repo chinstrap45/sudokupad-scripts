@@ -20,8 +20,6 @@ const THICKNESS = '#pen-tool-extras-thickness'
 const THICKNESS_KEY = 'PenColor_thickness'
 const OPACITY = '#pen-tool-extras-opacity'
 const OPACITY_KEY = 'PenColor_opacity'
-// SudokuPad's own `.penhint`, which the script moves into its hint layer.
-const HINTS = '.penhint, #pen-tool-extras-hint *'
 const LINE = [[2.5, 1.5], [2.5, 4.5]]
 const NEXT_LINE = [[5.5, 1.5], [5.5, 4.5]]
 const CLICK_AT = [7.5, 7.5]
@@ -35,7 +33,7 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
   let whole
 
   const tool = () => read(() => Framework.app.tool)
-  const hints = () => p.locator(HINTS).count()
+  const hints = () => p.locator(extras.HINTS).count()
   const toTool = async () => {
     await openPenTool(p)
     await p.locator('.tool-pen button[data-key="1"]').click()
@@ -46,10 +44,9 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, points[1]), { steps: 8 })
   }
-  // `strayHint`: SudokuPad itself leaves the abandoned drag's highlight on the board when a hotkey switches the tool mid-drag (checked without any script), so the case skips the first read and checks that the next drag takes it away.
-  const assertRecovered = async (why, { strayHint = false } = {}) => {
+  const assertRecovered = async (why) => {
     assert.deepEqual(errors, [], `${why}: the page shows no error`)
-    if (!strayHint) assert.equal(await settle(hints, 0), 0, `${why}: no drag highlight is left on the page`)
+    assert.equal(await settle(hints, 0), 0, `${why}: no drag highlight is left on the page`)
     await openPenTool(p)
     const before = (await penEntries(p)).length
     await mouseDrag(p, NEXT_LINE)
@@ -98,18 +95,18 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
     assert.equal(await tool(), OTHER_TOOL, 'the release kept the new tool')
     await assertWholeOrNone('tool switch mid-drag')
     await toTool()
-    await assertRecovered('tool switch mid-drag', { strayHint: true })
+    await assertRecovered('tool switch mid-drag')
   })
 
   it('3: a pen drag with Ctrl+Z mid-drag ends the drag cleanly', async () => {
     await mouseDrag(p, NEXT_LINE)
-    assert.equal((await settle(() => penEntries(p), undefined, FLOOR_MS * 2, STABLE_MS)).some((e) => e.startsWith('5,')), true, 'the line Ctrl+Z should undo is drawn')
+    assert.equal((await settle(() => penEntries(p), undefined, FLOOR_MS * 2, STABLE_MS)).some((e) => e.startsWith('5,')), true, 'the line before the drag is drawn')
     await startDrag()
     await p.keyboard.press('Control+z')
     await p.mouse.up()
     const entries = await settle(() => penEntries(p), undefined, FLOOR_MS * 2, STABLE_MS)
-    assert.equal(entries.some((e) => e.startsWith('5,')), false, `Ctrl+Z undid the line drawn before the drag: ${entries}`)
-    await assertWholeOrNone('Ctrl+Z mid-drag')
+    assert.equal(entries.length > 0 && entries.every((e) => e.startsWith('5,')), true, `Ctrl+Z cancelled the drag's line and left the one before it: ${entries}`)
+    await p.click('#control-undo')
     await assertRecovered('Ctrl+Z mid-drag')
   })
 

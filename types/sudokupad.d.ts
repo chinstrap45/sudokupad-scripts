@@ -5,11 +5,13 @@ interface SudokuPadApp {
   act: any
   changeTool: any
   constructor: any
+  controlPressed: any
   currentPuzzle: any
   deselect: any
   extractPuzzleMeta: any
   getToolNames: any
   grid: any
+  isDragging: any
   off: any
   on: any
   preRestartSavedProgress: any

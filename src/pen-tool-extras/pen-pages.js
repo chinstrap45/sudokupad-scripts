@@ -3,6 +3,7 @@
 /** @typedef {import('./pen-tool.js').PenTool} PenTool */
 import { nameToolButton } from '../../lib/off-button.js'
 import { PAGE_ATTRIBUTE, PAGE_BUTTON, renderPageIcon } from './page-look.js'
+import { ensureKeydown } from './pen-tool.js'
 import { PEN_COLOR_KEYS, PEN_KEY, PEN_PAGES, digitKeyPen, enabledPages, hasModifier, normalizePen, pageAfterSave, penCharOn, penNumber, penPageOf, stepEnabledPage } from './pen-values.js'
 
 // Lines already drawn in a page that is not enabled still draw: its rules stay in the style.
@@ -144,7 +145,7 @@ export function installPenPages (runtime, tool, onPageChange) {
   // SudokuPad asks every tool's `handleKeydown` before its key handlers and stops at the first that answers. Answering a digit keeps it from the tool's own digit handler, which never selects a pen.
   // Answering Tab keeps it from the letter tool's Tab binding (which does nothing in the pen tool now, with UI Tweaks' Tab option on or not) and stops the focus moving.
   // Shift+Tab is left alone: a held Shift is the letter tool's own temporary switch.
-  if (typeof tool.handleKeydown !== 'function') tool.handleKeydown = () => false
+  ensureKeydown(tool)
   steps.pages.wrap(tool, 'handleKeydown', function (stock, event) {
     const penToolOn = Framework.app.tool === this.name
     const digitPen = penToolOn && digitKeyPen(event, currentPage())

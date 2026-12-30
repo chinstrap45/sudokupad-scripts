@@ -7,9 +7,10 @@ import { settingsFeature, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { COLORS_KEY, installPenPickers, readPenColors, startupPenColors, waitForColorTool } from './colors.js'
 import { adoptColors, applyStyle, effectsOf, saveColors, savePenColor, saveSettings } from './effects.js'
-import { installHintLayer } from './line-look.js'
+import { installHintLayer, installLineEnd } from './line-look.js'
 import { installArrowLines, installLineReplace } from './line-tools.js'
 import { installMarks } from './marks.js'
+import { recordOldColor } from './old-colors.js'
 import { openDialog, openSettings } from './pen-dialog.js'
 import { installDragColor, installPenErase } from './pen-erase.js'
 import { installPenPages, putStockPenBack, setPadPage } from './pen-pages.js'
@@ -58,6 +59,17 @@ const FEATURES = {
     label: 'arrow lines',
     needs: { ...APP, 'Framework.app.svgRenderer.renderPen': 'function', 'Framework.app.svgRenderer.renderPart': 'function', ...PEN_ACTIONS, ...CELLS }
   },
+  oldColors: {
+    label: 'older line colors',
+    needs: {
+      ...APP,
+      'ToolPen.tool': 'object',
+      'Framework.app.puzzle.on': 'function',
+      ...Object.fromEntries(['undoStack', 'redoStack', 'replayStack', 'stateStack'].map((name) => [`Framework.app.puzzle.${name}`, 'array'])),
+      ...CELLS
+    }
+  },
+  lineEnd: { label: 'interrupted lines', needs: { ...APP, 'ToolPen.tool.lineReset': 'function', 'ToolPen.tool.handleDragEnd': 'function' } },
   dragHint: { label: 'line preview', needs: { ...APP, 'ToolPen.tool.drawLineHint': 'function' } },
   marks: {
     label: 'marks',
@@ -113,6 +125,7 @@ export { LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, 
 export { normalizeLineMode, LINE_MODES, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, TRAY_CLASS } from './panel-view.js'
 export { buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon } from './page-look.js'
 export { renderEditor, syncHiddenRows, DIALOG_CSS } from './dialog-view.js'
+export { uncoloredStroke, recordOldColor } from './old-colors.js'
 export { whenReady } from './pen-tool.js'
 export { installPenPanel, watchControls } from './pen-panel.js'
 
@@ -136,6 +149,12 @@ function runPage () {
     steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool))
     steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick))
     steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)))
+    steps.oldColors.run(() => {
+      const record = () => recordOldColor(/** @type {any} */ (app.puzzle), app.tools.pen && ToolPen.tool.stateColor)
+      record()
+      app.puzzle.on('progressloaded', steps.oldColors.bind(record))
+    })
+    steps.lineEnd.run(() => installLineEnd(pageRuntime, app, ToolPen.tool))
     steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool))
     steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool))
     steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)))
