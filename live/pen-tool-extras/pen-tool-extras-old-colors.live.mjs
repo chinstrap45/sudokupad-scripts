@@ -124,15 +124,17 @@ describe('Pen Tool Extras: an Undo in a solve started without it', { concurrency
     assert.equal(await undoDepth(p), 0, 'the first stroke went in one press')
   })
 
-  // The replay as SudokuPad saved it, read with no script, and the pen strokes after each of its moves; a color action is no step of its own, since the script may have added one.
+  // The replay as SudokuPad saved it, read with no script, and the pen strokes after each of its moves; a color action is no step of its own, since the script may have added one. The times are left out: SudokuPad saves none for an action that took no time, and
+  // measures it anew at each load, so a slow load gives it one.
   const savedReplay = async () => {
     await reloadWith(p, [])
     return p.evaluate(async () => {
       const { puzzle } = Framework.app
-      const entries = [...puzzle.replayStack]
+      const withoutTime = (entry) => entry.split('/')[0]
+      const entries = puzzle.replayStack.map(withoutTime)
       const progress = puzzle.getProgress()
       const steps = []
-      puzzle.on('act', (act) => { if (!act.startsWith('pc')) steps.push(`${act} ${puzzle.cells.flatMap((c) => c.pen.map((v) => `${c.row},${c.col}:${v}`)).sort().join(' ')}`) })
+      puzzle.on('act', (act) => { if (!act.startsWith('pc')) steps.push(`${withoutTime(act)} ${puzzle.cells.flatMap((c) => c.pen.map((v) => `${c.row},${c.col}:${v}`)).sort().join(' ')}`) })
       puzzle.restartPuzzle()
       steps.length = 0
       await puzzle.loadProgress(progress)
@@ -221,7 +223,7 @@ describe('Pen Tool Extras: an Undo in a solve started without it', { concurrency
     })
     const before = await savedReplay()
     const opened = await openAndLeave()
-    const colors = (entries) => entries.filter((entry) => entry.startsWith('pc')).map((entry) => entry.split('/')[0])
+    const colors = (entries) => entries.filter((entry) => entry.startsWith('pc'))
     assert.deepEqual(colors(before.entries), ['pc:5', 'pc:6', 'pc:1'])
     assert.deepEqual(colors(opened.entries), ['pc:5', 'pc:5', 'pc:6', 'pc:1'])
     assert.ok(before.steps.some((step) => step.includes('1,1:15')), 'the steps show the line')
