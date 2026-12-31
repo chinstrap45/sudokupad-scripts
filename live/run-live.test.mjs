@@ -122,7 +122,7 @@ describe('runFiles', () => {
 })
 
 describe('runFiles told to stop', () => {
-  // A process that takes no notice of SIGTERM, in a process group of its own as Playwright starts a browser. It and the loop below end long after the test, so a red one leaves nothing behind.
+  // A process that takes no notice of SIGTERM, in a process group of its own as Playwright starts a browser. It and the loops below end long after the test, so a red one leaves nothing behind.
   const STUBBORN = "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 40000)"
   const isRunning = (pid) => /^[^Z\s]/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout)
 
@@ -133,7 +133,7 @@ describe('runFiles told to stop', () => {
       export const PID = at('pid')
       export const has = (name) => existsSync(at(name)) && readFileSync(at(name), 'utf8') !== ''
       export const say = (name) => writeFileSync(at(name), 'x')
-      export const until = async (name) => { while (!has(name)) await new Promise((resolve) => setTimeout(resolve, 20)) }`)
+      export const until = async (name) => { for (const end = Date.now() + 40000; !has(name) && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 20)) }`)
     // The first run of it starts a process and does not yield again; the second ends once it is let go.
     put('stuck.mjs', `import test from 'node:test'
       import { spawn } from 'node:child_process'
