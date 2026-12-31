@@ -152,6 +152,31 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
     assert.equal(await copies(p), TEXTS)
   })
 
+  // SudokuPad writes the board's `viewBox` at each `resize`, changed or not, and no text's style comes from it (#2367).
+  it('reads no text when SudokuPad fits the board again, nor for a new `viewBox` alone', async () => {
+    await countReads(p)
+    const wrote = await p.evaluate(() => {
+      const board = document.querySelector('#svgrenderer')
+      const seen = new window.MutationObserver(() => {})
+      seen.observe(board, { attributes: true, attributeFilter: ['viewBox'] })
+      Framework.app.resize()
+      return seen.takeRecords().length
+    })
+    assert.ok(wrote > 0, 'SudokuPad wrote the viewBox')
+    await afterFrames(p)
+    assert.equal(await reads(p), 0, 'no text read for a fit that changed nothing')
+    for (const by of [-16, 16]) {
+      await p.evaluate((move) => {
+        const board = document.querySelector('#svgrenderer')
+        const [x, y, width, height] = board.getAttribute('viewBox').split(' ').map(Number)
+        board.setAttribute('viewBox', [x + move, y + move, width - 2 * move, height - 2 * move].join(' '))
+      }, by)
+      await afterFrames(p)
+    }
+    assert.equal(await reads(p), 0, 'no text read for a new viewBox')
+    assert.equal(await copies(p), TEXTS)
+  })
+
   // SudokuPad's conflict check takes `conflict` off every text and puts it back, once for each check. An attribute that ends where it began is no change, so no text is read for it (#2135).
   it('reads no text when a check takes the class conflict off every text and puts it back', async (t) => {
     const group = '#svgrenderer #cell-values'

@@ -94,8 +94,9 @@ async function openNearlyFinished (scripts, halo = 8) {
   return { ...opened, counts }
 }
 
-describe('the browser\'s work on a large, nearly finished board', { concurrency: false, ...chromiumOnly('the counts are read from a Chromium trace') }, () => {
-  it('stays about the board\'s size with every script on, the halo on and the welcome bar up', async (t) => {
+describe('the browser\'s work on a large, nearly finished board', { concurrency: false }, () => {
+  // Skipped here and not on the suite: Node does not close the browser of a suite skipped whole when the repeat run asks for its test by name, so Firefox never ended.
+  it('stays about the board\'s size with every script on, the halo on and the welcome bar up', chromiumOnly('the counts are read from a Chromium trace'), async (t) => {
     const none = await openNearlyFinished([])
     await none.context.close()
     const haloOff = await openNearlyFinished(SCRIPT_FILES, 0)
@@ -107,8 +108,8 @@ describe('the browser\'s work on a large, nearly finished board', { concurrency:
       const most = (step, name, limit) => { if (counts[step][name] > limit) over.push(`${step}: ${name} ${counts[step][name]}, at most ${limit}`) }
       // The styles worked out again for the opening: #2085 (a rule on `body:has()`) and #2099 (every text copied again).
       most('open', 'restyled', 38 * CELLS)
-      // The halo's reading of every text: #2099.
-      most('open', 'getComputedStyle', 8 * CELLS)
+      // The halo's reading of every text: #2099. Its look over the page at each fit of the board: #2367. A look here reads about 370 styles, more than the limit leaves over.
+      most('open', 'getComputedStyle', 7 * CELLS)
       // The halo asks only the shapes at a text's middle whether they hide it: #2093.
       for (const step of Object.keys(counts)) for (const name of ['compareDocumentPosition', 'isPointInFill']) most(step, name, CELLS)
       // A digit restyles about what it does with no script: #2099.
