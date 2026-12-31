@@ -6,7 +6,7 @@ debug one. It needs a Playwright Chromium: `npx playwright install chromium` onc
 `npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`):
 Node applies it to each test and each hook, never to a `describe` or a file, so a suite of many tests may run longer. It is three times the longest test measured on GitHub
 in Chromium and in the nightly's Firefox (#2013), so a slow runner does not fail a good test; `live/run-live.mjs` reads it off that script, so every part, the nightly in both browsers and the repeat run use it. A test that hangs on a promise that never settles fails there, and the watch reports it as a failed check. The limit is per test, so a hang that holds the
-process open (a timer, a hook that never returns) still needs a kill. Run live files through these scripts, never `node --test` directly.
+process open (a timer, a loop that never yields) still needs a kill; the repeat run alone stops one by itself (§ The repeat run). Run live files through these scripts, never `node --test` directly.
 The full suite never runs in `npm test`: GitHub runs it on every pull request (§ The live gate) and every night (§ The daily watch).
 
 ## Time budgets (#1031)
@@ -63,6 +63,8 @@ npm run test:live:repeat -- [--changed <ref>]
   the whole file, as a new file does, and every failure in it counts; a new import or helper whose name no older line uses does not. A changed module beside the live files (`live/page.mjs`, a script) repeats nothing.
 - **The jobs**: `repeat-plan` splits the runs into jobs by `live/file-seconds.json`, about 15 minutes each and longer for a long file, since a job holds at least 4 runs, and never drops one: a pull request that needs more
   jobs than GitHub takes is red. A job past its time limit is red too.
+- **A run that never ends** is stopped with its browsers, counts as failed, and the log names its file. The limit (`limitOf`) is the time limit of one test plus twice what the whole file should take on the slowed core,
+  read from `live/file-seconds.json`: about 10 minutes for a short file, and an hour and a half for the longest in Firefox. A run of only some tests gets at most a test's limit for each and one more, 17 minutes for one test (#2371).
 
 No pull request runs the fuzz or its smoke test: the nightly runs the smoke before the fuzz (§ The nightly fuzz).
 

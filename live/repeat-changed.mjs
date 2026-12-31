@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util'
 import { landingRef } from '../landing-ref.js'
 import { DEFAULT_JOBS } from '../node-test.js'
 import { changedTests } from './changed-tests.mjs'
-import { annotation, changedLiveFiles, partOf, runFiles, secondsOf } from './run-live.mjs'
+import { annotation, changedLiveFiles, partOf, runFiles, secondsOf, testTimeoutMs } from './run-live.mjs'
 
 /** @typedef {import('./changed-tests.mjs').Choice & { file: string }} Changed */
 /** @typedef {import('./run-live.mjs').Failure} Failure */
@@ -60,6 +60,15 @@ export function planOf (changed, seconds) {
   return plan
 }
 
+// The seconds after which a run of `file` is stopped: past the time limit of one test, so a hung test fails by itself and says which it is, and twice what the whole file should
+// take beside three others on the one core. A run of `only` some tests gets no more than each of them may take, and as much again as one for the hooks.
+/** @param {string} file @param {string[] | null} only @param {Record<string, number>} seconds @param {string} browser */
+export function limitOf (file, only, seconds, browser) {
+  const ofTest = testTimeoutMs() / 1000
+  const ofFile = ofTest + 2 * DEFAULT_JOBS * COST[browser] * (START_SECONDS + secondsOf(file, seconds))
+  return only === null ? ofFile : Math.min(ofFile, ofTest * (only.length + 1))
+}
+
 // Takes the core's share of a test file until it is stopped, or until this process is gone.
 const keepBusy = () => {
   const child = spawn(process.execPath, ['-e', 'const parent = process.ppid; while (process.ppid === parent);'], { stdio: 'ignore' })
@@ -68,12 +77,14 @@ const keepBusy = () => {
 
 /**
  * Runs each key of `runs` (`<file> #<n>`), DEFAULT_JOBS at a time, and returns the failures that count: of a changed test, or of what stopped it from running.
+ * A run still going after `limit(file, only)` seconds is stopped and is such a failure.
  * With fewer runs left than that, `busy` stands in for each missing one, so the last run is as slow as the first.
  * @param {Changed[]} changed
  * @param {string[]} runs
+ * @param {(file: string, only: string[] | null) => number} limit
  * @param {{ runOnce?: typeof runFiles, busy?: () => () => void, log?: (line: string) => void }} [options]
  */
-export async function repeat (changed, runs, { runOnce = runFiles, busy = keepBusy, log = console.log } = {}) {
+export async function repeat (changed, runs, limit, { runOnce = runFiles, busy = keepBusy, log = console.log } = {}) {
   const byFile = new Map(changed.map((c) => [c.file, c]))
   const waiting = [...runs]
   const bad = /** @type {(Failure & { run: string })[]} */ ([])
@@ -91,7 +102,17 @@ export async function repeat (changed, runs, { runOnce = runFiles, busy = keepBu
       const patterns = wanted.map((pattern) => new RegExp(pattern))
       const started = Date.now()
       let output = ''
-      const once = (only) => runOnce([file], { only, write: (text) => { output += text } })
+      /** @param {string[] | null} only */
+      const once = async (only) => {
+        const stop = new AbortController()
+        const atMost = limit(file, only)
+        const timer = setTimeout(() => stop.abort(), atMost * 1000)
+        const result = await runOnce([file], { only, write: (text) => { output += text }, signal: stop.signal }).finally(() => clearTimeout(timer))
+        if (!stop.signal.aborted) return result
+        const error = `stopped with its browsers, still running after ${atMost} s`
+        const others = (result.failed.get(file) ?? []).filter((f) => f.path !== file)
+        return { ...result, failed: new Map([[file, [{ kind: /** @type {const} */ ('unrun'), name: `${file} ${error}`, path: file, error }, ...others]]]) }
+      }
       let result = await once(only)
       // The whole file tells a changed test in a suite skipped whole, which reports nothing when asked for alone, from one that never ran.
       const untried = () => wanted.filter((pattern) => !result.tests.some((path) => new RegExp(pattern).test(path)))
@@ -139,7 +160,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.env.LIVE_BROWSER = browser
       const runs = partOf(Object.keys(all), all, k, n)
       console.log(`${browser}, part ${k} of ${n}: ${runs.length} runs`)
-      const bad = await repeat(changed, runs)
+      const bad = await repeat(changed, runs, (file, only) => limitOf(file, only, seconds, browser))
       for (const path of new Set(bad.map((f) => f.path))) {
         const failed = bad.filter((f) => f.path === path)
         const file = fileOf(failed[0].run)

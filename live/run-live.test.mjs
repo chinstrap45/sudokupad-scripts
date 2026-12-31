@@ -121,6 +121,48 @@ describe('runFiles', () => {
   })
 })
 
+describe('runFiles told to stop', () => {
+  // A process that takes no notice of SIGTERM, in a process group of its own as Playwright starts a browser. It and the loops below end long after the test, so a red one leaves nothing behind.
+  const STUBBORN = "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 40000)"
+  const isRunning = (pid) => /^[^Z\s]/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout)
+
+  it('ends the file, one that never yields too, and what it started, and leaves another run of the same file alone', { timeout: 60000 }, async (t) => {
+    const { dir, put } = throwawayRepo(t)
+    put('shared.mjs', `import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+      const at = (name) => ${JSON.stringify(`${dir}/`)} + name
+      export const PID = at('pid')
+      export const has = (name) => existsSync(at(name)) && readFileSync(at(name), 'utf8') !== ''
+      export const say = (name) => writeFileSync(at(name), 'x')
+      export const until = async (name) => { for (const end = Date.now() + 40000; !has(name) && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 20)) }`)
+    // The first run of it starts a process and does not yield again; the second ends once it is let go.
+    put('stuck.mjs', `import test from 'node:test'
+      import { spawn } from 'node:child_process'
+      import { has, PID, say, until } from './shared.mjs'
+      test('stuck', async () => {
+        if (has('pid')) { say('second-runs'); return until('let-go') }
+        spawn(process.execPath, ['-e', ${JSON.stringify(STUBBORN)}, PID], { detached: true, stdio: 'ignore' })
+        for (const end = Date.now() + 40000; Date.now() < end;);
+      })`)
+    put('driver.mjs', `import { say, until } from './shared.mjs'
+      const { runFiles } = await import(${JSON.stringify(new URL('./run-live.mjs', import.meta.url).href)})
+      const file = ${JSON.stringify(relative(ROOT, join(dir, 'stuck.mjs')))}
+      const stop = new AbortController()
+      const first = runFiles([file], { signal: stop.signal, write: () => {} })
+      await until('pid')
+      const second = runFiles([file], { write: () => {} })
+      await until('second-runs')
+      stop.abort()
+      const stopped = await first
+      say('let-go')
+      console.log('RESULT ' + JSON.stringify([[...stopped.failed.values()].flat().map((f) => f.kind), (await second).failed.size]))`)
+    const { stdout, stderr } = spawnSync(process.execPath, [join(dir, 'driver.mjs')], { env: { ...process.env, NODE_TEST_CONTEXT: undefined }, encoding: 'utf8', timeout: 30000 })
+    const pid = Number(readFileSync(join(dir, 'pid'), 'utf8'))
+    t.after(() => { if (isRunning(pid)) process.kill(pid, 'SIGKILL') })
+    assert.deepEqual(JSON.parse(/^RESULT (.*)$/m.exec(stdout)?.[1] ?? assert.fail(`no result: ${stderr}`)), [['unrun'], 0])
+    assert.equal(isRunning(pid), false, 'what the file started is gone')
+  })
+})
+
 describe('runPart', () => {
   const failure = (name, kind = /** @type {'check' | 'unrun'} */ ('check')) => ({ name, path: `suite ${name}`, kind, error: 'red' })
   // `outcomes`: the failures of each run in turn, by file.
