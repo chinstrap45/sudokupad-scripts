@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { throwawayRepo } from '../test/throwaway-repo.js'
-import { changedSince, planOf, REPEATS, repeat, runsOf } from './repeat-changed.mjs'
+import { changedSince, limitOf, planOf, REPEATS, repeat, runsOf } from './repeat-changed.mjs'
 import { partOf } from './run-live.mjs'
 
 const WHOLE = { judged: ['[\\s\\S]*'], only: null, share: 1 }
@@ -81,7 +81,7 @@ describe('repeat', () => {
     }
     const busy = { most: 0, now: 0 }
     const start = () => { busy.now++; busy.most = busy.now; return () => { busy.now-- } }
-    const bad = await repeat(changed, runs, { runOnce, busy: start, log: (line) => lines.push(line) })
+    const bad = await repeat(changed, runs, () => 60, { runOnce, busy: start, log: (line) => lines.push(line) })
     return { busy, calls, bad: bad.map((f) => [f.run, f.path]), log: lines.join('\n') }
   }
 
@@ -117,6 +117,33 @@ describe('repeat', () => {
     assert.equal(calls.length, 8, 'the four runs under way, each with the whole file after it')
     assert.match(log, /in a suite this browser skips: \^s one\$/)
     assert.match(log, /^skipped a #10: this browser skips its changed tests$/m)
+  })
+})
+
+describe('limitOf', () => {
+  it('is over what the whole file has been seen to take, four at once on one core, by more than the time limit of a test', () => {
+    // The longest file takes Firefox about an hour (.github/workflows/ci.yml), and a job there ends after two.
+    assert.ok(limitOf('a', { a: 212 }, 'firefox') > 60 * 60 + 500)
+    assert.ok(limitOf('a', { a: 212 }, 'firefox') < 120 * 60)
+    assert.ok(limitOf('a', { a: 1 }, 'chromium') > 500, 'a hung test fails by its own limit first')
+    assert.ok(limitOf('a', { a: 1 }, 'chromium') < 15 * 60)
+  })
+})
+
+describe('a run that never ends', () => {
+  it('is told to stop at the limit and is a failure that names the file, and the next run goes on', async () => {
+    const STOPPED = 'stopped with its browsers, still running after 0.05 s'
+    const lines = []
+    let calls = 0
+    const runOnce = (/** @type {string[]} */ _files, /** @type {{ signal?: AbortSignal }} */ { signal }) => new Promise((resolve) => {
+      const end = () => resolve({ failed: new Map(), seconds: {}, tests: [], skipped: [] })
+      if (++calls === 1) signal.addEventListener('abort', end)
+      else resolve({ failed: new Map(), seconds: {}, tests: ['x'], skipped: [] })
+    })
+    const bad = await repeat([{ file: 'live/x.live.mjs', ...WHOLE }], ['live/x.live.mjs #1', 'live/x.live.mjs #2'], () => 0.05, { runOnce, busy: () => () => {}, log: (line) => lines.push(line) })
+    assert.deepEqual(bad, [{ run: 'live/x.live.mjs #1', kind: 'unrun', name: `live/x.live.mjs ${STOPPED}`, path: 'live/x.live.mjs', error: STOPPED }])
+    assert.match(lines.join('\n'), /^FAILED live\/x\.live\.mjs #1, .*: live\/x\.live\.mjs stopped with its browsers, still running after 0\.05 s$/m)
+    assert.match(lines.join('\n'), /^passed live\/x\.live\.mjs #2/m)
   })
 })
 

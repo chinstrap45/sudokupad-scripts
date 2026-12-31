@@ -2,6 +2,7 @@
 //   node live/run-live.mjs [--changed <ref>] [--list]  the live files the branch adds or edits since <ref>, default origin/dev
 // The rule: live/README.md § The live gate.
 import { execFileSync, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { run } from 'node:test'
@@ -66,11 +67,31 @@ export function failureOf ({ name, type, of }) {
   return type === 'subtestsFailed' || type === 'cancelledByParent' ? null : { kind: 'other', name: `${name} (${type ?? 'no failure type'})` }
 }
 
+export const testTimeoutMs = () => Number(/--test-timeout=(\d+)/.exec(readJson('package.json').scripts['test:live:files'])[1])
+
+// Ends the processes with `mark` among their arguments and all they started. By SIGKILL: Playwright answers a SIGTERM itself, which a test file that never yields cannot do.
+/** @param {string} mark */
+function killMarked (mark) {
+  const processes = execFileSync('ps', ['-ww', '-eo', 'pid=,ppid=,args='], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').map((line) => {
+    const [, pid, parent, args] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? []
+    return { pid: Number(pid), parent: Number(parent), args }
+  })
+  const found = processes.filter(({ args }) => args?.includes(mark))
+  for (const { pid } of found) found.push(...processes.filter(({ parent }) => parent === pid))
+  for (const { pid } of found) {
+    try { process.kill(pid, 'SIGKILL') } catch (error) {
+      // Gone since the listing.
+      if (error.code !== 'ESRCH') throw error
+    }
+  }
+}
+
 // `run()` keeps the order given, which `node --test` sorts away. A file passes only when it reported success and did not itself fail: one that cannot
-// load reports nothing, and one that exits non-zero fails after its report. `only`: run just the tests whose path matches one of these.
-/** @param {string[]} files @param {{ only?: string[] | null, write?: (text: string) => unknown }} [options] @returns {Promise<FilesResult>} */
-export async function runFiles (files, { only = null, write = (text) => process.stdout.write(text) } = {}) {
-  const timeout = Number(/--test-timeout=(\d+)/.exec(readJson('package.json').scripts['test:live:files'])[1])
+// load reports nothing, and one that exits non-zero fails after its report. `only`: run just the tests whose path matches one of these. `signal` stops the files with their browsers: `run()`'s own signal sends a SIGTERM.
+/** @param {string[]} files @param {{ only?: string[] | null, write?: (text: string) => unknown, signal?: AbortSignal }} [options] @returns {Promise<FilesResult>} */
+export async function runFiles (files, { only = null, write = (text) => process.stdout.write(text), signal } = {}) {
+  const mark = `--run=${randomUUID()}`
+  signal?.addEventListener('abort', () => killMarked(mark))
   const failed = new Map(files.map((file) => [file, /** @type {Failure[]} */ ([])]))
   const passed = new Set()
   const seconds = {}
@@ -79,7 +100,7 @@ export async function runFiles (files, { only = null, write = (text) => process.
   // A failed check names the file it is written in, which may be a helper. Node reports file by file, so the checks before a file's own report are its own.
   let failures = /** @type {Failure[]} */ ([])
   const giveFailuresTo = (file) => { failed.get(file).push(...failures); failures = [] }
-  const stream = run({ files: files.map((file) => `${ROOT}${file}`), concurrency: jobsFrom(process.env), timeout, ...(only && { testNamePatterns: only.map((pattern) => new RegExp(pattern)) }) })
+  const stream = run({ files: files.map((file) => `${ROOT}${file}`), concurrency: jobsFrom(process.env), timeout: testTimeoutMs(), argv: [mark], ...(only && { testNamePatterns: only.map((pattern) => new RegExp(pattern)) }) })
   // A test starts after the suites it is in, so the names above it are the last ones started.
   const names = []
   stream.on('test:start', ({ name, nesting }) => { names.length = nesting; names.push(name) })

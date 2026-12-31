@@ -121,6 +121,39 @@ describe('runFiles', () => {
   })
 })
 
+describe('runFiles told to stop', () => {
+  // A process that takes no notice of SIGTERM, in a process group of its own as Playwright starts a browser.
+  const STUBBORN = "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)"
+  const isRunning = (pid) => spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim().replace(/^Z.*/, '') !== ''
+
+  it('ends the file, one that never yields too, and what it started, and leaves another run of the same file alone', { timeout: 60000 }, async (t) => {
+    const { dir, put } = throwawayRepo(t)
+    put('stuck.mjs', `import test from 'node:test'
+      import { spawn } from 'node:child_process'
+      import { existsSync } from 'node:fs'
+      const pidFile = ${JSON.stringify(`${dir}/pid`)}
+      test('stuck', async () => {
+        if (existsSync(pidFile)) return
+        spawn(process.execPath, ['-e', ${JSON.stringify(STUBBORN)}, pidFile], { detached: true, stdio: 'ignore' })
+        for (;;);
+      })`)
+    put('driver.mjs', `import { existsSync, readFileSync } from 'node:fs'
+      const { runFiles } = await import(${JSON.stringify(new URL('./run-live.mjs', import.meta.url).href)})
+      const file = ${JSON.stringify(relative(ROOT, join(dir, 'stuck.mjs')))}
+      const stop = new AbortController()
+      const stuck = runFiles([file], { signal: stop.signal, write: () => {} })
+      while (!existsSync(${JSON.stringify(`${dir}/pid`)}) || readFileSync(${JSON.stringify(`${dir}/pid`)}, 'utf8') === '') await new Promise((resolve) => setTimeout(resolve, 20))
+      const other = runFiles([file], { write: () => {} })
+      stop.abort()
+      console.log('RESULT ' + JSON.stringify([[...(await stuck).failed.values()].flat().map((f) => f.kind), (await other).failed.size]))`)
+    const { stdout, stderr } = spawnSync(process.execPath, [join(dir, 'driver.mjs')], { env: { ...process.env, NODE_TEST_CONTEXT: undefined }, encoding: 'utf8', timeout: 30000 })
+    const pid = Number(readFileSync(join(dir, 'pid'), 'utf8'))
+    t.after(() => { if (isRunning(pid)) process.kill(pid, 'SIGKILL') })
+    assert.deepEqual(JSON.parse(/^RESULT (.*)$/m.exec(stdout)?.[1] ?? assert.fail(`no result: ${stderr}`)), [['unrun'], 0])
+    assert.equal(isRunning(pid), false, 'what the file started is gone')
+  })
+})
+
 describe('runPart', () => {
   const failure = (name, kind = /** @type {'check' | 'unrun'} */ ('check')) => ({ name, path: `suite ${name}`, kind, error: 'red' })
   // `outcomes`: the failures of each run in turn, by file.
