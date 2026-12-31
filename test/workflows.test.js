@@ -25,7 +25,7 @@ function runScript (openTitles, env = {}) {
   try {
     const log = path.join(dir, 'calls.log')
     const gh = path.join(dir, 'gh')
-    fs.writeFileSync(gh, '#!/bin/sh\necho "$*" >> "$CALLS"\nif [ "$2" = list ]; then [ -z "$FAIL_LIST" ] || exit 1; printf \'%s\\n\' "$OPEN"; fi\n', { mode: 0o755 })
+    fs.writeFileSync(gh, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$CALLS"\nif [ "$2" = list ]; then [ -z "$FAIL_LIST" ] || exit 1; printf \'%s\\n\' "$OPEN"; fi\n', { mode: 0o755 })
     const r = spawnSync('bash', [SCRIPT], {
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: log, OPEN: openTitles.map((title, i) => `${i + 7}\t${title}`).join('\n'), GITHUB_REPOSITORY: 'o/r', TITLE: 'T', BODY: 'B', ...env },
       encoding: 'utf8'
@@ -46,7 +46,8 @@ describe('file-issue-once.sh', () => {
   it('leaves a comment on the open issue with exactly the title, and files nothing, when a comment is given (#2337)', () => {
     const r = runScript(['T and more', 'T', 'other'], { COMMENT: 'C' })
     assert.equal(r.status, 0)
-    assert.match(r.calls[0], /^issue list .*--json number,title /)
+    // The fake prints number, tab, title whatever it is asked for, so the filter that makes gh print that is checked here.
+    assert.equal(r.calls[0], 'issue list --repo o/r --state open --limit 200 --json number,title --jq .[] | "\\(.number)\\t\\(.title)"')
     assert.deepEqual(r.calls.slice(1), ['issue comment 8 --repo o/r --body C'])
   })
 
@@ -70,6 +71,15 @@ describe('file-issue-once.sh', () => {
     assert.notEqual(r.status, 0)
     assert.equal(r.calls.length, 1)
     assert.match(r.calls[0], /^issue list /)
+  })
+})
+
+describe('the file-issue-once action', () => {
+  it('hands the script each of its inputs, so a comment asked for is left (#2337)', () => {
+    const action = fs.readFileSync(path.join(path.dirname(SCRIPT), 'action.yml'), 'utf8')
+    for (const input of ['title', 'body', 'comment']) {
+      assert.ok(action.includes(`\n        ${input.toUpperCase()}: \${{ inputs.${input} }}\n`), input)
+    }
   })
 })
 
