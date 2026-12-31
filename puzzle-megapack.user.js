@@ -16745,6 +16745,7 @@ ${selectors.join(", ")} { stroke-width: ${size + weight}px !important; }` : "";
     }
     if (!element2 || element2.closest(OWN_STYLE) || attributeName === PRESS_CLAIM_ATTRIBUTE) return { ...facts, ignored: true };
     if (attributeName === "class" && (element2 === document.body || element2 === document.documentElement) && onlyPrefixedClasses(record.oldValue, element2.getAttribute("class"), RULES_RESIZER_CLASS_PREFIX)) return { ...facts, ignored: true };
+    if (attributeName === "viewBox" && element2.id === "svgrenderer") return { ...facts, ignored: true };
     const changed = [...addedNodes, ...removedNodes].filter((node) => !(node instanceof window.Element && node.matches(OWN_STYLE)) && !passingStyle(node));
     if (type === "childList" && changed.length === 0) return { ...facts, noChange: true };
     const group = element2.closest(HALO_GROUP_SELECTOR);

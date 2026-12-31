@@ -422,9 +422,15 @@ It counts, over five steps, the elements Chromium restyles (a trace's `UpdateLay
 drawing layers (`live/layers.mjs`, shared with `live/see-through-halo.live.mjs`) against the same board with the halo off. It runs in about 16 s on a busy machine, four runs of it (none, halo off, all scripts, and the
 opening of each) in one file. No time is compared.
 
-**Counts, five runs, all scripts** (576 cells): opening restyled 18,887 to 19,226 (limit 38 per cell, 21,888), `getComputedStyle` at opening 3,829 to 3,863 (limit 8 per cell, 4,608), `compareDocumentPosition` 78 (limit 576),
+**Counts, five runs, all scripts** (576 cells): opening restyled 18,887 to 19,226 (limit 38 per cell, 21,888), `getComputedStyle` at opening 3,829 to 3,863 (limit then 8 per cell, 4,608; now 7, below), `compareDocumentPosition` 78 (limit 576),
 `isPointInFill` 0, a digit restyled 19 against 5 with no script (limit: that plus 30), `cloneNode` in the picture 191 and in the other steps 0 to 5 (limit 288), `elementsFromPoint` over the controls 0 (limit 2),
 41 drawing layers with the halo on and off (room 4). The counts did not move between runs but for the opening's restyled elements (within 2%) and two `getComputedStyle` calls.
+
+**A slow machine added a look over the page** (2026-12-30, #2367). Slowed as the pull request's repeat run slows it (`live/README.md` § The repeat run), the opening made 4,647 `getComputedStyle` calls in every run, against about 4,250 on a free
+machine that day. SudokuPad runs its `refreshControls` off a timer while a puzzle opens, and that ends in `resize`, which writes the board's `viewBox` whether or not it changed. On a free machine the timer went off once, after the saved
+progress was in; slowed, the loading took long enough for it to go off before that too. UI Tweaks' halo took each `viewBox` write for a change that may restyle the texts and looked the page over (`isRestyled`), about 370 calls here, mostly
+the shapes of `opaqueShapes`. No text's style comes from the `viewBox`, so the halo now passes over that write, and a resize of the window no longer costs the look either. After it: 3,873 calls on a free machine and 3,898 in four slowed runs,
+and the limit is 7 per cell (4,032), which one more look passes.
 
 **Each limit with the old code of its fix put back** (a reverse patch of the fix, or one line, through the witness check):
 
@@ -434,6 +440,7 @@ opening of each) in one file. No time is compared.
 | #2093, the halo asks every shape and not those at the text's middle | red: `compareDocumentPosition` 15,552 and `isPointInFill` 5,148, at most 576 |
 | #2099, the halo copies the whole board for every change | red: nine limits, among them a digit restyling 2,181 elements and `cloneNode` 9,086 over the rules |
 | #2100, Text Anywhere asks what is under the pointer at every move | red: `elementsFromPoint` 20 over the controls, at most 2 |
+| #2367, the halo looks the page over at each `viewBox` write (limit 7 per cell) | red: `getComputedStyle` RESULT at the opening, at most 4,032 |
 | #2110, a see-through halo in Large Puzzle Tools' tiles (removing the call, or the shared one) | red: 55 drawing layers, 41 with the halo off |
 | #2110, the same in UI Tweaks' own halo | **green** here; `live/see-through-halo.live.mjs` goes red |
 | #2066, the halo's pass over a picture's change, the snow off, or both | **green**: no limit names it |
