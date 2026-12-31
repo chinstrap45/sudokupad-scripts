@@ -88,9 +88,9 @@ async function pickPreset (p, selector, pick) {
 
 const reachOn = (p) => reachFor(p, { layer: '#text-anywhere-layer', notes: TEXTS, open: TEXT_BOX, nudged: '.text-anywhere-nudging .text-anywhere-resize' })
 
+// Auto Rules Resizer refits the pane 100 ms after the bottom row grows, so for that long the arrow can lie past the window's edge: the press is made again where the arrow went.
 async function openPadMenu (p) {
-  await reachOn(p).press(ARROW)
-  await p.locator(PROFILE_MENU).waitFor({ state: 'visible' })
+  await reachOn(p).press(ARROW, { shows: PROFILE_MENU })
 }
 
 const wrapped = async (locator, n) => {

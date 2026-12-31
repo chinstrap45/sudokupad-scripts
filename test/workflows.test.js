@@ -25,9 +25,9 @@ function runScript (openTitles, env = {}) {
   try {
     const log = path.join(dir, 'calls.log')
     const gh = path.join(dir, 'gh')
-    fs.writeFileSync(gh, '#!/bin/sh\necho "$*" >> "$CALLS"\nif [ "$2" = list ]; then [ -z "$FAIL_LIST" ] || exit 1; printf \'%s\\n\' "$OPEN"; fi\n', { mode: 0o755 })
+    fs.writeFileSync(gh, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$CALLS"\nif [ "$2" = list ]; then [ -z "$FAIL_LIST" ] || exit 1; printf \'%s\\n\' "$OPEN"; fi\n', { mode: 0o755 })
     const r = spawnSync('bash', [SCRIPT], {
-      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: log, OPEN: openTitles.join('\n'), GITHUB_REPOSITORY: 'o/r', TITLE: 'T', BODY: 'B', ...env },
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: log, OPEN: openTitles.map((title, i) => `${i + 7}\t${title}`).join('\n'), GITHUB_REPOSITORY: 'o/r', TITLE: 'T', BODY: 'B', ...env },
       encoding: 'utf8'
     })
     const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []
@@ -43,6 +43,21 @@ describe('file-issue-once.sh', () => {
     assert.match(r.calls[0], /^issue list /)
   })
 
+  it('leaves a comment on the open issue with exactly the title, and files nothing, when a comment is given (#2337)', () => {
+    const r = runScript(['T and more', 'T', 'other'], { COMMENT: 'C' })
+    assert.equal(r.status, 0)
+    // The fake prints number, tab, title whatever it is asked for, so the filter that makes gh print that is checked here.
+    assert.equal(r.calls[0], 'issue list --repo o/r --state open --limit 200 --json number,title --jq .[] | "\\(.number)\\t\\(.title)"')
+    assert.deepEqual(r.calls.slice(1), ['issue comment 8 --repo o/r --body C'])
+  })
+
+  it('files the issue, with no comment, when a comment is given and no open issue has exactly the title (#2337)', () => {
+    const r = runScript(['T and more'], { COMMENT: 'C' })
+    assert.equal(r.status, 0)
+    assert.match(r.calls[1], /^issue create --repo o\/r --label bug,needs-info --title T --body B$/)
+    assert.equal(r.calls.some((call) => call.startsWith('issue comment')), false)
+  })
+
   it('files a bug and needs-info issue, its body ending with the Blocked by section (#805), when no open issue has exactly the title', () => {
     const r = runScript(['other', 'T and more'])
     assert.equal(r.status, 0)
@@ -56,6 +71,15 @@ describe('file-issue-once.sh', () => {
     assert.notEqual(r.status, 0)
     assert.equal(r.calls.length, 1)
     assert.match(r.calls[0], /^issue list /)
+  })
+})
+
+describe('the file-issue-once action', () => {
+  it('hands the script each of its inputs, so a comment asked for is left (#2337)', () => {
+    const action = fs.readFileSync(path.join(path.dirname(SCRIPT), 'action.yml'), 'utf8')
+    for (const input of ['title', 'body', 'comment']) {
+      assert.ok(action.includes(`\n        ${input.toUpperCase()}: \${{ inputs.${input} }}\n`), input)
+    }
   })
 })
 
@@ -313,6 +337,7 @@ describe('fuzz.yml: the nightly fuzz', () => {
     const filing = all.find((s) => s.includes("steps.smoke.outcome == 'failure'"))
     assert.match(filing, /uses: \.\/\.github\/actions\/file-issue-once/)
     assert.match(filing, /if: \$\{\{ always\(\) && /, 'it runs when the fuzz step after the smoke fails too')
+    assert.match(filing, /^ {10}comment: ".*\/actions\/runs\/\$\{\{ github\.run_id \}\}/m, 'a red smoke while the issue is open comments on it with the link of the run (#2337)')
   })
 
   it('keeps the job limit over the smoke test limit and the fuzz limit together (#2017)', async () => {
