@@ -1,5 +1,5 @@
 name: File an issue once
-description: Files a bug and needs-info issue, ending with a Blocked by section (#805), with the given title unless an open issue already has exactly that title.
+description: Files a bug and needs-info issue, ending with a Blocked by section (#805), with the given title unless an open issue already has exactly that title, which gets the comment instead when one is given.
 inputs:
   title:
     description: The issue title, also the key for the open-issue check.
@@ -7,6 +7,10 @@ inputs:
   body:
     description: The issue body.
     required: true
+  comment:
+    description: The text to comment on the open issue that has the title. Left out, nothing is done while one is open.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -15,4 +19,5 @@ runs:
         GH_TOKEN: ${{ github.token }}
         TITLE: ${{ inputs.title }}
         BODY: ${{ inputs.body }}
+        COMMENT: ${{ inputs.comment }}
       run: bash "$GITHUB_ACTION_PATH/file-issue-once.sh"

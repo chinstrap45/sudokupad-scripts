@@ -153,6 +153,16 @@ describe('press', () => {
       assert.deepEqual(named(page, 'click'), [[520, 120], [120, 120]])
     })
 
+    it('presses again when the first press found the target past the window\'s edge and a refit brought it in since (#2337)', async () => {
+      const page = fakePage([box('#b', 758, 920, 10, 10), dialog()], (event, { events, find }) => {
+        if (event !== 'click') return
+        if (events.filter(([name]) => name === 'click').length === 1) find('#b').y = 873
+        else find('#dialog').gone = false
+      })
+      await reach(page).press('#b', { shows: '#dialog' })
+      assert.deepEqual(named(page, 'click'), [[763, 925], [763, 878]])
+    })
+
     it('fails after the full wait, pressed once, when the target stayed put and showed nothing', async () => {
       const page = fakePage([box('#b', 100, 100, 40, 40), dialog()])
       await assert.rejects(reach(page).press('#b', { shows: '#dialog' }), /Timeout waiting for #dialog/)
