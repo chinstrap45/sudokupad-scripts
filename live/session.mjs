@@ -82,7 +82,7 @@ export function useBrowser (launchOptions) {
     browser = await launching
   })
   // Node waits for a `before` at the top of a file only ahead of a test it runs: with none (a name asked for in a suite skipped whole) this runs while the browser still opens.
-  // A launch that failed is the `before` hook's failure, told there.
+  // A launch that failed has no browser to close: the `before` hook fails with it where a test waits for the browser, and where none does nothing needed it.
   after(async () => { await launching?.then((opened) => opened.close(), () => {}) })
   return () => browser
 }

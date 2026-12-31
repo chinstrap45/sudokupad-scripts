@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, symlinkSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -121,42 +121,55 @@ describe('repeat', () => {
 })
 
 describe('limitOf', () => {
+  const minutes = (seconds, browser, only = null) => limitOf('a', only, { a: seconds }, browser) / 60
+
   it('is over what the whole file has been seen to take, four at once on one core, by more than the time limit of a test', () => {
     // The longest file takes Firefox about an hour (.github/workflows/ci.yml), and a job there ends after two.
-    assert.ok(limitOf('a', { a: 212 }, 'firefox') > 60 * 60 + 500)
-    assert.ok(limitOf('a', { a: 212 }, 'firefox') < 120 * 60)
-    assert.ok(limitOf('a', { a: 1 }, 'chromium') > 500, 'a hung test fails by its own limit first')
-    assert.ok(limitOf('a', { a: 1 }, 'chromium') < 15 * 60)
+    assert.ok(minutes(212, 'firefox') > 60 + 500 / 60)
+    assert.ok(minutes(212, 'firefox') < 120)
+    assert.ok(minutes(1, 'chromium') > 500 / 60, 'a hung test fails by its own limit first')
+    assert.ok(minutes(1, 'chromium') < 15)
+  })
+
+  it('is short for one test of a long file, and never under the time limits of the tests asked for', () => {
+    assert.ok(minutes(212, 'firefox', ['one']) < 20)
+    assert.ok(minutes(212, 'firefox', ['one', 'two', 'three']) > 3 * 500 / 60)
+    assert.equal(minutes(1, 'chromium', Array(50).fill('x')), minutes(1, 'chromium'), 'nor over the limit of the whole file')
   })
 })
 
 describe('a run that never ends', () => {
-  it('is told to stop at the limit and is a failure that names the file, and the next run goes on', async () => {
+  it('is told to stop at the limit and is a failure that names the file, beside a test that failed before, and the next run goes on', async () => {
     const STOPPED = 'stopped with its browsers, still running after 0.05 s'
+    const FAILED_BEFORE = { kind: 'check', name: 'one', path: 'one', error: 'red' }
+    const KILLED = { kind: 'unrun', name: 'live/x.live.mjs', path: 'live/x.live.mjs', error: 'test failed' }
     const lines = []
     let calls = 0
     const runOnce = (/** @type {string[]} */ _files, /** @type {{ signal?: AbortSignal }} */ { signal }) => new Promise((resolve) => {
-      const end = () => resolve({ failed: new Map(), seconds: {}, tests: [], skipped: [] })
+      const end = () => resolve({ failed: new Map([['live/x.live.mjs', [FAILED_BEFORE, KILLED]]]), seconds: {}, tests: [], skipped: [] })
       if (++calls === 1) signal.addEventListener('abort', end)
       else resolve({ failed: new Map(), seconds: {}, tests: ['x'], skipped: [] })
     })
     const bad = await repeat([{ file: 'live/x.live.mjs', ...WHOLE }], ['live/x.live.mjs #1', 'live/x.live.mjs #2'], () => 0.05, { runOnce, busy: () => () => {}, log: (line) => lines.push(line) })
-    assert.deepEqual(bad, [{ run: 'live/x.live.mjs #1', kind: 'unrun', name: `live/x.live.mjs ${STOPPED}`, path: 'live/x.live.mjs', error: STOPPED }])
-    assert.match(lines.join('\n'), /^FAILED live\/x\.live\.mjs #1, .*: live\/x\.live\.mjs stopped with its browsers, still running after 0\.05 s$/m)
+    assert.deepEqual(bad, [{ run: 'live/x.live.mjs #1', kind: 'unrun', name: `live/x.live.mjs ${STOPPED}`, path: 'live/x.live.mjs', error: STOPPED }, { run: 'live/x.live.mjs #1', ...FAILED_BEFORE }])
+    assert.match(lines.join('\n'), /^FAILED live\/x\.live\.mjs #1, .*: live\/x\.live\.mjs stopped with its browsers, still running after 0\.05 s; one$/m)
     assert.match(lines.join('\n'), /^passed live\/x\.live\.mjs #2/m)
   })
 })
 
 describe('the repeat command', () => {
   const ROOT = fileURLToPath(new URL('..', import.meta.url))
-  // Copied into a repository of its own with one new live file.
-  const status = (t, body) => {
+  // Copied into a repository of its own with one new live file, or with one whose only test was `before`. `testTimeout`, in ms, stands in for the time limit of a test.
+  const status = (t, body, { before = undefined, testTimeout = undefined } = /** @type {{ before?: string, testTimeout?: number }} */ ({})) => {
     const { dir, git, put } = throwawayRepo(t)
     mkdirSync(join(dir, 'live'))
     for (const file of ['live/repeat-changed.mjs', 'live/changed-tests.mjs', 'live/run-live.mjs', 'landing-ref.js', 'node-test.js', 'live/file-seconds.json', 'package.json']) copyFileSync(join(ROOT, file), join(dir, file))
     symlinkSync(join(dirname(createRequire(import.meta.url).resolve('acorn/package.json')), '..'), join(dir, 'node_modules'))
+    if (testTimeout !== undefined) put('package.json', readFileSync(join(dir, 'package.json'), 'utf8').replace(/--test-timeout=500000/, `--test-timeout=${testTimeout}`))
+    const file = (inside) => `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { availableParallelism } from 'node:os'\ntest('x', () => { ${inside} })\n`
+    if (before !== undefined) { put('live/x.live.mjs', file(before)); git('add', 'live/x.live.mjs') }
     git('commit', '-q', '--allow-empty', '-m', 'base')
-    put('live/x.live.mjs', `import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { availableParallelism } from 'node:os'\ntest('x', () => { ${body} })\n`)
+    put('live/x.live.mjs', file(body))
     const { status, stdout } = spawnSync(process.execPath, [join(dir, 'live/repeat-changed.mjs'), '--changed', 'base'], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, LIVE_BROWSER: 'chromium' }, encoding: 'utf8' })
     return { status, stdout }
   }
@@ -171,5 +184,12 @@ describe('the repeat command', () => {
     const { status: code, stdout } = status(t, "throw new Error('red')")
     assert.equal(code, 1)
     assert.match(stdout, /^::error title=Failed in the repeat run \(chromium\)::live\/x\.live\.mjs: x: 10 of its 10 runs in this part: red$/m)
+  })
+
+  it('stops each run that never yields at its limit, and exits 1 naming the file', (t) => {
+    // The loop ends long after the limit, so a red run of this test leaves nothing behind.
+    const { status: code, stdout } = status(t, 'for (const end = Date.now() + 20000; Date.now() < end;);', { before: '', testTimeout: 1000 })
+    assert.equal(code, 1)
+    assert.match(stdout, /^::error title=Failed in the repeat run \(chromium\)::live\/x\.live\.mjs: live\/x\.live\.mjs: 10 of its 10 runs in this part: stopped with its browsers, still running after 2 s$/m)
   })
 })

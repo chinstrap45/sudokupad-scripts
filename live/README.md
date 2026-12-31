@@ -64,7 +64,7 @@ npm run test:live:repeat -- [--changed <ref>]
 - **The jobs**: `repeat-plan` splits the runs into jobs by `live/file-seconds.json`, about 15 minutes each and longer for a long file, since a job holds at least 4 runs, and never drops one: a pull request that needs more
   jobs than GitHub takes is red. A job past its time limit is red too.
 - **A run that never ends** is stopped with its browsers, counts as failed, and the log names its file. The limit (`limitOf`) is the time limit of one test plus twice what the whole file should take on the slowed core,
-  read from `live/file-seconds.json`: about 10 minutes for a short file, and an hour and a half for the longest in Firefox (#2371).
+  read from `live/file-seconds.json`: about 10 minutes for a short file, and an hour and a half for the longest in Firefox. A run of only some tests gets at most a test's limit for each and one more, 17 minutes for one test (#2371).
 
 No pull request runs the fuzz or its smoke test: the nightly runs the smoke before the fuzz (§ The nightly fuzz).
 

@@ -61,9 +61,13 @@ export function planOf (changed, seconds) {
 }
 
 // The seconds after which a run of `file` is stopped: past the time limit of one test, so a hung test fails by itself and says which it is, and twice what the whole file should
-// take beside three others on the one core. The whole file's even for some of its tests: which of them are the long ones, nothing says.
-/** @param {string} file @param {Record<string, number>} seconds @param {string} browser */
-export const limitOf = (file, seconds, browser) => testTimeoutMs() / 1000 + 2 * DEFAULT_JOBS * COST[browser] * (START_SECONDS + secondsOf(file, seconds))
+// take beside three others on the one core. A run of `only` some tests gets no more than each of them may take, and as much again as one for the hooks.
+/** @param {string} file @param {string[] | null} only @param {Record<string, number>} seconds @param {string} browser */
+export function limitOf (file, only, seconds, browser) {
+  const ofTest = testTimeoutMs() / 1000
+  const ofFile = ofTest + 2 * DEFAULT_JOBS * COST[browser] * (START_SECONDS + secondsOf(file, seconds))
+  return only === null ? ofFile : Math.min(ofFile, ofTest * (only.length + 1))
+}
 
 // Takes the core's share of a test file until it is stopped, or until this process is gone.
 const keepBusy = () => {
@@ -73,11 +77,11 @@ const keepBusy = () => {
 
 /**
  * Runs each key of `runs` (`<file> #<n>`), DEFAULT_JOBS at a time, and returns the failures that count: of a changed test, or of what stopped it from running.
- * A run still going after `limit(file)` seconds is stopped and is such a failure.
+ * A run still going after `limit(file, only)` seconds is stopped and is such a failure.
  * With fewer runs left than that, `busy` stands in for each missing one, so the last run is as slow as the first.
  * @param {Changed[]} changed
  * @param {string[]} runs
- * @param {(file: string) => number} limit
+ * @param {(file: string, only: string[] | null) => number} limit
  * @param {{ runOnce?: typeof runFiles, busy?: () => () => void, log?: (line: string) => void }} [options]
  */
 export async function repeat (changed, runs, limit, { runOnce = runFiles, busy = keepBusy, log = console.log } = {}) {
@@ -101,10 +105,11 @@ export async function repeat (changed, runs, limit, { runOnce = runFiles, busy =
       /** @param {string[] | null} only */
       const once = async (only) => {
         const stop = new AbortController()
-        const timer = setTimeout(() => stop.abort(), limit(file) * 1000)
+        const atMost = limit(file, only)
+        const timer = setTimeout(() => stop.abort(), atMost * 1000)
         const result = await runOnce([file], { only, write: (text) => { output += text }, signal: stop.signal }).finally(() => clearTimeout(timer))
         if (!stop.signal.aborted) return result
-        const error = `stopped with its browsers, still running after ${limit(file)} s`
+        const error = `stopped with its browsers, still running after ${atMost} s`
         const others = (result.failed.get(file) ?? []).filter((f) => f.path !== file)
         return { ...result, failed: new Map([[file, [{ kind: /** @type {const} */ ('unrun'), name: `${file} ${error}`, path: file, error }, ...others]]]) }
       }
@@ -155,7 +160,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.env.LIVE_BROWSER = browser
       const runs = partOf(Object.keys(all), all, k, n)
       console.log(`${browser}, part ${k} of ${n}: ${runs.length} runs`)
-      const bad = await repeat(changed, runs, (file) => limitOf(file, seconds, browser))
+      const bad = await repeat(changed, runs, (file, only) => limitOf(file, only, seconds, browser))
       for (const path of new Set(bad.map((f) => f.path))) {
         const failed = bad.filter((f) => f.path === path)
         const file = fileOf(failed[0].run)
