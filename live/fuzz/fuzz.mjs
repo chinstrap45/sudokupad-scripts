@@ -88,9 +88,35 @@ async function pickPreset (p, selector, pick) {
 
 const reachOn = (p) => reachFor(p, { layer: '#text-anywhere-layer', notes: TEXTS, open: TEXT_BOX, nudged: '.text-anywhere-nudging .text-anywhere-resize' })
 
+// [DEBUG-2337] temporary
+const DIAG = ([arrowSel, menuSel]) => {
+  if (globalThis.__diag) return
+  const log = globalThis.__diag = []
+  const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v * 10) / 10) }
+  const note = (kind, x) => log.push([Math.round(performance.now()), kind, x])
+  globalThis.__diagState = () => {
+    const pane = document.querySelector('.puzzle-rules'); const controls = document.querySelector('#controls'); const arrow = document.querySelector(arrowSel)
+    const buttons = [...document.querySelectorAll('#controls button')].map((b) => [b.getBoundingClientRect().bottom, b.id || b.className])
+    const a = arrow?.getBoundingClientRect(); const mid = a && [a.x + a.width / 2, a.y + a.height / 2]; const hit = mid && document.elementFromPoint(...mid)
+    let kids = pane; while (kids && kids.parentElement && kids.parentElement.children.length < 2) kids = kids.parentElement
+    return { win: [innerWidth, innerHeight], arrow: r(arrow), under: hit && [hit.tagName, hit.id, String(hit.className)], lowest: buttons.sort((x, y) => y[0] - x[0])[0], pane: r(pane), paneCss: pane?.offsetHeight, paneFont: pane?.style.fontSize, controls: r(controls), parts: kids && [...kids.parentElement.children].map((e) => [e.id || String(e.className), e.offsetHeight]), menu: Boolean(document.querySelector(menuSel)), font: getComputedStyle(document.body).fontFamily }
+  }
+  let last = ''
+  const frame = () => { const now = JSON.stringify([r(document.querySelector(arrowSel)), Boolean(document.querySelector(menuSel))]); if (now !== last) note('arrow,menu', last = now); requestAnimationFrame(frame) }
+  frame()
+  const app = Framework.app; const resize = app.resize
+  app.resize = function (...a) { note('resize start', ''); const v = resize.apply(this, a); note('resize end', r(document.querySelector(arrowSel))); return v }
+  for (const t of ['pointerdown', 'pointerup', 'click', 'resize', 'blur', 'scroll']) window.addEventListener(t, (e) => note(t, [e.clientX, e.clientY, e.target?.id || String(e.target?.className), e.target?.closest?.('button')?.id]), true)
+}
+
 async function openPadMenu (p) {
+  const before = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState()])
   await reachOn(p).press(ARROW)
-  await p.locator(PROFILE_MENU).waitFor({ state: 'visible' })
+  const after = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState()])
+  const opened = await p.locator(PROFILE_MENU).waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)
+  const late = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState(), globalThis.__diag])
+  console.log('[DEBUG-2337]', JSON.stringify({ opened, before, after, late: late.slice(0, 2) }) + '\n' + late[2].map((l) => '[DEBUG-2337] ' + JSON.stringify(l)).join('\n'))
+  if (!opened) throw new Error('[DEBUG-2337] menu not open')
 }
 
 const wrapped = async (locator, n) => {
@@ -199,6 +225,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
   const pickPenColor = (color) => reach.press(`.tool-pen button[data-key="${color}"]`)
   // Only the solved dialog is pressed away: a script's dialog left open stays what blocks the next click, and the run fails on it.
   const dismissSolvedDialog = async () => {
+    await p.evaluate(DIAG, [ARROW, PROFILE_MENU])
     const dialog = p.locator('.dialog-overlay .dialog', { hasText: 'Congrats' })
     if (await dialog.count() === 0) return
     await pressOverlayAway(p, dialog)

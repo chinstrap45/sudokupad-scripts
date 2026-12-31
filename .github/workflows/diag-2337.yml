@@ -1,0 +1,20 @@
+name: Diag 2337 (temporary)
+on:
+  push:
+    branches: [implement-2337]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-repo
+        with:
+          playwright: true
+      - run: fc-list | wc -l; fc-match sans-serif; fc-match Tahoma; fc-match Verdana; nproc
+      - run: |
+          red=0
+          for i in 1 2 3; do node --test --test-name-pattern=1609 live/fuzz/fuzz.smoke.mjs || red=$((red+1)); done
+          echo "red $red of 3"; exit $red
