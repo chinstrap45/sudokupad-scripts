@@ -227,7 +227,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
   const pickPenColor = (color) => reach.press(`.tool-pen button[data-key="${color}"]`)
   // Only the solved dialog is pressed away: a script's dialog left open stays what blocks the next click, and the run fails on it.
   const dismissSolvedDialog = async () => {
-    await p.evaluate(DIAG, [ARROW, PROFILE_MENU])
+    if (!p.diagOn) { p.diagOn = true; await p.evaluate(DIAG, [ARROW, PROFILE_MENU]) }
     const dialog = p.locator('.dialog-overlay .dialog', { hasText: 'Congrats' })
     if (await dialog.count() === 0) return
     await pressOverlayAway(p, dialog)
