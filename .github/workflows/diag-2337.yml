@@ -16,5 +16,5 @@ jobs:
       - run: fc-list | wc -l; fc-match sans-serif; fc-match Tahoma; fc-match Verdana; nproc
       - run: |
           red=0
-          for i in 1 2 3; do node --test --test-name-pattern=1609 live/fuzz/fuzz.smoke.mjs || red=$((red+1)); done
-          echo "red $red of 3"; exit $red
+          for i in 1 2 3 4 5 6; do node --test --test-name-pattern=1609 live/fuzz/fuzz.smoke.mjs || red=$((red+1)); done
+          echo "red $red of 6"; exit $red

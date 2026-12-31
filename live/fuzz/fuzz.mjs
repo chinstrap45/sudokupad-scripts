@@ -110,12 +110,14 @@ const DIAG = ([arrowSel, menuSel]) => {
 }
 
 async function openPadMenu (p) {
-  const before = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState()])
-  await reachOn(p).press(ARROW)
+  const clicks = []
+  const mouse = { move: (...a) => p.mouse.move(...a), click: (...a) => { clicks.push(a); return p.mouse.click(...a) } }
+  const seen = new Proxy(p, { get: (t, k) => k === 'mouse' ? mouse : typeof t[k] === 'function' ? t[k].bind(t) : t[k] })
+  await reachOn(seen).press(ARROW)
   const after = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState()])
   const opened = await p.locator(PROFILE_MENU).waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)
   const late = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState(), globalThis.__diag])
-  console.log('[DEBUG-2337]', JSON.stringify({ opened, before, after, late: late.slice(0, 2) }) + '\n' + late[2].map((l) => '[DEBUG-2337] ' + JSON.stringify(l)).join('\n'))
+  console.log('[DEBUG-2337]', JSON.stringify({ opened, clicks, after, late: late.slice(0, 2) }) + '\n' + late[2].map((l) => '[DEBUG-2337] ' + JSON.stringify(l)).join('\n'))
   if (!opened) throw new Error('[DEBUG-2337] menu not open')
 }
 
