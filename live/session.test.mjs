@@ -1,7 +1,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { throwawayRepo } from '../test/throwaway-repo.js'
 import { addPage, addScripts, browserFrom, chromiumOnly, installAtIdle, openWith, reloadWith, PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from './session.mjs'
 
 // Fails the test if anything is asked of it: a guard must refuse before it opens or loads anything.
@@ -65,6 +67,41 @@ describe('openWith when the page cannot be opened', () => {
     await assert.rejects(openWith(browser, [], { contextOptions: { permissions: ['clipboard-read', 'geolocation'] } }), /no page/)
     assert.deepEqual(calls, ['setOffline', 'close'])
     assert.deepEqual(contextOptions[0].permissions, ['geolocation'])
+  })
+})
+
+describe('useBrowser', () => {
+  // A live file of one suite that Firefox skips whole and one it runs, on a browser that says when it opens and closes.
+  const said = (t, launch, ...args) => {
+    const { dir, put } = throwawayRepo(t)
+    put('x.mjs', `import { describe, it } from 'node:test'
+      import { firefox } from ${JSON.stringify(import.meta.resolve('playwright'))}
+      import { chromiumOnly, useBrowser } from ${JSON.stringify(import.meta.resolve('./session.mjs'))}
+      firefox.launch = async () => { await new Promise((resolve) => setTimeout(resolve, 100)); ${launch} }
+      const browser = useBrowser()
+      describe('skipped', chromiumOnly('it is made up'), () => { it('one', () => {}) })
+      describe('run', () => { it('two', () => { console.log(browser().name) }) })`)
+    const { status, stdout } = spawnSync(process.execPath, [...args, join(dir, 'x.mjs')], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, LIVE_BROWSER: 'firefox' }, encoding: 'utf8' })
+    return { status, stdout }
+  }
+  const OPENS = "console.log('opened'); return { name: 'the browser', close: async () => { console.log('closed') } }"
+  const linesOf = (stdout) => stdout.split('\n').filter((line) => /^(opened|closed|the browser)$/.test(line))
+
+  it('closes the browser when the one test asked for is in a suite skipped whole, though no test waited for the launch', (t) => {
+    const { status, stdout } = said(t, OPENS, '--test-name-pattern=one')
+    assert.deepEqual([status, linesOf(stdout)], [0, ['opened', 'closed']], stdout)
+  })
+
+  it('gives a test the browser, and closes it after', (t) => {
+    const { status, stdout } = said(t, OPENS)
+    assert.deepEqual([status, linesOf(stdout)], [0, ['opened', 'the browser', 'closed']], stdout)
+  })
+
+  it('fails the suite that needed the browser with the launch\'s own error, and nothing else', (t) => {
+    const { status, stdout } = said(t, "throw new Error('no browser here')")
+    assert.equal(status, 1, stdout)
+    assert.match(stdout, /no browser here/)
+    assert.deepEqual([...new Set(stdout.match(/(?<=✖ )\S+(?= \(|$)/gm))], ['two', 'run'])
   })
 })
 

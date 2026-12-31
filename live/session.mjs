@@ -74,8 +74,16 @@ const forLaunch = (options) => BROWSER === 'firefox' ? /** @type {any} */ ({ ...
 export function useBrowser (launchOptions) {
   /** @type {Browser} */
   let browser
-  before(async () => { browser = await BROWSER_TYPES[BROWSER].launch(forLaunch(typeof launchOptions === 'function' ? await launchOptions() : launchOptions)) })
-  after(async () => { await browser?.close() })
+  /** @type {Promise<Browser>} */
+  let launching
+  const launch = async () => BROWSER_TYPES[BROWSER].launch(forLaunch(typeof launchOptions === 'function' ? await launchOptions() : launchOptions))
+  before(async () => {
+    launching = launch()
+    browser = await launching
+  })
+  // Node waits for a `before` at the top of a file only ahead of a test it runs: with none (a name asked for in a suite skipped whole) this runs while the browser still opens.
+  // A launch that failed is the `before` hook's failure, told there.
+  after(async () => { await launching?.then((opened) => opened.close(), () => {}) })
   return () => browser
 }
 
