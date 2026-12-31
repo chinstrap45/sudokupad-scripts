@@ -153,9 +153,9 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
   })
 
   // SudokuPad writes the board's `viewBox` at each `resize`, changed or not, and no text's style comes from it (#2367).
-  it('reads no text when SudokuPad fits the board again, nor when the fit moves the edges', async () => {
+  it('reads no text when SudokuPad fits the board again, nor for a new `viewBox` alone', async () => {
     await countReads(p)
-    const wrote = await p.evaluate(async () => {
+    const wrote = await p.evaluate(() => {
       const board = document.querySelector('#svgrenderer')
       const seen = new window.MutationObserver(() => {})
       seen.observe(board, { attributes: true, attributeFilter: ['viewBox'] })
@@ -173,7 +173,7 @@ describe('UI Tweaks\' halo on a board of many texts', { concurrency: false }, ()
       }, by)
       await afterFrames(p)
     }
-    assert.equal(await reads(p), 0, 'no text read for moved edges')
+    assert.equal(await reads(p), 0, 'no text read for a new viewBox')
     assert.equal(await copies(p), TEXTS)
   })
 
