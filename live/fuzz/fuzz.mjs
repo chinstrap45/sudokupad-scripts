@@ -88,31 +88,9 @@ async function pickPreset (p, selector, pick) {
 
 const reachOn = (p) => reachFor(p, { layer: '#text-anywhere-layer', notes: TEXTS, open: TEXT_BOX, nudged: '.text-anywhere-nudging .text-anywhere-resize' })
 
-// [DEBUG-2337] temporary
-const DIAG = ([arrowSel, menuSel]) => {
-  if (globalThis.__diag) return
-  globalThis.__diag = []
-  const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v * 10) / 10) }
-  globalThis.__diagState = () => {
-    const pane = document.querySelector('.puzzle-rules'); const controls = document.querySelector('#controls'); const arrow = document.querySelector(arrowSel)
-    const buttons = [...document.querySelectorAll('#controls button')].map((b) => [b.getBoundingClientRect().bottom, b.id || b.className])
-    const a = arrow?.getBoundingClientRect(); const mid = a && [a.x + a.width / 2, a.y + a.height / 2]; const hit = mid && document.elementFromPoint(...mid)
-    let kids = pane; while (kids && kids.parentElement && kids.parentElement.children.length < 2) kids = kids.parentElement
-    return { win: [innerWidth, innerHeight], arrow: r(arrow), under: hit && [hit.tagName, hit.id, String(hit.className)], lowest: buttons.sort((x, y) => y[0] - x[0])[0], pane: r(pane), paneCss: pane?.offsetHeight, paneFont: pane?.style.fontSize, controls: r(controls), parts: kids && [...kids.parentElement.children].map((e) => [e.id || String(e.className), e.offsetHeight]), menu: Boolean(document.querySelector(menuSel)), font: getComputedStyle(document.body).fontFamily }
-  }
-}
-
+// Auto Rules Resizer refits the pane 100 ms after the bottom row grows, so for that long the arrow can lie past the window's edge: the press is made again where the arrow went.
 async function openPadMenu (p) {
-  const clicks = []
-  const mouse = { move: (...a) => p.mouse.move(...a), click: (...a) => { clicks.push(a); return p.mouse.click(...a) } }
-  const seen = new Proxy(p, { get: (t, k) => k === 'mouse' ? mouse : typeof t[k] === 'function' ? t[k].bind(t) : t[k] })
-  await reachOn(seen).press(ARROW)
-  await p.evaluate(DIAG, [ARROW, PROFILE_MENU])
-  const after = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState()])
-  const opened = await p.locator(PROFILE_MENU).waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)
-  const late = await p.evaluate(() => [Math.round(performance.now()), globalThis.__diagState()])
-  console.log('[DEBUG-2337]', JSON.stringify({ opened, clicks, after, late }))
-  if (!opened) throw new Error('[DEBUG-2337] menu not open')
+  await reachOn(p).press(ARROW, { shows: PROFILE_MENU })
 }
 
 const wrapped = async (locator, n) => {
