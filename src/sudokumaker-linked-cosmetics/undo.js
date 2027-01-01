@@ -62,8 +62,10 @@ export function createKeeper () {
           }
         }
       }
-      last = stateOf(/** @type {import('./link.js').Puzzle} */ (api.getPuzzle()))
-      seen = last
+      const end = /** @type {import('./link.js').Puzzle} */ (api.getPuzzle())
+      seen = stateOf(end)
+      // An undo that landed on a state still waiting for its write, because a press came in first, is looked at again; at a state the undo did not move, it stops.
+      last = seen !== now && pendingWrites(end).length > 0 ? undefined : seen
     } finally {
       running = false
     }

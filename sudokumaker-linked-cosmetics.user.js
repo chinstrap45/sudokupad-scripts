@@ -323,11 +323,12 @@ var __exports = (() => {
             }
           }
         }
-        last = stateOf(
+        const end = (
           /** @type {import('./link.js').Puzzle} */
           api.getPuzzle()
         );
-        seen = last;
+        seen = stateOf(end);
+        last = seen !== now && pendingWrites(end).length > 0 ? void 0 : seen;
       } finally {
         running = false;
       }
