@@ -452,4 +452,182 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       await closeSudokuMaker(context)
     }
   })
+
+  describe('the list of lines in a linked card', () => {
+    const LIST = '.linked-cosmetics-list'
+    const INPUTS = `${LIST} .scroll input`
+    // The value boxes, by their place in the list.
+    /** @param {import('playwright').Page} page @param {number} i */
+    const box = (page, i) => page.locator(INPUTS).nth(i)
+    /** @param {import('playwright').Page} page @param {number} n */
+    const waitForRows = (page, n) => page.waitForFunction(([selector, want]) => document.querySelectorAll(selector).length === want, /** @type {[string, number]} */ ([INPUTS, n]))
+    /** @param {import('playwright').Page} page */
+    const values = (page) => groupsOf(page, CUSTOM).then((groups) => groups.map((/** @type {any} */ g) => g.value))
+    // A blur that moves nothing: the list's own heading.
+    /** @param {import('playwright').Page} page */
+    const leave = (page) => page.locator(`${LIST} .head`).click()
+    const THREE = [[P(0, 0), P(2, 0)], [P(0, 2), P(1, 2)]]
+
+    it('lists every line with its number, first and last cell, cells and value, in place of the app\'s tabs and Value box, and unlinking brings them back', async () => {
+      const { context, page } = await openWithScript({ lines: THREE, groups: [] })
+      try {
+        assert.equal(await page.locator(LIST).count(), 0)
+        assert.ok(await page.locator('.GroupsTabStrip').isVisible())
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        const rows = page.locator(`${LIST} .scroll .line`)
+        assert.deepEqual(await rows.nth(0).locator('span').allTextContents(), ['1', 'R1C1', 'R1C3', '3'])
+        assert.deepEqual(await rows.nth(1).locator('span').allTextContents(), ['2', 'R3C1', 'R3C2', '2'])
+        assert.ok(await page.locator('.GroupsTabStrip').isHidden())
+        assert.ok(await page.locator('.groupControls').isHidden())
+        assert.equal(await page.locator('.GroupsTabStrip').count(), 1, 'the tabs stay in the page')
+        await pickLines(page, 'Set by hand')
+        await page.waitForSelector(LIST, { state: 'detached' })
+        assert.ok(await page.locator('.GroupsTabStrip').isVisible())
+        assert.ok(await page.locator('.groupControls').isVisible())
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('with 20 lines shows about five rows, scrolls, and keeps its place when a value is saved', async () => {
+      const twenty = Array.from({ length: 20 }, (_, i) => [P(i % 4, Math.floor(i / 4) % 4)])
+      const { context, page } = await openWithScript({ lines: twenty })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 20)
+        const scroll = page.locator(`${LIST} .scroll`)
+        const { shown, scrolls } = await scroll.evaluate((node) => ({ shown: Math.round(node.clientHeight / /** @type {HTMLElement} */ (node.querySelector('.line')).offsetHeight), scrolls: node.scrollHeight > node.clientHeight }))
+        assert.equal(shown, 5)
+        assert.ok(scrolls)
+        await scroll.evaluate((node) => { node.scrollTop = 60 })
+        await box(page, 3).fill('9')
+        await leave(page)
+        await page.waitForFunction(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.input.groups[3].value === '9')
+        assert.equal(await scroll.evaluate((node) => node.scrollTop), 60)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('typing values with Enter between them saves each to its own group', async () => {
+      const { context, page } = await openWithScript({ lines: [...THREE, [P(3, 0), P(3, 3)]] })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 3)
+        await box(page, 0).click()
+        await page.keyboard.type('1')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('22')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('3')
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.input.groups.map((/** @type {any} */ g) => g.value).join() === '1,22,3')
+        assert.deepEqual(await values(page), ['1', '22', '3'])
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('a half-typed value keeps its box, text and cursor when the list is redrawn, and is saved on leaving the box', async () => {
+      const { context, page } = await openWithScript({ lines: THREE })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        await box(page, 0).click()
+        await page.keyboard.type('123')
+        await page.keyboard.press('ArrowLeft')
+        await box(page, 0).evaluate((node) => { node.dataset.mark = 'same box' })
+        // The lines change while the setter is typing: the groups are written and the list is painted again.
+        await setLines(page, LINES, [[P(0, 0), P(3, 0)], THREE[1]])
+        await waitForShown(page, 2, [[4, 2]])
+        assert.deepEqual(await box(page, 0).evaluate((node) => [node.dataset.mark, document.activeElement === node, /** @type {HTMLInputElement} */ (node).value, /** @type {HTMLInputElement} */ (node).selectionStart]), ['same box', true, '123', 2])
+        assert.deepEqual(await values(page), ['', ''])
+        await leave(page)
+        await page.waitForFunction(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.input.groups[0].value === '123')
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('a value stays with its line when the line is extended', async () => {
+      const { context, page } = await openWithScript({ lines: THREE })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        await box(page, 1).fill('8')
+        await leave(page)
+        await page.waitForFunction(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.input.groups[1].value === '8')
+        await setLines(page, LINES, [THREE[0], [P(0, 2), P(1, 2), P(3, 2)]])
+        await waitForShown(page, 2, [[3, 4]])
+        assert.deepEqual(await values(page), ['', '8'])
+        await page.waitForFunction(() => /** @type {HTMLInputElement} */ (document.querySelectorAll('.linked-cosmetics-list .scroll input')[1]).value === '8')
+        assert.equal(await page.locator(`${LIST} .scroll .line`).nth(1).locator('.size').textContent(), '4')
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('Draw opens the linked lines element, and a line drawn next becomes a group', async () => {
+      // No line to start from: the app lays the board out where GRID says only on a puzzle with no drawn line.
+      const { context, page } = await openWithScript()
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await page.waitForSelector(LIST)
+        await page.locator(`${LIST} button`, { hasText: 'Draw' }).click()
+        await page.waitForSelector('.ConstraintEditorUI.selected button.toggleable.active:has-text("Add/Edit")')
+        assert.equal(await page.locator('.ConstraintEditorUI.selected .name').textContent(), 'Cosmetic lines')
+        await page.mouse.move(...at(0, 3))
+        await page.mouse.down()
+        await page.mouse.move(...at(1, 3), { steps: 5 })
+        await page.mouse.up()
+        const cells = await Promise.all([[0, 3], [1, 3]].map(([col, row]) => idAt(page, col, row)))
+        await waitForGroups(page, CUSTOM, [{ value: '', cells }])
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('deleting the lines element keeps the cells, and the card says it is gone', async () => {
+      const { context, page } = await openWithScript({ lines: [THREE[0]] })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 1)
+        const before = await groupsOf(page, CUSTOM)
+        await page.evaluate((i) => /** @type {any} */ (globalThis).Api.updatePuzzle((/** @type {any} */ p) => { p.allConstraints.splice(i, 1) }, 'delete lines'), LINES)
+        await page.waitForFunction(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints.length === 3)
+        // The rule's card may stay open through the deletion, and a click on an open card closes it: click only when it is not open after a wait.
+        const open = page.locator(`.ConstraintEditorUI.selected ${LIST}`)
+        await open.waitFor({ timeout: 3000 }).catch(async () => {
+          await openCard(page, LINES)
+          await open.waitFor()
+        })
+        await page.waitForFunction(() => /lines element is gone\. The cells are kept/.test(document.querySelector('.linked-cosmetics-list .notes')?.textContent ?? ''))
+        assert.equal(await page.locator(`${LIST} button`).isHidden(), true)
+        assert.deepEqual(await groupsOf(page, LINES), before)
+        assert.equal(await page.locator(`${LIST} .scroll .line`).count(), 1)
+        assert.equal(await page.locator(`${ROW} select`).evaluate((node) => /** @type {HTMLSelectElement} */ (node).selectedOptions[0].textContent), 'The lines element is gone')
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('says when a line gives no cells or reaches outside the grid, and every value box has a name', async () => {
+      const lines = [THREE[0], [{ x: 0, y: 0 }, { x: 1, y: 1 }], [P(1, 1), P(5, 1)]]
+      const { context, page } = await openWithScript({ lines })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        const notes = page.locator(`${LIST} .notes`)
+        assert.match(await notes.innerText(), /1 line gives no cells\./)
+        assert.match(await notes.innerText(), /1 line reaches outside the grid/)
+        await setLines(page, LINES, [THREE[0]])
+        await page.waitForFunction(() => document.querySelector('.linked-cosmetics-list .notes')?.textContent === '')
+        await page.getByRole('textbox', { name: 'Value of line 1' }).waitFor()
+        assert.equal(await page.locator(`${INPUTS}:not([aria-label])`).count(), 0)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+  })
 })

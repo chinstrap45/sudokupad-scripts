@@ -3,7 +3,7 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { createKeeper, groupsFor, lineCells, pendingWrites, setLink, syncGroups, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
+const { createKeeper, groupsFor, lineCells, lineProblems, pendingWrites, setLink, syncGroups, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
 const { headerField } = require('../userscript-header.js')
 
 // A 4 x 4 board whose cell ids are its row times 10 and its column, so a test reads a cell off its id.
@@ -47,6 +47,18 @@ describe('lineCells', () => {
 
   it('lists a cell once where a point repeats', () => {
     assert.deepEqual(lineCells(pts([0.5, 0.5], [0.5, 0.5], [1.5, 0.5]), cellAt), [0, 1])
+  })
+})
+
+describe('lineProblems', () => {
+  it('counts the lines that give no cells and the lines with a center outside the grid', () => {
+    const lines = [pts([0.5, 0.5], [1.5, 0.5]), pts([0, 0], [1, 1]), pts([1.5, 1.5], [5.5, 1.5]), pts([5.5, 0.5])]
+    assert.deepEqual(lineProblems(lines, cellAt), { empty: 2, outside: 2 })
+  })
+
+  it('finds nothing wrong with lines inside the grid, and with no lines', () => {
+    assert.deepEqual(lineProblems([pts([0.5, 0.5], [3.5, 3.5])], cellAt), { empty: 0, outside: 0 })
+    assert.deepEqual(lineProblems([], cellAt), { empty: 0, outside: 0 })
   })
 })
 
@@ -343,7 +355,7 @@ describe('createKeeper', () => {
 
 describe('partsOf', () => {
   const api = (puzzle) => ({ getPuzzle: () => puzzle, updatePuzzle: () => {}, triggerAction: () => {} })
-  const whole = { allConstraints: [], helpers: { cellIds: { getIdFromCoordsSafe: () => 0 } } }
+  const whole = { allConstraints: [], helpers: { cellIds: { getIdFromCoordsSafe: () => 0, getCoordsFromId: () => ({ x: 0, y: 0 }) } } }
 
   it('waits for an Api, and for a puzzle in it', () => {
     assert.deepEqual(partsOf(undefined), { waiting: true, missing: [] })
@@ -357,7 +369,7 @@ describe('partsOf', () => {
   it('names each part the page lacks', () => {
     assert.deepEqual(partsOf({ getPuzzle: () => whole }), { waiting: false, missing: ['Api.updatePuzzle', 'Api.triggerAction'] })
     assert.deepEqual(partsOf(api({ ...whole, allConstraints: undefined })).missing, ['the puzzle\'s allConstraints'])
-    assert.deepEqual(partsOf(api({ allConstraints: [] })).missing, ['the puzzle\'s helpers.cellIds.getIdFromCoordsSafe'])
+    assert.deepEqual(partsOf(api({ allConstraints: [] })).missing, ['the puzzle\'s helpers.cellIds.getIdFromCoordsSafe', 'the puzzle\'s helpers.cellIds.getCoordsFromId'])
   })
 })
 

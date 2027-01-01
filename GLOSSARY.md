@@ -351,3 +351,5 @@ Behavior: `docs/agents/sudokumaker.md`, spec #1977.
 - **lines element** — SudokuMaker's Cosmetic lines element (type 2000): the lines a setter draws, each a list of points.
 - **linked constraint** — a custom constraint, with a groups input, that takes its groups from a **lines element**: both carry one key under
   `linkedCosmetics` in their `config.style`, and each line becomes one group of its cells in drawing order. "Set by hand" unlinks it and keeps its cells.
+- **the list of lines** — what a linked constraint's card shows in place of the app's group tabs and Value box: one row a line (number, first and last cell,
+  number of cells, value) and a Draw button. The tabs stay in the page, hidden.
