@@ -67,6 +67,14 @@ const waitForShown = (page, lines, groups) => page.waitForFunction(([n, want]) =
   const got = all.slice(3).map((/** @type {any} */ c) => Object.values(c.config.input)[0].map((/** @type {any} */ g) => g.cells.length))
   return all[2].config.lines.length === n && JSON.stringify(got) === JSON.stringify(want)
 }, /** @type {[number, number[][]]} */ ([lines, groups]))
+// The same, and the lines are the ones given: a state with the same sizes but another line is not it.
+/** @param {import('playwright').Page} page @param {{ x: number, y: number }[][]} lines @param {number[]} groups */
+const waitForDrawn = (page, lines, groups) => page.waitForFunction(([want, sizes]) => {
+  const all = /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints
+  const got = all[2].config.lines.map((/** @type {any[]} */ line) => line.map((p) => [p.x, p.y]))
+  const groupsNow = Object.values(all[3].config.input)[0].map((/** @type {any} */ g) => g.cells.length)
+  return JSON.stringify(got) === JSON.stringify(want.map((line) => line.map((p) => [p.x, p.y]))) && JSON.stringify(groupsNow) === JSON.stringify(sizes)
+}, /** @type {[{ x: number, y: number }[][], number[]]} */ ([lines, groups]))
 // The keys reach the app's page, not the card's select.
 /** @param {import('playwright').Page} page @param {string} key */
 const press = async (page, key) => {
@@ -153,15 +161,15 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       ]
       for (const { lines, groups } of steps) {
         await drawLines(page, lines)
-        await waitForShown(page, lines.length, [groups])
+        await waitForDrawn(page, lines, groups)
       }
       for (const { lines, groups } of [...steps.slice(0, -1).reverse(), { lines: [[P(0, 0), P(1, 0)]], groups: [2] }]) {
         await press(page, 'Control+z')
-        await waitForShown(page, lines.length, [groups])
+        await waitForDrawn(page, lines, groups)
       }
       for (const { lines, groups } of steps) {
         await press(page, 'Control+y')
-        await waitForShown(page, lines.length, [groups])
+        await waitForDrawn(page, lines, groups)
       }
     } finally {
       await closeSudokuMaker(context)
