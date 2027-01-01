@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import { MAX_AGE_MS, ensureRecording } from './cache.mjs'
-import { checkVersion, isComplete, keepable, mainScriptOf, recordedMainScript, sudokuMakerHarPath } from './sudokumaker-cache.mjs'
+import { checkVersion, keepable, isComplete, mainScriptOf, recordedMainScript, recordingOptions, sudokuMakerHarPath } from './sudokumaker-cache.mjs'
 
 const ORIGIN = 'https://sudokumaker.app'
 const pageFor = (script) => `<!DOCTYPE html><html><head><script type="module" crossorigin src="/assets/${script}"></script></head><body></body></html>`
@@ -90,7 +90,7 @@ describe('the recording it keeps, by ensureRecording', () => {
   const file = () => sudokuMakerHarPath({}, home)
   const record = (script) => async (f) => { recorded.push(script); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, JSON.stringify(harOf(script))) }
   const ensure = (script, live) => ensureRecording({
-    env: {}, home, ppid: 1, file: file(), complete: isComplete, name: 'SudokuMaker', origin: ORIGIN,
+    ...recordingOptions({ url: '', name: '' }, {}, home, 1),
     record: record(script), checkVersion: (f) => checkVersion(f, async () => pageFor(live ?? script)), warn: (m) => warnings.push(m)
   })
   const age = (hours) => { const t = (Date.now() - hours * HOUR) / 1000; utimesSync(file(), t, t) }
@@ -139,7 +139,7 @@ describe('the recording it keeps, by ensureRecording', () => {
     await ensure('main-A.js')
     age(MAX_AGE_MS / HOUR + 1)
     await ensureRecording({
-      env: {}, home, ppid: 1, file: file(), complete: isComplete, name: 'SudokuMaker', origin: ORIGIN,
+      ...recordingOptions({ url: '', name: '' }, {}, home, 1),
       record: record('x'), checkVersion: async () => { throw new Error('no network') }, warn: (m) => warnings.push(m)
     })
     assert.match(warnings[0], /could not check SudokuMaker's version \(no network\)/)

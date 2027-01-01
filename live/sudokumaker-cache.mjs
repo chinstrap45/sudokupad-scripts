@@ -88,17 +88,19 @@ async function record (file, { url, name }) {
 /** @type {Map<string, Promise<string>>} */
 const ready = new Map()
 
+// What `ensureRecording` is given for this app: its file, what makes a recording whole, how to record one and how to tell whether the app changed.
+/** @param {Opening} opening @param {Record<string, string | undefined>} env @param {string} home @param {number} ppid */
+export const recordingOptions = (opening, env, home, ppid) => ({
+  env, home, ppid, file: sudokuMakerHarPath(env, home), complete: isComplete, name: 'SudokuMaker', origin: SUDOKUMAKER_ORIGIN,
+  record: (/** @type {string} */ f) => record(f, opening), checkVersion, warn: console.error
+})
+
 // The recording's path once it exists: made, or made again when the app changed, under the lock of `ensureRecording`.
 /** @param {Opening} opening */
 export function ensureSudokuMakerRecording (opening) {
-  const file = sudokuMakerHarPath(process.env, homedir())
-  if (!ready.has(file)) {
-    ready.set(file, ensureRecording({
-      env: process.env, home: homedir(), ppid: process.ppid, file, complete: isComplete, name: 'SudokuMaker', origin: SUDOKUMAKER_ORIGIN,
-      record: (f) => record(f, opening), checkVersion, warn: console.error
-    }))
-  }
-  return /** @type {Promise<string>} */ (ready.get(file))
+  const options = recordingOptions(opening, process.env, homedir(), process.ppid)
+  if (!ready.has(options.file)) ready.set(options.file, ensureRecording(options))
+  return /** @type {Promise<string>} */ (ready.get(options.file))
 }
 
 // Serves `target` (a context) the recording. Playwright runs the last registered route first, so the order a request meets them is the reverse of this one:
