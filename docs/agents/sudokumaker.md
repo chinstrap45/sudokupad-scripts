@@ -48,7 +48,7 @@ script for setting puzzles, so the Megapack never holds it (ADR 0016).
   in place every tick and a box being typed in is left alone, so its text, cursor and the list's scroll survive a redraw. Draw clicks the lines element's card.
   An unlinked card has no list and no hiding rule on it. The card says when the lines element is gone, when a line gives no cells
   (`lineProblems`) and when a line has a center outside the grid.
-- **Picking, flip and delete** (#2377, `board.js`, `list.js`, `link.js`). A press on a row (anywhere but its two buttons) clicks the matching tab of the app's hidden strip, and the app draws that group's cells
+- **Picking, flip and delete** (#2377, `src/sudokumaker-linked-cosmetics/board.js`, and the list and link modules beside it). A press on a row (anywhere but its two buttons) clicks the matching tab of the app's hidden strip, and the app draws that group's cells
   on the board, numbered in order; the row that matches the strip's active tab carries `picked` and `aria-current`. A press on the board maps to a cell through the `getScreenCTM()` of the board's
   first `g[transform^="scale("]` (`svg.SudokuSvg > g > g`): the pan and zoom sit on the groups above it, so the map holds with the board zoomed or moved, and it is the same map
   `getIdFromCoordsSafe` takes. `groupToPick` takes the first group that holds the cell, then the next, wrapping. While a card with the list is open and selected (the app keeps the card a setter has just left in the page for a while, and a line is drawn while the lines element's card is the open one), a capture listener on `window` swallows every pointer,

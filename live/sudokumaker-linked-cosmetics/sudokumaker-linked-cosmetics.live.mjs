@@ -640,7 +640,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
     const waitForRows = (page, n) => page.waitForFunction(([selector, want]) => document.querySelectorAll(selector).length === want, /** @type {[string, number]} */ ([`${LIST} .scroll input`, n]))
     // The centre of a cell on the screen, read through the board's own transform: the board's place moves with the puzzle and the window.
     /** @param {import('playwright').Page} page @param {number} col @param {number} row @returns {Promise<[number, number]>} */
-    const centre = (page, col, row) => page.evaluate(([c, r]) => {
+    const cellPoint = (page, col, row) => page.evaluate(([c, r]) => {
       const m = /** @type {SVGGraphicsElement} */ (document.querySelector('svg.SudokuSvg > g > g[transform^="scale("]')).getScreenCTM()
       return /** @type {[number, number]} */ ([m.a * (c + 0.5) + m.e, m.d * (r + 0.5) + m.f])
     }, [col, row])
@@ -660,7 +660,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       window.requestAnimationFrame(frame)
     }))
     /** @param {import('playwright').Page} page @param {number} col @param {number} row */
-    const pressCell = async (page, col, row) => page.mouse.click(...await centre(page, col, row))
+    const pressCell = async (page, col, row) => page.mouse.click(...await cellPoint(page, col, row))
     // The cells the app draws as the selected group are the ones it numbers, by their column and row.
     /** @param {import('playwright').Page} page @param {string[]} want */
     const waitForHighlight = (page, want) => page.waitForFunction(([cells]) => {
@@ -748,10 +748,10 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
         await pickLines(page, 'Cosmetic lines')
         await waitForRows(page, 2)
         const before = await puzzleNow(page)
-        await page.mouse.move(...await centre(page, 3, 1))
+        await page.mouse.move(...await cellPoint(page, 3, 1))
         await page.mouse.down()
-        await page.mouse.move(...await centre(page, 3, 3), { steps: 6 })
-        await page.mouse.move(...await centre(page, 1, 3), { steps: 6 })
+        await page.mouse.move(...await cellPoint(page, 3, 3), { steps: 6 })
+        await page.mouse.move(...await cellPoint(page, 1, 3), { steps: 6 })
         await page.mouse.up()
         await pressCell(page, 2, 2)
         await page.waitForTimeout(400)
