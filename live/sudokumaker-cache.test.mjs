@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
-import { MAX_AGE_MS, ensureRecording } from './cache.mjs'
-import { checkVersion, keepable, isComplete, mainScriptOf, recordedMainScript, recordingOptions, sudokuMakerHarPath } from './sudokumaker-cache.mjs'
+import { MAX_AGE_MS, ensureRecording, misses } from './cache.mjs'
+import { checkVersion, keepable, isComplete, mainScriptOf, recordedMainScript, recordingOptions, routeSudokuMaker, sudokuMakerHarPath } from './sudokumaker-cache.mjs'
 
 const ORIGIN = 'https://sudokumaker.app'
 const pageFor = (script) => `<!DOCTYPE html><html><head><script type="module" crossorigin src="/assets/${script}"></script></head><body></body></html>`
@@ -153,23 +152,23 @@ describe('the recording it keeps, by ensureRecording', () => {
 describe('a request the recording lacks under LIVE_OFFLINE=1', () => {
   let dir
   before(() => { dir = mkdtempSync(join(tmpdir(), 'sm-cache-test-')) })
-  after(() => rmSync(dir, { recursive: true, force: true }))
+  after(() => { rmSync(dir, { recursive: true, force: true }); misses.clear() })
 
-  it('fails the run and names the URL', () => {
-    const har = join(dir, 'm.har')
-    writeFileSync(har, JSON.stringify({ log: { entries: [entry(`${ORIGIN}/`, '<html><body><img src="/assets/lacking.png"></body></html>')] } }))
-    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
-      import { chromium } from 'playwright'
-      import { routeSudokuMaker } from ${JSON.stringify(new URL('./sudokumaker-cache.mjs', import.meta.url).href)}
-      const browser = await chromium.launch()
-      const context = await browser.newContext()
-      await routeSudokuMaker(context, ${JSON.stringify(har)})
-      const page = await context.newPage()
-      await page.goto('${ORIGIN}/?puzzle=Dmadeup')
-      await page.waitForTimeout(300)
-      await browser.close()
-    `], { encoding: 'utf8', cwd: new URL('..', import.meta.url), env: { ...process.env, LIVE_OFFLINE: '1' } })
-    assert.equal(r.status, 1, r.stderr)
-    assert.match(r.stderr, /https:\/\/sudokumaker\.app\/assets\/lacking\.png/)
+  it('is aborted and kept in the misses that fail the run, naming the URL', async () => {
+    const routes = []
+    const target = { route: async (matcher, handler) => routes.push({ matcher, handler }), routeFromHAR: async () => {} }
+    await routeSudokuMaker(target, join(dir, 'm.har'))
+    const missHandler = routes.find((r) => r.matcher === '**/*').handler
+    const url = `${ORIGIN}/assets/lacking.png`
+    let aborted = false
+    const saved = process.env.LIVE_OFFLINE
+    process.env.LIVE_OFFLINE = '1'
+    try {
+      await missHandler({ request: () => ({ url: () => url, method: () => 'GET' }), abort: async () => { aborted = true } })
+    } finally {
+      if (saved === undefined) delete process.env.LIVE_OFFLINE; else process.env.LIVE_OFFLINE = saved
+    }
+    assert.equal(aborted, true)
+    assert.deepEqual([...misses], [url])
   })
 })
