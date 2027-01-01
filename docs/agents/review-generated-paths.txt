@@ -10,6 +10,7 @@ logic-masters-puzzle-preview.user.js
 pen-tool-extras.user.js
 penpa-redirect.user.js
 puzzle-history.user.js
+sudokumaker-linked-cosmetics.user.js
 text-anywhere.user.js
 ui-tweaks.user.js
 puzzle-megapack.user.js

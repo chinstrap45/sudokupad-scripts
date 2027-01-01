@@ -50,7 +50,8 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   off) and whose sites match the page (`src/puzzle-megapack/sites.js`; add a new script there, or `test/puzzle-megapack.test.js`
   fails). Its version constant is `MEGAPACK_VERSION` (and `MEGAPACK_NAME` is the one `build-site.js` gives " (dev)"), and `npm
   run build` builds it last, since it holds every other script's output. `scriptFiles()` leaves it out; `partFiles()` is every script it
-  holds. The site offers it: "Install all" in every page's menu and a large Install button on the homepage
+  holds, and leaves out the scripts of `SETTING_SCRIPTS` (`script-registry.js`), the ones for setting puzzles such as SudokuMaker Linked Cosmetics, which the
+  Megapack never holds, in `DEV_SCRIPTS` or after a promotion (Chris, 2026-12-31; ADR 0016). The site offers it: "Install all" in every page's menu and a large Install button on the homepage
   (`docs/agents/site.md`). `live/puzzle-megapack/` and `live/tampermonkey/megapack.tampermonkey.mjs` test it.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it;
   `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc

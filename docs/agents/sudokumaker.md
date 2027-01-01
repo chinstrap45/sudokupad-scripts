@@ -26,3 +26,18 @@ Read this before you write a live test that opens SudokuMaker (https://sudokumak
   `<link rel=icon>` and the manifest too.
 - **The sibling** `~/src/sudokumaker-custom-constraints` (its `app-dom`, `app-session` and `app-cache` modules) records the same app
   for its solver. Read it for the app's traps; nothing here depends on it, since CI has no such checkout.
+
+# SudokuMaker Linked Cosmetics (#2374, spec #1977)
+
+`src/sudokumaker-linked-cosmetics/`, built to `sudokumaker-linked-cosmetics.user.js`, matches `https://sudokumaker.app/*` with no grants and is in `DEV_SCRIPTS`. It is a
+script for setting puzzles, so the Megapack never holds it (ADR 0016).
+
+- **The link** is a key under `linkedCosmetics` in the `config.style` of the **linked constraint** and its **lines element**. A constraint uses the first lines element of the
+  list that has its key. Element ids do not survive a reload and are never saved.
+- **The "Cells from" row** is added to the open custom constraint's card (the one with the app's groups strip, matched to its element by its place in the list).
+  Picking a lines element replaces the constraint's groups in one `Api.updatePuzzle`; "Set by hand" deletes the key and keeps the groups.
+- **It writes** every 100 ms at most, never while a pointer button is down or `Api.busy` is set, and only when the groups differ. The app writes the line into
+  `config.lines` while the pen is still down, so a write then would fight the drawing. Undo is the next slice's: one Ctrl+Z may not undo a change and its write together.
+- **Parts it needs**: `Api.getPuzzle`, `Api.updatePuzzle`, the puzzle's `allConstraints` and `helpers.cellIds.getIdFromCoordsSafe`. With one missing it does nothing to the page and logs one console error.
+- **Live tests** (`live/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.live.mjs`) set the board's place by constants read off a picture at `VIEWPORT`; draw with the mouse once,
+  and change a lines element through `Api.updatePuzzle` elsewhere. The app puts the puzzle in the page's address after an edit, which the reopen test reads back.

@@ -214,5 +214,6 @@
   "live/penpa-redirect/penpa-redirect-back.live.mjs": 1,
   "live/penpa-redirect/penpa-redirect.live.mjs": 1,
   "live/text-anywhere/text-anywhere-button.live.mjs": 1,
-  "live/sudokumaker-linked-cosmetics/sudokumaker-recording.live.mjs": 5
+  "live/sudokumaker-linked-cosmetics/sudokumaker-recording.live.mjs": 5,
+  "live/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.live.mjs": 12
 }

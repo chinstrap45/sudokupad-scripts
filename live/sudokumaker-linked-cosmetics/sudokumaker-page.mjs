@@ -40,10 +40,11 @@ export async function linkFor (doc) {
 /**
  * A fresh context and page on the recorded app with `doc` open, once the app's `Api` holds the puzzle. A fresh context each time: the app's service
  * worker takes over a reused context's second page. Close it with `closeSudokuMaker`.
- * @param {import('playwright').Browser} browser @param {{ puzzle: { name: string } }} [doc]
+ * `address` opens an address the app gave an earlier page, for the puzzle it saved there.
+ * @param {import('playwright').Browser} browser @param {{ puzzle: { name: string } }} [doc] @param {string} [address]
  */
-export async function openSudokuMaker (browser, doc = /** @type {any} */ (madeUpPuzzle())) {
-  const url = await linkFor(doc)
+export async function openSudokuMaker (browser, doc = /** @type {any} */ (madeUpPuzzle()), address = undefined) {
+  const url = address ?? await linkFor(doc)
   const file = await ensureSudokuMakerRecording({ url: await linkFor(madeUpPuzzle()), name: PUZZLE_NAME })
   const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block' })
   await routeSudokuMaker(context, file)

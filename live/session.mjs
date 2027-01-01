@@ -7,7 +7,7 @@ import { chromium, firefox } from 'playwright'
 import { contextOptionsFor, gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
 import { closeRouted } from './cache.mjs'
 import { BROWSER, browserFrom, IS_FIREFOX } from './run-browser.mjs'
-import { partFiles, scriptFiles, scriptSource } from '../script-registry.js'
+import { SETTING_SCRIPTS, partFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').BrowserContext} BrowserContext */
@@ -31,9 +31,10 @@ export const SCRIPT_FILES = scriptFiles()
 // Every script installed by itself, SudokuPad's and other sites': the parts of the Megapack, which is not one (live/tampermonkey/ installs it apart).
 export const PUBLISHED_FILES = partFiles()
 
+// A published script's file as it is on disk: one of PUBLISHED_FILES, or a script for setting puzzles, which the Megapack never holds.
 /** @param {string} file */
 export function publishedSource (file) {
-  assert.ok(PUBLISHED_FILES.includes(file), `no published script ${file}`)
+  assert.ok(PUBLISHED_FILES.includes(file) || SETTING_SCRIPTS.includes(file), `no published script ${file}`)
   return readFileSync(new URL(file, ROOT), 'utf8')
 }
 

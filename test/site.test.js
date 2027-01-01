@@ -97,6 +97,8 @@ test('the README script table lists no dev script', () => {
   for (const s of DEV_SCRIPTS) assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`/${s})`), `the README links ${s}, a dev script`)
 })
 
+// A script's page whose pictures come in a later slice of its spec; its slice removes the name (spec #1977).
+const PICTURELESS = ['sudokumaker-linked-cosmetics.html']
 for (const name of PAGES) {
   const page = read(name)
 
@@ -118,7 +120,7 @@ for (const name of PAGES) {
   test(`every picture ${name} names is a file of the repo, by its path, that git tracks`, () => {
     for (const address of picturesOn(page)) assert.notEqual(repoPicture(address), null, `site/${name} names the picture ${address}, not by its repo path`)
     const shots = screenshots(page)
-    assert.ok(shots.length > 0, `no screenshots found on ${name}`)
+    assert.ok(shots.length > 0 || PICTURELESS.includes(name), `no screenshots found on ${name}`)
     const tracked = execFileSync('git', ['ls-files', '--', ...shots], { cwd: ROOT, encoding: 'utf8' }).split('\n')
     for (const f of shots) assert.ok(tracked.includes(f), `site/${name} loads ${f}, which git does not track`)
   })

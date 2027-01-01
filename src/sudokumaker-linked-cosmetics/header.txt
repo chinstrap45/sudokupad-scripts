@@ -1,0 +1,14 @@
+// ==UserScript==
+// @name         SudokuMaker Linked Cosmetics
+// @namespace    https://github.com/chinstrap45/sudokupad-scripts
+// @version      0.1.0
+// @author       ChinStrap
+// @description  Draw a line once in SudokuMaker and a custom constraint takes its cells from it. Moving, extending or deleting the line updates the constraint.
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/sudokumaker-linked-cosmetics.html
+// @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
+// @license      MIT
+// @match        https://sudokumaker.app/*
+// @grant        none
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/sudokumaker-linked-cosmetics.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/sudokumaker-linked-cosmetics.user.js
+// ==/UserScript==

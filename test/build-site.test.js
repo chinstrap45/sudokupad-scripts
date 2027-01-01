@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-const { publishedScriptFiles, partFiles, scriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
+const { publishedScriptFiles, COMBINED_SCRIPTS, scriptFiles, scriptName, DEV_SCRIPTS } = require('../script-registry.js')
 const { TAG_LENGTH } = require('../site-pages.js')
 const { compareVersions, headerVersion } = require('../userscript-header.js')
 const { commitAll } = require('./throwaway-repo.js')
@@ -406,7 +406,7 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
     assert.match(copy, /^\/\/ @name .* \(dev\)$/m, file)
     for (const field of ['updateURL', 'downloadURL']) assert.match(copy, new RegExp(`^// @${field} +${DEV_PAGES}${file}$`, 'm'), file)
     if (scriptFiles().includes(file)) assert.match(copy, /^ *(?:const|var) SCRIPT_NAME = ['"].* \(dev\)['"];?$/m, file)
-    if (!partFiles().includes(file)) assert.match(copy, /^ *(?:const|var) MEGAPACK_NAME = ['"].* \(dev\)['"];?$/m, file)
+    if (COMBINED_SCRIPTS.includes(file)) assert.match(copy, /^ *(?:const|var) MEGAPACK_NAME = ['"].* \(dev\)['"];?$/m, file)
     assert.deepEqual(kept(copy), kept(source), file)
     assert.ok(compareVersions(headerVersion(copy), headerVersion(source)) > 0, `${file}: the dev copy's number is not above the committed one`)
     // The stream rig installs what the dev homepage links, the Megapack beside the separate scripts (#2010).

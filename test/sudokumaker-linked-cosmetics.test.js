@@ -1,0 +1,151 @@
+'use strict'
+const { describe, it } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { groupsFor, lineCells, pendingWrites, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
+const { headerField } = require('../userscript-header.js')
+
+// A 4 x 4 board whose cell ids are its row times 10 and its column, so a test reads a cell off its id.
+const cellAt = ({ x, y }) => x >= 0 && x < 4 && y >= 0 && y < 4 ? y * 10 + x : undefined
+const pts = (...xy) => xy.map(([x, y]) => ({ x, y }))
+
+describe('lineCells', () => {
+  it('lists the cells of a line in the order it was drawn, in either direction', () => {
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [1.5, 0.5], [1.5, 1.5]), cellAt), [0, 1, 11])
+    assert.deepEqual(lineCells(pts([1.5, 1.5], [1.5, 0.5], [0.5, 0.5]), cellAt), [11, 1, 0])
+  })
+
+  it('takes the cells a straight run between two centers passes', () => {
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [3.5, 0.5]), cellAt), [0, 1, 2, 3])
+    assert.deepEqual(lineCells(pts([0.5, 3.5], [0.5, 0.5]), cellAt), [30, 20, 10, 0])
+  })
+
+  it('takes the cells a diagonal run passes, from a corner cell to the opposite one', () => {
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [3.5, 3.5]), cellAt), [0, 11, 22, 33])
+    assert.deepEqual(lineCells(pts([3.5, 0.5], [0.5, 3.5]), cellAt), [3, 12, 21, 30])
+  })
+
+  it('takes only the two ends of a jump that is neither straight nor diagonal', () => {
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [1.5, 2.5]), cellAt), [0, 21])
+  })
+
+  it('drops a point off a cell\'s center, and joins the centers either side of it', () => {
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [1, 1], [1.5, 0.5]), cellAt), [0, 1])
+    assert.deepEqual(lineCells(pts([1, 1], [2, 2]), cellAt), [])
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [1.5, 0.75], [2.5, 0.5]), cellAt), [0, 1, 2])
+  })
+
+  it('lists the first cell of a closed loop once', () => {
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [1.5, 0.5], [1.5, 1.5], [0.5, 1.5], [0.5, 0.5]), cellAt), [0, 1, 11, 10])
+  })
+
+  it('leaves out a cell outside the grid', () => {
+    assert.deepEqual(lineCells(pts([2.5, 0.5], [3.5, 0.5], [4.5, 0.5], [5.5, 0.5]), cellAt), [2, 3])
+    assert.deepEqual(lineCells(pts([-0.5, 0.5], [0.5, 0.5]), cellAt), [0])
+  })
+
+  it('lists a cell once where a point repeats', () => {
+    assert.deepEqual(lineCells(pts([0.5, 0.5], [0.5, 0.5], [1.5, 0.5]), cellAt), [0, 1])
+  })
+})
+
+describe('groupsFor', () => {
+  const row = (...cols) => pts(...cols.map((c) => [c + 0.5, 0.5]))
+
+  it('makes one group of plain { value, cells } for each line that passes a cell, and none for another', () => {
+    assert.deepEqual(groupsFor([row(0, 1), pts([1, 1], [2, 2]), row(2, 3)], [], cellAt), [{ value: '', cells: [0, 1] }, { value: '', cells: [2, 3] }])
+  })
+
+  it('gives a line the value and the direction of the old group it shares most cells with', () => {
+    const old = [{ value: '7', cells: [3, 2, 1] }]
+    assert.deepEqual(groupsFor([row(0, 1, 2, 3)], old, cellAt), [{ value: '7', cells: [3, 2, 1, 0] }])
+  })
+
+  it('keeps each group\'s value when lines swap places in the list', () => {
+    const old = [{ value: 'a', cells: [0, 1] }, { value: 'b', cells: [2, 3] }]
+    assert.deepEqual(groupsFor([row(2, 3), row(0, 1)], old, cellAt), [{ value: 'b', cells: [2, 3] }, { value: 'a', cells: [0, 1] }])
+  })
+
+  it('gives an old group to one line only: the one that shares more of its cells', () => {
+    const old = [{ value: 'x', cells: [0, 1, 2] }]
+    assert.deepEqual(groupsFor([row(2, 3), row(0, 1, 2)], old, cellAt), [{ value: '', cells: [2, 3] }, { value: 'x', cells: [0, 1, 2] }])
+  })
+
+  it('breaks a tie in shared cells toward the smaller pair', () => {
+    const old = [{ value: 'x', cells: [0, 1] }]
+    assert.deepEqual(groupsFor([row(0, 1, 2, 3), row(0, 1)], old, cellAt), [{ value: '', cells: [0, 1, 2, 3] }, { value: 'x', cells: [0, 1] }])
+  })
+
+  it('gives a line with no shared cell no value, and drops the old group that has no line', () => {
+    assert.deepEqual(groupsFor([row(2, 3)], [{ value: 'x', cells: [0, 1] }], cellAt), [{ value: '', cells: [2, 3] }])
+    assert.deepEqual(groupsFor([], [{ value: 'x', cells: [0, 1] }], cellAt), [])
+  })
+
+  it('turns a line into a group of its own, leaving a field the old group had behind', () => {
+    const old = [{ value: '2', cells: [0, 1], extra: true }]
+    assert.deepEqual(groupsFor([row(0, 1)], old, cellAt), [{ value: '2', cells: [0, 1] }])
+  })
+})
+
+describe('pendingWrites', () => {
+  const custom = (id, key, groups) => ({ id, enabled: true, config: { type: 1000, definition: { input: [{ id: 'groups', params: { type: 'raw' } }] }, input: { groups }, style: key ? { linkedCosmetics: key } : {} } })
+  const lines = (id, key, lineList) => ({ id, enabled: true, config: { type: 2000, lines: lineList, style: key ? { linkedCosmetics: key } : {} } })
+  const puzzle = (...allConstraints) => ({ allConstraints, helpers: { cellIds: { getIdFromCoordsSafe: cellAt } } })
+  const line = pts([0.5, 0.5], [1.5, 0.5])
+
+  it('asks for the groups of a constraint whose groups differ from its lines element\'s', () => {
+    assert.deepEqual(pendingWrites(puzzle(lines(1, 'k', [line]), custom(2, 'k', []))), [{ id: 2, groups: [{ value: '', cells: [0, 1] }] }])
+  })
+
+  it('asks for nothing when the groups already match', () => {
+    assert.deepEqual(pendingWrites(puzzle(lines(1, 'k', [line]), custom(2, 'k', [{ value: '', cells: [0, 1] }]))), [])
+  })
+
+  it('asks for nothing for a constraint with no key, or a key no lines element has', () => {
+    assert.deepEqual(pendingWrites(puzzle(lines(1, 'k', [line]), custom(2, undefined, []), custom(3, 'other', []))), [])
+  })
+
+  it('asks for every constraint linked to one lines element', () => {
+    assert.deepEqual(pendingWrites(puzzle(lines(1, 'k', [line]), custom(2, 'k', []), custom(3, 'k', []))).map(({ id }) => id), [2, 3])
+  })
+
+  it('reads the first lines element of the list that has the key, and ignores a duplicate after it', () => {
+    const other = pts([0.5, 2.5], [1.5, 2.5])
+    assert.deepEqual(pendingWrites(puzzle(lines(1, 'k', [line]), lines(2, 'k', [other]), custom(3, 'k', []))), [{ id: 3, groups: [{ value: '', cells: [0, 1] }] }])
+    assert.deepEqual(pendingWrites(puzzle(lines(2, 'k', [other]), lines(1, 'k', [line]), custom(3, 'k', []))), [{ id: 3, groups: [{ value: '', cells: [20, 21] }] }])
+  })
+
+  it('leaves a constraint with no groups input alone', () => {
+    const bare = { id: 4, enabled: true, config: { type: 1000, definition: { input: [] }, input: {}, style: { linkedCosmetics: 'k' } } }
+    assert.deepEqual(pendingWrites(puzzle(lines(1, 'k', [line]), bare)), [])
+  })
+})
+
+describe('partsOf', () => {
+  const api = (puzzle) => ({ getPuzzle: () => puzzle, updatePuzzle: () => {} })
+  const whole = { allConstraints: [], helpers: { cellIds: { getIdFromCoordsSafe: () => 0 } } }
+
+  it('waits for an Api, and for a puzzle in it', () => {
+    assert.deepEqual(partsOf(undefined), { waiting: true, missing: [] })
+    assert.deepEqual(partsOf(api(null)), { waiting: true, missing: [] })
+  })
+
+  it('is ready with every part there', () => {
+    assert.deepEqual(partsOf(api(whole)), { waiting: false, missing: [] })
+  })
+
+  it('names each part the page lacks', () => {
+    assert.deepEqual(partsOf({ getPuzzle: () => whole }), { waiting: false, missing: ['Api.updatePuzzle'] })
+    assert.deepEqual(partsOf(api({ ...whole, allConstraints: undefined })).missing, ['the puzzle\'s allConstraints'])
+    assert.deepEqual(partsOf(api({ allConstraints: [] })).missing, ['the puzzle\'s helpers.cellIds.getIdFromCoordsSafe'])
+  })
+})
+
+describe('the script\'s registration', () => {
+  it('matches SudokuMaker alone and asks for no grant', () => {
+    const header = fs.readFileSync(path.join(__dirname, '..', 'sudokumaker-linked-cosmetics.user.js'), 'utf8')
+    assert.deepEqual([...header.matchAll(/^\/\/ @match\s+(.+?)\s*$/gm)].map((m) => m[1]), ['https://sudokumaker.app/*'])
+    assert.equal(headerField(header, 'grant'), 'none')
+  })
+})

@@ -10,7 +10,9 @@ const { headerField } = require('./userscript-header.js')
 const HANDOVERS = { 'color-by-digit.user.js': 'auto-color-cells.user.js' }
 // Scripts for another site than SudokuPad: published like the others (a line in the side menu and in the homepage's <link> list; @version raised at a promotion) but
 // with no Framework, guard or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
-const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'penpa-redirect.user.js']
+const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'penpa-redirect.user.js', 'sudokumaker-linked-cosmetics.user.js']
+// Scripts for setting puzzles, not solving them. The Megapack never holds them, and that does not change at a promotion (Chris, 2026-12-31; docs/adr/0016-an-optional-combined-script-beside-the-separate-ones.md).
+const SETTING_SCRIPTS = ['sudokumaker-linked-cosmetics.user.js']
 // SudokuPad scripts that also run on Logic Masters. scriptFiles lists them and OTHER_SITE_SCRIPTS does not, so every check of a SudokuPad
 // script covers them.
 const BOTH_SITE_SCRIPTS = ['puzzle-history.user.js']
@@ -24,7 +26,7 @@ const versionConstant = (file) => VERSION_CONSTANTS[file] ?? 'VERSION'
 // Scripts not in prod yet: build-site.js leaves their menu line, homepage <link> and details page off the prod site and keeps them on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
 /** @type {string[]} */
-const DEV_SCRIPTS = []
+const DEV_SCRIPTS = ['sudokumaker-linked-cosmetics.user.js']
 // SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out.
 const NO_SETTINGS_SCRIPTS = ['puzzle-history.user.js']
 /** @param {string} file */
@@ -38,8 +40,8 @@ const publishedScriptFiles = (folder = __dirname) => fs.readdirSync(folder).filt
 const nameOf = (source) => headerField(source, 'name').replace(/^SudokuPad /, '').replace(/\s*\(dev\)$/i, '')
 const scriptName = (file) => nameOf(fs.readFileSync(path.join(__dirname, file), 'utf8'))
 const scriptFiles = (folder = __dirname) => publishedScriptFiles(folder).filter((f) => !OTHER_SITE_SCRIPTS.includes(f) && !COMBINED_SCRIPTS.includes(f))
-// Every published script the Megapack holds.
-const partFiles = () => publishedScriptFiles().filter((f) => !COMBINED_SCRIPTS.includes(f))
+// Every published script the Megapack holds: all but itself and the scripts for setting puzzles.
+const partFiles = () => publishedScriptFiles().filter((f) => !COMBINED_SCRIPTS.includes(f) && !SETTING_SCRIPTS.includes(f))
 // The SudokuPad scripts whose dialog saves settings, as file names.
 const settingsScriptFiles = () => scriptFiles().filter(savesSettings)
 
@@ -85,4 +87,4 @@ function guardId (source) {
 const guardIds = () => scriptFiles().map((file) => guardId(ownCode(file)))
 const welcomeBarScripts = () => scriptFiles().filter((file) => libsOf(file).includes('welcome-bar'))
 
-module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, COMBINED_SCRIPTS, versionConstant, partFiles, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, settingsScriptFiles, publishedScriptFiles, nameOf, scriptName, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, COMBINED_SCRIPTS, SETTING_SCRIPTS, versionConstant, partFiles, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, settingsScriptFiles, publishedScriptFiles, nameOf, scriptName, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
