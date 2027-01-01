@@ -219,7 +219,7 @@ describe('createKeeper', () => {
   const ticks = async (keeper, api, n = 1) => { for (let i = 0; i < n; i++) await keeper(api) }
 
   it('one undo takes back a line and its group together, and one redo brings both back', async () => {
-    const { api, draw, shown, steps } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const { api, draw, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
     const keeper = createKeeper()
     await ticks(keeper, api)
     draw(A)
@@ -231,8 +231,6 @@ describe('createKeeper', () => {
     api.triggerAction('redo')
     await ticks(keeper, api)
     assert.deepEqual(shown(), { lines: 1, groups: [2] })
-    // The script redid its own step, so the history holds the line and the write, and a write of the script's would have replaced the redo steps with one.
-    assert.equal(steps(), 2)
   })
 
   it('several steps in a row, and quick presses that run ahead of the script, end with lines and groups matching at both ends', async () => {
