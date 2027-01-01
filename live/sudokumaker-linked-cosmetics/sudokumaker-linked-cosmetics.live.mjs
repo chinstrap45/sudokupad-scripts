@@ -195,9 +195,15 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
         api.writes = 0
         api.updatePuzzle = (/** @type {any[]} */ ...args) => { api.writes++; return update.apply(api, args) }
       })
-      const row = await page.locator(ROW).evaluate((node) => { const html = node.parentElement.innerHTML; node.remove(); return html })
-      assert.notEqual(row, '')
-      assert.equal(await page.locator('.ConstraintEditorUI .editor').last().innerHTML(), own)
+      // A copy of the card, so the script's next tick cannot put the row back between the two reads.
+      const { rows, html } = await page.locator('.ConstraintEditorUI .editor').last().evaluate((editor, selector) => {
+        const copy = /** @type {HTMLElement} */ (editor.cloneNode(true))
+        const found = copy.querySelectorAll(selector)
+        found.forEach((node) => node.remove())
+        return { rows: found.length, html: copy.innerHTML }
+      }, ROW)
+      assert.equal(rows, 1)
+      assert.equal(html, own)
       // Nothing happens, so this waits a while for it not to: several ticks of the script.
       await page.waitForTimeout(600)
       assert.equal(await page.evaluate(() => /** @type {any} */ (globalThis).Api.writes), 0)
