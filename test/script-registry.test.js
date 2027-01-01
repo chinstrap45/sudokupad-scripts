@@ -16,8 +16,8 @@ test('scriptFiles lists every *.user.js at the root but a handover and a script 
 })
 
 // The site each @match host is of; any other host is SudokuPad's.
-const HOST_SITES = { 'logic-masters.de': 'Logic Masters', 'swaroopg92.github.io': 'Penpa+', 'zwegner.github.io': 'Penpa+' }
-const OTHER_SITES = { 'penpa-redirect.user.js': 'Penpa+' }
+const HOST_SITES = { 'logic-masters.de': 'Logic Masters', 'sudokumaker.app': 'SudokuMaker', 'swaroopg92.github.io': 'Penpa+', 'zwegner.github.io': 'Penpa+' }
+const OTHER_SITES = { 'penpa-redirect.user.js': 'Penpa+', 'sudokumaker-linked-cosmetics.user.js': 'SudokuMaker' }
 test('a script matches one other site alone, both Logic Masters and SudokuPad, or SudokuPad alone, as the registry lists it', () => {
   // The Megapack's header joins every part's @match lines (test/puzzle-megapack.test.js).
   for (const file of publishedScriptFiles().filter((f) => !COMBINED_SCRIPTS.includes(f))) {

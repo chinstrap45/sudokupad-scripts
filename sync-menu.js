@@ -3,7 +3,7 @@
 // The one source of the side menu: it rewrites the `<!-- menu -->` ... `<!-- /menu -->` block in the pages of site/, with the page's own
 // line marked. build-site.js takes the changelog page's menu from the homepage's block.
 const { MENU_BLOCK, RAW, pageOf, runOnSite } = require('./site-pages.js')
-const { scriptName } = require('./script-registry.js')
+const { SETTING_SCRIPTS, scriptName } = require('./script-registry.js')
 const { escapeHtml } = require('./lib/basics.js')
 
 // The scripts in the menu's order, each with its icon: the inside of a 24 x 24 line drawing.
@@ -19,7 +19,8 @@ const ICONS = {
   'large-puzzle-tools.user.js': '<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/><rect x="9.2" y="9.2" width="5.6" height="5.6" fill="currentColor" fill-opacity=".35"/>',
   'logic-masters-puzzle-preview.user.js': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4 3 2.5 4-4.5 4.5 4"/>',
   'logic-masters-list-tools.user.js': '<path d="M9 6h11M9 12h5M9 18h3M4.5 6h.01M4.5 12h.01M4.5 18h.01"/><path d="M15 17l5-5M20 12h-3.5M20 12v3.5"/>',
-  'penpa-redirect.user.js': '<path d="M11 5H5v14h14v-6M14 4h6v6M20 4l-9 9"/>'
+  'penpa-redirect.user.js': '<path d="M11 5H5v14h14v-6M14 4h6v6M20 4l-9 9"/>',
+  'sudokumaker-linked-cosmetics.user.js': '<path d="M4 20L20 4"/><path d="M4 4h5v5H4zM15 15h5v5h-5z"/>'
 }
 const HOME_ICON = '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>'
 const MENU_ORDER = Object.keys(ICONS)
@@ -41,8 +42,10 @@ const menuFor = (page) => [
   '    <div class="box">',
   '      <strong>Puzzle Megapack</strong>',
   `      <a class="install" href="${RAW}${MEGAPACK_FILE}">Install all</a>`,
-  ...MENU_ORDER.map((file) => `      ${item(pageOf(file), ICONS[file], scriptName(file), page)}`),
+  ...MENU_ORDER.filter((file) => !SETTING_SCRIPTS.includes(file)).map((file) => `      ${item(pageOf(file), ICONS[file], scriptName(file), page)}`),
   '    </div>',
+  // Outside the box: the Megapack never holds a script for setting puzzles, and "Install all" does not install it.
+  ...MENU_ORDER.filter((file) => SETTING_SCRIPTS.includes(file)).map((file) => `    ${item(pageOf(file), ICONS[file], scriptName(file), page)}`),
   '  </div>',
   '</nav>',
   // Here so that every page with the menu has it, the changelog page included.

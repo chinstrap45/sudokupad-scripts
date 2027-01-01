@@ -1,0 +1,317 @@
+// ==UserScript==
+// @name         SudokuMaker Linked Cosmetics
+// @namespace    https://github.com/chinstrap45/sudokupad-scripts
+// @version      0.1.0
+// @author       ChinStrap
+// @description  Draw a line once in SudokuMaker and a custom constraint takes its cells from it. Moving, extending or deleting the line updates the constraint.
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/sudokumaker-linked-cosmetics.html
+// @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
+// @license      MIT
+// @match        https://sudokumaker.app/*
+// @grant        none
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/sudokumaker-linked-cosmetics.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/sudokumaker-linked-cosmetics.user.js
+// ==/UserScript==
+
+(function () {
+'use strict'
+var __exports = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js
+  var sudokumaker_linked_cosmetics_exports = {};
+  __export(sudokumaker_linked_cosmetics_exports, {
+    VERSION: () => VERSION,
+    groupsFor: () => groupsFor,
+    lineCells: () => lineCells,
+    partsOf: () => partsOf,
+    pendingWrites: () => pendingWrites,
+    setLink: () => setLink,
+    syncGroups: () => syncGroups
+  });
+
+  // lib/separate-copy.js
+  var NOTE_KEY = "puzzle-megapack-parts";
+  var PARTS_ATTRIBUTE = "data-megapack-parts";
+  var RUNNING_ATTRIBUTE = "data-separate-running";
+  var IDLE_ATTRIBUTE = "data-separate-idle";
+  var idsOn = (root, attribute) => {
+    const value = root.getAttribute(attribute);
+    return typeof value === "string" ? value.split(" ").filter(Boolean) : [];
+  };
+  function addId(root, attribute, id) {
+    const ids = idsOn(root, attribute);
+    if (!ids.includes(id)) root.setAttribute(attribute, [...ids, id].join(" "));
+  }
+  function pageStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+  function readPartsNote(storage) {
+    try {
+      const note = JSON.parse(storage?.getItem(NOTE_KEY) ?? "null");
+      return Array.isArray(note) ? note.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+  function writePartsNote(storage, ids) {
+    try {
+      storage?.setItem(NOTE_KEY, JSON.stringify(ids));
+    } catch {
+    }
+  }
+  var hasRoot = (doc) => typeof doc.documentElement?.getAttribute === "function";
+  function withRoot(doc, then) {
+    if (hasRoot(doc)) return then(doc.documentElement);
+    if (typeof MutationObserver === "undefined") return;
+    const rootWatch = new MutationObserver(() => {
+      if (!hasRoot(doc)) return;
+      rootWatch.disconnect();
+      then(doc.documentElement);
+    });
+    rootWatch.observe(doc, { childList: true });
+  }
+  function startUnlessMegapack(id, start, { doc = document, storage = pageStorage() } = {}) {
+    if (!hasRoot(doc) && typeof MutationObserver === "undefined") return start();
+    withRoot(doc, (root) => {
+      const run = () => {
+        addId(root, RUNNING_ATTRIBUTE, id);
+        return start();
+      };
+      const megapackRuns = () => idsOn(root, PARTS_ATTRIBUTE).includes(id);
+      if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+      if (!readPartsNote(storage).includes(id)) return run();
+      let decided = false;
+      const decide = () => {
+        if (decided) return;
+        decided = true;
+        if (megapackRuns()) return addId(root, IDLE_ATTRIBUTE, id);
+        writePartsNote(storage, readPartsNote(storage).filter((other) => other !== id));
+        run();
+      };
+      if (doc.readyState === "complete") return decide();
+      doc.addEventListener("DOMContentLoaded", decide, { once: true });
+      doc.addEventListener("readystatechange", () => {
+        if (doc.readyState === "complete") decide();
+      });
+    });
+  }
+
+  // lib/boot.js
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  var keptStarts = null;
+  var inMegapack = false;
+  function launch(id, start, { alone = false } = {}) {
+    if (keptStarts !== null) keptStarts.set(id, start);
+    else if (inMegapack || alone || typeof document === "undefined") start();
+    else startUnlessMegapack(id, start);
+  }
+
+  // src/sudokumaker-linked-cosmetics/lines.js
+  var onCenter = (n) => Number.isInteger(n - 0.5);
+  function lineCells(points, cellAt) {
+    const centers = points.filter((p) => onCenter(p.x) && onCenter(p.y));
+    const cells = [];
+    const add = (x, y) => {
+      const id = cellAt({ x: x - 0.5, y: y - 0.5 });
+      if (id !== void 0 && cells.at(-1) !== id) cells.push(id);
+    };
+    centers.forEach((p, i) => {
+      const from = centers[i - 1];
+      if (from) {
+        const dx = p.x - from.x;
+        const dy = p.y - from.y;
+        const steps = Math.max(Math.abs(dx), Math.abs(dy));
+        if (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) for (let k = 1; k < steps; k++) add(from.x + dx / steps * k, from.y + dy / steps * k);
+      }
+      add(p.x, p.y);
+    });
+    if (cells.length > 2 && cells[0] === cells.at(-1)) cells.pop();
+    return cells;
+  }
+  function groupsFor(lines, old, cellAt) {
+    const drawn = lines.map((line) => lineCells(line, cellAt)).filter((cells) => cells.length > 0);
+    const pairs = drawn.flatMap((cells, line) => old.map((group, oldIndex) => ({ line, oldIndex, shared: cells.filter((c) => group.cells.includes(c)).length, size: cells.length + group.cells.length }))).filter((pair) => pair.shared > 0).sort((a, b) => b.shared - a.shared || a.size - b.size);
+    const matched = /* @__PURE__ */ new Map();
+    const taken = /* @__PURE__ */ new Set();
+    for (const { line, oldIndex } of pairs) {
+      if (!matched.has(line) && !taken.has(oldIndex)) {
+        matched.set(line, oldIndex);
+        taken.add(oldIndex);
+      }
+    }
+    return drawn.map((cells, line) => {
+      const group = old[matched.get(line) ?? -1];
+      if (!group) return { value: "", cells };
+      const places = cells.map((c) => group.cells.indexOf(c)).filter((at) => at >= 0);
+      let forward = 0;
+      for (let i = 1; i < places.length; i++) forward += Math.sign(places[i] - places[i - 1]);
+      return { value: group.value ?? "", cells: forward < 0 ? [...cells].reverse() : cells };
+    });
+  }
+
+  // src/sudokumaker-linked-cosmetics/link.js
+  var CUSTOM = 1e3;
+  var LINES = 2e3;
+  var KEY = "linkedCosmetics";
+  var groupsInputOf = (custom) => custom.config.definition?.input?.find((input) => input.params?.type === "raw")?.id;
+  var groupsOf = (custom) => custom.config.input?.[groupsInputOf(custom)] ?? [];
+  function linesOf(all, custom) {
+    const key = custom.config.style?.[KEY];
+    return key ? all.find((element) => element.config.type === LINES && element.config.style?.[KEY] === key) : void 0;
+  }
+  var cellAtOf = (puzzle) => (cell) => puzzle.helpers.cellIds.getIdFromCoordsSafe(cell);
+  var plain = (groups) => JSON.stringify(groups.map((g) => [g.value ?? "", [...g.cells]]));
+  function pendingWrites(puzzle) {
+    return puzzle.allConstraints.flatMap((custom) => {
+      const lines = custom.config.type === CUSTOM && groupsInputOf(custom) !== void 0 ? linesOf(puzzle.allConstraints, custom) : void 0;
+      if (!lines) return [];
+      const old = groupsOf(custom);
+      const groups = groupsFor(lines.config.lines, old, cellAtOf(puzzle));
+      return plain(groups) === plain(old) ? [] : [{ id: custom.id, groups }];
+    });
+  }
+  function syncGroups(api) {
+    if (api.busy) return;
+    const puzzle = api.getPuzzle();
+    if (!puzzle || pendingWrites(puzzle).length === 0) return;
+    api.updatePuzzle((draft) => {
+      for (const { id, groups } of pendingWrites(draft)) {
+        const custom = (
+          /** @type {Element} */
+          draft.allConstraints.find((element) => element.id === id)
+        );
+        custom.config.input[groupsInputOf(custom)] = groups;
+      }
+    }, "Cells from lines");
+  }
+  function setLink(api, customId, linesId) {
+    api.updatePuzzle((draft) => {
+      const custom = (
+        /** @type {Element} */
+        draft.allConstraints.find((element) => element.id === customId)
+      );
+      custom.config.style ??= {};
+      if (linesId === void 0) {
+        delete custom.config.style[KEY];
+        return;
+      }
+      const lines = (
+        /** @type {Element} */
+        draft.allConstraints.find((element) => element.id === linesId)
+      );
+      lines.config.style ??= {};
+      const key = lines.config.style[KEY] ?? Math.random().toString(36).slice(2, 12);
+      lines.config.style[KEY] = key;
+      custom.config.style[KEY] = key;
+      custom.config.input ??= {};
+      custom.config.input[groupsInputOf(custom)] = groupsFor(lines.config.lines, groupsOf(custom), cellAtOf(draft));
+    }, linesId === void 0 ? "Set cells by hand" : "Link cells to lines");
+  }
+
+  // src/sudokumaker-linked-cosmetics/row.js
+  var ROW_CLASS = "linked-cosmetics-row";
+  var HAND = "";
+  var DEFAULT_NAME = "Cosmetic lines";
+  function paintRow(api) {
+    const puzzle = api.getPuzzle();
+    const strip = document.querySelector(".ConstraintEditorUI .GroupsTabStrip");
+    const card = strip?.closest(".ConstraintEditorUI");
+    const custom = puzzle && card ? puzzle.allConstraints[[...document.querySelectorAll(".ConstraintEditorUI")].indexOf(card)] : void 0;
+    const form = custom?.config.type === CUSTOM && groupsInputOf(custom) !== void 0 ? strip?.parentElement : null;
+    for (const stray of document.querySelectorAll(`.${ROW_CLASS}`)) if (!form || stray.parentElement !== form) stray.remove();
+    if (!puzzle || !custom || !form) return;
+    const all = puzzle.allConstraints;
+    const drawings = all.filter((element) => element.config.type === LINES);
+    const names = drawings.map((element) => element.name || DEFAULT_NAME);
+    const labels = names.map((name, i) => names.filter((other) => other === name).length > 1 ? `${name} (${i + 1})` : name);
+    const linked = linesOf(all, custom);
+    const signature = JSON.stringify([custom.id, linked?.id, drawings.map((element, i) => [element.id, labels[i]])]);
+    const old = form.querySelector(`.${ROW_CLASS}`);
+    if (old instanceof HTMLElement && old.dataset.signature === signature) return;
+    const select = document.createElement("select");
+    select.append(new Option("Set by hand", HAND), ...drawings.map((element, i) => new Option(labels[i], String(element.id), false, element.id === linked?.id)));
+    select.addEventListener("change", () => setLink(api, custom.id, select.value === HAND ? void 0 : Number(select.value)));
+    const label = document.createElement("label");
+    label.textContent = "Cells from";
+    const row = document.createElement("div");
+    row.className = `FormRow ${ROW_CLASS}`;
+    row.dataset.signature = signature;
+    row.append(label, select);
+    old?.remove();
+    form.prepend(row);
+  }
+
+  // src/sudokumaker-linked-cosmetics/page.js
+  var TICK_MS = 100;
+  var WAIT_TICKS = 300;
+  function partsOf(api) {
+    if (!api) return { waiting: true, missing: [] };
+    const missing = ["getPuzzle", "updatePuzzle"].filter((name) => typeof api[name] !== "function").map((name) => `Api.${name}`);
+    if (missing.length) return { waiting: false, missing };
+    const puzzle = api.getPuzzle();
+    if (!puzzle) return { waiting: true, missing: [] };
+    if (!Array.isArray(puzzle.allConstraints)) missing.push("the puzzle's allConstraints");
+    if (typeof puzzle.helpers?.cellIds?.getIdFromCoordsSafe !== "function") missing.push("the puzzle's helpers.cellIds.getIdFromCoordsSafe");
+    return { waiting: false, missing };
+  }
+  function runPage() {
+    let pointerDown = false;
+    const watch = (event) => {
+      pointerDown = event.buttons !== 0;
+    };
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) addEventListener(
+      type,
+      /** @type {EventListener} */
+      watch,
+      true
+    );
+    let waited = 0;
+    const timer = setInterval(() => {
+      const api = (
+        /** @type {any} */
+        globalThis.Api
+      );
+      const { waiting, missing } = partsOf(api);
+      if (waiting && ++waited < WAIT_TICKS) return;
+      clearInterval(timer);
+      if (waiting) missing.push("Api");
+      if (missing.length) return console.error(`SudokuMaker Linked Cosmetics is off: the page lacks ${missing.join(", ")}.`);
+      setInterval(() => {
+        if (!pointerDown) syncGroups(api);
+        paintRow(api);
+      }, TICK_MS);
+    }, TICK_MS);
+  }
+
+  // src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js
+  var VERSION = "0.1.0";
+  var SCRIPT_ID = "sudokumaker-linked-cosmetics";
+  launch(SCRIPT_ID, () => inBrowser(runPage), { alone: true });
+  return __toCommonJS(sudokumaker_linked_cosmetics_exports);
+})();
+
+if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, __exports)
+})()

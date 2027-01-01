@@ -42,6 +42,11 @@ and install the Megapack later, and the Megapack's bars then say the separate sc
 among the copies, each bar now says to use Save all in the separate script first, then Load a file in the Megapack, and to switch the Megapack's part off first where the
 separate one stands aside. Handing the copies over through the page while both are installed was not chosen: it is no work for the player, and much more code.
 
+**A script for setting puzzles is never a part** (Chris, 2026-12-31, spec #1977). SudokuMaker Linked Cosmetics is a tool for setting puzzles, not for solving
+them, so the Megapack never holds it, while it is in `DEV_SCRIPTS` and after a promotion. `script-registry.js` names such scripts in `SETTING_SCRIPTS`, which
+`partFiles()` leaves out, and `test/puzzle-megapack.test.js` expects every published script but those and the Megapack to be a part. The side menu and the site still
+list the script, outside the Puzzle Megapack box, and no text on the site or in the Megapack's header says or implies that the Megapack or "Install all" includes it.
+
 ## Considered Options
 
 - **Separate installs only** (the 2026-12-15 ruling): no user had asked, and two forms of every script were judged to cost real work: building,

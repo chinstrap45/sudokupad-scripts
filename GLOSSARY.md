@@ -343,3 +343,11 @@ Behavior: `docs/puzzle-history.md`.
   _Avoid_: restore bar.
 - **setter's estimate** — the **difficulty** a puzzle's setter guessed, which its Logic Masters page shows until players have
   rated it.
+
+## SudokuMaker Linked Cosmetics
+
+Behavior: `docs/agents/sudokumaker.md`, spec #1977.
+
+- **lines element** — SudokuMaker's Cosmetic lines element (type 2000): the lines a setter draws, each a list of points.
+- **linked constraint** — a custom constraint, with a groups input, that takes its groups from a **lines element**: both carry one key under
+  `linkedCosmetics` in their `config.style`, and each line becomes one group of its cells in drawing order. "Set by hand" unlinks it and keeps its cells.

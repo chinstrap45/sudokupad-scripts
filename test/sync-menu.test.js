@@ -6,15 +6,25 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { MENU_ORDER, syncMenu } = require('../sync-menu.js')
-const { partFiles, scriptFiles } = require('../script-registry.js')
+const { SETTING_SCRIPTS, partFiles, scriptFiles } = require('../script-registry.js')
 
 const page = (body) => `<body>\n  <!-- menu -->\n${body}\n  <!-- /menu -->\n</body>`
 const itemsOf = (html) => [...html.matchAll(/<a class="item" href="([^"]*)"( aria-current="page")?><svg[\s\S]*?<\/svg>([^<]*)<\/a>/g)].map(([, href, current, name]) => ({ href, current: current !== undefined, name }))
 
 test('the menu lists every published script once, the SudokuPad ones before the ones for other sites', () => {
-  assert.deepEqual([...MENU_ORDER].sort(), partFiles())
+  assert.deepEqual([...MENU_ORDER].sort(), [...partFiles(), ...SETTING_SCRIPTS].sort())
   const sudokuPad = MENU_ORDER.map((file) => scriptFiles().includes(file))
   assert.deepEqual(sudokuPad, [...sudokuPad].sort((a, b) => Number(b) - Number(a)))
+})
+
+test('a script for setting puzzles is in the menu outside the Puzzle Megapack box, which Install all never installs', () => {
+  const { text } = syncMenu(page('  <nav>old</nav>'), 'penpa-redirect.html')
+  const box = text.match(/<div class="box">([\s\S]*?)<\/div>/)[1]
+  for (const file of SETTING_SCRIPTS) {
+    assert.ok(!box.includes(`href="${file.replace('.user.js', '.html')}"`), file)
+    assert.ok(text.includes(`<a class="item" href="${file.replace('.user.js', '.html')}"`), file)
+  }
+  for (const file of partFiles()) assert.ok(box.includes(`href="${file.replace('.user.js', '.html')}"`), file)
 })
 
 test("a stale block becomes the site's name, Overview and each script's icon, name and page, with the page's own line marked", () => {
@@ -52,7 +62,7 @@ test('node sync-menu.js writes the menu into a page that lost it, and changes no
   const root = path.join(__dirname, '..')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-menu-cli-'))
   try {
-    for (const file of ['sync-menu.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'site', 'lib', ...partFiles()]) fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })
+    for (const file of ['sync-menu.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'site', 'lib', ...partFiles(), ...SETTING_SCRIPTS]) fs.cpSync(path.join(root, file), path.join(dir, file), { recursive: true })
     // script-registry.js reads the built scripts' folders off src/.
     fs.mkdirSync(path.join(dir, 'src'))
     const read = (name) => fs.readFileSync(path.join(dir, 'site', name), 'utf8')

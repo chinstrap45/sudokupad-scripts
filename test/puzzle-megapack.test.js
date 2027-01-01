@@ -7,7 +7,7 @@ const path = require('node:path')
 const { build, buildOrder } = require('../build.js')
 const { devCopyOf } = require('../build-site.js')
 const { headerField, headerVersion } = require('../userscript-header.js')
-const { COMBINED_SCRIPTS, SOURCE_FOLDERS, entryOf, guardId, ownCode, partFiles, publishedScriptFiles, scriptFiles } = require('../script-registry.js')
+const { COMBINED_SCRIPTS, SETTING_SCRIPTS, SOURCE_FOLDERS, entryOf, guardId, ownCode, partFiles, publishedScriptFiles, scriptFiles } = require('../script-registry.js')
 
 const ROOT = path.join(__dirname, '..')
 const MEGAPACK = 'puzzle-megapack.user.js'
@@ -27,6 +27,18 @@ test('the Megapack is published, and no loop over a SudokuPad script counts it',
 
 test('every published script that is not the Megapack is one of its parts, and no part is anything else', () => {
   assert.deepEqual(importedParts(), partFiles().sort())
+})
+
+// Chris, 2026-12-31: a script for setting puzzles is never a part, in DEV_SCRIPTS or after a promotion; a solving script in DEV_SCRIPTS still is one.
+test('every published script but the Megapack and the scripts for setting puzzles is a part, and no setting script is', () => {
+  assert.deepEqual(SETTING_SCRIPTS, ['sudokumaker-linked-cosmetics.user.js'])
+  const solving = publishedScriptFiles().filter((file) => !COMBINED_SCRIPTS.includes(file) && !SETTING_SCRIPTS.includes(file))
+  assert.deepEqual(importedParts(), solving.sort())
+  assert.deepEqual(partFiles().sort(), solving)
+  for (const file of SETTING_SCRIPTS) {
+    assert.ok(!importedParts().includes(file), `${file} is a part`)
+    assert.ok(!read(MEGAPACK).includes(file.replace('.user.js', '')), `the Megapack names ${file}`)
+  }
 })
 
 test('the part table names each part once, by the id its entry file starts it with', () => {

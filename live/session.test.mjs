@@ -15,6 +15,11 @@ describe('PUBLISHED_FILES', () => {
     assert.ok(!PUBLISHED_FILES.includes('color-by-digit.user.js'))
   })
 
+  it('leaves out a script for setting puzzles, which the Megapack never holds, and reads it as it is on disk', () => {
+    assert.ok(!PUBLISHED_FILES.includes('sudokumaker-linked-cosmetics.user.js'))
+    assert.match(publishedSource('sudokumaker-linked-cosmetics.user.js'), /^\/\/ ==UserScript==/)
+  })
+
   it('reads a published file as it is on disk, and refuses anything else', () => {
     assert.match(publishedSource('logic-masters-puzzle-preview.user.js'), /^\/\/ ==UserScript==/)
     assert.throws(() => publishedSource('package.json'), /no published script package\.json/)
