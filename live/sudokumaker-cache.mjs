@@ -91,8 +91,16 @@ const ready = new Map()
 // What `ensureRecording` is given for this app: its file, what makes a recording whole, how to record one and how to tell whether the app changed.
 /** @param {Opening} opening @param {Record<string, string | undefined>} env @param {string} home @param {number} ppid */
 export const recordingOptions = (opening, env, home, ppid) => ({
-  env, home, ppid, file: sudokuMakerHarPath(env, home), complete: isComplete, name: 'SudokuMaker', origin: SUDOKUMAKER_ORIGIN,
-  record: (/** @type {string} */ f) => record(f, opening), checkVersion, warn: console.error
+  env,
+  home,
+  ppid,
+  file: sudokuMakerHarPath(env, home),
+  complete: isComplete,
+  name: 'SudokuMaker',
+  origin: SUDOKUMAKER_ORIGIN,
+  record: (/** @type {string} */ f) => record(f, opening),
+  checkVersion,
+  warn: console.error
 })
 
 // The recording's path once it exists: made, or made again when the app changed, under the lock of `ensureRecording`.

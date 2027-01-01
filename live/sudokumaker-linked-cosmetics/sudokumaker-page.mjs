@@ -9,7 +9,7 @@ export const PUZZLE_NAME = 'Made-up cosmetics probe'
 export const CUSTOM_NAME = 'Made-up rule'
 
 // The app's document format 1.6.0; element types are numbers (`Api.PuzzleElementType`): 0 standard rules, 1 regions, 1000 custom constraint, 2000 cosmetic lines.
-/** @type {(overrides?: object) => object} */
+/** @type {() => { formatVersion: string, puzzle: { name: string, width: number, constraints: object[], [field: string]: unknown } }} */
 export const madeUpPuzzle = () => ({
   formatVersion: '1.6.0',
   puzzle: {

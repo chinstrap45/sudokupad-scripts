@@ -91,7 +91,9 @@ describe('the recording it keeps, by ensureRecording', () => {
   const record = (script) => async (f) => { recorded.push(script); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, JSON.stringify(harOf(script))) }
   const ensure = (script, live) => ensureRecording({
     ...recordingOptions({ url: '', name: '' }, {}, home, 1),
-    record: record(script), checkVersion: (f) => checkVersion(f, async () => pageFor(live ?? script)), warn: (m) => warnings.push(m)
+    record: record(script),
+    checkVersion: (f) => checkVersion(f, async () => pageFor(live ?? script)),
+    warn: (m) => warnings.push(m)
   })
   const age = (hours) => { const t = (Date.now() - hours * HOUR) / 1000; utimesSync(file(), t, t) }
   const held = () => recordedMainScript(JSON.parse(readFileSync(file(), 'utf8')))
@@ -140,7 +142,9 @@ describe('the recording it keeps, by ensureRecording', () => {
     age(MAX_AGE_MS / HOUR + 1)
     await ensureRecording({
       ...recordingOptions({ url: '', name: '' }, {}, home, 1),
-      record: record('x'), checkVersion: async () => { throw new Error('no network') }, warn: (m) => warnings.push(m)
+      record: record('x'),
+      checkVersion: async () => { throw new Error('no network') },
+      warn: (m) => warnings.push(m)
     })
     assert.match(warnings[0], /could not check SudokuMaker's version \(no network\)/)
   })
@@ -153,7 +157,7 @@ describe('a request the recording lacks under LIVE_OFFLINE=1', () => {
 
   it('fails the run and names the URL', () => {
     const har = join(dir, 'm.har')
-    writeFileSync(har, JSON.stringify({ log: { entries: [entry(`${ORIGIN}/`, `<html><body><img src="/assets/lacking.png"></body></html>`)] } }))
+    writeFileSync(har, JSON.stringify({ log: { entries: [entry(`${ORIGIN}/`, '<html><body><img src="/assets/lacking.png"></body></html>')] } }))
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
       import { chromium } from 'playwright'
       import { routeSudokuMaker } from ${JSON.stringify(new URL('./sudokumaker-cache.mjs', import.meta.url).href)}
