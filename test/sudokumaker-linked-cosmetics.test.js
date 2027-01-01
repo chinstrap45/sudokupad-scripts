@@ -216,7 +216,7 @@ describe('createKeeper', () => {
     const shown = () => ({ lines: puzzle.allConstraints[0].config.lines.length, groups: puzzle.allConstraints[1].config.input.groups.map((g) => g.cells.length) })
     return { api, draw, shown, steps: () => back.length }
   }
-  const ticks = async (keeper, api, n = 1) => { for (let i = 0; i < n; i++) await keeper(api) }
+  const ticks = async (keeper, api, n = 2) => { for (let i = 0; i < n; i++) await keeper(api) }
 
   it('one undo takes back a line and its group together, and one redo brings both back', async () => {
     const { api, draw, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
@@ -303,6 +303,21 @@ describe('createKeeper', () => {
     await ticks(keeper, api, 3)
     assert.equal(api.getPuzzle().allConstraints[0].config.lines.length, 1)
     assert.equal(steps(), 1)
+  })
+
+  it('acts on a change only once two ticks in a row have seen it, so a press that comes between them is not answered halfway', async () => {
+    const { api, draw, steps, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    draw(A)
+    await ticks(keeper, api)
+    assert.equal(steps(), 2)
+    api.triggerAction('undo')
+    await ticks(keeper, api, 1)
+    assert.equal(steps(), 1)
+    api.triggerAction('undo')
+    await ticks(keeper, api)
+    assert.deepEqual(shown(), { lines: 0, groups: [] })
+    assert.equal(steps(), 0)
   })
 
   it('never reads the puzzle whole while nothing is linked', async () => {

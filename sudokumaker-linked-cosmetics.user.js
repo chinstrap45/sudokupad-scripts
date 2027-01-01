@@ -274,6 +274,7 @@ var __exports = (() => {
   function createKeeper() {
     const writes = /* @__PURE__ */ new Map();
     let last;
+    let seen;
     let running = false;
     return async (api) => {
       if (running || api.busy) return;
@@ -282,9 +283,14 @@ var __exports = (() => {
         const puzzle = api.getPuzzle();
         if (!puzzle || !puzzle.allConstraints.some((element) => element.config.style?.[KEY])) {
           last = void 0;
+          seen = void 0;
           return;
         }
         const now = stateOf(puzzle);
+        if (now !== seen) {
+          seen = now;
+          return;
+        }
         if (now === last) return;
         if (pendingWrites(puzzle).length > 0) {
           const after = writes.get(now);
@@ -311,6 +317,7 @@ var __exports = (() => {
           /** @type {import('./link.js').Puzzle} */
           api.getPuzzle()
         );
+        seen = last;
       } finally {
         running = false;
       }

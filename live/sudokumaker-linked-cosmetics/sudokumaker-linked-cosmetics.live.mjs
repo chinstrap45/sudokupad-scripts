@@ -169,11 +169,10 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
   })
 
   it('several quick presses of Ctrl+Z, then as many of redo, end with the lines and the groups matching at both ends', async () => {
-    // Linked from the start, so no press can undo the link itself.
-    const { context, page } = await openWithScript({ lines: [[P(0, 0), P(1, 0)]], linked: true })
+    // Linked from the start with nothing drawn, so no press can undo the link and the puzzle as opened has each line with its group.
+    const { context, page } = await openWithScript({ linked: true })
     try {
-      await waitForShown(page, 1, [[2]])
-      for (const n of [2, 3]) {
+      for (const n of [1, 2, 3]) {
         await drawLines(page, Array.from({ length: n }, (_, k) => [P(0, k), P(1, k)]))
         await waitForShown(page, n, [Array.from({ length: n }, () => 2)])
       }
@@ -195,7 +194,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
           if (now !== seen) { seen = now; since = Date.now() } else if (Date.now() - since > 600) { clearInterval(timer); resolve(undefined) }
         }, 50)
       }))
-      for (let i = 0; i < 6; i++) await page.keyboard.press('Control+y')
+      for (let i = 0; i < 8; i++) await page.keyboard.press('Control+y')
       await waitForShown(page, 3, [[2, 2, 2]])
     } finally {
       await closeSudokuMaker(context)
