@@ -1,4 +1,5 @@
 /* eslint-env browser */
+import { guardBoard } from './board.js'
 import { paintRow } from './row.js'
 import { createKeeper } from './undo.js'
 
@@ -32,6 +33,7 @@ export function runPage () {
     clearInterval(timer)
     if (waiting) missing.push('Api')
     if (missing.length) return console.error(`SudokuMaker Linked Cosmetics is off: the page lacks ${missing.join(', ')}.`)
+    guardBoard(api)
     const keep = createKeeper()
     setInterval(() => {
       if (pointerDown) return paintRow(api)

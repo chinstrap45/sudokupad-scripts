@@ -1,4 +1,4 @@
-import { groupsFor } from './lines.js'
+import { groupsFor, lineOfGroup } from './lines.js'
 
 // The app's element types (`Api.PuzzleElementType`): 1000 custom constraint, 2000 Cosmetic lines.
 export const CUSTOM = 1000
@@ -85,4 +85,28 @@ export function setLink (api, customId, linesId) {
     custom.config.input ??= {}
     custom.config.input[groupsInputOf(custom)] = groupsFor(lines.config.lines, groupsOf(custom), cellAtOf(draft))
   }, linesId === undefined ? 'Set cells by hand' : 'Link cells to lines')
+}
+
+/** Turns a group's direction around, in one update. The lines keep their points: a group's direction lives in the group, and a later change to the line keeps it (`groupsFor`).
+ * @param {SudokuMakerApi} api @param {number} customId @param {number} index the group's place in the list */
+export function flipGroup (api, customId, index) {
+  api.updatePuzzle((draft) => {
+    const custom = /** @type {Element} */ (draft.allConstraints.find((element) => element.id === customId))
+    const group = groupsOf(custom)[index]
+    if (group) group.cells = [...group.cells].reverse()
+  }, 'Flip a line')
+}
+
+/** Deletes a group and the line it came from, in one update, so one undo step. A group whose lines element is gone goes alone.
+ * @param {SudokuMakerApi} api @param {number} customId @param {number} index the group's place in the list */
+export function deleteLine (api, customId, index) {
+  api.updatePuzzle((draft) => {
+    const custom = /** @type {Element} */ (draft.allConstraints.find((element) => element.id === customId))
+    const lines = linesOf(draft.allConstraints, custom)
+    if (lines) {
+      const at = lineOfGroup(lines.config.lines, cellAtOf(draft), index)
+      if (at >= 0) lines.config.lines = lines.config.lines.filter((/** @type {unknown} */ _, /** @type {number} */ i) => i !== at)
+    }
+    custom.config.input[groupsInputOf(custom)] = groupsOf(custom).filter((_, i) => i !== index)
+  }, 'Delete a line')
 }

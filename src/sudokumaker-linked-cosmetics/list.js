@@ -1,9 +1,11 @@
 /* eslint-env browser */
-import { cellAtOf, groupsOf, linesOf, setValue } from './link.js'
+import { cellAtOf, deleteLine, flipGroup, groupsOf, linesOf, setValue } from './link.js'
 import { lineProblems } from './lines.js'
 
 const LIST_CLASS = 'linked-cosmetics-list'
-const ON_CLASS = 'linked-cosmetics-on'
+export const ON_CLASS = 'linked-cosmetics-on'
+export const LIST_SELECTOR = `.${LIST_CLASS}`
+const PICKED_CLASS = 'picked'
 const STYLE_ID = 'linked-cosmetics-style'
 const ROW_HEIGHT = 30
 const ROWS_SHOWN = 5
@@ -12,7 +14,10 @@ const ROWS_SHOWN = 5
 const STYLE = `
 .${ON_CLASS} > .GroupsTabStrip, .${ON_CLASS} > .groupControls { display: none !important; }
 .${LIST_CLASS} .scroll { max-height: ${ROW_HEIGHT * ROWS_SHOWN}px; overflow-y: auto; }
-.${LIST_CLASS} .line { display: grid; grid-template-columns: 2.5em 1fr 1fr 3em 5em; gap: 6px; align-items: center; height: ${ROW_HEIGHT}px; box-sizing: border-box; }
+.${LIST_CLASS} .line { display: grid; grid-template-columns: 2.5em 1fr 1fr 3em 5em 1.8em 1.8em; gap: 6px; align-items: center; height: ${ROW_HEIGHT}px; box-sizing: border-box; }
+.${LIST_CLASS} .line.${PICKED_CLASS} { background: #5274ea33; }
+.${LIST_CLASS} .line button { padding: 0; height: 1.6em; width: 1.6em; cursor: pointer; }
+.${LIST_CLASS} .line button svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .${LIST_CLASS} .head { font-weight: bold; }
 .${LIST_CLASS} .line input { width: 100%; box-sizing: border-box; }
 .${LIST_CLASS} .note { margin: 4px 0; }
@@ -28,6 +33,50 @@ function make (parent, tag, text = '', className = '') {
   if (className) node.className = className
   parent.append(node)
   return node
+}
+
+const SVG = 'http://www.w3.org/2000/svg'
+// Icons on a 16 x 16 box: two arrows that point opposite ways, and a bin.
+const FLIP_ICON = 'M2 5H13M10 2L13 5L10 8M14 11H3M6 8L3 11L6 14'
+const DELETE_ICON = 'M2 4H14M6 4V2H10V4M4 4L5 14H11L12 4M7 7V11M9 7V11'
+
+/** An icon button with a title and an accessible name. @param {HTMLElement} parent @param {string} label @param {string} icon @param {() => void} onClick */
+function iconButton (parent, label, icon, onClick) {
+  const button = make(parent, 'button')
+  button.setAttribute('type', 'button')
+  button.title = label
+  button.setAttribute('aria-label', label)
+  const svg = document.createElementNS(SVG, 'svg')
+  svg.setAttribute('viewBox', '0 0 16 16')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(SVG, 'path')
+  path.setAttribute('d', icon)
+  svg.append(path)
+  button.append(svg)
+  button.addEventListener('click', onClick)
+}
+
+/** The place of the group the app has selected, in its hidden tabs; -1 for none. @param {Element} form */
+export function pickedGroup (form) {
+  return [...form.querySelectorAll('.GroupsTabStrip .mainTabs .tab')].findIndex((tab) => tab.classList.contains('active'))
+}
+
+/** Selects a group in the app's own (hidden) tabs, which draws its cells on the board, and brings its row into view. @param {Element} form @param {number} index */
+export function pickGroup (form, index) {
+  const tab = form.querySelectorAll('.GroupsTabStrip .mainTabs .tab')[index]
+  if (tab instanceof HTMLElement) tab.click()
+  const row = form.querySelector(`.${LIST_CLASS} .scroll`)?.children[index]
+  if (row) markRows(row.parentElement, index)
+  row?.scrollIntoView({ block: 'nearest' })
+}
+
+/** @param {Element | null} rows @param {number} picked */
+function markRows (rows, picked) {
+  ;[...rows?.children ?? []].forEach((row, i) => {
+    row.classList.toggle(PICKED_CLASS, i === picked)
+    if (i === picked) row.setAttribute('aria-current', 'true')
+    else row.removeAttribute('aria-current')
+  })
 }
 
 /** Takes the list and its hiding off a card, so the app's own tabs and Value box are back. @param {Element} form */
@@ -71,6 +120,11 @@ function addRow (api, list, rows) {
   input.type = 'text'
   input.setAttribute('aria-label', `Value of line ${index + 1}`)
   input.addEventListener('change', () => commit(api, list, index, input))
+  const place = () => [...rows.children].indexOf(row)
+  const custom = () => Number(list.dataset.custom)
+  row.addEventListener('click', (event) => { if (list.parentElement && !(event.target instanceof Element && event.target.closest('button'))) pickGroup(list.parentElement, place()) })
+  iconButton(row, 'Flip the direction of this line', FLIP_ICON, () => flipGroup(api, custom(), place()))
+  iconButton(row, 'Delete this line', DELETE_ICON, () => deleteLine(api, custom(), place()))
   input.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return
     event.preventDefault()
@@ -118,7 +172,7 @@ export function paintList (api, form, custom, row) {
   list.dataset.custom = String(custom.id)
   if (linked) list.dataset.lines = String(linked.id)
   else delete list.dataset.lines
-  const button = /** @type {HTMLElement} */ (list.querySelector('button'))
+  const button = /** @type {HTMLElement} */ (list.querySelector(':scope > button'))
   button.style.display = linked ? '' : 'none'
   const rows = /** @type {HTMLElement} */ (list.querySelector('.scroll'))
   const groups = groupsOf(custom)
@@ -135,6 +189,7 @@ export function paintList (api, form, custom, row) {
     const box = /** @type {HTMLInputElement} */ (input)
     if (document.activeElement !== box && box.value !== (group.value ?? '')) box.value = group.value ?? ''
   })
+  markRows(rows, pickedGroup(form))
   /** @type {string[]} */
   const notes = []
   if (!linked) notes.push('The linked lines element is gone. The cells are kept.')

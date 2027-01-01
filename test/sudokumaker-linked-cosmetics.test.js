@@ -3,7 +3,7 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { createKeeper, groupsFor, lineCells, lineProblems, pendingWrites, setLink, syncGroups, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
+const { createKeeper, deleteLine, flipGroup, groupsFor, groupToPick, lineCells, lineOfGroup, lineProblems, pendingWrites, setLink, syncGroups, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
 const { headerField } = require('../userscript-header.js')
 
 // A 4 x 4 board whose cell ids are its row times 10 and its column, so a test reads a cell off its id.
@@ -350,6 +350,76 @@ describe('createKeeper', () => {
     api.busy = false
     await ticks(keeper, api)
     assert.equal(steps(), 2)
+  })
+})
+
+describe('lineOfGroup and groupToPick', () => {
+  it('finds the line a group came from, past a line that gives no cells', () => {
+    const lines = [pts([0.5, 0.5], [1.5, 0.5]), pts([1, 1], [2, 2]), pts([0.5, 2.5], [1.5, 2.5])]
+    assert.deepEqual([0, 1, 2].map((group) => lineOfGroup(lines, cellAt, group)), [0, 2, -1])
+  })
+
+  it('picks the first group that holds the cell, then the next, then the first again', () => {
+    const groups = [{ value: '', cells: [0, 1] }, { value: '', cells: [5] }, { value: '', cells: [1, 2] }, { value: '', cells: [1] }]
+    assert.equal(groupToPick(groups, 1, -1), 0)
+    assert.equal(groupToPick(groups, 1, 0), 2)
+    assert.equal(groupToPick(groups, 1, 2), 3)
+    assert.equal(groupToPick(groups, 1, 3), 0)
+  })
+
+  it('picks the first group of the cell when the one picked does not hold it, and none for a cell no group holds', () => {
+    const groups = [{ value: '', cells: [0, 1] }, { value: '', cells: [5] }, { value: '', cells: [1, 2] }]
+    assert.equal(groupToPick(groups, 1, 1), 0)
+    assert.equal(groupToPick(groups, 7, 0), -1)
+  })
+
+  it('stays on the group where only one holds the cell', () => {
+    assert.equal(groupToPick([{ value: '', cells: [0] }, { value: '', cells: [3] }], 3, 1), 1)
+  })
+})
+
+describe('flipGroup and deleteLine', () => {
+  const custom = (id, key, groups) => ({ id, enabled: true, config: { type: 1000, definition: { input: [{ id: 'groups', params: { type: 'raw' } }] }, input: { groups }, style: { linkedCosmetics: key } } })
+  const lines = (id, key, lineList) => ({ id, enabled: true, config: { type: 2000, lines: lineList, style: { linkedCosmetics: key } } })
+  const apiOver = (...allConstraints) => {
+    const puzzle = { allConstraints, helpers: { cellIds: { getIdFromCoordsSafe: cellAt } } }
+    const api = { busy: false, updates: [], getPuzzle: () => puzzle, updatePuzzle: (change, name) => { api.updates.push(name); change(puzzle) } }
+    return { api, puzzle }
+  }
+  const a = pts([0.5, 0.5], [2.5, 0.5])
+  const b = pts([0.5, 2.5], [1.5, 2.5])
+
+  it('flips one group\'s cells in one update, and the flip stays when the line is extended', () => {
+    const { api, puzzle } = apiOver(lines(1, 'k', [a, b]), custom(2, 'k', [{ value: '7', cells: [0, 1, 2] }, { value: '', cells: [20, 21] }]))
+    flipGroup(api, 2, 0)
+    assert.equal(api.updates.length, 1)
+    assert.deepEqual(puzzle.allConstraints[1].config.input.groups, [{ value: '7', cells: [2, 1, 0] }, { value: '', cells: [20, 21] }])
+    assert.deepEqual(pendingWrites(puzzle), [])
+    puzzle.allConstraints[0].config.lines = [pts([0.5, 0.5], [3.5, 0.5]), b]
+    assert.deepEqual(pendingWrites(puzzle)[0].groups[0], { value: '7', cells: [3, 2, 1, 0] })
+  })
+
+  it('deletes a line and its group in one update, and leaves the others as they were', () => {
+    const { api, puzzle } = apiOver(lines(1, 'k', [a, b]), custom(2, 'k', [{ value: '7', cells: [2, 1, 0] }, { value: '9', cells: [20, 21] }]))
+    deleteLine(api, 2, 0)
+    assert.equal(api.updates.length, 1)
+    assert.deepEqual(puzzle.allConstraints[0].config.lines, [b])
+    assert.deepEqual(puzzle.allConstraints[1].config.input.groups, [{ value: '9', cells: [20, 21] }])
+    assert.deepEqual(pendingWrites(puzzle), [])
+  })
+
+  it('deletes the line that gave the group, past a line that gives no cells', () => {
+    const empty = pts([1, 1], [2, 2])
+    const { api, puzzle } = apiOver(lines(1, 'k', [empty, a, b]), custom(2, 'k', [{ value: '', cells: [0, 1, 2] }, { value: '', cells: [20, 21] }]))
+    deleteLine(api, 2, 1)
+    assert.deepEqual(puzzle.allConstraints[0].config.lines, [empty, a])
+    assert.deepEqual(puzzle.allConstraints[1].config.input.groups, [{ value: '', cells: [0, 1, 2] }])
+  })
+
+  it('deletes the group alone when its lines element is gone', () => {
+    const { api, puzzle } = apiOver(custom(2, 'k', [{ value: '', cells: [0, 1] }, { value: '', cells: [20, 21] }]))
+    deleteLine(api, 2, 0)
+    assert.deepEqual(puzzle.allConstraints[0].config.input.groups, [{ value: '', cells: [20, 21] }])
   })
 })
 
