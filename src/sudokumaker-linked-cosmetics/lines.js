@@ -35,6 +35,17 @@ export function lineCells (points, cellAt) {
 }
 
 /**
+ * What is wrong with the lines, in counts: the lines that give no cells (and so no group), and the lines with a center point the grid lacks.
+ * @param {Point[][]} lines
+ * @param {(cell: Point) => number | undefined} cellAt
+ * @returns {{ empty: number, outside: number }}
+ */
+export function lineProblems (lines, cellAt) {
+  const outside = lines.filter((line) => line.some((p) => onCenter(p.x) && onCenter(p.y) && cellAt({ x: p.x - 0.5, y: p.y - 0.5 }) === undefined))
+  return { empty: lines.filter((line) => lineCells(line, cellAt).length === 0).length, outside: outside.length }
+}
+
+/**
  * The groups a lines element asks for, one a line that passes a cell. A line takes the value and the direction of the old group it shares
  * most cells with (a tie goes to the smaller pair, then to the earlier line); a line with no old group has no value.
  * @param {Point[][]} lines

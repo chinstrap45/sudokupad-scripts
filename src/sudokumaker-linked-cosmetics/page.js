@@ -14,7 +14,7 @@ export function partsOf (api) {
   const puzzle = api.getPuzzle()
   if (!puzzle) return { waiting: true, missing: [] }
   if (!Array.isArray(puzzle.allConstraints)) missing.push('the puzzle\'s allConstraints')
-  if (typeof puzzle.helpers?.cellIds?.getIdFromCoordsSafe !== 'function') missing.push('the puzzle\'s helpers.cellIds.getIdFromCoordsSafe')
+  for (const name of ['getIdFromCoordsSafe', 'getCoordsFromId']) if (typeof puzzle.helpers?.cellIds?.[name] !== 'function') missing.push(`the puzzle's helpers.cellIds.${name}`)
   return { waiting: false, missing }
 }
 

@@ -41,6 +41,7 @@ var __exports = (() => {
     createKeeper: () => createKeeper,
     groupsFor: () => groupsFor,
     lineCells: () => lineCells,
+    lineProblems: () => lineProblems,
     partsOf: () => partsOf,
     pendingWrites: () => pendingWrites,
     setLink: () => setLink,
@@ -152,6 +153,10 @@ var __exports = (() => {
     if (cells.length > 2 && cells[0] === cells.at(-1)) cells.pop();
     return cells;
   }
+  function lineProblems(lines, cellAt) {
+    const outside = lines.filter((line) => line.some((p) => onCenter(p.x) && onCenter(p.y) && cellAt({ x: p.x - 0.5, y: p.y - 0.5 }) === void 0));
+    return { empty: lines.filter((line) => lineCells(line, cellAt).length === 0).length, outside: outside.length };
+  }
   function groupsFor(lines, old, cellAt) {
     const drawn = lines.map((line) => lineCells(line, cellAt)).filter((cells) => cells.length > 0);
     const pairs = drawn.flatMap((cells, line) => old.map((group, oldIndex) => ({ line, oldIndex, shared: cells.filter((c) => group.cells.includes(c)).length, size: cells.length + group.cells.length }))).filter((pair) => pair.shared > 0).sort((a, b) => b.shared - a.shared || a.size - b.size);
@@ -208,6 +213,16 @@ var __exports = (() => {
       }
     }, "Cells from lines");
   }
+  function setValue(api, customId, index, value) {
+    api.updatePuzzle((draft) => {
+      const custom = (
+        /** @type {Element} */
+        draft.allConstraints.find((element) => element.id === customId)
+      );
+      const group = groupsOf(custom)[index];
+      if (group) group.value = value;
+    }, "Set the value of a line");
+  }
   function setLink(api, customId, linesId) {
     api.updatePuzzle((draft) => {
       const custom = (
@@ -232,10 +247,178 @@ var __exports = (() => {
     }, linesId === void 0 ? "Set cells by hand" : "Link cells to lines");
   }
 
+  // src/sudokumaker-linked-cosmetics/list.js
+  var LIST_CLASS = "linked-cosmetics-list";
+  var ON_CLASS = "linked-cosmetics-on";
+  var STYLE_ID = "linked-cosmetics-style";
+  var ROW_HEIGHT = 30;
+  var ROWS_SHOWN = 5;
+  var STYLE = `
+.${ON_CLASS} > .GroupsTabStrip, .${ON_CLASS} > .groupControls { display: none !important; }
+.${LIST_CLASS} .scroll { max-height: ${ROW_HEIGHT * ROWS_SHOWN}px; overflow-y: auto; }
+.${LIST_CLASS} .line { display: grid; grid-template-columns: 2.5em 1fr 1fr 3em 5em; gap: 6px; align-items: center; height: ${ROW_HEIGHT}px; box-sizing: border-box; }
+.${LIST_CLASS} .head { font-weight: bold; }
+.${LIST_CLASS} .line input { width: 100%; box-sizing: border-box; }
+.${LIST_CLASS} .note { margin: 4px 0; }
+`;
+  var cellName = (cell) => `R${cell.y + 1}C${cell.x + 1}`;
+  function make(parent, tag, text = "", className = "") {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    parent.append(node);
+    return node;
+  }
+  function unpaintList(form) {
+    form.classList.remove(ON_CLASS);
+    form.querySelector(`:scope > .${LIST_CLASS}`)?.remove();
+  }
+  function unpaintOthers(keep) {
+    for (const form of document.querySelectorAll(`.${ON_CLASS}`)) if (form !== keep) unpaintList(form);
+    for (const list of document.querySelectorAll(`.${LIST_CLASS}`)) if (list.parentElement !== keep) list.remove();
+  }
+  function draw(api, linesId) {
+    const puzzle = (
+      /** @type {import('./link.js').Puzzle} */
+      api.getPuzzle()
+    );
+    const at = puzzle.allConstraints.findIndex((element) => element.id === linesId);
+    const card = document.querySelectorAll(".ConstraintEditorUI")[at];
+    const open = () => card?.querySelector(".name");
+    if (open() instanceof HTMLElement) open().click();
+    setTimeout(() => {
+      for (const button of card?.querySelectorAll("button.toggleable") ?? []) {
+        if (button.textContent?.trim() === "Add/Edit" && !button.classList.contains("active")) button.click();
+      }
+    }, 100);
+  }
+  function commit(api, list, index, input) {
+    const id = Number(list.dataset.custom);
+    const custom = api.getPuzzle()?.allConstraints.find((element) => element.id === id);
+    const group = custom && groupsOf(custom)[index];
+    if (group && (group.value ?? "") !== input.value) setValue(api, id, index, input.value);
+  }
+  function addRow(api, list, rows) {
+    const row = make(rows, "div", "", "line");
+    const index = rows.children.length - 1;
+    make(row, "span", String(index + 1), "number");
+    make(row, "span", "", "first");
+    make(row, "span", "", "last");
+    make(row, "span", "", "size");
+    const input = (
+      /** @type {HTMLInputElement} */
+      make(row, "input")
+    );
+    input.type = "text";
+    input.setAttribute("aria-label", `Value of line ${index + 1}`);
+    input.addEventListener("change", () => commit(api, list, index, input));
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      commit(api, list, index, input);
+      const next = (
+        /** @type {HTMLInputElement | null} */
+        rows.children[index + 1]?.querySelector("input") ?? null
+      );
+      if (next) next.focus();
+      else input.blur();
+    });
+  }
+  function build(api, form) {
+    const list = document.createElement("div");
+    list.className = `FormRow ${LIST_CLASS}`;
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", "Lines and their values");
+    list.style.display = "block";
+    const head = make(list, "div", "", "line head");
+    for (const text of ["Line", "First cell", "Last cell", "Cells", "Value"]) make(head, "span", text);
+    const scroll = make(list, "div", "", "scroll");
+    make(list, "div", "", "notes");
+    const button = make(list, "button", "Draw", "FormButton default normal");
+    button.setAttribute("type", "button");
+    button.addEventListener("click", () => {
+      if (list.dataset.lines) draw(api, Number(list.dataset.lines));
+    });
+    form.append(list);
+    return { list, scroll };
+  }
+  function paintList(api, form, custom, row) {
+    if (!document.getElementById(STYLE_ID)) {
+      const style = document.createElement("style");
+      style.id = STYLE_ID;
+      style.textContent = STYLE;
+      document.head.append(style);
+    }
+    form.classList.add(ON_CLASS);
+    let list = form.querySelector(`:scope > .${LIST_CLASS}`);
+    if (!list) list = build(
+      api,
+      /** @type {HTMLElement} */
+      form
+    ).list;
+    if (row && list.previousElementSibling !== row) row.after(list);
+    const puzzle = (
+      /** @type {import('./link.js').Puzzle} */
+      api.getPuzzle()
+    );
+    const linked = linesOf(puzzle.allConstraints, custom);
+    list.dataset.custom = String(custom.id);
+    if (linked) list.dataset.lines = String(linked.id);
+    else delete list.dataset.lines;
+    const button = (
+      /** @type {HTMLElement} */
+      list.querySelector("button")
+    );
+    button.style.display = linked ? "" : "none";
+    const rows = (
+      /** @type {HTMLElement} */
+      list.querySelector(".scroll")
+    );
+    const groups = groupsOf(custom);
+    while (rows.children.length < groups.length) addRow(api, list, rows);
+    while (rows.children.length > groups.length) rows.lastElementChild?.remove();
+    const cellIds = (
+      /** @type {{ getCoordsFromId: (id: number) => { x: number, y: number } }} */
+      /** @type {unknown} */
+      puzzle.helpers.cellIds
+    );
+    const name = (id) => id === void 0 ? "" : cellName(cellIds.getCoordsFromId(id));
+    groups.forEach((group, i) => {
+      const [, first, last, size, input] = (
+        /** @type {HTMLElement[]} */
+        [...rows.children[i].children]
+      );
+      first.textContent = name(group.cells[0]);
+      last.textContent = name(group.cells.at(-1));
+      size.textContent = String(group.cells.length);
+      const box = (
+        /** @type {HTMLInputElement} */
+        input
+      );
+      if (document.activeElement !== box && box.value !== (group.value ?? "")) box.value = group.value ?? "";
+    });
+    const notes = [];
+    if (!linked) notes.push("The linked lines element is gone. The cells are kept.");
+    else {
+      const { empty, outside } = lineProblems(linked.config.lines, cellAtOf(puzzle));
+      if (empty) notes.push(`${empty} ${empty === 1 ? "line gives" : "lines give"} no cells.`);
+      if (outside) notes.push(`${outside} ${outside === 1 ? "line reaches" : "lines reach"} outside the grid; the cells outside are left out.`);
+    }
+    const notesBox = (
+      /** @type {HTMLElement} */
+      list.querySelector(".notes")
+    );
+    if (notesBox.dataset.text !== notes.join("\n")) {
+      notesBox.dataset.text = notes.join("\n");
+      notesBox.replaceChildren(...notes.map((text) => Object.assign(document.createElement("p"), { textContent: text, className: "note" })));
+    }
+  }
+
   // src/sudokumaker-linked-cosmetics/row.js
   var ROW_CLASS = "linked-cosmetics-row";
   var HAND = "";
   var DEFAULT_NAME = "Cosmetic lines";
+  var GONE = "gone";
   function paintRow(api) {
     const puzzle = api.getPuzzle();
     const strip = document.querySelector(".ConstraintEditorUI .GroupsTabStrip");
@@ -243,18 +426,24 @@ var __exports = (() => {
     const custom = puzzle && card ? puzzle.allConstraints[[...document.querySelectorAll(".ConstraintEditorUI")].indexOf(card)] : void 0;
     const form = custom?.config.type === CUSTOM && groupsInputOf(custom) !== void 0 ? strip?.parentElement : null;
     for (const stray of document.querySelectorAll(`.${ROW_CLASS}`)) if (!form || stray.parentElement !== form) stray.remove();
+    unpaintOthers(form && custom?.config.style?.[KEY] ? form : null);
     if (!puzzle || !custom || !form) return;
     const all = puzzle.allConstraints;
     const drawings = all.filter((element) => element.config.type === LINES);
     const names = drawings.map((element) => element.name || DEFAULT_NAME);
     const labels = names.map((name, i) => names.filter((other) => other === name).length > 1 ? `${name} (${i + 1})` : name);
     const linked = linesOf(all, custom);
-    const signature = JSON.stringify([custom.id, linked?.id, drawings.map((element, i) => [element.id, labels[i]])]);
+    const gone = Boolean(custom.config.style?.[KEY]) && !linked;
+    const signature = JSON.stringify([custom.id, linked?.id, gone, drawings.map((element, i) => [element.id, labels[i]])]);
     const old = form.querySelector(`.${ROW_CLASS}`);
-    if (old instanceof HTMLElement && old.dataset.signature === signature) return;
+    if (!(old instanceof HTMLElement && old.dataset.signature === signature)) paintSelect(api, form, old, custom, signature, drawings, labels, linked, gone);
+    if (custom.config.style?.[KEY]) paintList(api, form, custom, form.querySelector(`.${ROW_CLASS}`));
+    else unpaintList(form);
+  }
+  function paintSelect(api, form, old, custom, signature, drawings, labels, linked, gone) {
     const select = document.createElement("select");
-    select.append(new Option("Set by hand", HAND), ...drawings.map((element, i) => new Option(labels[i], String(element.id), false, element.id === linked?.id)));
-    select.addEventListener("change", () => setLink(api, custom.id, select.value === HAND ? void 0 : Number(select.value)));
+    select.append(...gone ? [new Option("The lines element is gone", GONE, true, true)] : [], new Option("Set by hand", HAND), ...drawings.map((element, i) => new Option(labels[i], String(element.id), false, element.id === linked?.id)));
+    select.addEventListener("change", () => select.value !== GONE && setLink(api, custom.id, select.value === HAND ? void 0 : Number(select.value)));
     const label = document.createElement("label");
     label.textContent = "Cells from";
     const row = document.createElement("div");
@@ -345,7 +534,7 @@ var __exports = (() => {
     const puzzle = api.getPuzzle();
     if (!puzzle) return { waiting: true, missing: [] };
     if (!Array.isArray(puzzle.allConstraints)) missing.push("the puzzle's allConstraints");
-    if (typeof puzzle.helpers?.cellIds?.getIdFromCoordsSafe !== "function") missing.push("the puzzle's helpers.cellIds.getIdFromCoordsSafe");
+    for (const name of ["getIdFromCoordsSafe", "getCoordsFromId"]) if (typeof puzzle.helpers?.cellIds?.[name] !== "function") missing.push(`the puzzle's helpers.cellIds.${name}`);
     return { waiting: false, missing };
   }
   function runPage() {

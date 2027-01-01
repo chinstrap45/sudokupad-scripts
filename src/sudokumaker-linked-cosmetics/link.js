@@ -26,7 +26,7 @@ export function linesOf (all, custom) {
 }
 
 /** @param {Puzzle} puzzle */
-const cellAtOf = (puzzle) => (/** @type {{ x: number, y: number }} */ cell) => puzzle.helpers.cellIds.getIdFromCoordsSafe(cell)
+export const cellAtOf = (puzzle) => (/** @type {{ x: number, y: number }} */ cell) => puzzle.helpers.cellIds.getIdFromCoordsSafe(cell)
 
 /** @param {import('./lines.js').Group[]} groups */
 const plain = (groups) => JSON.stringify(groups.map((g) => [g.value ?? '', [...g.cells]]))
@@ -55,6 +55,16 @@ export function syncGroups (api) {
       custom.config.input[groupsInputOf(custom)] = groups
     }
   }, 'Cells from lines')
+}
+
+/** Sets the value of one group, in one update, so one undo step.
+ * @param {SudokuMakerApi} api @param {number} customId @param {number} index the group's place in the list @param {string} value */
+export function setValue (api, customId, index, value) {
+  api.updatePuzzle((draft) => {
+    const custom = /** @type {Element} */ (draft.allConstraints.find((element) => element.id === customId))
+    const group = groupsOf(custom)[index]
+    if (group) group.value = value
+  }, 'Set the value of a line')
 }
 
 /** Links a constraint to a lines element, or unlinks it and keeps its cells when `linesId` is undefined. One update, so one undo step.
