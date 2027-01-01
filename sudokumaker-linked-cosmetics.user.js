@@ -38,6 +38,7 @@ var __exports = (() => {
   var sudokumaker_linked_cosmetics_exports = {};
   __export(sudokumaker_linked_cosmetics_exports, {
     VERSION: () => VERSION,
+    createKeeper: () => createKeeper,
     groupsFor: () => groupsFor,
     lineCells: () => lineCells,
     partsOf: () => partsOf,
@@ -264,12 +265,64 @@ var __exports = (() => {
     form.prepend(row);
   }
 
+  // src/sudokumaker-linked-cosmetics/undo.js
+  var stateOf = (puzzle) => JSON.stringify(puzzle.allConstraints.map((element) => [element.id, element.enabled, element.config]));
+  async function act(api, name) {
+    api.triggerAction(name);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  function createKeeper() {
+    const writes = /* @__PURE__ */ new Map();
+    let last;
+    let running = false;
+    return async (api) => {
+      if (running || api.busy) return;
+      running = true;
+      try {
+        const puzzle = api.getPuzzle();
+        if (!puzzle || !puzzle.allConstraints.some((element) => element.config.style?.[KEY])) {
+          last = void 0;
+          return;
+        }
+        const now = stateOf(puzzle);
+        if (now === last) return;
+        if (pendingWrites(puzzle).length > 0) {
+          const after = writes.get(now);
+          if (after !== void 0 && after === last) await act(api, "undo");
+          else {
+            if (after !== void 0) await act(api, "redo");
+            if (pendingWrites(
+              /** @type {import('./link.js').Puzzle} */
+              api.getPuzzle()
+            ).length > 0) {
+              const before = stateOf(
+                /** @type {import('./link.js').Puzzle} */
+                api.getPuzzle()
+              );
+              syncGroups(api);
+              writes.set(before, stateOf(
+                /** @type {import('./link.js').Puzzle} */
+                api.getPuzzle()
+              ));
+            }
+          }
+        }
+        last = stateOf(
+          /** @type {import('./link.js').Puzzle} */
+          api.getPuzzle()
+        );
+      } finally {
+        running = false;
+      }
+    };
+  }
+
   // src/sudokumaker-linked-cosmetics/page.js
   var TICK_MS = 100;
   var WAIT_TICKS = 300;
   function partsOf(api) {
     if (!api) return { waiting: true, missing: [] };
-    const missing = ["getPuzzle", "updatePuzzle"].filter((name) => typeof api[name] !== "function").map((name) => `Api.${name}`);
+    const missing = ["getPuzzle", "updatePuzzle", "triggerAction"].filter((name) => typeof api[name] !== "function").map((name) => `Api.${name}`);
     if (missing.length) return { waiting: false, missing };
     const puzzle = api.getPuzzle();
     if (!puzzle) return { waiting: true, missing: [] };
@@ -299,9 +352,10 @@ var __exports = (() => {
       clearInterval(timer);
       if (waiting) missing.push("Api");
       if (missing.length) return console.error(`SudokuMaker Linked Cosmetics is off: the page lacks ${missing.join(", ")}.`);
+      const keep = createKeeper();
       setInterval(() => {
-        if (!pointerDown) syncGroups(api);
-        paintRow(api);
+        if (pointerDown) return paintRow(api);
+        keep(api).then(() => paintRow(api));
       }, TICK_MS);
     }, TICK_MS);
   }
