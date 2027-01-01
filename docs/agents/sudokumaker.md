@@ -45,8 +45,8 @@ script for setting puzzles, so the Megapack never holds it (ADR 0016).
 - **The list of lines** (#2376, `list.js`) replaces the app's group tabs and Value box on a linked card (a card whose constraint has the key, even when its lines element is gone).
   It hides `.GroupsTabStrip` and `.groupControls` with a rule, leaving them in the page: the app keeps which group is selected in them and draws its highlight. A row is
   a group, in the groups' order; its box is written with `Api.updatePuzzle` (one undo step) on `change`, and Enter focuses the next row's box. The list's nodes are updated
-  in place every tick and a box being typed in is left alone, so its text, cursor and the list's scroll survive a redraw. Draw clicks the lines element's card and puts
-  its mode back to Add/Edit. An unlinked card has no list and no hiding rule on it. The card says when the lines element is gone, when a line gives no cells
+  in place every tick and a box being typed in is left alone, so its text, cursor and the list's scroll survive a redraw. Draw clicks the lines element's card.
+  An unlinked card has no list and no hiding rule on it. The card says when the lines element is gone, when a line gives no cells
   (`lineProblems`) and when a line has a center outside the grid.
 - **The board's place moves** with the puzzle: with a line already drawn the board lays out small at the top left, so a live test that draws with the mouse uses a puzzle with
   no drawn line, where `GRID` holds.

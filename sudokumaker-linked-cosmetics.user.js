@@ -284,13 +284,8 @@ var __exports = (() => {
     );
     const at = puzzle.allConstraints.findIndex((element) => element.id === linesId);
     const card = document.querySelectorAll(".ConstraintEditorUI")[at];
-    const open = () => card?.querySelector(".name");
-    if (open() instanceof HTMLElement) open().click();
-    setTimeout(() => {
-      for (const button of card?.querySelectorAll("button.toggleable") ?? []) {
-        if (button.textContent?.trim() === "Add/Edit" && !button.classList.contains("active")) button.click();
-      }
-    }, 100);
+    const name = card?.querySelector(".name");
+    if (name instanceof HTMLElement) name.click();
   }
   function commit(api, list, index, input) {
     const id = Number(list.dataset.custom);
@@ -438,7 +433,6 @@ var __exports = (() => {
     const old = form.querySelector(`.${ROW_CLASS}`);
     if (!(old instanceof HTMLElement && old.dataset.signature === signature)) paintSelect(api, form, old, custom, signature, drawings, labels, linked, gone);
     if (custom.config.style?.[KEY]) paintList(api, form, custom, form.querySelector(`.${ROW_CLASS}`));
-    else unpaintList(form);
   }
   function paintSelect(api, form, old, custom, signature, drawings, labels, linked, gone) {
     const select = document.createElement("select");

@@ -1,6 +1,6 @@
 /* eslint-env browser */
 import { CUSTOM, KEY, LINES, groupsInputOf, linesOf, setLink } from './link.js'
-import { paintList, unpaintList, unpaintOthers } from './list.js'
+import { paintList, unpaintOthers } from './list.js'
 
 const ROW_CLASS = 'linked-cosmetics-row'
 const HAND = ''
@@ -27,8 +27,8 @@ export function paintRow (api) {
   const signature = JSON.stringify([custom.id, linked?.id, gone, drawings.map((element, i) => [element.id, labels[i]])])
   const old = form.querySelector(`.${ROW_CLASS}`)
   if (!(old instanceof HTMLElement && old.dataset.signature === signature)) paintSelect(api, form, old, custom, signature, drawings, labels, linked, gone)
+  // A card with no key has had its list taken off by `unpaintOthers`.
   if (custom.config.style?.[KEY]) paintList(api, form, custom, form.querySelector(`.${ROW_CLASS}`))
-  else unpaintList(form)
 }
 
 /** The "Cells from" row, rebuilt whenever what it shows changes.

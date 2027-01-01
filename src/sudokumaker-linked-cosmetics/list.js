@@ -47,14 +47,8 @@ function draw (api, linesId) {
   const puzzle = /** @type {import('./link.js').Puzzle} */ (api.getPuzzle())
   const at = puzzle.allConstraints.findIndex((element) => element.id === linesId)
   const card = document.querySelectorAll('.ConstraintEditorUI')[at]
-  const open = () => card?.querySelector('.name')
-  if (open() instanceof HTMLElement) /** @type {HTMLElement} */ (open()).click()
-  // The app draws the card's buttons once it is open; the drawing mode is left in Add/Edit when a setter changed it.
-  setTimeout(() => {
-    for (const button of card?.querySelectorAll('button.toggleable') ?? []) {
-      if (button.textContent?.trim() === 'Add/Edit' && !button.classList.contains('active')) /** @type {HTMLElement} */ (button).click()
-    }
-  }, 100)
+  const name = card?.querySelector('.name')
+  if (name instanceof HTMLElement) name.click()
 }
 
 /** @param {import('./link.js').SudokuMakerApi} api @param {HTMLElement} list @param {number} index @param {HTMLInputElement} input */

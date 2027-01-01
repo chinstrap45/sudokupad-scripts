@@ -588,23 +588,6 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       }
     })
 
-    it('Draw puts a lines element the setter left in Delete back to Add/Edit', async () => {
-      const { context, page } = await openWithScript({ lines: [THREE[0]] })
-      try {
-        await pickLines(page, 'Cosmetic lines')
-        await waitForRows(page, 1)
-        await openCard(page, LINES)
-        await page.locator('.ConstraintEditorUI.selected button.toggleable', { hasText: 'Delete' }).click()
-        await page.waitForSelector('.ConstraintEditorUI.selected button.toggleable.active:has-text("Delete")')
-        await openCard(page, CUSTOM)
-        await page.waitForSelector(`.ConstraintEditorUI.selected ${LIST}`)
-        await page.locator(`${LIST} button`, { hasText: 'Draw' }).click()
-        await page.waitForSelector('.ConstraintEditorUI.selected button.toggleable.active:has-text("Add/Edit")')
-      } finally {
-        await closeSudokuMaker(context)
-      }
-    })
-
     it('deleting the lines element keeps the cells, and the card says it is gone', async () => {
       const { context, page } = await openWithScript({ lines: [THREE[0]] })
       try {
