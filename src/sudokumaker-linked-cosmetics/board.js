@@ -33,7 +33,8 @@ export function guardBoard (api) {
   /** @param {Event} event */
   const onEvent = (event) => {
     const onBoard = event.target instanceof Element && event.target.closest(BOARD) !== null
-    const form = document.querySelector(`.${ON_CLASS}`)
+    // The selected card only: the app keeps the card a setter has just left in the page for a while, and a line is drawn on the board while the lines element's card is the open one.
+    const form = document.querySelector(`.ConstraintEditorUI.selected .${ON_CLASS}`)
     const list = form?.querySelector(LIST_SELECTOR)
     if (STARTS.includes(event.type)) {
       if (!onBoard || !form || !(list instanceof HTMLElement)) return

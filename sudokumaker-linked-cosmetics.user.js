@@ -517,7 +517,7 @@ var __exports = (() => {
     };
     const onEvent = (event) => {
       const onBoard = event.target instanceof Element && event.target.closest(BOARD) !== null;
-      const form = document.querySelector(`.${ON_CLASS}`);
+      const form = document.querySelector(`.ConstraintEditorUI.selected .${ON_CLASS}`);
       const list = form?.querySelector(LIST_SELECTOR);
       if (STARTS.includes(event.type)) {
         if (!onBoard || !form || !(list instanceof HTMLElement)) return;

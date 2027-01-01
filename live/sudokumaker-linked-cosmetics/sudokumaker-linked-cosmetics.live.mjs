@@ -603,7 +603,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
           await open.waitFor()
         })
         await page.waitForFunction(() => /lines element is gone\. The cells are kept/.test(document.querySelector('.linked-cosmetics-list .notes')?.textContent ?? ''))
-        assert.equal(await page.locator(`${LIST} button`).isHidden(), true)
+        assert.equal(await page.locator(`${LIST} > button`).isHidden(), true)
         assert.deepEqual(await groupsOf(page, LINES), before)
         assert.equal(await page.locator(`${LIST} .scroll .line`).count(), 1)
         assert.equal(await page.locator(`${ROW} select`).evaluate((node) => /** @type {HTMLSelectElement} */ (node).selectedOptions[0].textContent), 'The lines element is gone')
