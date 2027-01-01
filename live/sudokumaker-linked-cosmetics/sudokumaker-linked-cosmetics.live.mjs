@@ -185,7 +185,17 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
         const groups = Object.values(all[3].config.input)[0]
         return groups.length === all[2].config.lines.length && groups.every((/** @type {any} */ g) => g.cells.length === 2)
       })
-      for (let i = 0; i < 4; i++) await page.keyboard.press('Control+y')
+      // A state that looks right may be a stop on the script's way to one more undo, so the redo waits until the puzzle has held still for several ticks.
+      await page.evaluate(() => new Promise((resolve) => {
+        const read = () => JSON.stringify(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints)
+        let seen = read()
+        let since = Date.now()
+        const timer = setInterval(() => {
+          const now = read()
+          if (now !== seen) { seen = now; since = Date.now() } else if (Date.now() - since > 600) { clearInterval(timer); resolve(undefined) }
+        }, 50)
+      }))
+      for (let i = 0; i < 6; i++) await page.keyboard.press('Control+y')
       await waitForShown(page, 3, [[2, 2, 2]])
     } finally {
       await closeSudokuMaker(context)
