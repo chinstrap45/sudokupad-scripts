@@ -39,8 +39,12 @@ var __exports = (() => {
   __export(sudokumaker_linked_cosmetics_exports, {
     VERSION: () => VERSION,
     createKeeper: () => createKeeper,
+    deleteLine: () => deleteLine,
+    flipGroup: () => flipGroup,
+    groupToPick: () => groupToPick,
     groupsFor: () => groupsFor,
     lineCells: () => lineCells,
+    lineOfGroup: () => lineOfGroup,
     lineProblems: () => lineProblems,
     partsOf: () => partsOf,
     pendingWrites: () => pendingWrites,
@@ -153,6 +157,15 @@ var __exports = (() => {
     if (cells.length > 2 && cells[0] === cells.at(-1)) cells.pop();
     return cells;
   }
+  function lineOfGroup(lines, cellAt, group) {
+    let seen = -1;
+    for (let i = 0; i < lines.length; i++) if (lineCells(lines[i], cellAt).length > 0 && ++seen === group) return i;
+    return -1;
+  }
+  function groupToPick(groups, cell, current) {
+    const hits = groups.flatMap((group, i) => group.cells.includes(cell) ? [i] : []);
+    return hits.includes(current) ? hits.find((i) => i > current) ?? hits[0] : hits[0] ?? -1;
+  }
   function lineProblems(lines, cellAt) {
     const outside = lines.filter((line) => line.some((p) => onCenter(p.x) && onCenter(p.y) && cellAt({ x: p.x - 0.5, y: p.y - 0.5 }) === void 0));
     return { empty: lines.filter((line) => lineCells(line, cellAt).length === 0).length, outside: outside.length };
@@ -246,17 +259,46 @@ var __exports = (() => {
       custom.config.input[groupsInputOf(custom)] = groupsFor(lines.config.lines, groupsOf(custom), cellAtOf(draft));
     }, linesId === void 0 ? "Set cells by hand" : "Link cells to lines");
   }
+  function flipGroup(api, customId, index) {
+    api.updatePuzzle((draft) => {
+      const custom = (
+        /** @type {Element} */
+        draft.allConstraints.find((element) => element.id === customId)
+      );
+      const group = groupsOf(custom)[index];
+      if (group) group.cells = [...group.cells].reverse();
+    }, "Flip a line");
+  }
+  function deleteLine(api, customId, index) {
+    api.updatePuzzle((draft) => {
+      const custom = (
+        /** @type {Element} */
+        draft.allConstraints.find((element) => element.id === customId)
+      );
+      const lines = linesOf(draft.allConstraints, custom);
+      if (lines) {
+        const at = lineOfGroup(lines.config.lines, cellAtOf(draft), index);
+        if (at >= 0) lines.config.lines = lines.config.lines.filter((_, i) => i !== at);
+      }
+      custom.config.input[groupsInputOf(custom)] = groupsOf(custom).filter((_, i) => i !== index);
+    }, "Delete a line");
+  }
 
   // src/sudokumaker-linked-cosmetics/list.js
   var LIST_CLASS = "linked-cosmetics-list";
   var ON_CLASS = "linked-cosmetics-on";
+  var LIST_SELECTOR = `.${LIST_CLASS}`;
+  var PICKED_CLASS = "picked";
   var STYLE_ID = "linked-cosmetics-style";
   var ROW_HEIGHT = 30;
   var ROWS_SHOWN = 5;
   var STYLE = `
 .${ON_CLASS} > .GroupsTabStrip, .${ON_CLASS} > .groupControls { display: none !important; }
 .${LIST_CLASS} .scroll { max-height: ${ROW_HEIGHT * ROWS_SHOWN}px; overflow-y: auto; }
-.${LIST_CLASS} .line { display: grid; grid-template-columns: 2.5em 1fr 1fr 3em 5em; gap: 6px; align-items: center; height: ${ROW_HEIGHT}px; box-sizing: border-box; }
+.${LIST_CLASS} .line { display: grid; grid-template-columns: 2.5em 1fr 1fr 3em 5em 1.8em 1.8em; gap: 6px; align-items: center; height: ${ROW_HEIGHT}px; box-sizing: border-box; }
+.${LIST_CLASS} .line.${PICKED_CLASS} { background: #5274ea33; }
+.${LIST_CLASS} .line button { padding: 0; height: 1.6em; width: 1.6em; cursor: pointer; }
+.${LIST_CLASS} .line button svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .${LIST_CLASS} .head { font-weight: bold; }
 .${LIST_CLASS} .line input { width: 100%; box-sizing: border-box; }
 .${LIST_CLASS} .note { margin: 4px 0; }
@@ -268,6 +310,41 @@ var __exports = (() => {
     if (className) node.className = className;
     parent.append(node);
     return node;
+  }
+  var SVG = "http://www.w3.org/2000/svg";
+  var FLIP_ICON = "M2 5H13M10 2L13 5L10 8M14 11H3M6 8L3 11L6 14";
+  var DELETE_ICON = "M2 4H14M6 4V2H10V4M4 4L5 14H11L12 4M7 7V11M9 7V11";
+  function iconButton(parent, label, icon, onClick) {
+    const button = make(parent, "button");
+    button.setAttribute("type", "button");
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", icon);
+    svg.append(path);
+    button.append(svg);
+    button.addEventListener("click", onClick);
+  }
+  function pickedGroup(form) {
+    return [...form.querySelectorAll(".GroupsTabStrip .mainTabs .tab")].findIndex((tab) => tab.classList.contains("active"));
+  }
+  function pickGroup(form, index) {
+    const tab = form.querySelectorAll(".GroupsTabStrip .mainTabs .tab")[index];
+    if (tab instanceof HTMLElement) tab.click();
+    const row = form.querySelector(`.${LIST_CLASS} .scroll`)?.children[index];
+    if (row) markRows(row.parentElement, index);
+    row?.scrollIntoView({ block: "nearest" });
+  }
+  function markRows(rows, picked) {
+    ;
+    [...rows?.children ?? []].forEach((row, i) => {
+      row.classList.toggle(PICKED_CLASS, i === picked);
+      if (i === picked) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
+    });
   }
   function unpaintList(form) {
     form.classList.remove(ON_CLASS);
@@ -307,6 +384,13 @@ var __exports = (() => {
     input.type = "text";
     input.setAttribute("aria-label", `Value of line ${index + 1}`);
     input.addEventListener("change", () => commit(api, list, index, input));
+    const place = () => [...rows.children].indexOf(row);
+    const custom = () => Number(list.dataset.custom);
+    row.addEventListener("click", (event) => {
+      if (list.parentElement && !(event.target instanceof Element && event.target.closest("button"))) pickGroup(list.parentElement, place());
+    });
+    iconButton(row, "Flip the direction of this line", FLIP_ICON, () => flipGroup(api, custom(), place()));
+    iconButton(row, "Delete this line", DELETE_ICON, () => deleteLine(api, custom(), place()));
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
@@ -362,7 +446,7 @@ var __exports = (() => {
     else delete list.dataset.lines;
     const button = (
       /** @type {HTMLElement} */
-      list.querySelector("button")
+      list.querySelector(":scope > button")
     );
     button.style.display = linked ? "" : "none";
     const rows = (
@@ -392,6 +476,7 @@ var __exports = (() => {
       );
       if (document.activeElement !== box && box.value !== (group.value ?? "")) box.value = group.value ?? "";
     });
+    markRows(rows, pickedGroup(form));
     const notes = [];
     if (!linked) notes.push("The linked lines element is gone. The cells are kept.");
     else {
@@ -407,6 +492,69 @@ var __exports = (() => {
       notesBox.dataset.text = notes.join("\n");
       notesBox.replaceChildren(...notes.map((text) => Object.assign(document.createElement("p"), { textContent: text, className: "note" })));
     }
+  }
+
+  // src/sudokumaker-linked-cosmetics/board.js
+  var BOARD = "svg.SudokuSvg";
+  var GRID = `${BOARD} > g > g[transform^="scale("]`;
+  var STARTS = ["pointerdown", "mousedown", "touchstart"];
+  var MOVES = ["pointermove", "mousemove", "touchmove"];
+  var ENDS = ["pointerup", "pointercancel", "mouseup", "click", "dblclick", "touchend", "touchcancel", "contextmenu"];
+  function cellAtPress(press) {
+    const matrix = (
+      /** @type {SVGGraphicsElement | null} */
+      document.querySelector(GRID)?.getScreenCTM()
+    );
+    if (!matrix) return void 0;
+    const point = new DOMPoint(press.clientX, press.clientY).matrixTransform(matrix.inverse());
+    return { x: Math.floor(point.x), y: Math.floor(point.y) };
+  }
+  function guardBoard(api) {
+    let holding = false;
+    let pending;
+    const stop = (event) => {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    };
+    const onEvent = (event) => {
+      const onBoard = event.target instanceof Element && event.target.closest(BOARD) !== null;
+      const form = document.querySelector(`.ConstraintEditorUI.selected .${ON_CLASS}`);
+      const list = form?.querySelector(LIST_SELECTOR);
+      if (STARTS.includes(event.type)) {
+        if (!onBoard || !form || !(list instanceof HTMLElement)) return;
+        holding = true;
+        stop(event);
+        if (event.type === "pointerdown" && /** @type {PointerEvent} */
+        event.button === 0) {
+          const index = groupAt(
+            api,
+            form,
+            list,
+            /** @type {PointerEvent} */
+            event
+          );
+          pending = index >= 0 ? { form, index } : void 0;
+        }
+      } else if (MOVES.includes(event.type)) {
+        if (holding) stop(event);
+      } else if (ENDS.includes(event.type) && (holding || onBoard && form)) {
+        if (event.type === "pointerup" || event.type === "pointercancel") {
+          holding = false;
+          const pick = event.type === "pointerup" ? pending : void 0;
+          pending = void 0;
+          if (pick) setTimeout(() => pickGroup(pick.form, pick.index), 0);
+        }
+        stop(event);
+      }
+    };
+    for (const type of [...STARTS, ...MOVES, ...ENDS]) addEventListener(type, onEvent, { capture: true, passive: false });
+  }
+  function groupAt(api, form, list, press) {
+    const puzzle = api.getPuzzle();
+    const custom = puzzle?.allConstraints.find((element) => element.id === Number(list.dataset.custom));
+    const at = cellAtPress(press);
+    const cell = puzzle && at ? puzzle.helpers.cellIds.getIdFromCoordsSafe(at) : void 0;
+    return custom && cell !== void 0 ? groupToPick(groupsOf(custom), cell, pickedGroup(form)) : -1;
   }
 
   // src/sudokumaker-linked-cosmetics/row.js
@@ -553,6 +701,7 @@ var __exports = (() => {
       clearInterval(timer);
       if (waiting) missing.push("Api");
       if (missing.length) return console.error(`SudokuMaker Linked Cosmetics is off: the page lacks ${missing.join(", ")}.`);
+      guardBoard(api);
       const keep = createKeeper();
       setInterval(() => {
         if (pointerDown) return paintRow(api);

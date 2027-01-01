@@ -603,7 +603,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
           await open.waitFor()
         })
         await page.waitForFunction(() => /lines element is gone\. The cells are kept/.test(document.querySelector('.linked-cosmetics-list .notes')?.textContent ?? ''))
-        assert.equal(await page.locator(`${LIST} button`).isHidden(), true)
+        assert.equal(await page.locator(`${LIST} > button`).isHidden(), true)
         assert.deepEqual(await groupsOf(page, LINES), before)
         assert.equal(await page.locator(`${LIST} .scroll .line`).count(), 1)
         assert.equal(await page.locator(`${ROW} select`).evaluate((node) => /** @type {HTMLSelectElement} */ (node).selectedOptions[0].textContent), 'The lines element is gone')
@@ -625,6 +625,236 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
         await page.waitForFunction(() => document.querySelector('.linked-cosmetics-list .notes')?.textContent === '')
         await page.getByRole('textbox', { name: 'Value of line 1' }).waitFor()
         assert.equal(await page.locator(`${INPUTS}:not([aria-label])`).count(), 0)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+  })
+
+  describe('picking, flipping and deleting a line', () => {
+    const LIST = '.linked-cosmetics-list'
+    const ROWS = `${LIST} .scroll .line`
+    const CROSSING = [[P(0, 0), P(2, 0)], [P(1, 0), P(1, 2)]]
+    const TWO = [[P(0, 0), P(2, 0)], [P(0, 2), P(1, 2)]]
+    /** @param {import('playwright').Page} page @param {number} n */
+    const waitForRows = (page, n) => page.waitForFunction(([selector, want]) => document.querySelectorAll(selector).length === want, /** @type {[string, number]} */ ([`${LIST} .scroll input`, n]))
+    // The centre of a cell on the screen, read through the board's own transform: the board's place moves with the puzzle and the window.
+    /** @param {import('playwright').Page} page @param {number} col @param {number} row @returns {Promise<[number, number]>} */
+    const cellPoint = (page, col, row) => page.evaluate(([c, r]) => {
+      const m = /** @type {SVGGraphicsElement} */ (document.querySelector('svg.SudokuSvg > g > g[transform^="scale("]')).getScreenCTM()
+      return /** @type {[number, number]} */ ([m.a * (c + 0.5) + m.e, m.d * (r + 0.5) + m.f])
+    }, [col, row])
+    // The board has stopped moving: its transform is the same over ten frames.
+    /** @param {import('playwright').Page} page */
+    const settled = (page) => page.evaluate(() => new Promise((resolve) => {
+      const read = () => { const m = /** @type {SVGGraphicsElement} */ (document.querySelector('svg.SudokuSvg > g > g[transform^="scale("]')).getScreenCTM(); return [m.a, m.e, m.f].join() }
+      let last = read()
+      let still = 0
+      const frame = () => {
+        const now = read()
+        still = now === last ? still + 1 : 0
+        last = now
+        if (still >= 10) resolve(undefined)
+        else window.requestAnimationFrame(frame)
+      }
+      window.requestAnimationFrame(frame)
+    }))
+    /** @param {import('playwright').Page} page @param {number} col @param {number} row */
+    const pressCell = async (page, col, row) => page.mouse.click(...await cellPoint(page, col, row))
+    // The cells the app draws as the selected group are the ones it numbers, by their column and row.
+    /** @param {import('playwright').Page} page @param {string[]} want */
+    const waitForHighlight = (page, want) => page.waitForFunction(([cells]) => {
+      const got = [...document.querySelectorAll('svg.SudokuSvg g[transform^="translate("]')]
+        .filter((node) => node.querySelector(':scope > text'))
+        .map((node) => /** @type {string} */ (node.getAttribute('transform')).match(/translate\(([\d.]+) ([\d.]+)\)/)?.slice(1).map((n) => Number(n) - 0.5).join(','))
+        .sort()
+      return JSON.stringify(got) === JSON.stringify(cells)
+    }, [want])
+    /** @param {import('playwright').Page} page @param {number} n */
+    const waitForPicked = (page, n) => page.waitForFunction((want) => [...document.querySelectorAll('.linked-cosmetics-list .scroll .line')].findIndex((row) => row.classList.contains('picked')) === want, n)
+    /** @param {import('playwright').Page} page */
+    const puzzleNow = (page) => page.evaluate(() => JSON.stringify(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints.map((/** @type {any} */ c) => c.config)))
+    /** @param {import('playwright').Page} page @param {number} row @param {string} name */
+    const rowButton = (page, row, name) => page.locator(ROWS).nth(row).getByRole('button', { name })
+    const FLIP = 'Flip the direction of this line'
+    const DELETE = 'Delete this line'
+
+    it('pressing a row highlights its line\'s cells on the board', async () => {
+      const { context, page } = await openWithScript({ lines: TWO })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        await page.locator(ROWS).nth(1).locator('.first').click()
+        await waitForHighlight(page, ['0,2', '1,2'])
+        await waitForPicked(page, 1)
+        await page.locator(ROWS).nth(0).locator('.size').click()
+        await waitForHighlight(page, ['0,0', '1,0', '2,0'])
+        await waitForPicked(page, 0)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('pressing a line on the board marks its row and brings it into view in a scrolled list', async () => {
+      const singles = Array.from({ length: 12 }, (_, i) => [P(i % 4, Math.floor(i / 4))])
+      const { context, page } = await openWithScript({ lines: singles })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 12)
+        const scroll = page.locator(`${LIST} .scroll`)
+        assert.equal(await scroll.evaluate((node) => node.scrollTop), 0)
+        await pressCell(page, 3, 2)
+        await waitForPicked(page, 11)
+        await waitForHighlight(page, ['3,2'])
+        // The last row is inside the box that scrolls.
+        await page.waitForFunction(() => {
+          const box = /** @type {HTMLElement} */ (document.querySelector('.linked-cosmetics-list .scroll')).getBoundingClientRect()
+          const row = /** @type {HTMLElement} */ (document.querySelector('.linked-cosmetics-list .scroll .line:last-child')).getBoundingClientRect()
+          return row.top >= box.top - 1 && row.bottom <= box.bottom + 1
+        })
+        assert.ok(await scroll.evaluate((node) => node.scrollTop) > 0)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('pressing again where two lines cross goes to the other line, and a cell no line passes picks nothing', async () => {
+      const { context, page } = await openWithScript({ lines: CROSSING })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        await pressCell(page, 0, 0)
+        await waitForPicked(page, 0)
+        await pressCell(page, 1, 0)
+        await waitForPicked(page, 1)
+        await waitForHighlight(page, ['1,0', '1,1', '1,2'])
+        await pressCell(page, 1, 0)
+        await waitForPicked(page, 0)
+        await waitForHighlight(page, ['0,0', '1,0', '2,0'])
+        await pressCell(page, 3, 3)
+        // Nothing to wait for: a press that picks nothing leaves the pick where it was.
+        await page.waitForTimeout(400)
+        await waitForPicked(page, 0)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('no press or drag on the board changes cells while a linked card is open, and the app\'s own board is back once it is closed or unlinked', async () => {
+      const { context, page } = await openWithScript({ lines: TWO })
+      try {
+        await page.evaluate(() => { /** @type {any} */ (globalThis).reached = 0; window.addEventListener('pointerdown', () => { /** @type {any} */ (globalThis).reached++ }, true) })
+        const reached = () => page.evaluate(() => /** @type {any} */ (globalThis).reached)
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        const before = await puzzleNow(page)
+        await page.mouse.move(...await cellPoint(page, 3, 1))
+        await page.mouse.down()
+        await page.mouse.move(...await cellPoint(page, 3, 3), { steps: 6 })
+        await page.mouse.move(...await cellPoint(page, 1, 3), { steps: 6 })
+        await page.mouse.up()
+        await pressCell(page, 2, 2)
+        await page.waitForTimeout(400)
+        assert.equal(await puzzleNow(page), before)
+        assert.equal(await reached(), 0)
+        // Unlinked: the app's own card edits the group with the same press.
+        await pickLines(page, 'Set by hand')
+        await page.waitForSelector(LIST, { state: 'detached' })
+        await pressCell(page, 2, 2)
+        await page.waitForFunction(([cell]) => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.input.groups.some((/** @type {any} */ g) => g.cells.includes(cell)), [await idAt(page, 2, 2)])
+        assert.equal(await reached(), 1)
+        // Linked again, then the card closed: the press is the app's own.
+        await pickLines(page, 'Cosmetic lines')
+        await page.waitForSelector(LIST)
+        await pressCell(page, 0, 3)
+        assert.equal(await reached(), 1)
+        await openCard(page, CUSTOM)
+        await page.waitForSelector(LIST, { state: 'detached' })
+        const closed = await reached()
+        await pressCell(page, 0, 3)
+        await page.waitForFunction((n) => /** @type {any} */ (globalThis).reached === n + 1, closed)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('picking works with the board zoomed or moved', async () => {
+      const { context, page } = await openWithScript({ lines: CROSSING })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        const matrix = () => page.evaluate(() => { const m = /** @type {SVGGraphicsElement} */ (document.querySelector('svg.SudokuSvg > g > g[transform^="scale("]')).getScreenCTM(); return [m.a, m.e, m.f].join() })
+        const first = await matrix()
+        // A smaller window makes the board smaller and moves it: the scale, the left and the top all change.
+        await page.setViewportSize({ width: 1000, height: 600 })
+        await page.waitForFunction((was) => { const m = /** @type {SVGGraphicsElement} */ (document.querySelector('svg.SudokuSvg > g > g[transform^="scale("]')).getScreenCTM(); return m.a !== Number(was.split(',')[0]) && m.e !== Number(was.split(',')[1]) && m.f !== Number(was.split(',')[2]) }, first)
+        await settled(page)
+        await pressCell(page, 1, 2)
+        await waitForPicked(page, 1)
+        await pressCell(page, 2, 0)
+        await waitForPicked(page, 0)
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('flip reverses the group\'s cells, the direction stays when the line is extended, and one Ctrl+Z takes back the flip', async () => {
+      const { context, page } = await openWithScript({ lines: TWO })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        const [a, b, c, d] = await Promise.all([[0, 0], [1, 0], [2, 0], [3, 0]].map(([col, row]) => idAt(page, col, row)))
+        const [e, f] = await Promise.all([[0, 2], [1, 2]].map(([col, row]) => idAt(page, col, row)))
+        const lines = await page.evaluate(() => JSON.stringify(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[2].config.lines))
+        await rowButton(page, 0, FLIP).click()
+        await waitForGroups(page, CUSTOM, [{ value: '', cells: [c, b, a] }, { value: '', cells: [e, f] }])
+        assert.equal(await page.evaluate(() => JSON.stringify(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[2].config.lines)), lines, 'the line is not redrawn')
+        await page.waitForFunction(() => document.querySelector('.linked-cosmetics-list .scroll .line .first')?.textContent === 'R1C3')
+        await press(page, 'Control+z')
+        await waitForGroups(page, CUSTOM, [{ value: '', cells: [a, b, c] }, { value: '', cells: [e, f] }])
+        await press(page, 'Control+y')
+        await waitForGroups(page, CUSTOM, [{ value: '', cells: [c, b, a] }, { value: '', cells: [e, f] }])
+        await setLines(page, LINES, [[P(0, 0), P(3, 0)], TWO[1]])
+        await waitForGroups(page, CUSTOM, [{ value: '', cells: [d, c, b, a] }, { value: '', cells: [e, f] }])
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('delete removes the line and its group, and one Ctrl+Z brings both back', async () => {
+      const { context, page } = await openWithScript({ lines: TWO })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        const cells = await Promise.all([[0, 0], [1, 0], [2, 0]].map(([col, row]) => idAt(page, col, row)))
+        const others = await Promise.all([[0, 2], [1, 2]].map(([col, row]) => idAt(page, col, row)))
+        await page.locator(ROWS).nth(0).locator('input').fill('5')
+        await page.locator(`${LIST} .head`).click()
+        await waitForGroups(page, CUSTOM, [{ value: '5', cells }, { value: '', cells: others }])
+        await rowButton(page, 0, DELETE).click()
+        await waitForDrawn(page, [TWO[1]], [2])
+        assert.deepEqual(await groupsOf(page, CUSTOM), [{ value: '', cells: others }])
+        await waitForRows(page, 1)
+        await press(page, 'Control+z')
+        await waitForDrawn(page, TWO, [3, 2])
+        assert.deepEqual(await groupsOf(page, CUSTOM), [{ value: '5', cells }, { value: '', cells: others }])
+        await press(page, 'Control+y')
+        await waitForDrawn(page, [TWO[1]], [2])
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    })
+
+    it('flip and delete are buttons with a title and an accessible name on every row', async () => {
+      const { context, page } = await openWithScript({ lines: TWO })
+      try {
+        await pickLines(page, 'Cosmetic lines')
+        await waitForRows(page, 2)
+        for (const name of [FLIP, DELETE]) {
+          assert.equal(await page.getByRole('button', { name }).count(), 2)
+          assert.deepEqual(await page.locator(`${ROWS} button[title="${name}"]`).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label'))), [name, name])
+        }
+        assert.equal(await page.locator(`${ROWS} button:not([title]):not([aria-label])`).count(), 0)
       } finally {
         await closeSudokuMaker(context)
       }

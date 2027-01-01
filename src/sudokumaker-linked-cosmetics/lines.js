@@ -35,6 +35,32 @@ export function lineCells (points, cellAt) {
 }
 
 /**
+ * The place in `lines` of the line that gave the group at `group`: the groups follow the lines that pass a cell, in order.
+ * @param {Point[][]} lines
+ * @param {(cell: Point) => number | undefined} cellAt
+ * @param {number} group
+ * @returns {number} -1 when no line gave it
+ */
+export function lineOfGroup (lines, cellAt, group) {
+  let seen = -1
+  for (let i = 0; i < lines.length; i++) if (lineCells(lines[i], cellAt).length > 0 && ++seen === group) return i
+  return -1
+}
+
+/**
+ * The group a press on a cell picks: the next group after `current` that holds the cell (from the first, past the last), or the first
+ * one that holds it when `current` does not.
+ * @param {Group[]} groups
+ * @param {number} cell
+ * @param {number} current the group picked now, -1 for none
+ * @returns {number} -1 when no group holds the cell
+ */
+export function groupToPick (groups, cell, current) {
+  const hits = groups.flatMap((group, i) => group.cells.includes(cell) ? [i] : [])
+  return hits.includes(current) ? hits.find((i) => i > current) ?? hits[0] : hits[0] ?? -1
+}
+
+/**
  * What is wrong with the lines, in counts: the lines that give no cells (and so no group), and the lines with a center point the grid lacks.
  * @param {Point[][]} lines
  * @param {(cell: Point) => number | undefined} cellAt
