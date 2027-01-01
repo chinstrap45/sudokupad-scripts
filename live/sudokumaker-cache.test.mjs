@@ -36,7 +36,7 @@ describe('the build a page names', () => {
   })
 })
 
-describe('checkVersion', () => {
+describe('the SudokuMaker build check', () => {
   let dir
   before(() => { dir = mkdtempSync(join(tmpdir(), 'sm-cache-test-')) })
   after(() => rmSync(dir, { recursive: true, force: true }))

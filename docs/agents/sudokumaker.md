@@ -24,5 +24,5 @@ Read this before you write a live test that opens SudokuMaker (https://sudokumak
   lines). A document whose `type` is a string (`'2000'`) loads as the default 9x9 board with none of its elements.
 - **Browsers**: Chromium records; Firefox replays. Firefox asks for the page's icons at once, so the recorder fetches each
   `<link rel=icon>` and the manifest too.
-- **The sibling** `~/src/sudokumaker-custom-constraints` (`examples/_shared/app-dom.mjs`, `app-session.mjs`, `app-cache.mjs`) records the same app
+- **The sibling** `~/src/sudokumaker-custom-constraints` (its `app-dom`, `app-session` and `app-cache` modules) records the same app
   for its solver. Read it for the app's traps; nothing here depends on it, since CI has no such checkout.

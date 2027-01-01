@@ -1,6 +1,5 @@
 // Opens SudokuMaker from its recording (live/sudokumaker-cache.mjs, docs/agents/sudokumaker.md) with a made-up puzzle. Not a check.
 // The puzzle is in the page's `?puzzle=` address, which the recording rewrites to the app's one page: no puzzle reaches SudokuMaker's server or its recording.
-import { deflateRawSync } from 'node:zlib'
 import { closeRouted, ensureSudokuMakerRecording, routeSudokuMaker, SUDOKUMAKER_ORIGIN } from '../sudokumaker-cache.mjs'
 
 export const VIEWPORT = { width: 1400, height: 900 }
@@ -33,7 +32,10 @@ export const madeUpPuzzle = () => ({
 
 // The app's own link form: `D` and the document's JSON, deflated raw and written base64url.
 /** @param {object} doc */
-export const linkFor = (doc) => `${SUDOKUMAKER_ORIGIN}/?puzzle=D${deflateRawSync(JSON.stringify(doc)).toString('base64url')}`
+export async function linkFor (doc) {
+  const deflated = await new Response(new Blob([JSON.stringify(doc)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()
+  return `${SUDOKUMAKER_ORIGIN}/?puzzle=D${Buffer.from(deflated).toString('base64url')}`
+}
 
 /**
  * A fresh context and page on the recorded app with `doc` open, once the app's `Api` holds the puzzle. A fresh context each time: the app's service
@@ -41,8 +43,8 @@ export const linkFor = (doc) => `${SUDOKUMAKER_ORIGIN}/?puzzle=D${deflateRawSync
  * @param {import('playwright').Browser} browser @param {{ puzzle: { name: string } }} [doc]
  */
 export async function openSudokuMaker (browser, doc = /** @type {any} */ (madeUpPuzzle())) {
-  const url = linkFor(doc)
-  const file = await ensureSudokuMakerRecording({ url: linkFor(madeUpPuzzle()), name: PUZZLE_NAME })
+  const url = await linkFor(doc)
+  const file = await ensureSudokuMakerRecording({ url: await linkFor(madeUpPuzzle()), name: PUZZLE_NAME })
   const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block' })
   await routeSudokuMaker(context, file)
   const page = await context.newPage()
