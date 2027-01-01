@@ -3,7 +3,7 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { groupsFor, lineCells, pendingWrites, setLink, syncGroups, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
+const { createKeeper, groupsFor, lineCells, pendingWrites, setLink, syncGroups, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
 const { headerField } = require('../userscript-header.js')
 
 // A 4 x 4 board whose cell ids are its row times 10 and its column, so a test reads a cell off its id.
@@ -188,8 +188,161 @@ describe('syncGroups and setLink', () => {
   })
 })
 
+describe('createKeeper', () => {
+  const custom = (id, key, groups) => ({ id, enabled: true, config: { type: 1000, definition: { input: [{ id: 'groups', params: { type: 'raw' } }] }, input: { groups }, style: key ? { linkedCosmetics: key } : {} } })
+  const lines = (id, key, lineList) => ({ id, enabled: true, config: { type: 2000, lines: lineList, style: key ? { linkedCosmetics: key } : {} } })
+  const A = pts([0.5, 0.5], [1.5, 0.5])
+  const B = pts([0.5, 1.5], [1.5, 1.5])
+  const C = pts([0.5, 2.5], [1.5, 2.5])
+  // An app with SudokuMaker's history: each updatePuzzle is a step that drops the redo steps, and undo and redo walk the steps like its Ctrl+Z.
+  const appOver = (...allConstraints) => {
+    let puzzle = { allConstraints, helpers: { cellIds: { getIdFromCoordsSafe: cellAt } } }
+    const snap = () => JSON.stringify(puzzle.allConstraints)
+    const back = []
+    let forward = []
+    const api = {
+      busy: false,
+      getPuzzle: () => puzzle,
+      updatePuzzle: (change) => { back.push(snap()); forward = []; change(puzzle) },
+      triggerAction: (name) => {
+        const [from, to] = name === 'undo' ? [back, forward] : [forward, back]
+        if (from.length === 0) return
+        to.push(snap())
+        puzzle = { ...puzzle, allConstraints: JSON.parse(from.pop()) }
+      }
+    }
+    // What the setter does with the pen: the line lands in the lines element.
+    const draw = (...lineList) => api.updatePuzzle((p) => { p.allConstraints[0].config.lines = lineList })
+    const shown = () => ({ lines: puzzle.allConstraints[0].config.lines.length, groups: puzzle.allConstraints[1].config.input.groups.map((g) => g.cells.length) })
+    return { api, draw, shown, steps: () => back.length }
+  }
+  const ticks = async (keeper, api, n = 2) => { for (let i = 0; i < n; i++) await keeper(api) }
+
+  it('one undo takes back a line and its group together, and one redo brings both back', async () => {
+    const { api, draw, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    await ticks(keeper, api)
+    draw(A)
+    await ticks(keeper, api)
+    assert.deepEqual(shown(), { lines: 1, groups: [2] })
+    api.triggerAction('undo')
+    await ticks(keeper, api)
+    assert.deepEqual(shown(), { lines: 0, groups: [] })
+    api.triggerAction('redo')
+    await ticks(keeper, api)
+    assert.deepEqual(shown(), { lines: 1, groups: [2] })
+  })
+
+  it('several steps in a row, and quick presses that run ahead of the script, end with lines and groups matching at both ends', async () => {
+    const { api, draw, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    for (const drawn of [[A], [A, B], [A, C], []]) {
+      draw(...drawn)
+      await ticks(keeper, api)
+    }
+    assert.deepEqual(shown(), { lines: 0, groups: [] })
+    for (let i = 0; i < 4; i++) api.triggerAction('undo')
+    await ticks(keeper, api, 6)
+    assert.deepEqual(shown(), { lines: 2, groups: [2, 2] })
+    for (let i = 0; i < 8; i++) api.triggerAction('redo')
+    await ticks(keeper, api, 6)
+    assert.deepEqual(shown(), { lines: 0, groups: [] })
+    for (let i = 0; i < 2; i++) { api.triggerAction('undo'); await ticks(keeper, api) }
+    assert.deepEqual(shown(), { lines: 2, groups: [2, 2] })
+  })
+
+  it('drawing after an undo writes again, and undo then takes back that line', async () => {
+    const { api, draw, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    draw(A)
+    await ticks(keeper, api)
+    api.triggerAction('undo')
+    await ticks(keeper, api)
+    draw(B)
+    await ticks(keeper, api)
+    assert.deepEqual(shown(), { lines: 1, groups: [2] })
+    api.triggerAction('undo')
+    await ticks(keeper, api)
+    assert.deepEqual(shown(), { lines: 0, groups: [] })
+  })
+
+  it('takes back both constraints\' groups with one undo when two are linked to one lines element', async () => {
+    const { api, draw, api: { getPuzzle } } = appOver(lines(1, 'k', []), custom(2, 'k', []), custom(3, 'k', []))
+    const keeper = createKeeper()
+    draw(A)
+    await ticks(keeper, api)
+    assert.deepEqual(getPuzzle().allConstraints.map((c) => c.config.input?.groups?.length), [undefined, 1, 1])
+    api.triggerAction('undo')
+    await ticks(keeper, api)
+    assert.deepEqual(getPuzzle().allConstraints.map((c) => c.config.input?.groups?.length), [undefined, 0, 0])
+    assert.equal(getPuzzle().allConstraints[0].config.lines.length, 0)
+  })
+
+  it('reaches the puzzle as it was opened however often undo is pressed', async () => {
+    const { api, draw, steps } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    draw(A)
+    await ticks(keeper, api)
+    draw(A, B)
+    await ticks(keeper, api)
+    for (let i = 0; i < 2; i++) { api.triggerAction('undo'); await ticks(keeper, api) }
+    assert.equal(api.getPuzzle().allConstraints[0].config.lines.length, 0)
+    assert.equal(steps(), 0)
+  })
+
+  it('never undoes, redoes or writes without a link', async () => {
+    const { api, draw, steps } = appOver(lines(1, undefined, []), custom(2, undefined, []))
+    const keeper = createKeeper()
+    draw(A)
+    await ticks(keeper, api, 3)
+    assert.equal(steps(), 1)
+    api.triggerAction('undo')
+    await ticks(keeper, api, 3)
+    assert.equal(api.getPuzzle().allConstraints[0].config.lines.length, 0)
+    api.triggerAction('redo')
+    await ticks(keeper, api, 3)
+    assert.equal(api.getPuzzle().allConstraints[0].config.lines.length, 1)
+    assert.equal(steps(), 1)
+  })
+
+  it('acts on a change only once two ticks in a row have seen it, so a press that comes between them is not answered halfway', async () => {
+    const { api, draw, steps, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    draw(A)
+    await ticks(keeper, api)
+    assert.equal(steps(), 2)
+    api.triggerAction('undo')
+    await ticks(keeper, api, 1)
+    assert.equal(steps(), 1)
+    api.triggerAction('undo')
+    await ticks(keeper, api)
+    assert.deepEqual(shown(), { lines: 0, groups: [] })
+    assert.equal(steps(), 0)
+  })
+
+  it('never reads the puzzle whole while nothing is linked', async () => {
+    const { api } = appOver(lines(1, undefined, []), custom(2, undefined, []))
+    let reads = 0
+    api.getPuzzle().allConstraints[0].config.toJSON = () => { reads++; return {} }
+    await ticks(createKeeper(), api, 3)
+    assert.equal(reads, 0)
+  })
+
+  it('does nothing while the app is busy', async () => {
+    const { api, draw, steps } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    draw(A)
+    api.busy = true
+    await ticks(keeper, api)
+    assert.equal(steps(), 1)
+    api.busy = false
+    await ticks(keeper, api)
+    assert.equal(steps(), 2)
+  })
+})
+
 describe('partsOf', () => {
-  const api = (puzzle) => ({ getPuzzle: () => puzzle, updatePuzzle: () => {} })
+  const api = (puzzle) => ({ getPuzzle: () => puzzle, updatePuzzle: () => {}, triggerAction: () => {} })
   const whole = { allConstraints: [], helpers: { cellIds: { getIdFromCoordsSafe: () => 0 } } }
 
   it('waits for an Api, and for a puzzle in it', () => {
@@ -202,7 +355,7 @@ describe('partsOf', () => {
   })
 
   it('names each part the page lacks', () => {
-    assert.deepEqual(partsOf({ getPuzzle: () => whole }), { waiting: false, missing: ['Api.updatePuzzle'] })
+    assert.deepEqual(partsOf({ getPuzzle: () => whole }), { waiting: false, missing: ['Api.updatePuzzle', 'Api.triggerAction'] })
     assert.deepEqual(partsOf(api({ ...whole, allConstraints: undefined })).missing, ['the puzzle\'s allConstraints'])
     assert.deepEqual(partsOf(api({ allConstraints: [] })).missing, ['the puzzle\'s helpers.cellIds.getIdFromCoordsSafe'])
   })

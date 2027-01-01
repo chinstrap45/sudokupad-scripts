@@ -37,7 +37,11 @@ script for setting puzzles, so the Megapack never holds it (ADR 0016).
 - **The "Cells from" row** is added to the open custom constraint's card (the one with the app's groups strip, matched to its element by its place in the list).
   Picking a lines element replaces the constraint's groups in one `Api.updatePuzzle`; "Set by hand" deletes the key and keeps the groups.
 - **It writes** every 100 ms at most, never while a pointer button is down or `Api.busy` is set, and only when the groups differ. The app writes the line into
-  `config.lines` while the pen is still down, so a write then would fight the drawing. Undo is the next slice's: one Ctrl+Z may not undo a change and its write together.
-- **Parts it needs**: `Api.getPuzzle`, `Api.updatePuzzle`, the puzzle's `allConstraints` and `helpers.cellIds.getIdFromCoordsSafe`. With one missing it does nothing to the page and logs one console error.
+  `config.lines` while the pen is still down, so a write then would fight the drawing.
+- **Undo** (#2375): the app's `Api` has no undo events and no way to join two steps, so the script's write is an undo step of its own on top of the setter's
+  (`src/sudokumaker-linked-cosmetics/undo.js`). It remembers the puzzle before and after each write. "Before" coming back right after "after" is the setter's undo of the
+  script's step, so it calls `Api.triggerAction('undo')` once more; "before" coming back from anywhere else may be a redo, so it calls `'redo'` for its own step; it
+  writes only when neither explains the change. With no link in the puzzle it reads nothing and calls neither, so undo is the app's own.
+- **Parts it needs**: `Api.getPuzzle`, `Api.updatePuzzle`, `Api.triggerAction`, the puzzle's `allConstraints` and `helpers.cellIds.getIdFromCoordsSafe`. With one missing it does nothing to the page and logs one console error.
 - **Live tests** (`live/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.live.mjs`) set the board's place by constants read off a picture at `VIEWPORT`; draw with the mouse once,
   and change a lines element through `Api.updatePuzzle` elsewhere. The app puts the puzzle in the page's address after an edit, which the reopen test reads back.

@@ -61,6 +61,29 @@ async function openWithScript (options, address, card = CUSTOM) {
   return { context, page }
 }
 
+/** @param {import('playwright').Page} page @param {number} lines @param {number[][]} groups one list of group sizes for each custom constraint */
+const waitForShown = (page, lines, groups) => page.waitForFunction(([n, want]) => {
+  const all = /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints
+  const got = all.slice(3).map((/** @type {any} */ c) => Object.values(c.config.input)[0].map((/** @type {any} */ g) => g.cells.length))
+  return all[2].config.lines.length === n && JSON.stringify(got) === JSON.stringify(want)
+}, /** @type {[number, number[][]]} */ ([lines, groups]))
+// The same, and the lines are the ones given: a state with the same sizes but another line is not it.
+/** @param {import('playwright').Page} page @param {{ x: number, y: number }[][]} lines @param {number[]} groups */
+const waitForDrawn = (page, lines, groups) => page.waitForFunction(([want, sizes]) => {
+  const all = /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints
+  const got = all[2].config.lines.map((/** @type {any[]} */ line) => line.map((p) => [p.x, p.y]))
+  const groupsNow = Object.values(all[3].config.input)[0].map((/** @type {any} */ g) => g.cells.length)
+  return JSON.stringify(got) === JSON.stringify(want.map((line) => line.map((p) => [p.x, p.y]))) && JSON.stringify(groupsNow) === JSON.stringify(sizes)
+}, /** @type {[{ x: number, y: number }[][], number[]]} */ ([lines, groups]))
+// The keys reach the app's page, not the card's select.
+/** @param {import('playwright').Page} page @param {string} key */
+const press = async (page, key) => {
+  await page.locator('body').evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
+  await page.keyboard.press(key)
+}
+/** @param {import('playwright').Page} page @param {object[][]} lines */
+const drawLines = (page, lines) => setLines(page, LINES, lines)
+
 describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
   it('links a constraint to a lines element, and a line drawn with the mouse becomes one group of its cells in drawing order', async () => {
     const { context, page } = await openWithScript()
@@ -103,6 +126,181 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
     } finally {
       await closeSudokuMaker(context)
     }
+  })
+
+  it('one Ctrl+Z after a line drawn with the mouse takes back the line and its group, and one redo brings both back', async () => {
+    const { context, page } = await openWithScript()
+    try {
+      await pickLines(page, 'Cosmetic lines')
+      await openCard(page, LINES)
+      await page.mouse.move(...at(0, 0))
+      await page.mouse.down()
+      await page.mouse.move(...at(1, 0), { steps: 5 })
+      await page.mouse.move(...at(1, 2), { steps: 5 })
+      await page.mouse.up()
+      await waitForShown(page, 1, [[4]])
+      await press(page, 'Control+z')
+      await waitForShown(page, 0, [[]])
+      await press(page, 'Control+y')
+      await waitForShown(page, 1, [[4]])
+    } finally {
+      await closeSudokuMaker(context)
+    }
+  })
+
+  it('extending, moving and deleting a line, several steps in a row, each undone by one Ctrl+Z and redone by one redo', async () => {
+    const { context, page } = await openWithScript({ lines: [[P(0, 0), P(1, 0)]] })
+    try {
+      await pickLines(page, 'Cosmetic lines')
+      await waitForShown(page, 1, [[2]])
+      const steps = [
+        { lines: [[P(0, 0), P(1, 0), P(2, 0)]], groups: [3] },
+        { lines: [[P(0, 2), P(1, 2), P(2, 2), P(3, 2)]], groups: [4] },
+        { lines: [[P(0, 2), P(1, 2), P(2, 2), P(3, 2)], [P(0, 0), P(1, 0)]], groups: [4, 2] },
+        { lines: [], groups: [] }
+      ]
+      for (const { lines, groups } of steps) {
+        await drawLines(page, lines)
+        await waitForDrawn(page, lines, groups)
+      }
+      for (const { lines, groups } of [...steps.slice(0, -1).reverse(), { lines: [[P(0, 0), P(1, 0)]], groups: [2] }]) {
+        await press(page, 'Control+z')
+        await waitForDrawn(page, lines, groups)
+      }
+      for (const { lines, groups } of steps) {
+        await press(page, 'Control+y')
+        await waitForDrawn(page, lines, groups)
+      }
+    } finally {
+      await closeSudokuMaker(context)
+    }
+  })
+
+  it('several quick presses of Ctrl+Z, then as many of redo, end with the lines and the groups matching at both ends', async () => {
+    // Linked from the start with nothing drawn, so no press can undo the link and the puzzle as opened has each line with its group.
+    const { context, page } = await openWithScript({ linked: true })
+    try {
+      for (const n of [1, 2, 3]) {
+        await drawLines(page, Array.from({ length: n }, (_, k) => [P(0, k), P(1, k)]))
+        await waitForShown(page, n, [Array.from({ length: n }, () => 2)])
+      }
+      await page.locator('body').evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z')
+      // The script may add an undo of its own to a press, so the end is any state where each line has its group.
+      await page.waitForFunction(() => {
+        const all = /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints
+        const groups = Object.values(all[3].config.input)[0]
+        return groups.length === all[2].config.lines.length && groups.every((/** @type {any} */ g) => g.cells.length === 2)
+      })
+      // A state that looks right may be a stop on the script's way to one more undo, so the redo waits until the puzzle has held still for several ticks.
+      await page.evaluate(() => new Promise((resolve) => {
+        const read = () => JSON.stringify(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints)
+        let seen = read()
+        let since = Date.now()
+        const timer = setInterval(() => {
+          const now = read()
+          if (now !== seen) { seen = now; since = Date.now() } else if (Date.now() - since > 600) { clearInterval(timer); resolve(undefined) }
+        }, 50)
+      }))
+      for (let i = 0; i < 8; i++) await page.keyboard.press('Control+y')
+      await waitForShown(page, 3, [[2, 2, 2]])
+    } finally {
+      await closeSudokuMaker(context)
+    }
+  })
+
+  it('a line drawn after an undo works, and undo then takes back that line', async () => {
+    const { context, page } = await openWithScript()
+    try {
+      await pickLines(page, 'Cosmetic lines')
+      await drawLines(page, [[P(0, 0), P(1, 0)]])
+      await waitForShown(page, 1, [[2]])
+      await press(page, 'Control+z')
+      await waitForShown(page, 0, [[]])
+      await drawLines(page, [[P(0, 1), P(1, 1), P(2, 1)]])
+      await waitForShown(page, 1, [[3]])
+      await press(page, 'Control+z')
+      await waitForShown(page, 0, [[]])
+    } finally {
+      await closeSudokuMaker(context)
+    }
+  })
+
+  it('linking is one undo step', async () => {
+    const { context, page } = await openWithScript({ lines: [[P(0, 0), P(1, 0)]] })
+    try {
+      await pickLines(page, 'Cosmetic lines')
+      await waitForShown(page, 1, [[2]])
+      await press(page, 'Control+z')
+      await waitForShown(page, 1, [[]])
+      assert.equal(await page.evaluate(() => Boolean(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.style.linkedCosmetics)), false)
+      await press(page, 'Control+y')
+      await waitForShown(page, 1, [[2]])
+    } finally {
+      await closeSudokuMaker(context)
+    }
+  })
+
+  it('with two constraints linked to one lines element, one undo takes back the line and both groups', async () => {
+    const { context, page } = await openWithScript({ second: true })
+    try {
+      await pickLines(page, 'Cosmetic lines')
+      await openRuleCard(page, 4)
+      await pickLines(page, 'Cosmetic lines')
+      await drawLines(page, [[P(0, 0), P(1, 0)]])
+      await waitForShown(page, 1, [[2], [2]])
+      await press(page, 'Control+z')
+      await waitForShown(page, 0, [[], []])
+      await press(page, 'Control+y')
+      await waitForShown(page, 1, [[2], [2]])
+    } finally {
+      await closeSudokuMaker(context)
+    }
+  })
+
+  it('Ctrl+Z is never stuck: pressed often enough it reaches the puzzle as it was opened', async () => {
+    const { context, page } = await openWithScript({ lines: [[P(0, 0), P(1, 0)]] })
+    try {
+      await pickLines(page, 'Cosmetic lines')
+      await drawLines(page, [[P(0, 0), P(1, 0), P(2, 0)]])
+      await waitForShown(page, 1, [[3]])
+      await drawLines(page, [])
+      await waitForShown(page, 0, [[]])
+      // Each press waits for the script's own catch-up, so the presses are as a setter makes them: one after the other.
+      for (let i = 0; i < 6; i++) {
+        await press(page, 'Control+z')
+        await page.waitForTimeout(250)
+      }
+      await waitForShown(page, 1, [[]])
+      assert.deepEqual(await groupsOf(page, CUSTOM), [])
+      assert.equal(await page.evaluate(() => Boolean(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.style.linkedCosmetics)), false)
+    } finally {
+      await closeSudokuMaker(context)
+    }
+  })
+
+  it('without a link, undo takes exactly the presses it takes without the script', async () => {
+    /** @param {boolean} withScript */
+    const presses = async (withScript) => {
+      const { context, page } = withScript ? await openWithScript() : await openSudokuMaker(browser(), puzzleWith())
+      try {
+        await drawLines(page, [[P(0, 0), P(1, 0)]])
+        await drawLines(page, [[P(0, 0), P(1, 0)], [P(0, 1), P(1, 1)]])
+        await page.waitForTimeout(600)
+        let count = 0
+        while (await page.evaluate(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[2].config.lines.length) > 1) {
+          await press(page, 'Control+z')
+          await page.waitForTimeout(250)
+          count++
+        }
+        await press(page, 'Control+z')
+        await page.waitForTimeout(250)
+        return { count, lines: await page.evaluate(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[2].config.lines.length) }
+      } finally {
+        await closeSudokuMaker(context)
+      }
+    }
+    assert.deepEqual(await presses(true), await presses(false))
   })
 
   it('two constraints linked to one lines element both follow it', async () => {

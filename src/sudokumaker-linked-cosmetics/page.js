@@ -1,6 +1,6 @@
 /* eslint-env browser */
-import { syncGroups } from './link.js'
 import { paintRow } from './row.js'
+import { createKeeper } from './undo.js'
 
 const TICK_MS = 100
 const WAIT_TICKS = 300
@@ -9,7 +9,7 @@ const WAIT_TICKS = 300
  * @param {any} api @returns {{ waiting: boolean, missing: string[] }} */
 export function partsOf (api) {
   if (!api) return { waiting: true, missing: [] }
-  const missing = ['getPuzzle', 'updatePuzzle'].filter((name) => typeof api[name] !== 'function').map((name) => `Api.${name}`)
+  const missing = ['getPuzzle', 'updatePuzzle', 'triggerAction'].filter((name) => typeof api[name] !== 'function').map((name) => `Api.${name}`)
   if (missing.length) return { waiting: false, missing }
   const puzzle = api.getPuzzle()
   if (!puzzle) return { waiting: true, missing: [] }
@@ -18,7 +18,7 @@ export function partsOf (api) {
   return { waiting: false, missing }
 }
 
-/** Keeps the linked constraints' groups in step with their lines, and paints the "Cells from" row. With a needed part of the page missing it does nothing to the page and logs one error. */
+/** Keeps the linked constraints' groups in step with their lines and with undo, and paints the "Cells from" row. With a needed part of the page missing it does nothing to the page and logs one error. */
 export function runPage () {
   let pointerDown = false
   /** @param {PointerEvent} event */
@@ -32,9 +32,10 @@ export function runPage () {
     clearInterval(timer)
     if (waiting) missing.push('Api')
     if (missing.length) return console.error(`SudokuMaker Linked Cosmetics is off: the page lacks ${missing.join(', ')}.`)
+    const keep = createKeeper()
     setInterval(() => {
-      if (!pointerDown) syncGroups(api)
-      paintRow(api)
+      if (pointerDown) return paintRow(api)
+      keep(api).then(() => paintRow(api))
     }, TICK_MS)
   }, TICK_MS)
 }
