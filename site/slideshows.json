@@ -300,5 +300,23 @@
         "caption": "A setter page with an answer check"
       }
     ]
+  },
+  "sudokumaker-linked-cosmetics": {
+    "name": "SudokuMaker Linked Cosmetics",
+    "dir": "docs/research/sudokumaker-linked-cosmetics/",
+    "width": 1400,
+    "height": 900,
+    "slides": [
+      {
+        "picture": "linked-cosmetics-list.png",
+        "alt": "SudokuMaker with a made-up puzzle: the open custom constraint's card has a Cells from row set to Cosmetic lines and a list of three lines, each with its first and last cell, its cell count, a Value box, a flip button and a delete button; the 4x4 board beside it shows the first line's four cells numbered 0 to 3",
+        "caption": "A card lists its lines; the board numbers the one you pick"
+      },
+      {
+        "picture": "linked-cosmetics-picked.png",
+        "alt": "The same made-up puzzle with the second line picked in the list: the board numbers its three cells 0, 1 and 2 along the line",
+        "caption": "Press a row, or the board, to pick a line"
+      }
+    ]
   }
 }

@@ -30,6 +30,7 @@ const LARGE = 'large-puzzle-tools.html'
 const TWEAKS = 'ui-tweaks.html'
 const PREVIEW = 'logic-masters-puzzle-preview.html'
 const LISTS = 'logic-masters-list-tools.html'
+const LINKED = 'sudokumaker-linked-cosmetics.html'
 const SETTINGS_SENTENCE = "For the SudokuPad scripts: at the bottom of SudokuPad's settings, in the section ChinStrap's Script Settings."
 const TROUBLE = 'troubleshooting.html'
 const GENERATED = 'changelog.html'
@@ -97,8 +98,6 @@ test('the README script table lists no dev script', () => {
   for (const s of DEV_SCRIPTS) assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`/${s})`), `the README links ${s}, a dev script`)
 })
 
-// A script's page whose pictures come in a later slice of its spec; its slice removes the name (spec #1977).
-const PICTURELESS = ['sudokumaker-linked-cosmetics.html']
 for (const name of PAGES) {
   const page = read(name)
 
@@ -120,7 +119,7 @@ for (const name of PAGES) {
   test(`every picture ${name} names is a file of the repo, by its path, that git tracks`, () => {
     for (const address of picturesOn(page)) assert.notEqual(repoPicture(address), null, `site/${name} names the picture ${address}, not by its repo path`)
     const shots = screenshots(page)
-    assert.ok(shots.length > 0 || PICTURELESS.includes(name), `no screenshots found on ${name}`)
+    assert.ok(shots.length > 0, `no screenshots found on ${name}`)
     const tracked = execFileSync('git', ['ls-files', '--', ...shots], { cwd: ROOT, encoding: 'utf8' }).split('\n')
     for (const f of shots) assert.ok(tracked.includes(f), `site/${name} loads ${f}, which git does not track`)
   })
@@ -383,7 +382,8 @@ const SHOWS = [
   { heading: 'Dark Page', page: DARK, id: 'dark-page' },
   { heading: 'UI Tweaks', page: TWEAKS, id: 'ui-tweaks' },
   { heading: 'Logic Masters List Tools', page: LISTS, id: 'logic-masters-list-tools' },
-  { heading: 'Penpa+ Redirect', page: PENPA, id: 'penpa-redirect' }
+  { heading: 'Penpa+ Redirect', page: PENPA, id: 'penpa-redirect' },
+  { heading: 'SudokuMaker Linked Cosmetics', page: LINKED, id: 'sudokumaker-linked-cosmetics' }
 ]
 
 const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>|<\/section>/)[0]
@@ -554,7 +554,7 @@ test('every page asks for a large link preview: card, site name, picture size an
     for (const key of ['og:image:width', 'og:image:height', 'og:image:alt']) {
       assert.ok(head.indexOf(`"${key}"`) > head.indexOf('"og:image"'), `${where}: ${key} comes before og:image`)
     }
-    if (name === HOME || name === TROUBLE || PICTURELESS.includes(name)) {
+    if (name === HOME || name === TROUBLE) {
       assert.equal(file, HOME_CARD, `${where}: og:image is not the preview card`)
       assert.ok((meta('og:image:alt') || '').trim().length > 0, `${where}: og:image:alt is empty`)
       continue

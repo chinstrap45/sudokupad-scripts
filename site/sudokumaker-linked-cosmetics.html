@@ -8,10 +8,10 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="SudokuMaker Linked Cosmetics: ChinStrap's Puzzle Scripts">
 <meta property="og:description" content="Draw a line once in SudokuMaker and a custom constraint takes its cells from it.">
-<meta property="og:image" content="../docs/research/site/site-preview-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A card titled ChinStrap&#39;s Puzzle Scripts with three panels side by side: Pen Tool Extras, the pen panel with its nine color buttons; Text Anywhere, a typed note beside the board; and Auto Color Cells, board cells colored by digit with its button and color chips; and an &quot;and more!&quot; sticker in the bottom right corner">
+<meta property="og:image" content="../docs/research/sudokumaker-linked-cosmetics/linked-cosmetics-list.png">
+<meta property="og:image:width" content="1400">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="SudokuMaker with a made-up puzzle: the open custom constraint's card has a Cells from row set to Cosmetic lines and a list of three lines, each with its first and last cell, its cell count, a Value box, a flip button and a delete button; the 4x4 board beside it shows the first line's four cells numbered 0 to 3">
 <meta property="og:site_name" content="ChinStrap's Puzzle Scripts">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5f519e">
@@ -54,6 +54,21 @@
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/sudokumaker-linked-cosmetics.user.js">Install SudokuMaker Linked Cosmetics</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a><a class="trouble" href="changelog.html">Changelog</a></p>
   <p class="lede">This script is for setting puzzles, on sudokumaker.app. It is not part of the Puzzle Megapack, and Install all does not install it.</p>
 
+  <!-- slideshow:sudokumaker-linked-cosmetics -->
+  <div class="slideshow">
+    <div class="slide-frame">
+      <img class="slide current" src="../docs/research/sudokumaker-linked-cosmetics/linked-cosmetics-list.png" alt="SudokuMaker with a made-up puzzle: the open custom constraint's card has a Cells from row set to Cosmetic lines and a list of three lines, each with its first and last cell, its cell count, a Value box, a flip button and a delete button; the 4x4 board beside it shows the first line's four cells numbered 0 to 3" width="1400" height="900">
+      <img class="slide" src="../docs/research/sudokumaker-linked-cosmetics/linked-cosmetics-picked.png" alt="The same made-up puzzle with the second line picked in the list: the board numbers its three cells 0, 1 and 2 along the line" width="1400" height="900">
+    </div>
+    <div class="slide-bar" data-name="SudokuMaker Linked Cosmetics">
+      <div class="slide-captions">
+        <p class="slide-caption current">A card lists its lines; the board numbers the one you pick</p>
+        <p class="slide-caption">Press a row, or the board, to pick a line</p>
+      </div>
+    </div>
+  </div>
+  <!-- /slideshow:sudokumaker-linked-cosmetics -->
+
   <h2>For setting</h2>
   <ul class="features">
     <li><strong>Cells from</strong> <p>Open a custom constraint that has groups, and pick a Cosmetic lines element in its new Cells from row. Each line becomes one group, with its cells in the order you drew them.</p></li>
@@ -64,5 +79,6 @@
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
   </main>
 </div>
+<script src="slides.js"></script>
 </body>
 </html>
