@@ -42,7 +42,7 @@ script for setting puzzles, so the Megapack never holds it (ADR 0016).
   (`src/sudokumaker-linked-cosmetics/undo.js`). It remembers the puzzle before and after each write. "Before" coming back right after "after" is the setter's undo of the
   script's step, so it calls `Api.triggerAction('undo')` once more; "before" coming back from anywhere else may be a redo, so it calls `'redo'` for its own step; it
   writes only when neither explains the change. With no link in the puzzle it reads nothing and calls neither, so undo is the app's own.
-- **The list of lines** (#2376, `list.js`) replaces the app's group tabs and Value box on a linked card (a card whose constraint has the key, even when its lines element is gone).
+- **The list of lines** (#2376, `src/sudokumaker-linked-cosmetics/list.js`) replaces the app's group tabs and Value box on a linked card (a card whose constraint has the key, even when its lines element is gone).
   It hides `.GroupsTabStrip` and `.groupControls` with a rule, leaving them in the page: the app keeps which group is selected in them and draws its highlight. A row is
   a group, in the groups' order; its box is written with `Api.updatePuzzle` (one undo step) on `change`, and Enter focuses the next row's box. The list's nodes are updated
   in place every tick and a box being typed in is left alone, so its text, cursor and the list's scroll survive a redraw. Draw clicks the lines element's card.
