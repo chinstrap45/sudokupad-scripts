@@ -46,7 +46,15 @@ export function createKeeper () {
         const after = writes.get(now)
         if (after !== undefined && after === last) await act(api, 'undo')
         else {
-          if (after !== undefined) await act(api, 'redo')
+          if (after !== undefined) {
+            await act(api, 'redo')
+            // A press that came in while the redo was settling moved the puzzle on: a write now would drop the setter's redo steps, so the next ticks look again.
+            if (stateOf(/** @type {import('./link.js').Puzzle} */ (api.getPuzzle())) !== now) {
+              last = undefined
+              seen = undefined
+              return
+            }
+          }
           if (pendingWrites(/** @type {import('./link.js').Puzzle} */ (api.getPuzzle())).length > 0) {
             const before = stateOf(/** @type {import('./link.js').Puzzle} */ (api.getPuzzle()))
             syncGroups(api)

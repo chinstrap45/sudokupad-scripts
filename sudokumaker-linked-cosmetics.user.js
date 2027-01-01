@@ -296,7 +296,17 @@ var __exports = (() => {
           const after = writes.get(now);
           if (after !== void 0 && after === last) await act(api, "undo");
           else {
-            if (after !== void 0) await act(api, "redo");
+            if (after !== void 0) {
+              await act(api, "redo");
+              if (stateOf(
+                /** @type {import('./link.js').Puzzle} */
+                api.getPuzzle()
+              ) !== now) {
+                last = void 0;
+                seen = void 0;
+                return;
+              }
+            }
             if (pendingWrites(
               /** @type {import('./link.js').Puzzle} */
               api.getPuzzle()
