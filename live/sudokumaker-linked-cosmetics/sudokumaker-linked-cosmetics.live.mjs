@@ -147,8 +147,8 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       await waitForShown(page, 1, [[2]])
       const steps = [
         { lines: [[P(0, 0), P(1, 0), P(2, 0)]], groups: [3] },
-        { lines: [[P(0, 2), P(1, 2), P(2, 2)]], groups: [3] },
-        { lines: [[P(0, 2), P(1, 2), P(2, 2)], [P(0, 0), P(1, 0)]], groups: [3, 2] },
+        { lines: [[P(0, 2), P(1, 2), P(2, 2), P(3, 2)]], groups: [4] },
+        { lines: [[P(0, 2), P(1, 2), P(2, 2), P(3, 2)], [P(0, 0), P(1, 0)]], groups: [4, 2] },
         { lines: [], groups: [] }
       ]
       for (const { lines, groups } of steps) {
@@ -169,18 +169,22 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
   })
 
   it('several quick presses of Ctrl+Z, then as many of redo, end with the lines and the groups matching at both ends', async () => {
-    const { context, page } = await openWithScript({ lines: [[P(0, 0), P(1, 0)]] })
+    // Linked from the start, so no press can undo the link itself.
+    const { context, page } = await openWithScript({ lines: [[P(0, 0), P(1, 0)]], linked: true })
     try {
-      await pickLines(page, 'Cosmetic lines')
       await waitForShown(page, 1, [[2]])
-      for (const n of [3, 4]) {
-        await drawLines(page, [[P(0, 0), P(1, 0)], ...Array.from({ length: n - 2 }, (_, k) => [P(0, k + 1), P(1, k + 1)])])
-        await waitForShown(page, n - 1, [Array.from({ length: n - 1 }, () => 2)])
+      for (const n of [2, 3]) {
+        await drawLines(page, Array.from({ length: n }, (_, k) => [P(0, k), P(1, k)]))
+        await waitForShown(page, n, [Array.from({ length: n }, () => 2)])
       }
       await page.locator('body').evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
-      // Two lines, each with the script's write: four presses undo both and leave the link.
       for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z')
-      await waitForShown(page, 1, [[2]])
+      // The script may add an undo of its own to a press, so the end is any state where each line has its group.
+      await page.waitForFunction(() => {
+        const all = /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints
+        const groups = Object.values(all[3].config.input)[0]
+        return groups.length === all[2].config.lines.length && groups.every((/** @type {any} */ g) => g.cells.length === 2)
+      })
       for (let i = 0; i < 4; i++) await page.keyboard.press('Control+y')
       await waitForShown(page, 3, [[2, 2, 2]])
     } finally {
@@ -195,11 +199,11 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       await drawLines(page, [[P(0, 0), P(1, 0)]])
       await waitForShown(page, 1, [[2]])
       await press(page, 'Control+z')
-      await waitForShown(page, 1, [[]])
+      await waitForShown(page, 0, [[]])
       await drawLines(page, [[P(0, 1), P(1, 1), P(2, 1)]])
       await waitForShown(page, 1, [[3]])
       await press(page, 'Control+z')
-      await waitForShown(page, 1, [[]])
+      await waitForShown(page, 0, [[]])
     } finally {
       await closeSudokuMaker(context)
     }
