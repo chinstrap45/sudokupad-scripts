@@ -41,7 +41,9 @@ var __exports = (() => {
     groupsFor: () => groupsFor,
     lineCells: () => lineCells,
     partsOf: () => partsOf,
-    pendingWrites: () => pendingWrites
+    pendingWrites: () => pendingWrites,
+    setLink: () => setLink,
+    syncGroups: () => syncGroups
   });
 
   // lib/separate-copy.js

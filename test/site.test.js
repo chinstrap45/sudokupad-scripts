@@ -554,7 +554,7 @@ test('every page asks for a large link preview: card, site name, picture size an
     for (const key of ['og:image:width', 'og:image:height', 'og:image:alt']) {
       assert.ok(head.indexOf(`"${key}"`) > head.indexOf('"og:image"'), `${where}: ${key} comes before og:image`)
     }
-    if (name === HOME || name === TROUBLE) {
+    if (name === HOME || name === TROUBLE || PICTURELESS.includes(name)) {
       assert.equal(file, HOME_CARD, `${where}: og:image is not the preview card`)
       assert.ok((meta('og:image:alt') || '').trim().length > 0, `${where}: og:image:alt is empty`)
       continue

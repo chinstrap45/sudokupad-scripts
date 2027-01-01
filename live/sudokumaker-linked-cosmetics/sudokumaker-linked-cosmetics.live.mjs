@@ -13,18 +13,20 @@ const LINES = 2
 const CUSTOM = 3
 const ROW = '.linked-cosmetics-row'
 const GRID = { left: 516, top: 267, cell: 92 } // where the 4x4 board stands at VIEWPORT, read off a picture of the page
+// The point at the center of a cell, as a line holds it.
+const P = (/** @type {number} */ col, /** @type {number} */ row) => ({ x: col + 0.5, y: row + 0.5 })
 const at = (/** @type {number} */ col, /** @type {number} */ row) => /** @type {[number, number]} */ ([GRID.left + GRID.cell * (col + 0.5), GRID.top + GRID.cell * (row + 0.5)])
 
 // `linked` gives the custom constraints, the lines element and its duplicate one key, as a saved puzzle holds them.
 /** @param {{ lines?: object[], second?: boolean, duplicate?: object[], linked?: boolean, groups?: object[] }} [options] */
 function puzzleWith ({ lines = [], second = false, duplicate = undefined, linked = false, groups = [] } = {}) {
   const doc = madeUpPuzzle()
-  const [, , drawn, custom] = doc.puzzle.constraints
+  const [, , drawn, custom] = /** @type {any[]} */ (doc.puzzle.constraints)
   Object.assign(drawn, { lines })
   Object.assign(custom, { definition: { ...custom.definition, input: [{ id: 'groups', label: 'Groups', params: { type: 'raw' } }] }, input: { groups } })
   if (second) doc.puzzle.constraints.push({ ...structuredClone(custom), name: 'Second rule' })
   if (duplicate) doc.puzzle.constraints.splice(LINES + 1, 0, { ...structuredClone(drawn), lines: duplicate })
-  if (linked) for (const element of doc.puzzle.constraints.filter((c) => [1000, 2000].includes(c.type))) Object.assign(element, { style: { ...element.style, linkedCosmetics: 'kept-key' } })
+  if (linked) for (const element of /** @type {any[]} */ (doc.puzzle.constraints).filter((c) => [1000, 2000].includes(c.type))) Object.assign(element, { style: { ...element.style, linkedCosmetics: 'kept-key' } })
   return doc
 }
 
@@ -32,11 +34,8 @@ function puzzleWith ({ lines = [], second = false, duplicate = undefined, linked
 const idAt = (page, col, row) => page.evaluate(([x, y]) => /** @type {any} */ (globalThis).Api.getPuzzle().helpers.cellIds.getIdFromCoordsSafe({ x, y }), [col, row])
 /** @param {import('playwright').Page} page @param {number} element */
 const groupsOf = (page, element) => page.evaluate((i) => JSON.parse(JSON.stringify(Object.values(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[i].config.input)[0])), element)
-/** @param {import('playwright').Page} page @param {number} element @param {(lines: any[]) => any[]} change */
-const changeLines = (page, element, change) => page.evaluate(([i, source]) => /** @type {any} */ (globalThis).Api.updatePuzzle((/** @type {any} */ p) => {
-  const config = p.allConstraints[i].config
-  config.lines = (0, eval)(`(${source})`)(config.lines)
-}, 'test'), /** @type {[number, string]} */ ([element, change.toString()]))
+/** @param {import('playwright').Page} page @param {number} element @param {object[][]} lines */
+const setLines = (page, element, lines) => page.evaluate(([i, drawn]) => /** @type {any} */ (globalThis).Api.updatePuzzle((/** @type {any} */ p) => { p.allConstraints[i].config.lines = drawn }, 'test'), /** @type {[number, object[][]]} */ ([element, lines]))
 /** @param {import('playwright').Page} page @param {number} element */
 const openCard = (page, element) => page.locator('.ConstraintEditorUI .name').nth(element).click()
 // The row of the card just opened: the app keeps the card before it in the page until it has drawn the new one.
@@ -89,13 +88,17 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       await waitForGroups(page, CUSTOM, [{ value: '', cells: [a, b, c] }])
       // The setter types a value and flips the line, as the app's own card does.
       await page.evaluate(([cells]) => /** @type {any} */ (globalThis).Api.updatePuzzle((/** @type {any} */ p) => { p.allConstraints[3].config.input.groups = [{ value: '7', cells }] }, 'by hand'), [[c, b, a]])
-      await changeLines(page, LINES, (lines) => [[...lines[0], { x: 3.5, y: 0.5 }]])
+      await setLines(page, LINES, [[P(0, 0), P(2, 0), P(3, 0)]])
       await waitForGroups(page, CUSTOM, [{ value: '7', cells: [d, c, b, a] }])
-      await changeLines(page, LINES, (lines) => [...lines, [{ x: 0.5, y: 3.5 }, { x: 1.5, y: 3.5 }]])
+      await setLines(page, LINES, [[P(0, 0), P(2, 0), P(3, 0)], [P(0, 3), P(1, 3)]])
       await waitForGroups(page, CUSTOM, [{ value: '7', cells: [d, c, b, a] }, { value: '', cells: [e, f] }])
-      await changeLines(page, LINES, (lines) => [lines[1]])
-      await waitForGroups(page, CUSTOM, [{ value: '', cells: [e, f] }])
-      await changeLines(page, LINES, () => [])
+      // Moved one row up: the line shares no cell with the old group, so it has no value.
+      const [g, h] = await Promise.all([[0, 2], [1, 2]].map(([col, row]) => idAt(page, col, row)))
+      await setLines(page, LINES, [[P(0, 0), P(2, 0), P(3, 0)], [P(0, 2), P(1, 2)]])
+      await waitForGroups(page, CUSTOM, [{ value: '7', cells: [d, c, b, a] }, { value: '', cells: [g, h] }])
+      await setLines(page, LINES, [[P(0, 2), P(1, 2)]])
+      await waitForGroups(page, CUSTOM, [{ value: '', cells: [g, h] }])
+      await setLines(page, LINES, [])
       await waitForGroups(page, CUSTOM, [])
     } finally {
       await closeSudokuMaker(context)
@@ -112,7 +115,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       await pickLines(page, 'Cosmetic lines')
       await waitForGroups(page, 3, [{ value: '', cells: [a, b] }])
       await waitForGroups(page, 4, [{ value: '', cells: [a, b] }])
-      await changeLines(page, LINES, (lines) => [[...lines[0], { x: 2.5, y: 0.5 }]])
+      await setLines(page, LINES, [[P(0, 0), P(1, 0), P(2, 0)]])
       await waitForGroups(page, 3, [{ value: '', cells: [a, b, c] }])
       await waitForGroups(page, 4, [{ value: '', cells: [a, b, c] }])
     } finally {
@@ -127,8 +130,8 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
     try {
       const [a, b, c] = await Promise.all([[0, 0], [1, 0], [2, 0]].map(([col, row]) => idAt(page, col, row)))
       await waitForGroups(page, 4, [{ value: '', cells: [a, b] }])
-      await changeLines(page, 3, () => [[{ x: 0.5, y: 2.5 }, { x: 1.5, y: 2.5 }]])
-      await changeLines(page, LINES, (lines) => [[...lines[0], { x: 2.5, y: 0.5 }]])
+      await setLines(page, 3, [[P(0, 2), P(1, 2)]])
+      await setLines(page, LINES, [[P(0, 0), P(1, 0), P(2, 0)]])
       await waitForGroups(page, 4, [{ value: '', cells: [a, b, c] }])
     } finally {
       await closeSudokuMaker(context)
@@ -150,7 +153,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
     try {
       const [a, b, c] = await Promise.all([[0, 0], [1, 0], [2, 0]].map(([col, row]) => idAt(page, col, row)))
       await waitForGroups(page, CUSTOM, [{ value: '', cells: [a, b] }])
-      await changeLines(page, LINES, (lines) => [[...lines[0], { x: 2.5, y: 0.5 }]])
+      await setLines(page, LINES, [[P(0, 0), P(1, 0), P(2, 0)]])
       await waitForGroups(page, CUSTOM, [{ value: '', cells: [a, b, c] }])
       assert.equal(await page.locator(`${ROW} select`).evaluate((select) => /** @type {HTMLSelectElement} */ (select).selectedOptions[0].textContent), 'Cosmetic lines')
     } finally {
@@ -165,8 +168,8 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       await pickLines(page, 'Cosmetic lines')
       await waitForGroups(page, CUSTOM, [{ value: '', cells: [a, b] }])
       await pickLines(page, 'Set by hand')
-      await page.waitForFunction(() => !/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.style.linkedCosmetics)
-      await changeLines(page, LINES, () => [])
+      await page.waitForFunction(() => !(/** @type {any} */ (globalThis).Api.getPuzzle().allConstraints[3].config.style.linkedCosmetics))
+      await setLines(page, LINES, [])
       // Nothing happens, so this waits a while for it not to.
       await page.waitForTimeout(600)
       assert.deepEqual(await groupsOf(page, CUSTOM), [{ value: '', cells: [a, b] }])
@@ -211,7 +214,7 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
       await waitForGroups(page, CUSTOM, [{ value: '', cells: [a, b] }])
       await page.mouse.move(5, 5)
       await page.mouse.down()
-      await changeLines(page, LINES, (lines) => [[...lines[0], { x: 2.5, y: 0.5 }]])
+      await setLines(page, LINES, [[P(0, 0), P(1, 0), P(2, 0)]])
       // Nothing happens, so this waits a while for it not to: several ticks of the script.
       await page.waitForTimeout(600)
       assert.deepEqual(await groupsOf(page, CUSTOM), [{ value: '', cells: [a, b] }])

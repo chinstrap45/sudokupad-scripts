@@ -3,7 +3,7 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { groupsFor, lineCells, pendingWrites, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
+const { groupsFor, lineCells, pendingWrites, setLink, syncGroups, partsOf } = require('../src/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics.js')
 const { headerField } = require('../userscript-header.js')
 
 // A 4 x 4 board whose cell ids are its row times 10 and its column, so a test reads a cell off its id.
@@ -119,6 +119,72 @@ describe('pendingWrites', () => {
   it('leaves a constraint with no groups input alone', () => {
     const bare = { id: 4, enabled: true, config: { type: 1000, definition: { input: [] }, input: {}, style: { linkedCosmetics: 'k' } } }
     assert.deepEqual(pendingWrites(puzzle(lines(1, 'k', [line]), bare)), [])
+  })
+})
+
+describe('syncGroups and setLink', () => {
+  const custom = (id, key, groups) => ({ id, enabled: true, config: { type: 1000, definition: { input: [{ id: 'groups', params: { type: 'raw' } }] }, input: { groups }, style: key ? { linkedCosmetics: key } : {} } })
+  const lines = (id, key, lineList) => ({ id, enabled: true, config: { type: 2000, lines: lineList, style: key ? { linkedCosmetics: key } : {} } })
+  // An Api whose updatePuzzle changes the puzzle it holds, counting its calls.
+  const apiOver = (...allConstraints) => {
+    const puzzle = { allConstraints, helpers: { cellIds: { getIdFromCoordsSafe: cellAt } } }
+    const api = { busy: false, updates: [], getPuzzle: () => puzzle, updatePuzzle: (change, name) => { api.updates.push(name); change(puzzle) } }
+    return { api, puzzle }
+  }
+  const line = pts([0.5, 0.5], [1.5, 0.5])
+
+  it('writes the groups in one update, and writes nothing once they match', () => {
+    const { api, puzzle } = apiOver(lines(1, 'k', [line]), custom(2, 'k', []), custom(3, 'k', []))
+    syncGroups(api)
+    assert.equal(api.updates.length, 1)
+    assert.deepEqual(puzzle.allConstraints.map((c) => c.config.input?.groups), [undefined, [{ value: '', cells: [0, 1] }], [{ value: '', cells: [0, 1] }]])
+    syncGroups(api)
+    assert.equal(api.updates.length, 1)
+  })
+
+  it('writes nothing while the app is busy, and catches up when it is not', () => {
+    const { api } = apiOver(lines(1, 'k', [line]), custom(2, 'k', []))
+    api.busy = true
+    syncGroups(api)
+    assert.equal(api.updates.length, 0)
+    api.busy = false
+    syncGroups(api)
+    assert.equal(api.updates.length, 1)
+  })
+
+  it('writes nothing for a puzzle with no link', () => {
+    const { api } = apiOver(lines(1, undefined, [line]), custom(2, undefined, [{ value: '3', cells: [5] }]))
+    syncGroups(api)
+    assert.equal(api.updates.length, 0)
+  })
+
+  it('links in one update that puts one key on both elements and replaces the groups, keeping a value the line shares', () => {
+    const { api, puzzle } = apiOver(lines(1, undefined, [line]), custom(2, undefined, [{ value: '4', cells: [1, 0] }, { value: '9', cells: [30] }]))
+    setLink(api, 2, 1)
+    assert.equal(api.updates.length, 1)
+    const [drawn, rule] = puzzle.allConstraints
+    assert.ok(drawn.config.style.linkedCosmetics)
+    assert.equal(rule.config.style.linkedCosmetics, drawn.config.style.linkedCosmetics)
+    assert.deepEqual(rule.config.input.groups, [{ value: '4', cells: [1, 0] }])
+  })
+
+  it('gives a second constraint the key the lines element already has, so the first stays linked', () => {
+    const { api, puzzle } = apiOver(lines(1, undefined, [line]), custom(2, undefined, []), custom(3, undefined, []))
+    setLink(api, 2, 1)
+    setLink(api, 3, 1)
+    const keys = puzzle.allConstraints.map((c) => c.config.style.linkedCosmetics)
+    assert.equal(new Set(keys).size, 1)
+    assert.ok(keys[0])
+  })
+
+  it('unlinks with undefined: the key goes from the constraint, its cells stay, and a later change to the lines writes nothing', () => {
+    const { api, puzzle } = apiOver(lines(1, 'k', [line]), custom(2, 'k', [{ value: '', cells: [0, 1] }]))
+    setLink(api, 2, undefined)
+    assert.equal(puzzle.allConstraints[1].config.style.linkedCosmetics, undefined)
+    assert.equal(puzzle.allConstraints[0].config.style.linkedCosmetics, 'k')
+    puzzle.allConstraints[0].config.lines = []
+    syncGroups(api)
+    assert.deepEqual(puzzle.allConstraints[1].config.input.groups, [{ value: '', cells: [0, 1] }])
   })
 })
 
