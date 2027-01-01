@@ -59,20 +59,3 @@ export const closeSudokuMaker = closeRouted
 // The elements the app holds, as `{ type, config }`: what `Api.getPuzzle().allConstraints` lists.
 /** @param {import('playwright').Page} page */
 export const readElements = (page) => page.evaluate(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints.map((/** @type {any} */ c) => JSON.parse(JSON.stringify(c.config))))
-
-// The made-up puzzle's elements, by their place in the app's list.
-export const LINES = 2
-export const CUSTOM = 3
-
-// `linked` gives the custom constraints, the lines element and its duplicate one key, as a saved puzzle holds them.
-/** @param {{ lines?: object[], second?: boolean, duplicate?: object[], linked?: boolean, groups?: object[] }} [options] */
-export function puzzleWith ({ lines = [], second = false, duplicate = undefined, linked = false, groups = [] } = {}) {
-  const doc = madeUpPuzzle()
-  const [, , drawn, custom] = /** @type {any[]} */ (doc.puzzle.constraints)
-  Object.assign(drawn, { lines })
-  Object.assign(custom, { definition: { ...custom.definition, input: [{ id: 'groups', label: 'Groups', params: { type: 'raw' } }] }, input: { groups } })
-  if (second) doc.puzzle.constraints.push({ ...structuredClone(custom), name: 'Second rule' })
-  if (duplicate) doc.puzzle.constraints.splice(LINES + 1, 0, { ...structuredClone(drawn), lines: duplicate })
-  if (linked) for (const element of /** @type {any[]} */ (doc.puzzle.constraints).filter((c) => [1000, 2000].includes(c.type))) Object.assign(element, { style: { ...element.style, linkedCosmetics: 'kept-key' } })
-  return doc
-}

@@ -3,16 +3,32 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { publishedSource, useBrowser } from '../session.mjs'
-import { closeSudokuMaker, LINES, CUSTOM, puzzleWith, openSudokuMaker } from './sudokumaker-page.mjs'
+import { closeSudokuMaker, madeUpPuzzle, openSudokuMaker } from './sudokumaker-page.mjs'
 
 const SCRIPT = publishedSource('sudokumaker-linked-cosmetics.user.js')
 const browser = useBrowser()
 
+// The made-up puzzle's elements, by their place in the app's list.
+const LINES = 2
+const CUSTOM = 3
 const ROW = '.linked-cosmetics-row'
 const GRID = { left: 516, top: 267, cell: 92 } // where the 4x4 board stands at VIEWPORT, read off a picture of the page
 // The point at the center of a cell, as a line holds it.
 const P = (/** @type {number} */ col, /** @type {number} */ row) => ({ x: col + 0.5, y: row + 0.5 })
 const at = (/** @type {number} */ col, /** @type {number} */ row) => /** @type {[number, number]} */ ([GRID.left + GRID.cell * (col + 0.5), GRID.top + GRID.cell * (row + 0.5)])
+
+// `linked` gives the custom constraints, the lines element and its duplicate one key, as a saved puzzle holds them.
+/** @param {{ lines?: object[], second?: boolean, duplicate?: object[], linked?: boolean, groups?: object[] }} [options] */
+function puzzleWith ({ lines = [], second = false, duplicate = undefined, linked = false, groups = [] } = {}) {
+  const doc = madeUpPuzzle()
+  const [, , drawn, custom] = /** @type {any[]} */ (doc.puzzle.constraints)
+  Object.assign(drawn, { lines })
+  Object.assign(custom, { definition: { ...custom.definition, input: [{ id: 'groups', label: 'Groups', params: { type: 'raw' } }] }, input: { groups } })
+  if (second) doc.puzzle.constraints.push({ ...structuredClone(custom), name: 'Second rule' })
+  if (duplicate) doc.puzzle.constraints.splice(LINES + 1, 0, { ...structuredClone(drawn), lines: duplicate })
+  if (linked) for (const element of /** @type {any[]} */ (doc.puzzle.constraints).filter((c) => [1000, 2000].includes(c.type))) Object.assign(element, { style: { ...element.style, linkedCosmetics: 'kept-key' } })
+  return doc
+}
 
 /** @param {import('playwright').Page} page @param {number} col @param {number} row */
 const idAt = (page, col, row) => page.evaluate(([x, y]) => /** @type {any} */ (globalThis).Api.getPuzzle().helpers.cellIds.getIdFromCoordsSafe({ x, y }), [col, row])

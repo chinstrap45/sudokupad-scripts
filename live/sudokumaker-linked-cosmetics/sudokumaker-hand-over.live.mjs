@@ -5,10 +5,12 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { publishedSource, useBrowser } from '../session.mjs'
 import { catchHandOver } from './hand-over.mjs'
-import { closeSudokuMaker, CUSTOM, LINES, openSudokuMaker, puzzleWith } from './sudokumaker-page.mjs'
+import { closeSudokuMaker, madeUpPuzzle, openSudokuMaker } from './sudokumaker-page.mjs'
 
 const SCRIPT = publishedSource('sudokumaker-linked-cosmetics.user.js')
 const browser = useBrowser()
+// The made-up puzzle's custom constraint, by its place in the app's list.
+const CUSTOM = 3
 const ROW = '.linked-cosmetics-row'
 const P = (/** @type {number} */ col, /** @type {number} */ row) => ({ x: col + 0.5, y: row + 0.5 })
 // Two lines: an open one along the top row, and a closed one round the two cells at the left of the bottom rows.
@@ -16,10 +18,13 @@ const DRAWN = [[P(0, 0), P(2, 0)], [P(0, 2), P(1, 2), P(1, 3), P(0, 3), P(0, 2)]
 const STYLE = { thickness: 0.15, color: '#ff0000' }
 const CREATE_LINK = (/** @type {import('playwright').Response} */ r) => r.url() === 'https://sudokupad.app/admin/createlink'
 
-/** @param {Parameters<typeof puzzleWith>[0]} options */
-function puzzle (options) {
-  const doc = puzzleWith(options)
-  Object.assign(/** @type {any[]} */ (doc.puzzle.constraints)[LINES], { style: STYLE })
+// The made-up puzzle with its lines drawn in the style the export reads, and its custom constraint taking `groups`.
+/** @param {{ lines: object[], groups?: object[] }} options */
+function puzzle ({ lines, groups = [] }) {
+  const doc = madeUpPuzzle()
+  const [, , drawn, custom] = /** @type {any[]} */ (doc.puzzle.constraints)
+  Object.assign(drawn, { lines, style: STYLE })
+  Object.assign(custom, { definition: { ...custom.definition, input: [{ id: 'groups', label: 'Groups', params: { type: 'raw' } }] }, input: { groups } })
   return doc
 }
 
