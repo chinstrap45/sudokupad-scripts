@@ -511,6 +511,7 @@ var __exports = (() => {
   }
   function guardBoard(api) {
     let holding = false;
+    let pending;
     const stop = (event) => {
       event.stopImmediatePropagation();
       event.preventDefault();
@@ -524,30 +525,36 @@ var __exports = (() => {
         holding = true;
         stop(event);
         if (event.type === "pointerdown" && /** @type {PointerEvent} */
-        event.button === 0) pickAt(
-          api,
-          form,
-          list,
-          /** @type {PointerEvent} */
-          event
-        );
+        event.button === 0) {
+          const index = groupAt(
+            api,
+            form,
+            list,
+            /** @type {PointerEvent} */
+            event
+          );
+          pending = index >= 0 ? { form, index } : void 0;
+        }
       } else if (MOVES.includes(event.type)) {
         if (holding) stop(event);
       } else if (ENDS.includes(event.type) && (holding || onBoard && form)) {
-        if (event.type === "pointerup" || event.type === "pointercancel") holding = false;
+        if (event.type === "pointerup" || event.type === "pointercancel") {
+          holding = false;
+          const pick = event.type === "pointerup" ? pending : void 0;
+          pending = void 0;
+          if (pick) setTimeout(() => pickGroup(pick.form, pick.index), 0);
+        }
         stop(event);
       }
     };
     for (const type of [...STARTS, ...MOVES, ...ENDS]) addEventListener(type, onEvent, { capture: true, passive: false });
   }
-  function pickAt(api, form, list, press) {
+  function groupAt(api, form, list, press) {
     const puzzle = api.getPuzzle();
     const custom = puzzle?.allConstraints.find((element) => element.id === Number(list.dataset.custom));
     const at = cellAtPress(press);
     const cell = puzzle && at ? puzzle.helpers.cellIds.getIdFromCoordsSafe(at) : void 0;
-    if (!custom || cell === void 0) return;
-    const next = groupToPick(groupsOf(custom), cell, pickedGroup(form));
-    if (next >= 0) setTimeout(() => pickGroup(form, next), 0);
+    return custom && cell !== void 0 ? groupToPick(groupsOf(custom), cell, pickedGroup(form)) : -1;
   }
 
   // src/sudokumaker-linked-cosmetics/row.js

@@ -25,6 +25,8 @@ export function cellAtPress (press) {
  */
 export function guardBoard (api) {
   let holding = false
+  /** @type {{ form: Element, index: number } | undefined} the group the press in hand picks, once its button is up */
+  let pending
   /** @param {Event} event */
   const stop = (event) => {
     event.stopImmediatePropagation()
@@ -40,25 +42,31 @@ export function guardBoard (api) {
       if (!onBoard || !form || !(list instanceof HTMLElement)) return
       holding = true
       stop(event)
-      if (event.type === 'pointerdown' && /** @type {PointerEvent} */ (event).button === 0) pickAt(api, form, list, /** @type {PointerEvent} */ (event))
+      if (event.type === 'pointerdown' && /** @type {PointerEvent} */ (event).button === 0) {
+        const index = groupAt(api, form, list, /** @type {PointerEvent} */ (event))
+        pending = index >= 0 ? { form, index } : undefined
+      }
     } else if (MOVES.includes(event.type)) {
       if (holding) stop(event)
     } else if (ENDS.includes(event.type) && (holding || (onBoard && form))) {
-      if (event.type === 'pointerup' || event.type === 'pointercancel') holding = false
+      if (event.type === 'pointerup' || event.type === 'pointercancel') {
+        holding = false
+        // The app's tab takes a click only once the press is over, in Chromium and in Firefox: not inside the press, and not while its button is down.
+        const pick = event.type === 'pointerup' ? pending : undefined
+        pending = undefined
+        if (pick) setTimeout(() => pickGroup(pick.form, pick.index), 0)
+      }
       stop(event)
     }
   }
   for (const type of [...STARTS, ...MOVES, ...ENDS]) addEventListener(type, onEvent, { capture: true, passive: false })
 }
 
-/** @param {import('./link.js').SudokuMakerApi} api @param {Element} form @param {HTMLElement} list @param {PointerEvent} press */
-function pickAt (api, form, list, press) {
+/** The group a press picks: -1 for none. @param {import('./link.js').SudokuMakerApi} api @param {Element} form @param {HTMLElement} list @param {PointerEvent} press */
+function groupAt (api, form, list, press) {
   const puzzle = api.getPuzzle()
   const custom = puzzle?.allConstraints.find((element) => element.id === Number(list.dataset.custom))
   const at = cellAtPress(press)
   const cell = puzzle && at ? puzzle.helpers.cellIds.getIdFromCoordsSafe(at) : undefined
-  if (!custom || cell === undefined) return
-  const next = groupToPick(groupsOf(custom), cell, pickedGroup(form))
-  // Not inside the press: the app's tab takes a click only once its press is over.
-  if (next >= 0) setTimeout(() => pickGroup(form, next), 0)
+  return custom && cell !== undefined ? groupToPick(groupsOf(custom), cell, pickedGroup(form)) : -1
 }
