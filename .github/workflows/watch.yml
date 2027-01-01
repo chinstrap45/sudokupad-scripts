@@ -54,7 +54,7 @@ jobs:
         with:
           playwright: true
           firefox: ${{ matrix.browser == 'firefox' }}
-      # The recording is SudokuPad's own code: made again by every machine and kept nowhere (not the repo, an artifact or the Actions cache).
+      # The recordings (SudokuPad's and SudokuMaker's) are their own code: made again by every machine and kept nowhere (not the repo, an artifact or the Actions cache).
       - run: npm run watch:live -- --part ${{ matrix.part }}
       # Only the names of the tests and what failed.
       - uses: actions/upload-artifact@v4

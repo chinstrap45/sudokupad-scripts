@@ -174,7 +174,7 @@ export const recordedFile = (har, path) => bodyOf(newestEntry(har, (e) => new UR
 
 // Every status is returned: the caller decides what counts as a failure.
 /** @param {string} url @returns {Promise<Answer>} */
-async function fetchAnswer (url) {
+export async function fetchAnswer (url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
   return { status: response.status, statusText: response.statusText, headers: [...response.headers].map(([name, value]) => ({ name, value })), body: Buffer.from(await response.arrayBuffer()) }
 }
@@ -183,9 +183,9 @@ const BODY_AS_TEXT = /^(text\/|application\/([^;]*\+)?(json|javascript|x-javascr
 // What the response's own length and encoding say is about the bytes on the wire, not the body stored here.
 const WIRE_HEADER = /^(content-encoding|content-length|transfer-encoding|connection)$/i
 /** @param {Answer['headers']} headers */
-const withoutWireHeaders = (headers) => headers.filter((h) => !WIRE_HEADER.test(h.name))
+export const withoutWireHeaders = (headers) => headers.filter((h) => !WIRE_HEADER.test(h.name))
 /** @param {string} url @param {Answer} answer @returns {HarEntry} */
-function entryFor (url, { status, statusText = '', headers, body }) {
+export function entryFor (url, { status, statusText = '', headers, body }) {
   const font = FONT_FILE.test(url)
   const type = font ? 'application/octet-stream' : headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? ''
   const asText = !font && BODY_AS_TEXT.test(type)
@@ -218,7 +218,7 @@ export const MARKUP_CANVAS = '.fabcan canvas'
 /** @param {Har} har */
 export const hasFabric = (har) => har.log.entries.some((e) => FABRIC.test(e.request.url))
 
-const writeAtomic = (file, text) => {
+export const writeAtomic = (file, text) => {
   const tmp = `${file}.${process.pid}.tmp`
   try { writeFileSync(tmp, text); renameSync(tmp, file) } catch (e) { rmSync(tmp, { force: true }); throw e }
 }
@@ -317,7 +317,7 @@ function takeOver (lock) {
 
 // Holds `<file>.lock` (a directory, since mkdir fails when it exists) while `fn` runs, so test files started
 // together record once. A lock older than LOCK_STALE_MS belongs to a recorder that was killed and is taken over.
-async function withLock (file, fn, waitMs = LOCK_WAIT_MS) {
+export async function withLock (file, fn, waitMs = LOCK_WAIT_MS) {
   const lock = `${file}.lock`
   const until = Date.now() + waitMs
   for (;;) {
@@ -395,15 +395,15 @@ function markedBy (marker, key) {
 
 // A record happens under the lock, after re-reading the mode there: another process may have recorded or restamped meanwhile. A `checkVersion` rejection replays and goes to `warn`.
 // Two run markers stop a later test file of the same run repeating the work: `<file>.refresh-run` (it recorded) and `<file>.check-failed-run` (its check failed).
-/** @param {{ env: Record<string, string | undefined>, home: string, ppid: number, record: (file: string) => Promise<void>, checkVersion: (file: string) => Promise<string>, warn: (message: string) => void }} options */
-export async function ensureRecording ({ env, home, ppid, record, checkVersion, warn }) {
-  const file = harPath(env, home)
+// Another app's recording (live/sudokumaker-cache.mjs) passes `file`, `complete` (what makes its recording whole) and `name` and `origin` (what to call the app in a message).
+/** @param {{ env: Record<string, string | undefined>, home: string, ppid: number, record: (file: string) => Promise<void>, checkVersion: (file: string) => Promise<string>, warn: (message: string) => void, file?: string, complete?: (file: string) => boolean, name?: string, origin?: string }} options */
+export async function ensureRecording ({ env, home, ppid, record, checkVersion, warn, file = harPath(env, home), complete = isComplete, name = 'SudokuPad', origin = SUDOKUPAD_ORIGIN }) {
   const key = runnerKey(env, ppid)
   const refreshMarker = `${file}.refresh-run`
   const failedCheckMarker = `${file}.check-failed-run`
   const mode = (versionCheck = markedBy(failedCheckMarker, key) ? 'failed' : undefined) => {
     const state = recordingState(file)
-    return modeFor({ env, ...state, incomplete: state.exists && !isComplete(file), now: Date.now(), refreshedThisRun: markedBy(refreshMarker, key), versionCheck })
+    return modeFor({ env, ...state, incomplete: state.exists && !complete(file), now: Date.now(), refreshedThisRun: markedBy(refreshMarker, key), versionCheck })
   }
   if (mode() === 'replay') return file
   mkdirSync(dirname(file), { recursive: true })
@@ -413,7 +413,7 @@ export async function ensureRecording ({ env, home, ppid, record, checkVersion, 
       let outcome
       try { outcome = await checkVersion(file) } catch (e) {
         outcome = 'failed'
-        warn(`live cache: could not check SudokuPad's version (${e.message}); replaying the recording in ${file}`)
+        warn(`live cache: could not check ${name}'s version (${e.message}); replaying the recording in ${file}`)
         if (key !== null) writeAtomic(failedCheckMarker, key)
       }
       next = mode(outcome)
@@ -424,7 +424,7 @@ export async function ensureRecording ({ env, home, ppid, record, checkVersion, 
       return
     }
     if (next === 'replay') return
-    console.error(`live cache: recording SudokuPad's app from ${SUDOKUPAD_ORIGIN} into ${file}`)
+    console.error(`live cache: recording ${name}'s app from ${origin} into ${file}`)
     await record(file)
     if (key !== null) writeAtomic(refreshMarker, key)
   })
@@ -444,13 +444,13 @@ process.on('exit', () => {
 const answered = new Map()
 
 /** @param {string} file */
-const answerMiss = (file) => async (/** @type {import('playwright').Route} */ route) => {
+export const answerMiss = (file, isLive = (/** @type {string} */ url) => PUZZLE_DATA.test(url)) => async (/** @type {import('playwright').Route} */ route) => {
   const url = route.request().url()
   if (process.env.LIVE_OFFLINE === '1' || route.request().method() !== 'GET') {
     misses.add(url)
     return route.abort()
   }
-  const live = PUZZLE_DATA.test(url)
+  const live = isLive(url)
   let answer
   try {
     if (live) answer = await fetchAnswer(url)

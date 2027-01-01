@@ -315,6 +315,9 @@ owns it; its header comment is the full rule.
   (the svencodes ctclegacy host, Firebase storage), is fetched live every time and kept out of the file, on a
   record, a refresh and a miss.
 
+- **SudokuMaker has a recording of its own** (#2373): `live/sudokumaker-cache.mjs`, in `sudokumaker.har` beside SudokuPad's, with the same
+  `LIVE_REFRESH=1`, `LIVE_OFFLINE=1` and lock, a version check on the app's hashed main script, and no puzzle sent or kept. `docs/agents/sudokumaker.md` has the rest.
+
 ## Puzzles other than the recorded one
 
 `live/puzzles.mjs` builds a puzzle as data (`puzzleData`: any grid size, boxes, givens, `overlays`, `foglight`, `metadata.bgimage`), turns it into

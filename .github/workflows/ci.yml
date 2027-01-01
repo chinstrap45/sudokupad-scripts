@@ -57,7 +57,7 @@ jobs:
         if: ${{ steps.docs.outputs.only != 'true' }}
         with:
           playwright: true
-      # The recording is SudokuPad's own code: made again by every runner and kept nowhere (not the repo, an artifact or the Actions cache).
+      # The recordings (SudokuPad's and SudokuMaker's) are their own code: made again by every runner and kept nowhere (not the repo, an artifact or the Actions cache).
       - run: node live/run-live.mjs --part ${{ matrix.part }}/${{ strategy.job-total }}
         if: ${{ steps.docs.outputs.only != 'true' }}
 
