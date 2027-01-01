@@ -596,8 +596,12 @@ describe('SudokuMaker Linked Cosmetics on the recorded app', () => {
         const before = await groupsOf(page, CUSTOM)
         await page.evaluate((i) => /** @type {any} */ (globalThis).Api.updatePuzzle((/** @type {any} */ p) => { p.allConstraints.splice(i, 1) }, 'delete lines'), LINES)
         await page.waitForFunction(() => /** @type {any} */ (globalThis).Api.getPuzzle().allConstraints.length === 3)
-        await openCard(page, LINES)
-        await page.waitForSelector(`.ConstraintEditorUI.selected ${LIST}`)
+        // The rule's card may stay open through the deletion, and a click on an open card closes it: click only when it is not open after a wait.
+        const open = page.locator(`.ConstraintEditorUI.selected ${LIST}`)
+        await open.waitFor({ timeout: 3000 }).catch(async () => {
+          await openCard(page, LINES)
+          await open.waitFor()
+        })
         await page.waitForFunction(() => /lines element is gone\. The cells are kept/.test(document.querySelector('.linked-cosmetics-list .notes')?.textContent ?? ''))
         assert.equal(await page.locator(`${LIST} button`).isHidden(), true)
         assert.deepEqual(await groupsOf(page, LINES), before)
