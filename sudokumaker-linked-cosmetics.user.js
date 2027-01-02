@@ -600,7 +600,12 @@ var __exports = (() => {
   var stateOf = (puzzle) => JSON.stringify(puzzle.allConstraints.map((element) => [element.id, element.enabled, element.config]));
   async function act(api, name) {
     api.triggerAction(name);
+    const landed = stateOf(
+      /** @type {import('./link.js').Puzzle} */
+      api.getPuzzle()
+    );
     await new Promise((resolve) => setTimeout(resolve, 0));
+    return landed;
   }
   function createKeeper() {
     const writes = /* @__PURE__ */ new Map();
@@ -628,11 +633,11 @@ var __exports = (() => {
           if (after !== void 0 && after === last) await act(api, "undo");
           else {
             if (after !== void 0) {
-              await act(api, "redo");
+              const landed = await act(api, "redo");
               if (stateOf(
                 /** @type {import('./link.js').Puzzle} */
                 api.getPuzzle()
-              ) !== now) {
+              ) !== landed) {
                 last = void 0;
                 seen = void 0;
                 return;
