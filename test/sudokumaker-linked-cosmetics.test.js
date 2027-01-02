@@ -263,6 +263,25 @@ describe('createKeeper', () => {
     assert.deepEqual(shown(), { lines: 2, groups: [2, 2] })
   })
 
+  it('a press of undo that lands while the script redoes, and leaves the puzzle where the redo started, loses no redo step (#2387)', async () => {
+    const { api, draw, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
+    const keeper = createKeeper()
+    for (const drawn of [[A], [A, B], [A, B, C]]) {
+      draw(...drawn)
+      await ticks(keeper, api)
+    }
+    for (let i = 0; i < 3; i++) api.triggerAction('undo')
+    assert.deepEqual(shown(), { lines: 2, groups: [2] })
+    await keeper(api)
+    // The press comes in while the second tick's redo is settling: the redo brings both of its lines back, the press takes its group away again.
+    setTimeout(() => api.triggerAction('undo'), 0)
+    await keeper(api)
+    await ticks(keeper, api, 6)
+    for (let i = 0; i < 8; i++) api.triggerAction('redo')
+    await ticks(keeper, api, 6)
+    assert.deepEqual(shown(), { lines: 3, groups: [2, 2, 2] })
+  })
+
   it('drawing after an undo writes again, and undo then takes back that line', async () => {
     const { api, draw, shown } = appOver(lines(1, 'k', []), custom(2, 'k', []))
     const keeper = createKeeper()

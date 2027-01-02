@@ -3,10 +3,15 @@ import { KEY, pendingWrites, syncGroups } from './link.js'
 /** @param {import('./link.js').Puzzle} puzzle */
 const stateOf = (puzzle) => JSON.stringify(puzzle.allConstraints.map((element) => [element.id, element.enabled, element.config]))
 
-/** @param {{ triggerAction: (name: string) => void }} api @param {'undo' | 'redo'} name */
+/**
+ * Presses undo or redo, gives the app a turn, and returns the state the press itself landed on, read before that turn.
+ * @param {import('./link.js').SudokuMakerApi & { triggerAction: (name: string) => void }} api @param {'undo' | 'redo'} name
+ */
 async function act (api, name) {
   api.triggerAction(name)
+  const landed = stateOf(/** @type {import('./link.js').Puzzle} */ (api.getPuzzle()))
   await new Promise((resolve) => setTimeout(resolve, 0))
+  return landed
 }
 
 /**
@@ -47,9 +52,10 @@ export function createKeeper () {
         if (after !== undefined && after === last) await act(api, 'undo')
         else {
           if (after !== undefined) {
-            await act(api, 'redo')
-            // A press that came in while the redo was settling moved the puzzle on: a write now would drop the setter's redo steps, so the next ticks look again.
-            if (stateOf(/** @type {import('./link.js').Puzzle} */ (api.getPuzzle())) !== now) {
+            const landed = await act(api, 'redo')
+            // A press that came in while the redo was settling moved the puzzle on, even back to where this tick found it: a write now would drop the setter's redo
+            // steps, so the next ticks look again (#2387).
+            if (stateOf(/** @type {import('./link.js').Puzzle} */ (api.getPuzzle())) !== landed) {
               last = undefined
               seen = undefined
               return
