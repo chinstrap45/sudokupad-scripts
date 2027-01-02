@@ -24,6 +24,11 @@ Read this before you write a live test that opens SudokuMaker (https://sudokumak
   lines). A document whose `type` is a string (`'2000'`) loads as the default 9x9 board with none of its elements.
 - **Browsers**: Chromium records; Firefox replays. Firefox asks for the page's icons at once, so the recorder fetches each
   `<link rel=icon>` and the manifest too.
+- **The hand-over** (#2378, `live/sudokumaker-linked-cosmetics/hand-over.mjs`): Playtest (`PlayButton`) and the Share dialog's SudokuPad tab ("To clipboard") make the puzzle the same way (`toPlayablePuzzleData`, then each element's
+  `sudokuPad` hook) and send it in one `POST https://sudokupad.app/admin/createlink` whose body is `{ puzzle: 'scl' + LZ-compressed JSON, base64 }`; Playtest then opens `https://sudokupad.app/<shortid>` in a popup. A live test answers every request to
+  sudokupad.app on its context with `catchHandOver` (the POST with a made-up short link, the popup with an empty page), so nothing reaches SudokuPad, decodes the body with `decompressBase64`, and asserts the requests it saw are exactly those.
+  The export holds the lines (`lines`, each a `wayPoints` list) and not a custom constraint's groups, which only its own code reads; a lines element draws only with `style.color` and `style.thickness`. `id` is a hash of the saved puzzle, so a linked puzzle's
+  differs from the same puzzle set by hand (the key sits in two `style` objects): the test compares everything else.
 - **The sibling** `~/src/sudokumaker-custom-constraints` (its `app-dom`, `app-session` and `app-cache` modules) records the same app
   for its solver. Read it for the app's traps; nothing here depends on it, since CI has no such checkout.
 
