@@ -276,6 +276,7 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 
 ## Planned: scripts for SudokuMaker
 
+- `docs/research/sudokumaker-linked-cosmetics/` — the two pictures of the script's details page and `docs/research/sudokumaker-linked-cosmetics/sudokumaker-linked-cosmetics-screenshot.mjs`, which takes them from the recorded SudokuMaker (spec #1977).
 - `docs/research/sudokumaker/linked-cosmetics-prior-art.md` — How others link a custom constraint's cells to a drawing in SudokuMaker (2026-12-24).
   Both directions exist: SudokuBank and WiggelMc fill the cells from the drawing, and export hooks draw from the cells. No script was found that draws
   live from the cells. Undo is the main trap (modeled, not run live).
@@ -422,6 +423,8 @@ Every path:
 - `docs/research/logic-masters-list-tools/inline-add.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
+- `docs/research/sudokumaker-linked-cosmetics/linked-cosmetics-list.png`
+- `docs/research/sudokumaker-linked-cosmetics/linked-cosmetics-picked.png`
 - `docs/research/penpa-redirect/penpa-redirect-slide-1-solve.png`
 - `docs/research/penpa-redirect/penpa-redirect-slide-2-guess.png`
 - `docs/research/penpa-redirect/penpa-redirect-slide-3-pins.png`
